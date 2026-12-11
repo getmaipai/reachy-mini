@@ -1,0 +1,5 @@
+:HL["/reachy-mini/_next/static/chunks/2oyauuceu15_8.css","style"]
+:HL["/reachy-mini/brand/logo-light.png","image"]
+:HL["/reachy-mini/brand/logo-dark.png","image"]
+:HL["/reachy-mini/images/how-it-fits-together.svg","image"]
+0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"BWxzTHn71MBHFstY3am9A"}
