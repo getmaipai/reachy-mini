@@ -125,6 +125,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/shared/use-your-own-stack.md` (26): Use your own stack
 - `docs/user/shared/with-maipai-home.md` (20): Use MaiPai Home as the AI
 - `docs/user/spark/commands.md` (18): Voice commands in Home mode
+- `docs/user/spark/dashboard.md` (38): Use the Spark dashboard
 - `docs/user/spark/index.md` (59): MaiPai Spark for Reachy Mini
 - `docs/user/spark/install.md` (66): Install MaiPai Spark
 - `docs/user/spark/local.md` (14): MaiPai Local: not available yet
