@@ -95,6 +95,9 @@ if [ "$MODE" = stock ]; then
     KIT="$KIT" bash "$hook" undo || echo "brain-mode: could not undo $(basename "$hook"); check the robot's system settings" >&2
   done
   if [ -f "$KIT/kit.env" ]; then sed -i.bak '/^KIT_BRAIN_MODE=/d' "$KIT/kit.env"; printf 'KIT_BRAIN_MODE=stock\n' >> "$KIT/kit.env"; rm -f "$KIT/kit.env.bak"; fi
+  if [ -f "$KIT/move-clock.sh" ]; then   # no restart of its own: the camera undo below restarts the daemon
+    KIT_DAEMON_RESTART_URL= bash "$KIT/move-clock.sh" undo || echo "brain-mode: the move clock edit was not undone. Run ~/maipai-kit/move-clock.sh undo to see why" >&2
+  fi
   # Last, because it restarts the daemon that the steps above still call.
   if [ -f "$KIT/camera-color.sh" ]; then
     bash "$KIT/camera-color.sh" undo || echo "brain-mode: the camera edit was not undone. Run ~/maipai-kit/camera-color.sh undo to see why" >&2

@@ -2,8 +2,6 @@
 
 Standard library only, so both the kit service and the robot-side helper can import it.
 """
-import base64
-import os
 import sys
 import time
 
@@ -82,26 +80,7 @@ def run_survey(move, grab, post_frame, finish, held, yaws, pitch=0.0, settle_s=2
             stopped = "home"
     if stopped is not None:
         return {"stopped": stopped, "sent": sent}
-    result = {"stopped": None, "sent": sent, "verdict": reply.get("verdict"), "name": reply.get("place_name")}
-    if reply.get("say"):
-        result["say"] = reply["say"]
-    return result
-
-
-def save_say(result, path):
-    """Turn Home's spoken line into a sound file, so the printed result and the log never hold the words or the audio."""
-    say = result.pop("say", None)
-    if not isinstance(say, dict) or not say.get("audio_wav_b64"):
-        return
-    try:
-        audio = base64.b64decode(say["audio_wav_b64"], validate=True)
-        with open(path, "wb") as out:
-            out.write(audio)
-    except (ValueError, TypeError, OSError):
-        if os.path.exists(path):
-            os.remove(path)
-        return
-    result["say"] = {"file": path, "ask": bool(say.get("ask"))}
+    return {"stopped": None, "sent": sent, "verdict": reply.get("verdict"), "name": reply.get("place_name")}   # silent: a "say" is ignored
 
 
 def describe(result):

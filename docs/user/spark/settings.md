@@ -57,7 +57,7 @@ What is different in this mode:
 - It sends a picture when you ask about what it sees, if Home's camera setting allows it.
 - When Home's setting "Answer only when spoken to" is on for this robot, the robot also tells Home where a voice comes from and whether it sees a face there. Home uses that to stay quiet for a TV or a phone. It is facts only: no picture, no name, nothing is stored on the robot.
 - A touch on an antenna wakes MaiPai Home, not Pollen's chat.
-- After you set the robot down, it waits for quiet, looks around the room and lies down. Home uses the pictures to remember the room, then drops them. It does not move while you hold it. It can also look around before it goes to sleep, at most once every six hours. When Home has something to say about the room, such as its name, the robot says it. If Home asks a question, answer without the wake word. Turning off robot vision in Home stops this.
+- After you set the robot down, it waits for quiet, looks around the room and lies down. Home uses the pictures to remember the room, then drops them. It does not move while you hold it. It can also look around before it goes to sleep, at most once every six hours. It says nothing about the room, the way a person would not. Ask it which room it is in, or tell it the name, after you wake it. Turning off robot vision in Home stops this.
 - Feelings and dances are not available.
 
 Say goodbye, or use Home's sleep command, and the robot finishes its answer and goes to sleep. To go back, run `~/maipai-kit/brain-mode.sh spark` or `stock`.

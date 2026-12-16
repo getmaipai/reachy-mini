@@ -24,7 +24,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/README.md` (61): MaiPai Spark for Reachy Mini
 - `spark/agent_api.py` (105): The body agent: a small HTTP API on the robot that the host on the brain computer can call (Slice 14).
 - `spark/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
-- `spark/brain-mode.sh` (120): Select Stock (Pollen as shipped), Spark (MaiPai behavior with Pollen's chat app) or Home (Spark, and MaiPai Ho
+- `spark/brain-mode.sh` (123): Select Stock (Pollen as shipped), Spark (MaiPai behavior with Pollen's chat app) or Home (Spark, and MaiPai Ho
 - `spark/camera-color.sh` (138): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and 
 - `spark/check.sh` (77): Read-only status checks for a Reachy Mini robot. Every check prints one verdict line.
 - `spark/clip_rules.py` (77): Canned clips for the moments the brain is down: pure rules, no audio and no network.
@@ -44,7 +44,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `spark/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
 - `spark/speaker.py` (129): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
-- `spark/survey.py` (165): The room survey: a sweep of head angles that sends one picture per view to MaiPai Home's place memory.
+- `spark/survey.py` (144): The room survey: a sweep of head angles that sends one picture per view to MaiPai Home's place memory.
 - `spark/wake_listener.py` (111): Listen for "Hey Reachy" and print WAKE when heard.
 - `spark/clips/manifest.json` (131): no header
 - `spark/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske

@@ -121,7 +121,6 @@ def main():
                                    survey.sweep_yaws(limit_deg=min(150.0, motion_gate.YAW_LIMIT_DEG)))
         if not handling_watch.blocked():
             survey._turned(move, 0.0, 0.0, time.sleep)    # face the front again, unless someone is holding the robot
-        survey.save_say(result, os.path.join(os.path.dirname(os.path.abspath(__file__)), "place_say.wav"))
         print(f"SURVEY {json.dumps(result)}", flush=True)
     finally:
         try:

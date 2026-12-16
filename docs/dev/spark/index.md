@@ -48,7 +48,7 @@ Logs on the robot: `~/maipai-kit/kit.log` and `~/maipai-kit/wake.log`.
 
 ## Rules the kit follows
 
-- It changes one Pollen file: `camera-color.sh` edits `media_server.py` at service start for white balance, focus and exposure, and keeps `media_server.py.maipai-orig`. `brain-mode.sh stock` runs `camera-color.sh undo`, which puts that copy back and restarts the daemon, and only when the current file is the kit's own edit. `spark` and `home` apply it again when the service starts. Pollen's wake tone plays as shipped (see [design lessons](design-lessons.md)). It reads the daemon API and journal and calls the same API the dashboard uses. The silent-start personality is a user personality in Pollen's own user folder.
+- It changes two Pollen files. `move-clock.sh` clamps the time in `utils/interpolation.py` so a move cannot fail at its last step (see [design lessons](design-lessons.md)). `camera-color.sh` edits `media_server.py` at service start for white balance, focus and exposure, and keeps `media_server.py.maipai-orig`. `brain-mode.sh stock` runs `camera-color.sh undo`, which puts that copy back and restarts the daemon, and only when the current file is the kit's own edit. `spark` and `home` apply it again when the service starts. Pollen's wake tone plays as shipped (see [design lessons](design-lessons.md)). It reads the daemon API and journal and calls the same API the dashboard uses. The silent-start personality is a user personality in Pollen's own user folder.
 - Orphaned listeners are killed at start; the listener exits when its parent changes. An earlier reinstall left one holding the microphone for hours.
 - Wake word model files are downloaded by `install.sh` and checked against pinned SHA-256 values. They are never committed.
 

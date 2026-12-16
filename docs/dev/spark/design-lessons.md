@@ -254,11 +254,13 @@ The incident (ten motor off/on cycles in 40 s, a carry line over Home's voice, P
 - **Dwell above 1.5 s at each stop.** The carry watch ignores its sensor for that long after the robot's own move.
 - **Tests must fake `crontab`.** The egress tests wrote the developer's own, and macOS holds that write behind a prompt, so the suite hung.
 
-- **The room name.** Home's finish reply carries `say`. The sound goes to `place_say.wav`, is played once and deleted; the words never reach a log. When `ask` is true the robot stays awake to hear the answer.
+- **The look-around is silent (owner, 2026-12-16).** The first version played Home's `say` line with the room's name, and Home could ask about an unsure room. People do neither on walking into a room. The robot now ignores `say`, and Home sends `null`. The room is spoken of only when a person asks or names it.
 
 - **A resting target is not a move (2026-12-16, found on a robot).** The daemon reports `target_head_pose` and `target_head_joints` the whole time the motors are on. The lift detector counted any target as its own move, so it was blind while awake: she kept moving in someone's hands and never noticed the set-down. Only a target that changes faster than 0.05 rad/s counts now.
 
 - **One failed move must not end the look-around.** The daemon fails a goto now and then (`time value is out of range [0,1]`, `a move is already running`). Each stop tries twice, three missed stops in a row end the sweep, and it is retried later.
+
+- **The time range error is Pollen's, not the kit's.** `play_move` in `daemon/backend/abstract.py` (1.16.0) checks `time.time() - t0 < duration`, then reads the clock again for `t`. A pause between the two reads, or a clock step, puts `t` outside the move and `time_trajectory` raises. The speed ceiling wraps only the body helper's `set_target` and plays no part. `move-clock.sh` clamps `t` to the move at service start, keeps `interpolation.py.maipai-orig`, and `brain-mode.sh stock` undoes it. Proven offline only.
 
 - **A limp head is not the robot moving (2026-12-16, found on a robot).** Asleep, the motors are off and the head swings when lifted, so its speed read as an own move and no lift was ever seen. With the motors off every reading counts, except the 1.5 s in which the head goes limp.\n\n## Recorded lines in the companion's voice (2026-12-16, not yet run on a robot)
 

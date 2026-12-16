@@ -945,39 +945,12 @@ class Companion:
         result = run_home_survey()
         log(survey.describe(result))
         self.survey.done(time.monotonic(), result)
-        if self._say_place(result.get("say")) and not self.handled:
-            self._wake_home("the room question")          # the answer needs no wake word
-        elif not self.handled:
+        if not self.handled:
             try:
                 post("/api/move/play/goto_sleep")
             except Exception as ex:
                 log(f"could not lower the head after the look-around: {ex}. It lies down at the next auto-sleep.")
         self.cooldown = time.time() + self.SURVEY_COOLDOWN_S
-
-    def _say_place(self, say):
-        """Play Home's line about the room, then delete it. True when it was heard and Home asked a question."""
-        if not say or not say.get("file"):
-            return False
-        path, heard = say["file"], []
-
-        def go():
-            try:
-                post("/api/media/play_sound", {"file": path}, timeout=5)
-            except Exception as ex:
-                log(f"could not say the room name: {ex}. Home still has the name.")
-                return
-            heard.append(True)
-            time.sleep(min(15.0, _wav_seconds(path) + 0.3))      # hold the speaker until the sound has ended
-
-        try:
-            if not speaker.DEFAULT.play(speaker.HOME, "room name", go, ttl=21):
-                log("did not say the room name: the speaker is in use. Home still has the name.")
-        finally:
-            try:
-                os.remove(path)
-            except OSError:
-                pass
-        return bool(heard) and bool(say.get("ask"))
 
     def _camera_back(self):
         """Lending the microphone to the wake listener also closes the camera. Take both back the moment we wake."""
@@ -1487,6 +1460,11 @@ def main():
             log(f"camera color setup applied: {result.stdout.strip()}")
     except Exception as ex:
         log(f"camera color setup failed: {ex}")
+    try:
+        result = subprocess.run([os.path.join(KIT, "move-clock.sh"), "apply"], capture_output=True, text=True, timeout=30)
+        log(f"move clock setup: {(result.stderr if result.returncode else result.stdout).strip()}")
+    except Exception as ex:
+        log(f"move clock setup failed: {ex}")
     seen = app_version()
     if seen != SUPPORTED_APP:
         log(f"WARNING: the conversation app is {seen or 'not found'}, this kit was proved with {SUPPORTED_APP}; check the journal patterns and the wake behavior")
