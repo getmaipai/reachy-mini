@@ -47,7 +47,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_body/reachy_dashboard/__main__.py` (6): ``python -m maipai_body.reachy_dashboard``: serve the Reachy Mini dashboard (the launcher is shared; this robo
 - `host/maipai_body/reachy_dashboard/brain_switch.py` (307): The brain page logic and routes: one click points Pollen's conversation app on the robot at Stock or Local Min
 - `host/maipai_body/reachy_dashboard/pages.py` (35): The pages of this dashboard, each wrapped by the shared layout (``maipai_bot_host.dashboard_shell.apply``): th
-- `host/maipai_body/reachy_dashboard/robot_kit.py` (457): The dashboard's link to the Spark kit on the robot, over SSH.
+- `host/maipai_body/reachy_dashboard/robot_kit.py` (469): The dashboard's link to the agent kit on the robot, over SSH.
 - `host/maipai_body/reachy_dashboard/usage_settings.py` (91): Dashboard controls for Reachy daemon usage telemetry.
 - `host/maipai_body/reachy_dashboard/wiring.py` (60): Attach the settings features that are available in both host and dashboard servers.
 - `host/maipai_body/selftest/__init__.py` (4): The robot's self-test: the runner, the report and the terminal command are shared (``maipai_bot_host.selftest`

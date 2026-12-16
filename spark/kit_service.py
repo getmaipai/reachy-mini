@@ -51,7 +51,9 @@ WAKE_THRESHOLD = setting("KIT_WAKE_THRESHOLD", 0.7)
 CLIPS = setting("KIT_CLIPS", 0)                       # 1 says canned clips when Local Mini is down (spark/clips); off until the owner turns it on
 AGENT = setting("KIT_AGENT", 0)                       # 1 starts the body agent API (agent_api.py) for the brain computer; off until proven on a robot
 KIT_DISCOVERY = setting("KIT_DISCOVERY", 0)
-BRAIN_MODE = setting("KIT_BRAIN_MODE", "spark")      # stock, spark, or home (MaiPai Home answers; Pollen's chat app is not started)
+BRAIN_MODE = setting("KIT_BRAIN_MODE", "agent")      # stock, agent, or home (MaiPai Home answers; Pollen's chat app is not started)
+# A robot whose kit.env still says spark runs the same agent mode.
+BRAIN_MODE = "agent" if BRAIN_MODE == "spark" else BRAIN_MODE
 SLEEP_SOUND_VOLUME = setting("KIT_SLEEP_SOUND_VOLUME", 0.5)   # Home mode only: the sleep sound at this share of the volume (robot.sleep_sound_volume); 1 leaves it unchanged
 VOLUME = setting("KIT_VOLUME", 100)                     # speaker volume, set at start and after each wake
 SURVEY = setting("KIT_SURVEY", 1)                       # 1 looks around after being set down and sends the pictures to Home's place memory
@@ -1440,8 +1442,8 @@ def app_version():
 
 
 def main():
-    if setting("KIT_BRAIN_MODE", "spark") == "stock":
-        log("Stock is selected; Spark behavior is disabled")
+    if setting("KIT_BRAIN_MODE", "agent") == "stock":
+        log("Stock is selected; agent behavior is disabled")
         return
     log("service start")
     try:

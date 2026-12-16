@@ -106,7 +106,7 @@ def _brain(kit):
 
 
 def test_the_home_data_names_the_kits_real_brain_for_each_mode():
-    for mode, label in (("stock", "Stock"), ("spark", "MaiPai Agent"), ("home", "MaiPai Home")):
+    for mode, label in (("stock", "Stock"), ("agent", "MaiPai Agent"), ("home", "MaiPai Home")):
         kit = robot_kit.FakeKitRobot()
         kit.set_mode(mode)
         brain = _brain(kit)
@@ -154,6 +154,6 @@ def test_the_ai_page_marks_the_kits_mode_in_use_through_the_shared_seam():
     js = settings_ui_p_ai.JS
     assert "BRAIN_NOW=async()=>" in js
     assert "'/api/home'" in js
-    # stock and home are paths of the page; spark is none of them, so nothing is marked and its name shows instead
+    # stock and home are paths of the page; agent is none of them, so nothing is marked and its name shows instead
     assert "stock:'stock'" in js and "home:'home'" in js
     assert "Now running" in js

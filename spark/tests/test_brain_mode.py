@@ -1,4 +1,4 @@
-"""The Stock mode restores saved originals and prevents Spark runtime behavior."""
+"""The Stock mode restores saved originals and prevents agent runtime behavior."""
 import pathlib
 import subprocess
 
@@ -35,12 +35,12 @@ def run(home, mode, crontab, *, fail_restore=False):
     return subprocess.run(["bash", str(MODE), mode], env=env, capture_output=True, text=True)
 
 
-def test_stock_restores_saved_files_and_spark_reapplies(tmp_path):
+def test_stock_restores_saved_files_and_agent_reapplies(tmp_path):
     kit = tmp_path / "maipai-kit"
     conf = tmp_path / ".config/reachy_mini/conversation_app"
     kit.mkdir(parents=True)
     conf.mkdir(parents=True)
-    (kit / "kit.env").write_text("KIT_BRAIN_MODE=spark\n")
+    (kit / "kit.env").write_text("KIT_BRAIN_MODE=agent\n")
     (kit / "originals").mkdir()
     (kit / "originals/startup_settings.json").write_text('{"profile":"stock"}\n')
     (conf / "startup_settings.json").write_text('{"profile":"user_personalities/silent_start"}\n')
@@ -53,18 +53,18 @@ def test_stock_restores_saved_files_and_spark_reapplies(tmp_path):
     assert "KIT_BRAIN_MODE=stock" in (kit / "kit.env").read_text()
     assert "pollen-stock" in (tmp_path / "active-crontab").read_text()
 
-    spark = run(tmp_path, "spark", None)
-    assert spark.returncode == 0, spark.stderr
-    assert "KIT_BRAIN_MODE=spark" in (kit / "kit.env").read_text()
+    agent = run(tmp_path, "agent", None)
+    assert agent.returncode == 0, agent.stderr
+    assert "KIT_BRAIN_MODE=agent" in (kit / "kit.env").read_text()
     assert sum("maipai-kit/" in x for x in (tmp_path / "active-crontab").read_text().splitlines()) == 3
 
 
-def test_stock_ignores_unsaved_spark_state_without_originals(tmp_path):
+def test_stock_ignores_unsaved_agent_state_without_originals(tmp_path):
     kit = tmp_path / "maipai-kit"
     conf = tmp_path / ".config/reachy_mini/conversation_app"
     kit.mkdir(parents=True)
     conf.mkdir(parents=True)
-    (kit / "kit.env").write_text("KIT_BRAIN_MODE=spark\n")
+    (kit / "kit.env").write_text("KIT_BRAIN_MODE=agent\n")
     (conf / "startup_settings.json").write_text('{"profile":"user_personalities/silent_start"}\n')
     (tmp_path / "active-crontab").write_text("@reboot maipai-kit/run.sh\n@reboot maipai-kit/default-volume.sh\n@reboot other-job\n")
 
@@ -85,7 +85,7 @@ def test_stock_drops_polluted_crontab_original(tmp_path):
     conf = tmp_path / ".config/reachy_mini/conversation_app"
     kit.mkdir(parents=True)
     conf.mkdir(parents=True)
-    (kit / "kit.env").write_text("KIT_BRAIN_MODE=spark\n")
+    (kit / "kit.env").write_text("KIT_BRAIN_MODE=agent\n")
     (kit / "originals").mkdir()
     (kit / "originals/crontab").write_text("@reboot maipai-kit/run.sh\n@reboot other-job\n")
     (tmp_path / "active-crontab").write_text("@reboot maipai-kit/run.sh\n@reboot maipai-kit/default-volume.sh\n@reboot other-job\n")
@@ -133,18 +133,29 @@ def test_stock_keeps_new_crontab_lines_when_saved_copy_is_stale(tmp_path):
     assert not any("maipai-kit/" in line for line in lines)
 
 
-def test_stock_undoes_the_camera_edit_and_spark_does_not(tmp_path):
+def test_stock_undoes_the_camera_edit_and_agent_does_not(tmp_path):
     kit = tmp_path / "maipai-kit"
     kit.mkdir(parents=True)
-    (kit / "kit.env").write_text("KIT_BRAIN_MODE=spark\n")
+    (kit / "kit.env").write_text("KIT_BRAIN_MODE=agent\n")
     called = tmp_path / "camera-calls"
     (kit / "camera-color.sh").write_text(f"#!/bin/bash\necho \"$1\" >> {str(called)!r}\n")
     (kit / "camera-color.sh").chmod(0o755)
 
-    spark = run(tmp_path, "spark", "")
-    assert spark.returncode == 0, spark.stderr
+    agent = run(tmp_path, "agent", "")
+    assert agent.returncode == 0, agent.stderr
     assert not called.exists() or "undo" not in called.read_text()
 
     stock = run(tmp_path, "stock", None)
     assert stock.returncode == 0, stock.stderr
     assert called.read_text().split()[-1] == "undo"
+
+
+def test_the_mode_is_called_agent_and_the_old_word_still_works(tmp_path):
+    kit = tmp_path / "maipai-kit"
+    kit.mkdir()
+    (kit / "originals").mkdir()
+    (kit / "kit.env").write_text("KIT_BRAIN_MODE=stock\n")
+    for word in ("agent", "spark"):
+        result = run(tmp_path, word, "")
+        assert result.returncode == 0, result.stderr
+        assert "KIT_BRAIN_MODE=agent" in (kit / "kit.env").read_text()

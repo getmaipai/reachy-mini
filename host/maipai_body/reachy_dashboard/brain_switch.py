@@ -242,10 +242,10 @@ class BrainSwitch:
                 self.backend.set_endpoint("local" if target == MINI_ID else "hosted")
             if self.mode_changed is not None:
                 try:
-                    self.mode_changed("spark" if target == MINI_ID else "stock")
+                    self.mode_changed("agent" if target == MINI_ID else "stock")
                 except Exception as exc:
                     return {"ok": False, "current": target, "seconds": 0.0,
-                            "message": f"The brain changed, but the robot could not change Spark mode ({type(exc).__name__}). Run ~/maipai-kit/brain-mode.sh {'spark' if target == MINI_ID else 'stock'} on the robot, then reload this page.",
+                            "message": f"The brain changed, but the robot could not change agent mode ({type(exc).__name__}). Run ~/maipai-kit/brain-mode.sh {'agent' if target == MINI_ID else 'stock'} on the robot, then reload this page.",
                             "auto_switch": 0}
             started = self.clock()
             connected = self._connected()

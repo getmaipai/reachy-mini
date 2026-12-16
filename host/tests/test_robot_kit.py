@@ -1,4 +1,4 @@
-"""The dashboard's link to the robot's Spark kit: what it reads, writes and refuses."""
+"""The dashboard's link to the robot's agent kit: what it reads, writes and refuses."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import pytest
 
 from maipai_body.reachy_dashboard import robot_kit
 
-ENV = "# my notes\nKIT_AUTO_SLEEP_MIN=10\nKIT_BRAIN_MODE=spark\nOTHER=keep\n"
-SCRIPT = 'echo "usage: brain-mode.sh stock|spark" >&2\n'
+ENV = "# my notes\nKIT_AUTO_SLEEP_MIN=10\nKIT_BRAIN_MODE=agent\nOTHER=keep\n"
+SCRIPT = 'echo "usage: brain-mode.sh stock|agent" >&2\n'
 
 
 class Runner:
@@ -38,17 +38,30 @@ def kit(runner=None):
 def test_status_reports_mode_running_modes_and_settings():
     got = kit().status()
     assert got["reachable"] is True
-    assert got["mode"] == "spark"
+    assert got["mode"] == "agent"
     assert got["running"] is True
-    assert got["modes"] == ["stock", "spark"]
+    assert got["modes"] == ["stock", "agent"]
     assert got["settings"]["KIT_AUTO_SLEEP_MIN"] == 10
     assert got["settings"]["KIT_VOLUME"] == 100  # the default when kit.env says nothing
     assert got["error"] == ""
 
 
 def test_home_mode_is_offered_only_when_the_robot_accepts_it():
-    runner = Runner(script=SCRIPT.replace("stock|spark", "stock|spark|home"))
-    assert kit(runner).status()["modes"] == ["stock", "spark", "home"]
+    runner = Runner(script=SCRIPT.replace("stock|agent", "stock|agent|home"))
+    assert kit(runner).status()["modes"] == ["stock", "agent", "home"]
+
+
+def test_a_robot_that_still_says_spark_reads_as_agent():
+    runner = Runner(env="KIT_BRAIN_MODE=spark\n", script='echo "usage: brain-mode.sh stock|spark|home" >&2\n')
+    got = kit(runner).status()
+    assert got["mode"] == "agent"
+    assert got["modes"] == ["stock", "agent", "home"]
+
+
+def test_an_old_robot_is_switched_with_the_word_it_knows():
+    runner = Runner(env="KIT_BRAIN_MODE=spark\n", script='echo "usage: brain-mode.sh stock|spark|home" >&2\n')
+    assert kit(runner).set_mode("agent")["ok"] is True
+    assert "~/maipai-kit/brain-mode.sh spark" in [c for c, _ in runner.calls]
 
 
 def test_unreachable_robot_says_what_to_do():

@@ -1,16 +1,21 @@
 #!/bin/bash
-# Select Stock (Pollen as shipped), Spark (MaiPai behavior with Pollen's chat app) or Home (Spark, and MaiPai Home answers:
+# Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Home answers:
 # the wake word starts no chat app, the resident home_client.py streams to Home). Home needs KIT_HOME_URL in kit.env and one pairing (home_pair.py).
 set -euo pipefail
 KIT="$HOME/maipai-kit"
 CONF="$HOME/.config/reachy_mini/conversation_app"
 ORIG="$KIT/originals"
 MODE="${1:-}"
-case "$MODE" in stock|spark|home) ;; *) echo "usage: brain-mode.sh stock|spark|home" >&2; exit 2 ;; esac
+# spark is the old name of the agent mode and still works.
+case "$MODE" in
+  stock|home) ;;
+  agent|spark) MODE=agent ;;
+  *) echo "usage: brain-mode.sh stock|agent|home" >&2; exit 2 ;;
+esac
 mkdir -p "$ORIG"
 
-settings_is_spark() { grep -q 'silent_start' "$1"; }
-crontab_has_spark() { grep -Eq 'maipai-kit/(run|default-volume)\.sh' "$1"; }
+settings_is_agent() { grep -q 'silent_start' "$1"; }
+crontab_has_agent() { grep -Eq 'maipai-kit/(run|default-volume)\.sh' "$1"; }
 
 save_once() {
   local src="$1" name="$2"
@@ -22,17 +27,17 @@ restore_file() {
   else rm -f "$dest"; fi
 }
 
-if [ -e "$ORIG/startup_settings.json" ] && settings_is_spark "$ORIG/startup_settings.json"; then rm -f "$ORIG/startup_settings.json"; fi
-if [ -e "$ORIG/crontab" ] && crontab_has_spark "$ORIG/crontab"; then rm -f "$ORIG/crontab"; fi
+if [ -e "$ORIG/startup_settings.json" ] && settings_is_agent "$ORIG/startup_settings.json"; then rm -f "$ORIG/startup_settings.json"; fi
+if [ -e "$ORIG/crontab" ] && crontab_has_agent "$ORIG/crontab"; then rm -f "$ORIG/crontab"; fi
 
-if [ -e "$CONF/startup_settings.json" ] && ! settings_is_spark "$CONF/startup_settings.json"; then
+if [ -e "$CONF/startup_settings.json" ] && ! settings_is_agent "$CONF/startup_settings.json"; then
   save_once "$CONF/startup_settings.json" startup_settings.json
 fi
 save_once "$KIT/wake_up.wav.original" wake_up.wav.original
 if [ ! -e "$ORIG/crontab" ]; then
   tmp="$ORIG/crontab.new"
   if crontab -l > "$tmp" 2>/dev/null; then
-    if ! crontab_has_spark "$tmp"; then mv "$tmp" "$ORIG/crontab"; else rm -f "$tmp"; fi
+    if ! crontab_has_agent "$tmp"; then mv "$tmp" "$ORIG/crontab"; else rm -f "$tmp"; fi
   else
     rm -f "$tmp"
   fi
@@ -58,19 +63,19 @@ if [ "$MODE" = stock ]; then
         exit 1
       fi
     else
-      # The saved copy is stale. Keep newer user jobs and remove only Spark entries.
+      # The saved copy is stale. Keep newer user jobs and remove only agent entries.
       tmp="$ORIG/crontab.clean"
       grep -Ev 'maipai-kit/(run|default-volume)\.sh' "$current" > "$tmp" || true
       if [ -s "$tmp" ]; then
         if ! crontab "$tmp" 2>/dev/null; then
           rm -f "$current" "$tmp"
-          echo "brain-mode: could not remove Spark crontab entries; the current crontab was kept. Remove maipai-kit/run.sh and maipai-kit/default-volume.sh lines manually" >&2
+          echo "brain-mode: could not remove agent crontab entries; the current crontab was kept. Remove maipai-kit/run.sh and maipai-kit/default-volume.sh lines manually" >&2
           exit 1
         fi
       else
         if ! crontab -r 2>/dev/null; then
           rm -f "$current" "$tmp"
-          echo "brain-mode: could not clear Spark crontab entries; the current crontab was kept. Remove maipai-kit/run.sh and maipai-kit/default-volume.sh lines manually" >&2
+          echo "brain-mode: could not clear agent crontab entries; the current crontab was kept. Remove maipai-kit/run.sh and maipai-kit/default-volume.sh lines manually" >&2
           exit 1
         fi
       fi

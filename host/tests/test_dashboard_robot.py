@@ -1,4 +1,4 @@
-"""The Robot page: its routes, who may use them, and the brain page switching Spark mode with it."""
+"""The Robot page: its routes, who may use them, and the brain page switching agent mode with it."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def test_status_save_and_mode_work_for_the_local_admin():
     kit = robot_kit.FakeKitRobot()
     handler = Handler(kit=kit)
     assert dash._get_route(handler, "/api/robot") is True
-    assert handler.sent["mode"] == "spark"
+    assert handler.sent["mode"] == "agent"
     dash._post_route(handler, "/api/robot/settings", {"KIT_VOLUME": 70})
     assert handler.sent["ok"] is True
     assert kit.status()["settings"]["KIT_VOLUME"] == 70
@@ -62,14 +62,14 @@ def test_only_the_local_admin_may_read_or_change_the_robot(path, body):
     assert handled is True and handler.status == 403
 
 
-def test_the_brain_switch_changes_spark_mode_on_the_robot():
+def test_the_brain_switch_changes_agent_mode_on_the_robot():
     kit = robot_kit.FakeKitRobot()
     args = SimpleNamespace(daemon_host="reachy-mini.local", fake=True)
     switch = dash._brain_switch(args, kit)
     assert switch.switch("stock")["ok"] is True
     assert kit.status()["mode"] == "stock"
     assert switch.switch("mini")["ok"] is True
-    assert kit.status()["mode"] == "spark"
+    assert kit.status()["mode"] == "agent"
 
 
 def test_a_failed_mode_change_is_reported_not_hidden():

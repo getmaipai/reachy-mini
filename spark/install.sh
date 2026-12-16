@@ -83,8 +83,12 @@ pkill -f "maipai-kit/home_client.py" 2>/dev/null || true
 ) | crontab -
 if grep -Eq '^KIT_BRAIN_MODE="?home' "$KIT/kit.env"; then
   bash "$KIT/brain-mode.sh" home
+elif grep -Eq '^KIT_BRAIN_MODE="?agent' "$KIT/kit.env"; then
+  bash "$KIT/brain-mode.sh" agent
 elif grep -q '^KIT_BRAIN_MODE=spark' "$KIT/kit.env"; then
-  bash "$KIT/brain-mode.sh" spark
+  # The old word for the agent mode: rewrite it so kit.env and the robot agree.
+  sed -i.bak 's/^KIT_BRAIN_MODE=spark/KIT_BRAIN_MODE=agent/' "$KIT/kit.env" && rm -f "$KIT/kit.env.bak"
+  bash "$KIT/brain-mode.sh" agent
 else
   bash "$KIT/brain-mode.sh" stock
 fi

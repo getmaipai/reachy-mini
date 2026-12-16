@@ -1,4 +1,4 @@
-"""The dashboard's link to the Spark kit on the robot, over SSH.
+"""The dashboard's link to the agent kit on the robot, over SSH.
 
 It reads ``~/maipai-kit`` on the robot, rewrites ``kit.env`` and runs the kit scripts.
 Standard library only.
@@ -32,7 +32,7 @@ HEALTH_SCRIPT = linux_health.script(
     logs={"kit": "~/maipai-kit/kit.log", "home link": "~/maipai-kit/home.log", "wake word": "~/maipai-kit/wake.log"},
 )
 
-MODE_ORDER = ("stock", "spark", "home")
+MODE_ORDER = ("stock", "agent", "home")
 HOST_RE = re.compile(r"^[A-Za-z0-9.:-]+$")
 KEY_RE = re.compile(r"^([A-Z][A-Z0-9_]*)=(.*)$")
 USAGE_MARKER = "usage: brain-mode.sh"
@@ -125,6 +125,14 @@ def _read_setting(name: str, raw: str | None):
         return spec.default
 
 
+def _read_mode(raw) -> str:
+    """The mode a robot reports, with the old word spark read as agent."""
+    mode = str(raw or "").strip()
+    if mode == "spark":
+        return "agent"
+    return mode or "stock"
+
+
 def _modes_from_script(text: str) -> list[str]:
     """Pull the offered modes out of the usage line in the robot's mode script."""
     found: list[str] = []
@@ -135,6 +143,8 @@ def _modes_from_script(text: str) -> list[str]:
         tail = line[at + len(USAGE_MARKER) :].split('"', 1)[0]
         for piece in tail.split("|"):
             mode = piece.strip().strip("'\"")
+            if mode == "spark":  # the old word for the agent mode
+                mode = "agent"
             if mode in MODE_ORDER and mode not in found:
                 found.append(mode)
         break
@@ -262,9 +272,10 @@ class KitRobot:
         values = _parse_env(env_text)
         return {
             "reachable": True,
-            "mode": values.get("KIT_BRAIN_MODE") or "stock",
+            "mode": _read_mode(values.get("KIT_BRAIN_MODE")),
             "running": bool(run_text.strip()),
             "modes": _modes_from_script(script_text),
+            "old_word": "|spark" in script_text,
             "settings": {
                 name: _read_setting(name, values.get(name)) for name, spec in SETTINGS.items()
             },
@@ -379,7 +390,8 @@ class KitRobot:
                     f"{mode!r} is not a mode this robot offers. Pick one of: {', '.join(offered)}."
                 ),
             }
-        code, _, err = self._call(f"~/maipai-kit/brain-mode.sh {mode}")
+        word = "spark" if mode == "agent" and snapshot["old_word"] else mode
+        code, _, err = self._call(f"~/maipai-kit/brain-mode.sh {word}")
         if code != 0:
             detail = err.strip() or f"exit code {code}"
             return {
@@ -396,7 +408,7 @@ class FakeKitRobot:
     """The same three methods with nothing behind them, for ``--fake`` runs."""
 
     def __init__(self) -> None:
-        self.mode = "spark"
+        self.mode = "agent"
         self.running = True
         self.modes = list(MODE_ORDER)
         self.settings = {name: spec.default for name, spec in SETTINGS.items()}

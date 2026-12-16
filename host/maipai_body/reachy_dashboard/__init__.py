@@ -109,7 +109,7 @@ def _stock() -> dict | None:
 
 
 def _brain_switch(args: argparse.Namespace, kit):
-    """The brain switch for this robot, moving the Spark mode on the kit along with the app endpoint."""
+    """The brain switch for this robot, moving the agent mode on the kit along with the app endpoint."""
     from maipai_body.reachy_dashboard.brain_switch import make_switch
 
     def mode_changed(mode: str) -> None:
@@ -136,7 +136,7 @@ def _kit(handler):
 
 
 # The mode as the Home card names it; a mode this kit does not know is shown as it reports itself.
-MODE_LABELS = {"stock": "Stock", "spark": "MaiPai Agent", "home": "MaiPai Home"}
+MODE_LABELS = {"stock": "Stock", "agent": "MaiPai Agent", "home": "MaiPai Home"}
 
 
 # What each mode does with voice, listening, the wake word and the AI, in the words the Voice and AI pages show (one place, so the pages never describe the Local host).
@@ -146,7 +146,7 @@ MODE_CARDS = {
         "wake": 'The robot listens for "Hey Reachy" itself. Turn it on or off and set how sure it must be on the Robot page.',
         "ai": "MaiPai Home does the thinking. Pick the AI and its model in MaiPai Home.",
     },
-    "spark": {
+    "agent": {
         "voice": "Pollen's chat app listens and speaks, started by the MaiPai Agent. Your voice goes to Pollen's cloud service. The volume is on the Robot page.",
         "wake": 'The MaiPai Agent listens for "Hey Reachy" on the robot. Turn it on or off and set how sure it must be on the Robot page.',
         "ai": "Pollen's cloud service does the thinking. To let MaiPai Home answer instead, choose Home on the Robot page.",
@@ -185,7 +185,7 @@ def _home_data(handler, kit) -> dict:
             # No links: the sidebar is the one way to another page, so each step names the page to open.
             {"label": "Connect your robot (Robot page)", "href": "", "done": reachable},
             {"label": "Start the MaiPai Agent (Robot page)", "href": "", "done": running},
-            {"label": "Choose how it answers (Robot page)", "href": "", "done": mode in ("spark", "home")},
+            {"label": "Choose how it answers (Robot page)", "href": "", "done": mode in ("agent", "home")},
         ],
         "actions": [],
     }

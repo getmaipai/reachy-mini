@@ -24,7 +24,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/README.md` (61): MaiPai Agent for Reachy Mini
 - `spark/agent_api.py` (105): The body agent: a small HTTP API on the robot that the host on the brain computer can call (Slice 14).
 - `spark/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
-- `spark/brain-mode.sh` (123): Select Stock (Pollen as shipped), Spark (MaiPai behavior with Pollen's chat app) or Home (Spark, and MaiPai Ho
+- `spark/brain-mode.sh` (128): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
 - `spark/camera-color.sh` (138): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and 
 - `spark/check.sh` (77): Read-only status checks for a Reachy Mini robot. Every check prints one verdict line.
 - `spark/clip_rules.py` (77): Canned clips for the moments the brain is down: pure rules, no audio and no network.
@@ -33,7 +33,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/discovery.py` (90): The robot finds the brain computer again after its address changes (Slice 25).
 - `spark/handling_watch.py` (215): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `spark/home*` (7 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
-- `spark/install.sh` (100): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
+- `spark/install.sh` (104): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `spark/kit*` (2 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `kit.env.example`)
 - `spark/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `spark/mic-firmware.sh` (181): no header
