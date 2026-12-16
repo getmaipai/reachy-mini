@@ -251,6 +251,7 @@ The incident (ten motor off/on cycles in 40 s, a carry line over Home's voice, P
 
 - **What runs.** `survey.py` decides when; `home_survey.py` runs under the apps' Python and moves the head. A carry makes one survey due: 10 s after set-down and 20 s of quiet. An idle one runs before auto-sleep, at most every six hours. An open conversation is closed first and the robot lies down after.
 - **A settle timer must start on the put-down, not on every reading.** The first version restarted it on every tick, so a survey never fired, and the tests passed because they read the watch twice. Test the tick rate.
+- **Glances, not a sweep (owner, 2026-12-16).** An evenly stepped pass to 135 degrees each way read as a camera scan. `survey.glance_plan` picks 4 to 7 uneven looks within 110 degrees with uneven pauses; the body moves only past 35 degrees of turn. It stops when Home answers `recognized`, when someone speaks (the daemon's speech flag, so a TV can stop it too) or on a lift. The eye LEDs have no gaze, so only the head leads. Not proven on a robot: how natural it looks, whether the speech flag trips on her own noise, and whether a few views recognize a room.
 - **Dwell above 1.5 s at each stop.** The carry watch ignores its sensor for that long after the robot's own move.
 - **Tests must fake `crontab`.** The egress tests wrote the developer's own, and macOS holds that write behind a prompt, so the suite hung.
 

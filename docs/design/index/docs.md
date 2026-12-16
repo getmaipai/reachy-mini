@@ -58,7 +58,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/local-ai/reachy-mini-media-stack-2026-10-05.md` (14): Reachy Mini media stack, 2026-10-05
 - `docs/dev/local-ai/research-minicpm5-reachy-mini-2026-09-27.md` (175): Research note: MiniCPM5-1B and Reachy Mini Wireless (2026-09-27)
 - `docs/dev/spark/dashboard.md` (61): Run the Reachy dashboard
-- `docs/dev/spark/design-lessons.md` (290): Spark design lessons
+- `docs/dev/spark/design-lessons.md` (291): Spark design lessons
 - `docs/dev/spark/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
 - `docs/dev/spark/index.md` (66): MaiPai Spark: developer notes
 - `docs/dev/spark/setup.md` (79): Set up a computer to manage the robot

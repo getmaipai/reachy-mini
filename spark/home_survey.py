@@ -40,15 +40,22 @@ def acquire_media():
         print(f"the daemon did not hand back the media ({type(exc).__name__}); trying the camera anyway", file=sys.stderr, flush=True)
 
 
-def post_frame(base, cookie, sid, jpeg, yaw, pitch):
-    """Send one picture: the HTTP status Home answered, or 0 when Home could not be reached."""
+def post_frame(base, cookie, sid, jpeg, yaw, pitch, seen=None):
+    """Send one picture: the HTTP status Home answered, or 0 when Home could not be reached.
+
+    seen["recognized"] is set when Home answers that it already knows this room."""
     query = urllib.parse.urlencode({"yaw": yaw, "pitch": pitch})
     url = f"{base}/api/devices/me/survey/{sid}/frame?{query}"
     request = urllib.request.Request(url, data=jpeg, method="POST",
                                      headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": base})
     try:
         with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_S, context=home_pair.ssl_context()) as response:
-            response.read()
+            body = response.read()
+            if seen is not None:
+                try:
+                    seen["recognized"] = bool(json.loads(body).get("recognized"))
+                except (ValueError, AttributeError):
+                    pass              # an older Home says nothing about it: look through the whole plan
             return response.status
     except urllib.error.HTTPError as exc:
         return exc.code
@@ -74,6 +81,14 @@ def finish_survey(base, cookie, sid):
 def daemon_get(path):
     with urllib.request.urlopen(DAEMON_API + path, timeout=5) as response:
         return json.loads(response.read() or b"null")
+
+
+def speaking(get=daemon_get):
+    """True while the microphone array hears speech. No answer counts as quiet: the look-around goes on."""
+    try:
+        return bool((get("/api/state/doa") or {}).get("speech_detected"))
+    except Exception:
+        return False
 
 
 def refuse_during_conversation(running=motion_gate.conversation_running):
@@ -102,7 +117,7 @@ def main():
 
     def move(yaw, pitch):
         """Turn head and body to one stop, timed from where the robot really is, and report where they ended up."""
-        return motion_gate.goto_from_here(robot, create_head_pose, yaw, pitch)
+        return motion_gate.goto_from_here(robot, create_head_pose, yaw, pitch, head_alone_deg=survey.HEAD_ALONE_DEG)
 
     def grab():
         """One JPEG of what the camera faces now, or None when it gives nothing."""
@@ -113,14 +128,16 @@ def main():
             time.sleep(0.2)
         return None
 
+    seen = {}
+
     def send(jpeg, yaw, pitch):
-        return post_frame(base, cookie, sid, jpeg, yaw, pitch)
+        return post_frame(base, cookie, sid, jpeg, yaw, pitch, seen)
 
     try:
         result = survey.run_survey(move, grab, send, lambda: finish_survey(base, cookie, sid), handling_watch.blocked,
-                                   survey.sweep_yaws(limit_deg=min(150.0, motion_gate.YAW_LIMIT_DEG)))
-        if not handling_watch.blocked():
-            survey._turned(move, 0.0, 0.0, time.sleep)    # face the front again, unless someone is holding the robot
+                                   survey.glance_plan(), recognized=lambda: bool(seen.get("recognized")), heard=speaking)
+        if not handling_watch.blocked() and result.get("stopped") != "spoken":
+            survey._turned(move, 0.0, 0.0, time.sleep)    # face the front again, unless someone holds her or is talking to her
         print(f"SURVEY {json.dumps(result)}", flush=True)
     finally:
         try:

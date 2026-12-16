@@ -1,17 +1,43 @@
-"""The room survey: a sweep of head angles that sends one picture per view to MaiPai Home's place memory.
+"""The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
 
 Standard library only, so both the kit service and the robot-side helper can import it.
 """
+import random
 import sys
 import time
 
 
-def sweep_yaws(limit_deg=150.0, step_deg=45.0):
-    """Return yaw targets from negative to positive through zero, never beyond the limit."""
-    if step_deg <= 0:
-        raise ValueError("The step size must be greater than zero. Pick a step like 45.0.")
-    steps = int(limit_deg // step_deg)
-    return [round(i * step_deg, 6) for i in range(-steps, steps + 1)]
+GLANCE_LIMIT_DEG = 110.0      # as far round as a glance goes; nobody turns all the way to study a room
+HEAD_ALONE_DEG = 35.0         # a turn this close to the body is the head's alone
+
+
+def glance_plan(rng=random):
+    """A few uneven looks around, the way a person takes in a room: (yaw, pitch, pause seconds) each, starting where she is.
+
+    No fixed step and no full pass. Partial coverage is fine: Home matches what it sees and learns more on later visits."""
+    plan, yaw = [(0.0, 0.0, round(rng.uniform(1.6, 3.0), 2))], 0
+    for _ in range(rng.randint(3, 6)):
+        step = round(rng.triangular(18, 75, 30)) * rng.choice((-1, 1))
+        if abs(yaw + step) > GLANCE_LIMIT_DEG:
+            step = -step
+        yaw += step
+        plan.append((float(yaw), float(rng.randint(-10, 8)), round(rng.uniform(1.6, 4.5), 2)))
+    return plan
+
+
+def _pause(seconds, held, heard, sleep):
+    """Wait out one look. The first 1.5 s also covers the head's own motion and noise; after that "lifted" or "spoken" ends it."""
+    sleep(min(seconds, 1.5))
+    left = seconds - 1.5
+    while True:
+        if held():
+            return "lifted"
+        if heard():
+            return "spoken"
+        if left <= 0:
+            return None
+        sleep(min(left, 0.25))
+        left -= 0.25
 
 
 def _turned(move, yaw, pitch, sleep):
@@ -26,20 +52,24 @@ def _turned(move, yaw, pitch, sleep):
     return False
 
 
-def run_survey(move, grab, post_frame, finish, held, yaws, pitch=0.0, settle_s=2.0, sleep=time.sleep):
-    """Move through the yaws, send one picture per stop, then ask Home what it saw.
+def run_survey(move, grab, post_frame, finish, held, glances, settle_s=2.0, sleep=time.sleep,
+               recognized=lambda: False, heard=lambda: False):
+    """Glance by glance, send one picture per look, then ask Home what it saw.
 
-    move(yaw, pitch) turns the head and returns where it ended up. grab() returns JPEG bytes or None. post_frame(jpeg, yaw,
-    pitch) returns the HTTP status, 0 when Home is unreachable. finish() returns Home's reply dict or None. held() says the
-    robot is lifted or lying down: then no move is made and a picture taken in the hand is dropped.
+    glances is glance_plan()'s list (a bare yaw looks level for settle_s). move(yaw, pitch) turns the head and returns where
+    it ended up. grab() returns JPEG bytes or None. post_frame(jpeg, yaw, pitch) returns the HTTP status, 0 when Home is
+    unreachable. finish() returns Home's reply dict or None. held() says the robot is lifted or lying down: then no move is
+    made and a picture taken in the hand is dropped. heard() says someone is speaking: the looking stops. recognized() says
+    Home already knows the room: no need to look further.
 
-    settle_s waits out each move before the picture. It stays above handling_watch.OWN_MOTION_HOLD_S (1.5 s), because the
-    carry watch ignores its sensor for that long after the robot's own move and would otherwise read the settling as a lift.
+    Each pause stays above handling_watch.OWN_MOTION_HOLD_S (1.5 s), because the carry watch ignores its sensor for that
+    long after the robot's own move and would otherwise read the settling as a lift.
     """
     sent = failures = missed = 0
     stopped = None
     reply = None
-    for yaw in yaws:
+    for glance in glances:
+        yaw, pitch, pause = glance if isinstance(glance, tuple) else (glance, 0.0, settle_s)
         if held():
             stopped = "lifted"
             break
@@ -50,9 +80,8 @@ def run_survey(move, grab, post_frame, finish, held, yaws, pitch=0.0, settle_s=2
                 break
             continue
         missed = 0
-        sleep(settle_s)
-        if held():
-            stopped = "lifted"
+        stopped = _pause(pause, held, heard, sleep)
+        if stopped:
             break
         jpeg = grab()
         if jpeg is None:
@@ -72,11 +101,13 @@ def run_survey(move, grab, post_frame, finish, held, yaws, pitch=0.0, settle_s=2
             continue
         failures = 0
         sent += 1
+        if recognized():
+            break
     if stopped is None and not sent:
         stopped = "no_pictures"
-    if stopped is None:
+    if stopped in (None, "spoken") and sent:      # what was seen before someone spoke still counts
         reply = finish()
-        if reply is None:
+        if reply is None and stopped is None:
             stopped = "home"
     if stopped is not None:
         return {"stopped": stopped, "sent": sent}

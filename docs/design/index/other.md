@@ -37,7 +37,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/kit*` (2 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `kit.env.example`)
 - `spark/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `spark/mic-firmware.sh` (181): no header
-- `spark/motion_gate.py` (165): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
+- `spark/motion_gate.py` (167): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
 - `spark/motor_guard.py` (102): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
 - `spark/move-clock.sh` (52): Pollen's play_move reads the clock twice, so a goto's last step (or a clock step) can ask for a time outside t
 - `spark/owner_volume.py` (34): The owner's speaker volume, set by a spoken command: validated here and stored in the kit settings (kit.env, K
@@ -45,7 +45,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `spark/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
 - `spark/speaker.py` (129): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
-- `spark/survey.py` (144): The room survey: a sweep of head angles that sends one picture per view to MaiPai Home's place memory.
+- `spark/survey.py` (175): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
 - `spark/wake_listener.py` (111): Listen for "Hey Reachy" and print WAKE when heard.
 - `spark/clips/manifest.json` (131): no header
 - `spark/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske

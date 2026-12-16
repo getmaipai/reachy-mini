@@ -31,11 +31,6 @@ def run(head=None, statuses=(200,), grab=lambda: b"\xff\xd8jpeg", finish=None, y
     return result, head, posted, finished
 
 
-def test_sweep_yaws_are_symmetric_and_stay_inside_the_limit():
-    yaws = survey.sweep_yaws(150.0, 45.0)
-    assert yaws == [-135.0, -90.0, -45.0, 0.0, 45.0, 90.0, 135.0]
-
-
 def test_a_full_sweep_posts_every_angle_then_finishes():
     result, head, posted, finished = run()
     assert [yaw for yaw, _ in posted] == [-45.0, 0.0, 45.0]

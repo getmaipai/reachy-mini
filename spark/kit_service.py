@@ -945,7 +945,9 @@ class Companion:
         result = run_home_survey()
         log(survey.describe(result))
         self.survey.done(time.monotonic(), result)
-        if not self.handled:
+        if result.get("stopped") == "spoken" and not self.handled:
+            self._wake_home("speech during the look-around")     # she listens; Home decides whether it was meant for her
+        elif not self.handled:
             try:
                 post("/api/move/play/goto_sleep")
             except Exception as ex:

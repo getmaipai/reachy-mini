@@ -69,14 +69,16 @@ def travel_seconds(head_from, head_to, body_from, body_to, pitch_from=0.0, pitch
                plan_duration(pitch_from, pitch_to, floor))
 
 
-def goto_from_here(robot, create_head_pose, yaw, pitch, sleep=time.sleep):
+def goto_from_here(robot, create_head_pose, yaw, pitch, sleep=time.sleep, head_alone_deg=0.0):
     """One slow goto of head and body to yaw and pitch (degrees), timed from where the robot really is. Returns where it went.
 
     For the programs that move the robot themselves (the look-around, the recorded sweep), never while a conversation is awake."""
     yaw, pitch = clamp(yaw, pitch)
-    body = max(-BODY_YAW_LIMIT_DEG, min(BODY_YAW_LIMIT_DEG, yaw))
     now_yaw, now_pitch = pose_yaw_pitch(robot.get_current_head_pose())
     now_body = math.degrees(robot.get_current_joint_positions()[0][0])
+    # The head leads: the body stays where it is unless the turn is more than the head should make alone.
+    body = now_body if abs(yaw - now_body) <= head_alone_deg else yaw
+    body = max(-BODY_YAW_LIMIT_DEG, min(BODY_YAW_LIMIT_DEG, body))
     seconds = travel_seconds(now_yaw, yaw, now_body, body, now_pitch, pitch)
     robot.goto_target(head=create_head_pose(pitch=pitch, yaw=yaw, degrees=True), body_yaw=math.radians(body), duration=seconds)
     sleep(seconds)                   # harmless if goto_target already waited
