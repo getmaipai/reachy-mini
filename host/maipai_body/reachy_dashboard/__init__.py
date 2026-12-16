@@ -136,7 +136,7 @@ def _kit(handler):
 
 
 # The mode as the Home card names it; a mode this kit does not know is shown as it reports itself.
-MODE_LABELS = {"stock": "Stock", "spark": "MaiPai Spark", "home": "MaiPai Home"}
+MODE_LABELS = {"stock": "Stock", "spark": "MaiPai", "home": "MaiPai Home"}
 
 
 # What each mode does with voice, listening, the wake word and the AI, in the words the Voice and AI pages show (one place, so the pages never describe the Local host).
@@ -154,7 +154,7 @@ MODE_CARDS = {
     "stock": {
         "voice": "Pollen's own app listens and speaks. Your voice goes to Pollen's cloud service. The volume is on the Robot page.",
         "wake": 'The wake word is Pollen\'s: say "Hey Reachy". The MaiPai kit adds nothing in Stock mode.',
-        "ai": "Pollen's cloud service does the thinking. To use MaiPai Spark or MaiPai Home, choose it on the Robot page.",
+        "ai": "Pollen's cloud service does the thinking. To use MaiPai or MaiPai Home, choose it on the Robot page.",
     },
 }
 

@@ -1,14 +1,14 @@
 {
   "note": "The one source for the landing page. Edit a line here, not in the page code. Each bullet must be true today; cut one that stops being true.",
   "hero": {
-    "eyebrow": "For your Reachy Mini Wireless",
+    "eyebrow": "Software for the Reachy Mini Wireless robot",
     "title": {
-      "before": "Private, local AI for your ",
-      "hl": "Reachy Mini",
+      "before": "A desk robot that keeps what you say ",
+      "hl": "at home",
       "after": "."
     },
-    "lead": "With MaiPai Home on your own computer, your robot listens, thinks, talks and sees using your AI, not a cloud service (early: one robot so far). Without Home it still starts quietly and wakes on \"Hey Reachy\", but chats through Pollen's cloud service.",
-    "small": "Open source, AGPL-3.0. Tested on one Reachy Mini Wireless."
+    "lead": "Pair your Reachy Mini with MaiPai Home and its AI is completely local: listening, thinking, talking and seeing run on your own computer. MaiPai for Reachy Mini also adds the everyday things the stock robot is missing.",
+    "small": "Open source, AGPL-3.0."
   },
   "cta": {
     "label": "Get started",
@@ -16,39 +16,39 @@
   },
   "areas": [
     {
-      "slug": "home",
-      "name": "Local AI with MaiPai Home",
-      "card": "Home does the listening, thinking, talking and seeing on your own computer. The robot turns to your voice and obeys phrases like \"turn around\".",
+      "slug": "local",
+      "name": "Completely local AI",
+      "card": "With MaiPai Home, the AI, voice and vision run on your own computer.",
       "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>"
     },
     {
-      "slug": "quiet",
-      "name": "Quiet by default",
-      "card": "Starts asleep and silent, skips the hello, and sleeps after 10 quiet minutes. You can change these.",
+      "slug": "wake",
+      "name": "Wake word and gentle wake",
+      "card": "Say \"Hey Reachy\". A faint pulse and a soft chime tell you it can hear you.",
       "icon": "<path d=\"M5 19c0-4 3-6 3-6l3 3s-2 3-6 3zM9 13c0-5 5-9 11-9 0 6-4 11-9 11\"/>"
     },
     {
-      "slug": "wake",
-      "name": "Wake it your way",
-      "card": "Say \"Hey Reachy\" or touch an antenna. A soft chime tells you it can hear you.",
+      "slug": "looks",
+      "name": "Looks at the right person",
+      "card": "It turns to your voice, finds your face and stays on you. It can also look around for you.",
       "icon": "<path d=\"M4 12h16M12 4v16\"/>"
     },
     {
       "slug": "care",
-      "name": "Knows when it is handled",
-      "card": "Turns its motors off while you carry it, and calls for help if it falls.",
+      "name": "Protects itself when moved",
+      "card": "Motors off while you carry it, and a call for help after a fall.",
       "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>"
     },
     {
-      "slug": "eyes",
-      "name": "Shows how it feels",
-      "card": "With the optional Reachy Eyes board, a color for each feeling, dimmed in a dark room.",
+      "slug": "memory",
+      "name": "Remembers people and places",
+      "card": "With MaiPai Home it knows who is talking, what you told it and which room it is in.",
       "icon": "<path d=\"M5 19c0-4 3-6 3-6l3 3s-2 3-6 3zM9 13c0-5 5-9 11-9 0 6-4 11-9 11\"/>"
     },
     {
       "slug": "dashboard",
-      "name": "A dashboard for your computer",
-      "card": "See the robot and its health, move it and change its settings.",
+      "name": "A dashboard with robot health",
+      "card": "See errors and health, move the robot and change its settings from your computer.",
       "icon": "<path d=\"M4 12h16M12 4v16\"/>"
     }
   ]

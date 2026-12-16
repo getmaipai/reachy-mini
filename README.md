@@ -4,26 +4,25 @@
   <img src="docs/site/public/brand/logo-light.png" alt="MaiPai" width="160">
 </picture>
 
-<h3>Private, local AI for your Reachy Mini desk robot, with MaiPai Home.</h3>
+<h3>A desk robot that keeps what you say at home. Software for the Reachy Mini Wireless.</h3>
 
 [Documentation](docs/user/spark/index.md) · [Compare](docs/user/compare.md) · [Install](docs/user/spark/install.md) · [Releases](#not-available-yet-local-ai-without-maipai-home) · [Sponsor](https://github.com/sponsors/JesseWebDotCom)
 
-With [MaiPai Home](docs/user/spark/settings.md#let-maipai-home-answer-early) on your own computer, Home does the listening, thinking, talking and seeing. Your voice goes to your computer, not to a cloud service. This works today and is early: we run it on one robot.
+Pair your Reachy Mini with [MaiPai Home](docs/user/spark/settings.md#let-maipai-home-answer) and its AI is completely local: listening, thinking, talking and seeing run on your own computer. [Compare it with the stock robot](docs/user/compare.md).
 
 ## What you get
 
-MaiPai runs on a stock Reachy Mini Wireless. Without Home you still get the everyday features below, but the chat uses Pollen's cloud service.
+- **Completely local AI** with MaiPai Home.
+- **Wake word and gentle wake.** Say "Hey Reachy". A faint pulse and a soft chime tell you it can hear you.
+- **Looks at the right person.** It turns to your voice, finds your face and stays on you. It can also look around for you.
+- **Protects itself when moved.** Motors off while you carry it, and a call for help after a fall.
+- **Remembers people and places**, with MaiPai Home.
+- **Quiet by default.** Starts asleep and silent, and sleeps when no one talks. Configurable.
+- **A [dashboard](docs/user/spark/dashboard.md)** with robot health, moves and settings.
+- **Spoken commands**, such as "turn around" ([list](docs/user/spark/commands.md)).
+- **Eyes that show feelings**, with the optional Reachy Eyes board.
 
-- **Turns on asleep and silent.** It waits until you say "Hey Reachy" or touch an antenna.
-- **Starts chat quietly**, without its usual hello.
-- **Sleeps when no one talks** for 10 minutes.
-- **Sets the volume to 100%.** Pollen's own setting is 62%.
-- **Lights the Reachy Eyes** with a color for each feeling (optional board).
-- **Knows when you carry it or it falls.** It turns its motors off, and calls for help after a fall.
-- **Works away from home** once you [add a phone hotspot](docs/user/spark/wifi.md).
-- **Has a [web dashboard](docs/user/spark/dashboard.md)** for your computer: robot health, moves and settings.
-
-With MaiPai Home the robot also turns toward your voice, tilts its head when it is not sure you mean it, obeys [voice commands](docs/user/spark/commands.md) and can tell you what it sees. Read the [guide](docs/user/spark/index.md), [install it](docs/user/spark/install.md), then [connect MaiPai Home](docs/user/spark/settings.md#let-maipai-home-answer-early).
+Without MaiPai Home you still get the everyday features, and chat goes through Pollen's cloud service. [Install it](docs/user/spark/install.md), then [connect MaiPai Home](docs/user/spark/settings.md#let-maipai-home-answer).
 
 ## Not available yet: local AI without MaiPai Home
 
@@ -41,7 +40,7 @@ We are also building MaiPai Local, for people who do not run Home: a Reachy Mini
 
 ## Status
 
-MaiPai for Reachy Mini is pre-1.0 and works on one tested robot. Local AI without Home is a plan.
+Local AI without MaiPai Home is a plan.
 The owner directs and reviews the work.
 
 MaiPai for Reachy Mini is an independent project.

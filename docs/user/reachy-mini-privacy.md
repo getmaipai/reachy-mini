@@ -17,7 +17,7 @@ The installer runs over SSH and uses the SSH access already set up for your acco
 
 ## AI traffic
 
-The dashboard has an **Allow usage analytics** switch. It shows the daemon setting for every AI choice, including Stock. You can change it there. It starts with the robot's current setting. Analytics may send software, hardware, and operating system versions, app start and stop events, and a random install ID. Robot settings can override the switch. The dashboard shows when they do.
+The dashboard has an **Allow usage analytics** switch. It shows the daemon setting for every AI choice, including Stock. Change it there. It starts with the robot's current setting. Analytics may send software, hardware, and operating system versions, app start and stop events, and a random install ID. Robot settings can override the switch. The dashboard shows when they do.
 
 - **MaiPai Mini AI:** The host downloads the listed model and speech files. After setup, model and speech processing runs on the host computer.
 - **Your own model:** The host sends the request to the model and speech addresses you enter.

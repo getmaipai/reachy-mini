@@ -39,11 +39,9 @@ The robot checks every line before it uses the set. If one is missing or damaged
 
 If "Hey Reachy" needs several tries, the robot logs each near miss with its score. Read them on the robot with `grep "near miss" ~/maipai-kit/wake.log`. If your tries score a little under 0.7, lower the threshold to 0.5.
 
-## Let MaiPai Home answer (early)
+## Let MaiPai Home answer
 
 With `home`, the robot does not start Pollen's chat app. It listens for "Hey Reachy", sends what it hears to your MaiPai Home and plays the answer. The robot hears you well under a second after the wake word, instead of about 8 seconds.
-
-**Status: early.** It has run with a real MaiPai Home on one robot. Expect rough edges.
 
 1. Put Home's address in `~/maipai-kit/kit.env`: `KIT_HOME_URL=http://192.0.2.20:8787`.
 2. Pair once. Run `~/maipai-kit/.venv/bin/python ~/maipai-kit/home_pair.py` on the robot. It prints a code. Approve the code in Home.

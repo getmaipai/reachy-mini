@@ -9,7 +9,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `CONTRIBUTING.md` (32): Contributing
 - `LICENSE` (666): no header
 - `NOTICE` (30): no header
-- `README.md` (68): What you get
+- `README.md` (67): What you get
 - `SECURITY.md` (19): Security
 - `SUPPORT.md` (20): Support
 - `THIRD-PARTY.md` (60): Third-party notices

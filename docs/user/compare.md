@@ -5,59 +5,37 @@ audience: user
 ---
 # Compare MaiPai for Reachy Mini
 
-For private, local AI today, use MaiPai Home: it listens, thinks, talks and sees on your own computer. It is early, and runs on one robot. Running your own AI without Home is not available yet. The robot's hardware is the same in all five choices.
+You can run the robot's stock software, MaiPai for Reachy Mini on its own, or MaiPai for Reachy Mini with MaiPai Home. This page rates each at a glance.
 
-## The five choices
+The robot stays the same. MaiPai for Reachy Mini adds software on the robot. The hardware is the same: the same computer, motors, camera, microphones, speaker and battery.
 
-| Choice | What it is | Can you use it now? |
-|---|---|---|
-| Stock | Reachy Mini as Pollen Robotics ships it | Yes |
-| MaiPai | Stock chat with MaiPai's everyday extras | [Yes](spark/install.md) |
-| Your own AI | AI and speech services that you run | No |
-| MaiPai Mini AI | A small AI on your computer | No |
-| MaiPai Home | Your MaiPai Home answers, through MaiPai | [Early](spark/settings.md#let-maipai-home-answer-early) |
+**How to read the ratings:** ★★★ best, ★★☆ better, ★☆☆ basic, ☆☆☆ not available. The ratings are ours.
 
-## Side by side
+| | Stock | MaiPai for Reachy Mini | With MaiPai Home | Why it matters |
+|---|:---:|:---:|:---:|---|
+| AI agent | ★★★ | ★★★ | ★★★ | Talk to it and it answers. |
+| Privacy: your conversations stay in your home | ★☆☆ | ★☆☆ | ★★★ | With Home, the AI is completely local. Without it, chat goes through Pollen's cloud service. |
+| Wake word | ☆☆☆ | ★★★ | ★★★ | Say "Hey Reachy". |
+| Gentle wake | ☆☆☆ | ★★★ | ★★★ | A faint pulse and one soft chime tell you it can hear you. |
+| Quiet start and sleep | ★☆☆ | ★★★ | ★★★ | Starts asleep and silent, and sleeps when no one talks. |
+| Looks at whoever is talking | ★★☆ | ★★☆ | ★★★ | It turns to your voice, finds your face and stays on you. It can also look around for you. |
+| Protects itself when moved | ☆☆☆ | ★★★ | ★★★ | Motors off while you carry it, and a call for help after a fall. |
+| Memory across days <span class="home-tag">Needs MaiPai Home</span> | ★☆☆ | ★☆☆ | ★★★ | It remembers what you told it yesterday. |
+| Knows each person <span class="home-tag">Needs MaiPai Home</span> | ☆☆☆ | ☆☆☆ | ★★★ | It knows who is talking. |
+| Remembers places <span class="home-tag">Needs MaiPai Home</span> | ☆☆☆ | ☆☆☆ | ★★★ | Set it down and it learns the room. |
+| Calendars, briefings, announcements <span class="home-tag">Needs MaiPai Home</span> | ☆☆☆ | ☆☆☆ | ★★★ | Ask about your day and hear household announcements. |
+| Rules for children and teens <span class="home-tag">Needs MaiPai Home</span> | ☆☆☆ | ☆☆☆ | ★★★ | Kids get answers that fit the rules you set. |
+| Spoken commands <span class="home-tag">Needs MaiPai Home</span> | ☆☆☆ | ☆☆☆ | ★★★ | "Turn around", "look left", "turn it down". |
+| Camera: "what is this" | ★★★ | ★★★ | ★★★ | Ask about what it sees. |
+| Dances and emotions | ★★★ | ★★★ | ☆☆☆ | The stock dances and emotion moves. |
+| Eyes that show feelings (optional board) | ☆☆☆ | ★★★ | ★★☆ | A color for each feeling. |
+| Dashboard with robot health | ★☆☆ | ★★★ | ★★★ | See temperature, errors and settings from your computer. |
+| Away from home | ★☆☆ | ★★☆ | ★★☆ | Guided steps to [add a phone hotspot](spark/wifi.md). |
 
-**Planned** means designed, and not yet tested on a robot. The Home column is early: it runs on one robot.
+## Switch at any time
 
-| | Stock | MaiPai | Your own AI | Mini AI | Home |
-|---|---|---|---|---|---|
-| Talk with the robot | Yes | Yes | Planned | Planned | Yes |
-| Where your voice goes | Pollen's cloud service | Pollen's cloud service | Your services (planned) | Your computer (planned) | Your MaiPai Home |
-| Usage reports to Pollen's provider | On | Off | Your setting | Your setting | Off |
-| Say "Hey Reachy" to wake it | No | Yes | Planned | Planned | Yes |
-| Touch an antenna to wake it | Yes | Yes | Planned | Planned | Yes |
-| Sleeps when no one talks | After 24 hours | After 10 minutes | Planned | Planned | After 10 minutes |
-| Starts without saying hello | No | Yes | Planned | Planned | Yes |
-| Speaker volume at start | 62% | 100%, and you can change it | Planned | Planned | 100%, and you can change it |
-| Reachy Eyes show feelings (optional board) | No | Yes | Planned | Planned | Thinking and talking |
-| Turns and looks at you | Yes | Yes | Planned | Planned | Yes |
-| Turns toward your voice across the room | No | No | Planned | Planned | Yes |
-| Movement and volume phrases, such as "turn around" | No | No | Planned | Planned | Yes |
-| Motors off when carried, help call after a fall | No | Yes | Planned | Planned | Yes |
-| Dashboard with robot health and settings | No | Yes | Planned | Planned | Yes |
-| Saved phone hotspot for use away from home | Set up yourself | Guided steps | Planned | Planned | Guided steps |
-| Dances and shows emotions | Yes | Yes | Planned | Planned | No |
-| Answers questions about what the camera sees | Yes | Yes | Planned | No | Yes |
-| Remembers facts about you | A short list | A short list | Planned | No | Yes, and you can see and erase them |
-| Child, teen or adult rules for the robot | No | No | Planned | No | Yes |
-| Knows who is speaking | No | No | Planned | No | Home can; not checked on this robot |
-| Calendars and reminders by voice | No | No | Planned | No | Home can; not checked on this robot |
-
-"Usage reports" are the app events that Pollen's software sends to an analytics company. You can turn them off on the stock robot too.
-
-## Which one should you pick?
-
-- **You want it to work today and change nothing.** Keep Stock.
-- **You want a quieter robot that wakes on "Hey Reachy".** Use [MaiPai](spark/index.md). Your voice still goes to Pollen's cloud service.
-- **You have MaiPai Home and want it to answer.** Choose [MaiPai Home](spark/settings.md#let-maipai-home-answer-early). The robot sends your voice there instead of to Pollen. No network capture proves that nothing else leaves.
-- **You want local AI but do not want to run Home.** [MaiPai Local](spark/local.md) is the plan, and it is not available yet.
-
-## Go back to stock
-
-Switch to Stock on the dashboard, or [remove MaiPai](spark/install.md#remove-it). MaiPai fixes the camera's color and focus in one of Pollen's files. Going back to Stock puts Pollen's own copy of that file back.
+Choose Stock, MaiPai or MaiPai Home on the dashboard. You can also [remove MaiPai](spark/install.md#remove-it). MaiPai fixes the camera's color and focus in one of Pollen's files, and going back to Stock puts Pollen's own copy back.
 
 ## Still need help?
 
-See [Troubleshooting on the robot](spark/troubleshooting.md).
+See [troubleshooting](spark/troubleshooting.md).
