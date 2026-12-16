@@ -154,7 +154,7 @@ for (const d of docs) {
   add(parts.slice(0, -1).join('/'), parts[parts.length - 1]!);
   for (let i = parts.length - 1; i > 0; i--) add(parts.slice(0, i - 1).join('/'), parts[i - 1]!);
 }
-const titles: Record<string, string> = { user: 'User guide', developers: 'Developer guide' };
+const titles: Record<string, string> = { user: 'User guide', developers: 'Developer guide', 'user/spark': 'On your robot', 'developers/spark': 'Robot software' };
 for (const [dir, entries] of pagesIn) {
   if (!dir) continue;
   const pages = [...entries].sort((a, b) => (a === 'index' ? -1 : b === 'index' ? 1 : 0));

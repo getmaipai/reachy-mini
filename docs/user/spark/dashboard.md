@@ -1,15 +1,15 @@
 ---
-title: "Use the Spark dashboard"
+title: "Use the dashboard"
 type: how-to
 audience: user
 ---
-# Use the Spark dashboard
+# Use the dashboard
 
-The dashboard is a web page on your computer for your robot. It shows whether the robot is healthy and you can use it to move the robot and change Spark's settings. Setting it up takes a terminal and about 10 minutes.
+The dashboard is a web page on your computer for your robot. It shows whether the robot is healthy and you can use it to move the robot and change MaiPai's settings. Setting it up takes a terminal and about 10 minutes.
 
 ## Before you start
 
-- [MaiPai Spark is installed](install.md) on the robot.
+- [MaiPai is installed](install.md) on the robot.
 - Your computer is a Mac or Linux computer with `uv`, and it can sign in to the robot with SSH.
 - You have the MaiPai folder you downloaded during the install.
 
@@ -27,12 +27,12 @@ You will see the robot's card with its mode and volume.
 |---|---|
 | Home | See if the robot is online, its mode and its volume |
 | Control | See how the head, body and antennas are placed, and press move buttons |
-| Robot | Choose Stock, Spark or Home, and change Spark's settings |
+| Robot | Choose Stock, MaiPai or Home, and change MaiPai's settings |
 | Health | See temperature, power, space, memory and recent errors |
 
 Some other pages belong to MaiPai Local, which is not available yet.
 
 ## See also
 
-- [Spark settings](settings.md)
+- [Settings](settings.md)
 - [Fix a problem](troubleshooting.md)

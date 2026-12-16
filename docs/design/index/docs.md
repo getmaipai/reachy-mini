@@ -101,7 +101,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/site/src/lib/site.ts` (19): no header
 - `docs/site/src/lib/source.ts` (30): See https://fumadocs.dev/docs/headless/source-api for more info
 - `docs/user/choose-a-brain.md` (36): Choose an AI for Reachy Mini
-- `docs/user/compare.md` (61): Compare MaiPai for Reachy Mini
+- `docs/user/compare.md` (63): Compare MaiPai for Reachy Mini
 - `docs/user/getting-started.md` (31): Get Reachy Mini talking
 - `docs/user/index.md` (33): MaiPai for Reachy Mini help
 - `docs/user/install-the-host.md` (31): Install the host and robot software
@@ -125,12 +125,12 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/shared/use-your-own-stack.md` (26): Use your own stack
 - `docs/user/shared/with-maipai-home.md` (20): Use MaiPai Home as the AI
 - `docs/user/spark/commands.md` (18): Voice commands in Home mode
-- `docs/user/spark/dashboard.md` (38): Use the Spark dashboard
-- `docs/user/spark/index.md` (59): MaiPai Spark for Reachy Mini
-- `docs/user/spark/install.md` (66): Install MaiPai Spark
+- `docs/user/spark/dashboard.md` (38): Use the dashboard
+- `docs/user/spark/index.md` (59): What MaiPai does on Reachy Mini
+- `docs/user/spark/install.md` (66): Install MaiPai on the robot
 - `docs/user/spark/local.md` (14): MaiPai Local: not available yet
-- `docs/user/spark/settings.md` (63): MaiPai Spark settings
-- `docs/user/spark/troubleshooting.md` (60): MaiPai Spark troubleshooting
+- `docs/user/spark/settings.md` (63): Settings
+- `docs/user/spark/troubleshooting.md` (60): Troubleshooting on the robot
 - `docs/user/spark/wifi.md` (50): Add a phone hotspot as a second network
 
 ## History (dated notes, kept for the record)

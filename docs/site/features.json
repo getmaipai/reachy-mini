@@ -3,11 +3,11 @@
   "hero": {
     "eyebrow": "For your Reachy Mini Wireless",
     "title": {
-      "before": "Make Reachy Mini ",
-      "hl": "easy to live with",
+      "before": "Private, local AI for your ",
+      "hl": "Reachy Mini",
       "after": "."
     },
-    "lead": "MaiPai Spark works today: your robot starts quietly, wakes when you say \"Hey Reachy\" and sleeps when no one talks. Its chat uses Pollen's cloud service unless your MaiPai Home answers (early). A fully local AI, MaiPai Local, is not available yet.",
+    "lead": "With MaiPai Home on your own computer, your robot listens, thinks, talks and sees using your AI, not a cloud service (early: one robot so far). Without Home it still starts quietly and wakes on \"Hey Reachy\", but chats through Pollen's cloud service.",
     "small": "Open source, AGPL-3.0. Tested on one Reachy Mini Wireless."
   },
   "cta": {
@@ -15,6 +15,12 @@
     "href": "/docs"
   },
   "areas": [
+    {
+      "slug": "home",
+      "name": "Local AI with MaiPai Home",
+      "card": "Home does the listening, thinking, talking and seeing on your own computer. The robot turns to your voice and obeys phrases like \"turn around\".",
+      "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>"
+    },
     {
       "slug": "quiet",
       "name": "Quiet by default",
@@ -42,14 +48,8 @@
     {
       "slug": "dashboard",
       "name": "A dashboard for your computer",
-      "card": "See the robot and its health, move it and change Spark's mode and settings.",
+      "card": "See the robot and its health, move it and change its settings.",
       "icon": "<path d=\"M4 12h16M12 4v16\"/>"
-    },
-    {
-      "slug": "home",
-      "name": "MaiPai Home can answer (early)",
-      "card": "It turns toward your voice, obeys phrases like \"turn around\", and can tell you what it sees.",
-      "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>"
     }
   ]
 }

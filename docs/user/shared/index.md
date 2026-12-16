@@ -8,7 +8,7 @@ audience: user
 
 These pages explain the shared host and its setup; start with [Choose an AI](choose-a-brain.md) to pick how answers are made.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [MaiPai as it works today](../spark/index.md).
 
 ## All pages
 

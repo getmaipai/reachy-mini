@@ -1,11 +1,11 @@
 ---
-title: "MaiPai Spark troubleshooting"
+title: "Troubleshooting on the robot"
 type: reference
 audience: user
 ---
-# MaiPai Spark troubleshooting
+# Troubleshooting on the robot
 
-Fix the common MaiPai Spark problems: frozen eyes, wrong volume, an unwanted hello, a missed wake word, no sleep, and a blurry camera.
+Fix the common MaiPai problems: frozen eyes, wrong volume, an unwanted hello, a missed wake word, no sleep, and a blurry camera.
 
 ## The eyes do not light up
 
@@ -45,11 +45,11 @@ A motor is stuck, often an antenna. The robot turns that motor off and asks for 
 
 ## The camera looks blurry
 
-Spark puts the camera in continuous autofocus mode, so the robot refocuses by itself. If pictures are still blurry, clean the lens or check that nothing blocks it.
+MaiPai puts the camera in continuous autofocus mode, so the robot refocuses by itself. If pictures are still blurry, clean the lens or check that nothing blocks it.
 
 ## The camera colors look wrong
 
-Red clothing can look magenta. Spark sets the camera white balance to daylight, and the robot applies it at every start. Set `KIT_CAMERA_AWB=auto` in `~/maipai-kit/kit.env` if you want Pollen's own setting back.
+Red clothing can look magenta. MaiPai sets the camera white balance to daylight, and the robot applies it at every start. Set `KIT_CAMERA_AWB=auto` in `~/maipai-kit/kit.env` if you want Pollen's own setting back.
 
 ## Where are the logs
 

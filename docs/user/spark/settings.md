@@ -1,15 +1,15 @@
 ---
-title: "MaiPai Spark settings"
+title: "Settings"
 type: reference
 audience: user
 ---
-# MaiPai Spark settings
+# Settings
 
 The settings are in one file on the robot: `~/maipai-kit/kit.env`. Edit it over SSH. Then restart the robot, or run `pkill -f maipai-kit/kit_service.py`. The robot restarts the service within five minutes.
 
 | Setting | What it does | Default |
 |---|---|---|
-| `KIT_BRAIN_MODE` | Who answers: `stock` (Pollen as shipped), `spark` (Spark with Pollen's chat) or `home` (MaiPai Home answers, see below). Change it with `~/maipai-kit/brain-mode.sh stock`, `spark` or `home`. | stock |
+| `KIT_BRAIN_MODE` | Who answers: `stock` (Pollen as shipped), `spark` (MaiPai with Pollen's chat) or `home` (MaiPai Home answers, see below). Change it with `~/maipai-kit/brain-mode.sh stock`, `spark` or `home`. | stock |
 | `KIT_HOME_URL` | The address of MaiPai Home on your network, for the `home` choice. Example: `http://192.0.2.20:8787`. | empty |
 | `KIT_HOME_CA` | Home's certificate file, when the address starts with `https`. Download it from `/api/setup/ca` on your Home. | empty |
 | `KIT_HOME_EVIDENCE` | 1 always tells MaiPai Home what the robot sees while someone speaks: where the voice is, where the head points and where a face is. No picture is sent. Empty sends it only when Home asks. | empty |

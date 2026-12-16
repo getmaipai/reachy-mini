@@ -1,13 +1,13 @@
 ---
-title: "MaiPai Spark for Reachy Mini"
+title: "What MaiPai does on Reachy Mini"
 type: reference
 audience: user
 ---
-# MaiPai Spark for Reachy Mini
+# What MaiPai does on Reachy Mini
 
-MaiPai Spark makes your Reachy Mini Wireless easy to live with. It works today. Every feature was tested on a real robot.
+MaiPai adds everyday features to your Reachy Mini Wireless. They work today. Every feature was tested on a real robot.
 
-Choosing Stock on the brain page restores Pollen's behavior and turns off Spark extras. Choosing Local Mini reapplies them. Pollen usage telemetry stays off either way. After a Pollen software or audio firmware update, follow [the update steps for developers](https://github.com/getmaipai/reachy-mini/blob/main/docs/dev/spark/updating.md) to refresh Spark and check the robot.
+Choosing Stock on the brain page restores Pollen's behavior and turns off MaiPai extras. Choosing Local Mini reapplies them. Pollen usage telemetry stays off either way. After a Pollen software or audio firmware update, follow [the update steps for developers](https://github.com/getmaipai/reachy-mini/blob/main/docs/dev/spark/updating.md) to refresh MaiPai and check the robot.
 
 ## What it does
 
@@ -40,14 +40,14 @@ It tilts its head at most three times in ten minutes. After two tilts in a row t
 
 - A Reachy Mini Wireless that is set up and on your Wi-Fi.
 - A computer on the same network with SSH. Any Mac or Linux computer works.
-- The Reachy Eyes board is optional. Spark works without it.
+- The Reachy Eyes board is optional. MaiPai works without it.
 
 ## Be clear about what it is
 
-- **It is not local AI.** Unless [MaiPai Home answers](settings.md#let-maipai-home-answer-early), the chat uses Pollen's cloud service, so your voice leaves your home. The wake word runs on the robot. The full local version is [MaiPai Local](local.md), and it is not available yet.
-- **Privacy while asleep.** Stock keeps an outbound connection to Pollen's hosted service even while asleep. Usage telemetry is off and Spark does not contact PostHog; closed mode blocks outside connections when using Mini, Own or Home.
+- **Local AI comes from MaiPai Home.** When [MaiPai Home answers](settings.md#let-maipai-home-answer-early), the AI runs on your computer. Without it, the chat uses Pollen's cloud service, so your voice leaves your home. The wake word runs on the robot. A version that needs no Home, [MaiPai Local](local.md), is not available yet.
+- **Privacy while asleep.** Stock keeps an outbound connection to Pollen's hosted service even while asleep. Usage telemetry is off and MaiPai does not contact PostHog; closed mode blocks outside connections when using Mini, Own or Home.
 - **The wake word model is for non-commercial use only.** It is licensed CC BY-NC-SA 4.0.
-- **MaiPai Spark is an independent project.** Pollen Robotics did not make it and does not endorse it.
+- **MaiPai is an independent project.** Pollen Robotics did not make it and does not endorse it.
 
 ## Next
 
