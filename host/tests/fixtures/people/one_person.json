@@ -1,0 +1,161 @@
+{
+ "name": "one_person",
+ "description": "One adult 5 degrees left of front speaks six times; the face is in view.",
+ "frame_w": 1280,
+ "samples": [
+  {
+   "t_ms": 2900,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 3000,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 8900,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 9000,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 14900,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 15000,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 20900,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 21000,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 26900,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 27000,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 32900,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  },
+  {
+   "t_ms": 33000,
+   "angle_rad": 1.4748,
+   "speech": true,
+   "head_yaw_deg": 0
+  }
+ ],
+ "frames": [
+  {
+   "t_ms": 2970,
+   "boxes": [
+    {
+     "x": 530,
+     "w": 120
+    }
+   ]
+  },
+  {
+   "t_ms": 8970,
+   "boxes": [
+    {
+     "x": 530,
+     "w": 120
+    }
+   ]
+  },
+  {
+   "t_ms": 14970,
+   "boxes": [
+    {
+     "x": 530,
+     "w": 120
+    }
+   ]
+  },
+  {
+   "t_ms": 20970,
+   "boxes": [
+    {
+     "x": 530,
+     "w": 120
+    }
+   ]
+  },
+  {
+   "t_ms": 26970,
+   "boxes": [
+    {
+     "x": 530,
+     "w": 120
+    }
+   ]
+  },
+  {
+   "t_ms": 32970,
+   "boxes": [
+    {
+     "x": 530,
+     "w": 120
+    }
+   ]
+  }
+ ],
+ "turns": [
+  {
+   "t_ms": 3000,
+   "text": "Hello number 1"
+  },
+  {
+   "t_ms": 9000,
+   "text": "Hello number 2"
+  },
+  {
+   "t_ms": 15000,
+   "text": "Hello number 3"
+  },
+  {
+   "t_ms": 21000,
+   "text": "Hello number 4"
+  },
+  {
+   "t_ms": 27000,
+   "text": "Hello number 5"
+  },
+  {
+   "t_ms": 33000,
+   "text": "Hello number 6"
+  }
+ ]
+}

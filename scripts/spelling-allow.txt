@@ -1,0 +1,39 @@
+# Allow-list for scripts/spelling-check.py. Format: <path glob> :: <regex>  (skip matching lines)  or  <path glob> :: *  (skip the file).
+# Bot-owned: sync-bot.sh never overwrites it. Each block says why. The old spelling lives only where renaming would break a wire,
+# a shared record, a device or another language.
+
+# Vendored text from the shared spec: not ours to edit.
+host/spec-vendor/* :: *
+
+# A wire code of the vendor protocol, quoted in the gap audit.
+docs/dev/local-ai/reachy-mini-gap-audit-2026-09-27.md :: turn_cancelled
+
+# SVG accessibility attribute required by the SVG and WAI-ARIA standards.
+docs/images/how-it-fits-together.svg :: aria-labelledby
+docs/site/public/images/how-it-fits-together.svg :: aria-labelledby
+host/spec-vendor/* :: *
+host/tests/firmware/* :: *
+host/maipai_body/spelling_aliases.py :: *
+host/tests/test_spelling_aliases.py :: *
+host/tests/test_unit_polish_routes.py :: (listen_light_colour|older page|knows colour)
+host/maipai_body/cli.py :: --colour
+host/maipai_body/unit_extras.py :: colour
+host/maipai_body/measure/stand_in_hub.py :: cancelled
+host/tests/test_turn_client.py :: cancelled
+host/tests/test_assets.py :: licence
+host/scripts/render_unit_phrases.py :: licence
+host/maipai_body/i18n_design.py :: "Licence", "Docs d'utilisation"
+host/tests/test_faces.py :: (sent|firmware\.state)\["colour"\]
+host/tests/test_firmware_fx_cores.py :: MP_NAMES_COLOUR
+host/tests/test_vu_tools_*.py :: [Cc]olour
+host/maipai_body/i18n_fill/* :: *
+host/maipai_body/i18n_tier1/* :: *
+host/maipai_body/i18n_reviewed/* :: *
+host/tests/test_character_store.py :: colour
+host/tests/test_vu_tools_link.py :: cancelled
+
+# Wire keys of the shared protocol (renaming would break the hub and the TTS server contract).
+host/tests/test_bargein_tts.py :: cancelled
+
+# Python standard library name.
+spark/home_client.py :: CancelledError

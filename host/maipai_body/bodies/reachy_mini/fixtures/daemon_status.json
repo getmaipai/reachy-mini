@@ -1,0 +1,33 @@
+{
+  "backend_status": {
+    "control_loop_stats": {
+      "max_control_loop_interval": 0.02029728889465332,
+      "mean_control_loop_frequency": 49.70338563842392,
+      "motor_controller": "ControlLoopStats(period=~20.00ms, read_dt=~1.83 ms, write_dt=~0.38 ms)",
+      "nb_error": 0
+    },
+    "error": null,
+    "last_alive": 1796916143.6343129,
+    "motor_control_mode": "disabled",
+    "ready": true
+  },
+  "camera_specs_name": "wireless",
+  "desktop_app_daemon": false,
+  "error": null,
+  "face_target": {
+    "detected": false,
+    "roll": null,
+    "ts": null,
+    "x": null,
+    "y": null
+  },
+  "media_released": true,
+  "mockup_sim_enabled": false,
+  "no_media": false,
+  "robot_name": "Reachy",
+  "simulation_enabled": false,
+  "state": "running",
+  "type": "daemon_status",
+  "version": "1.16.0",
+  "wireless_version": true
+}

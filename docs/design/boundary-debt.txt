@@ -1,0 +1,4 @@
+host/maipai_body/vision/detect.py
+docs/user/choose-a-brain.md
+docs/user/install-the-host.md
+docs/user/troubleshooting.md

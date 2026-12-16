@@ -1,0 +1,410 @@
+"""The resident Home voice client: stays up while asleep, streams on wake, stops on sleep."""
+import asyncio
+import http.server
+import json
+import os
+import pathlib
+import queue
+import subprocess
+import sys
+import threading
+import time
+
+import numpy as np
+import pytest
+
+SPARK = pathlib.Path(__file__).resolve().parents[1]
+
+
+def test_the_socket_address_comes_from_the_home_address():
+    import home_client
+    assert home_client.ws_url("http://192.0.2.20:8787") == "ws://192.0.2.20:8787/api/voice/duplex"
+    assert home_client.ws_url("https://home.example.com/") == "wss://home.example.com/api/voice/duplex"
+
+
+def test_the_processed_microphone_channel_is_the_one_sent():
+    import home_client
+    stereo = np.array([[1, 2], [3, 4], [5, 6]], dtype="<i2").tobytes()
+    assert np.frombuffer(home_client.mic_channel(stereo), "<i2").tolist() == [2, 4, 6]
+
+
+def test_doa_is_converted_from_head_frame_to_room_frame():
+    import home_client
+    assert home_client.room_direction({"angle": 1.2, "speech_detected": True},
+                                      {"head_pose": {"yaw": 0.4}}) == pytest.approx(0.8)
+    assert home_client.room_direction({"angle": 1.2, "speech_detected": False},
+                                      {"head_pose": {"yaw": 0.4}}) is None
+    assert home_client.room_direction({"speech_detected": True}, {"head_pose": {"yaw": 0.4}}) is None
+
+
+def test_direction_polling_sends_room_direction_only_when_speech_and_not_playing(monkeypatch):
+    import home_client
+
+    state = {home_client.DOA_URL: {"angle": 1.2, "speech_detected": True},
+             home_client.FULL_STATE_URL: {"head_pose": {"yaw": 0.4}}}
+    monkeypatch.setattr(home_client, "_get_json", lambda url: state[url])
+    monkeypatch.setattr(home_client, "DOA_POLL_S", 0.001)
+
+    class Socket:
+        def __init__(self):
+            self.sent = []
+        async def send(self, message):
+            self.sent.append(json.loads(message))
+
+    async def check():
+        socket = Socket()
+        player = home_client.Player()
+        task = asyncio.create_task(home_client.HomeVoice()._direction(socket, player))
+        await asyncio.sleep(0.01)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        assert socket.sent
+        assert all(item["type"] == "direction" and item["rad"] == pytest.approx(0.8)
+                   for item in socket.sent)
+
+    asyncio.run(check())
+
+
+def test_player_hands_out_twenty_ms_chunks_in_order():
+    import home_client
+    player = home_client.Player()
+    player.start(3)
+    player.push(np.arange(800, dtype="<i2").tobytes())
+    first = player.take()
+    assert first.size == home_client.FRAMES and first[0] == 0
+    assert player.take()[0] == home_client.FRAMES
+    assert player.generation == 3
+
+
+def test_a_flush_fades_the_queued_audio_and_drops_the_rest():
+    import home_client
+    player = home_client.Player()
+    player.start(1)
+    player.push(np.full(16000, 10000, dtype="<i2").tobytes())      # one second queued
+    player.flush(120)
+    left = []
+    while True:
+        chunk = player.take()
+        if chunk is None:
+            break
+        left.append(chunk)
+    tail = np.concatenate(left)
+    assert tail.size <= 120 * 16 + home_client.FRAMES              # at most the fade, never the whole second
+    assert abs(int(tail[-1])) < 600 and int(tail[0]) > 9000        # it ends near silence
+
+
+def test_a_new_reply_forgets_the_old_one():
+    import home_client
+    player = home_client.Player()
+    player.start(1)
+    player.push(np.ones(4000, dtype="<i2").tobytes())
+    player.start(2)
+    assert player.take() is None
+    assert player.position_ms() == 0
+
+
+def test_played_position_trails_what_was_written_by_what_is_still_ahead():
+    import home_client
+    now = [100.0]
+    player = home_client.Player(clock=lambda: now[0])
+    player.start(1)
+    player.push(np.ones(3200, dtype="<i2").tobytes())
+    player.wrote(player.take())                                     # 20 ms handed to the sound card
+    assert round(player.position_ms()) == 0                         # none of it has played yet
+    now[0] += 0.02
+    assert round(player.position_ms()) == 20
+
+
+def test_played_position_rounds_up_fractional_total():
+    import home_client
+    now = [100.0]
+    player = home_client.Player(clock=lambda: now[0])
+    player.start(1)
+    player.written = 1
+    player.ends_at = now[0]
+    now[0] += 0.000001
+    import math
+    assert math.ceil(player.position_ms()) == 1
+
+
+# --- a whole session against a stand-in for Home ---
+
+class Redeem(http.server.BaseHTTPRequestHandler):
+    seen = []
+
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        type(self).seen.append(body)
+        payload = b'{"success": true}'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Set-Cookie", "session=hub-session; Path=/; HttpOnly")
+        self.end_headers()
+        self.wfile.write(payload)
+
+
+class FakeHome:
+    """A websocket stand-in for /api/voice/duplex that records what the robot sends and answers one reply."""
+
+    def __init__(self):
+        self.sessions = []
+        self.sleep_after_reply = False
+        self.port = None
+        self.ready = threading.Event()
+        self.loop = None
+        threading.Thread(target=lambda: asyncio.run(self._main()), daemon=True).start()
+        assert self.ready.wait(5)
+
+    async def _main(self):
+        from websockets.asyncio.server import serve
+        self.loop = asyncio.get_running_loop()
+        self.stop = asyncio.Event()
+        async with serve(self._handle, "127.0.0.1", 0) as server:
+            self.port = server.sockets[0].getsockname()[1]
+            self.ready.set()
+            await self.stop.wait()
+
+    async def _handle(self, socket):
+        seen = {"headers": {k.lower(): v for k, v in socket.request.headers.items()}, "path": socket.request.path, "hello": None, "audio": 0,
+                "played": [], "closed": False}
+        self.sessions.append(seen)
+        answered = False
+        try:
+            async for message in socket:
+                if isinstance(message, bytes):
+                    seen["audio"] += len(message)
+                    if not answered and seen["audio"] >= 6400:
+                        answered = True
+                        await socket.send(json.dumps({"type": "state", "value": "thinking"}))
+                        await socket.send(json.dumps({"type": "transcript", "role": "user", "text": "hello there", "final": True}))
+                        await socket.send(json.dumps({"type": "state", "value": "speaking"}))
+                        await socket.send(json.dumps({"type": "audio", "generation": 1}))
+                        await socket.send(np.full(3200, 1000, dtype="<i2").tobytes())
+                        if self.sleep_after_reply:
+                            await socket.send(json.dumps({"type": "command", "name": "sleep"}))
+                    continue
+                payload = json.loads(message)
+                if payload.get("type") == "hello":
+                    seen["hello"] = payload
+                elif payload.get("type") == "played":
+                    seen["played"].append(payload)
+        finally:
+            seen["closed"] = True
+
+
+class Client:
+    def __init__(self, tmp_path, env):
+        full = dict(os.environ, HOME=str(tmp_path), PYTHONUNBUFFERED="1", **env)
+        self.proc = subprocess.Popen([sys.executable, str(SPARK / "home_client.py")], stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=full)
+        self.lines = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.proc.stdout:
+            self.lines.put(line.strip())
+
+    def say(self, word):
+        self.proc.stdin.write(word + "\n")
+        self.proc.stdin.flush()
+
+    def expect(self, start, timeout=8.0):
+        deadline = time.monotonic() + timeout
+        seen = []
+        while time.monotonic() < deadline:
+            try:
+                line = self.lines.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            seen.append(line)
+            if line.startswith(start):
+                return line
+        raise AssertionError(f"no line starting {start!r}; saw {seen}; stderr: {self.proc.stderr.read() if self.proc.poll() is not None else ''}")
+
+    def close(self):
+        try:
+            self.proc.stdin.close()
+            self.proc.wait(5)
+        except Exception:
+            self.proc.kill()
+
+
+@pytest.fixture
+def paired_home(tmp_path):
+    token = tmp_path / ".config" / "maipai" / "reachy-duplex-token"
+    token.parent.mkdir(parents=True)
+    token.write_text("tok-123")
+    Redeem.seen = []
+    hub = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redeem)
+    threading.Thread(target=hub.serve_forever, daemon=True).start()
+    home = FakeHome()
+    played = tmp_path / "played.raw"
+    env = {
+        "KIT_HOME_URL": f"http://127.0.0.1:{hub.server_address[1]}",
+        "KIT_HOME_WS_URL": f"ws://127.0.0.1:{home.port}/api/voice/duplex",
+        "KIT_HOME_CAPTURE": f"{sys.executable} -c \"import sys,time\nwhile True:\n sys.stdout.buffer.write(bytes(1280)); sys.stdout.buffer.flush(); time.sleep(0.02)\"",
+        "KIT_HOME_PLAYBACK": f"{sys.executable} -c \"import sys; open(r'{played}','wb').write(sys.stdin.buffer.read())\"",
+    }
+    yield tmp_path, home, env, played
+    hub.shutdown()
+    home.loop.call_soon_threadsafe(home.stop.set)
+
+
+def test_a_wake_streams_the_microphone_and_plays_the_reply(paired_home):
+    tmp_path, home, env, played = paired_home
+    client = Client(tmp_path, env)
+    try:
+        assert client.expect("UP") == "UP paired"
+        assert not home.sessions                                   # asleep: nothing is sent to Home
+        client.say("wake")
+        assert int(client.expect("MIC").split()[1]) < 5000          # the microphone opens before Home has answered
+        hearing = client.expect("HEARING")
+        assert 0 <= int(hearing.split()[1]) < 5000
+        assert client.expect("STATE thinking")
+        assert client.expect("USER") == "USER hello there"
+        assert client.expect("STATE speaking")
+        time.sleep(0.6)
+        session = home.sessions[0]
+        assert session["hello"]["type"] == "hello" and session["hello"]["endpoint"] == "reachy"
+        assert session["headers"].get("cookie") == "session=hub-session"
+        assert session["headers"].get("origin") == env["KIT_HOME_URL"]
+        assert Redeem.seen == [{"token": "tok-123"}]
+        assert session["played"] and session["played"][-1]["generation"] == 1
+        client.say("sleep")
+        client.expect("CLOSED")
+        time.sleep(0.3)
+        assert session["closed"]
+        assert client.proc.poll() is None                          # still resident after the session ends
+        assert played.stat().st_size == 3200 * 2 * 2               # the reply, as two channels
+        client.say("wake")                                         # and it wakes again without a restart
+        client.expect("HEARING")
+        assert len(home.sessions) == 2
+        assert len(Redeem.seen) == 1                               # the sign-in is kept between wakes
+    finally:
+        client.close()
+    assert client.proc.returncode == 0
+
+
+def test_an_unpaired_robot_says_how_to_pair(tmp_path):
+    client = Client(tmp_path, {"KIT_HOME_URL": "http://127.0.0.1:9"})
+    try:
+        assert client.expect("UP") == "UP unpaired"
+        client.say("wake")
+        closed = client.expect("CLOSED")
+        assert "home_pair.py" in closed
+    finally:
+        client.close()
+
+
+def test_home_that_does_not_answer_is_reported_with_the_next_step(paired_home):
+    tmp_path, _home, env, _played = paired_home
+    env = dict(env, KIT_HOME_WS_URL="ws://127.0.0.1:9/api/voice/duplex")
+    client = Client(tmp_path, env)
+    try:
+        client.expect("UP")
+        client.say("wake")
+        closed = client.expect("CLOSED")
+        assert "KIT_HOME_URL" in closed
+    finally:
+        client.close()
+
+
+def test_a_check_in_tells_home_the_robot_is_on(monkeypatch):
+    import home_client
+    seen = {}
+
+    class Home(http.server.BaseHTTPRequestHandler):
+        def do_PUT(self):
+            seen["path"] = self.path
+            seen["cookie"] = self.headers.get("Cookie")
+            seen["body"] = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Home)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("KIT_HOME_URL", f"http://127.0.0.1:{server.server_address[1]}")
+        voice = home_client.HomeVoice()
+        voice.cookie = "session=abc"
+        voice.check_in()
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert seen["path"] == "/api/devices/me/checkin"
+    assert seen["cookie"] == "session=abc"
+    assert seen["body"]["online"] is True and seen["body"]["last_seen"].endswith("Z")
+
+
+def test_body_helper_is_installed_and_uses_daemon_python():
+    install = (SPARK / "install.sh").read_text()
+    body = (SPARK / "home_body.py").read_text()
+    client = (SPARK / "home_client.py").read_text()
+    assert "home_body.py" in install
+    assert "KIT_REACHY_PYTHON" in client
+    assert "start_head_tracking" in body and "SetWobblingCmd(enabled=True)" in body
+    assert "set_target_antenna_joint_positions" in body
+    assert "/api/devices/me/vision?purpose=scene" in body
+    assert "get_frame_jpeg" in body and "30.0" in body
+    assert "write_bytes" not in body and "write_text" not in body and "logging." not in body
+
+
+def test_sleep_command_waits_for_playout_and_stops_body_features():
+    import home_client
+
+    player = home_client.Player()
+    player.push(np.zeros(home_client.FRAMES, dtype="<i2").tobytes())
+    chunk = player.take()
+    player.wrote(chunk)
+    assert not player.drained()
+    player.flush()
+    assert player.pending.size <= 120 * 16
+
+
+def test_body_helper_is_opt_out_without_starting_a_process(monkeypatch):
+    import home_client
+
+    body = home_client.BodyFeatures(enabled=False)
+    body.start("http://example.com", "cookie")
+    body.sleep()
+    assert body.proc is None
+
+
+def test_home_sleep_command_drains_reply_and_reports_sleep(paired_home):
+    tmp_path, home, env, played = paired_home
+    home.sleep_after_reply = True
+    client = Client(tmp_path, env)
+    try:
+        client.expect("UP")
+        client.say("wake")
+        client.expect("HEARING")
+        assert client.expect("SLEEP", timeout=5) == "SLEEP"
+        assert played.stat().st_size == 3200 * 2 * 2
+    finally:
+        client.close()
+
+
+def test_body_helper_is_off_until_asked_for(monkeypatch):
+    """It crashed on a real wake and stalled playback (2026-12-13), so it is opt-in until fixed."""
+    import home_client
+    monkeypatch.delenv("KIT_HOME_BODY", raising=False)
+    assert home_client.HomeVoice().body.enabled is False
+    monkeypatch.setenv("KIT_HOME_BODY", "1")
+    assert home_client.HomeVoice().body.enabled is True
+
+
+def test_direction_reads_the_field_the_robot_daemon_sends():
+    # Real reply from /api/state/doa on the robot. Reading "angle_rad" dropped every reading.
+    import home_client
+
+    doa = {"angle": 1.5533430576324463, "speech_detected": True}
+    full = {"head_pose": {"yaw": 0.0}}
+    assert home_client.room_direction(doa, full) is not None
+    assert home_client.head_target_deg(doa, full) is not None

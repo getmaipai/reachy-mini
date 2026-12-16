@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot · MaiPai for Reachy Mini</title>
+<style>
+.card { margin: 12px 0; }
+.status-line { margin: 8px 0; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--ok); color: #fff; font-size: 0.8em; margin-left: 8px; vertical-align: middle; }
+button { padding: 12px 18px; cursor: pointer; min-height: 44px; border: 0; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.mode-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+label.field { display: block; margin: 10px 0; }
+label.field input { margin-left: 8px; padding: 6px; min-height: 32px; }
+label.field input[type="checkbox"] { min-height: 0; width: 20px; height: 20px; vertical-align: middle; }
+#robot-banner, #robot-message { margin: 12px 0; padding: 10px; border-radius: 10px; }
+#robot-banner:empty, #robot-message:empty { display: none; }
+#robot-banner, #robot-message.bad { border: 2px solid var(--bad); }
+</style>
+</head>
+<body><main>
+<h1>Robot settings</h1>
+<div id="robot-banner" role="alert"></div>
+<p id="robot-status" class="status-line">Reading the robot…</p>
+<section class="card">
+<h2>Brain mode</h2>
+<div id="robot-modes" class="mode-row"></div>
+</section>
+<section class="card">
+<h2>Kit settings</h2>
+<p class="notice">In Stock mode the kit is stopped, so these settings take effect after you choose MaiPai Spark or MaiPai Home.</p>
+<form id="robot-form">
+<label class="field">Start chatting when the robot turns on<input id="KIT_BOOT_TO_CHAT" name="KIT_BOOT_TO_CHAT" type="checkbox"></label>
+<label class="field">Quiet minutes before it sleeps, 0 turns sleep off<input id="KIT_AUTO_SLEEP_MIN" name="KIT_AUTO_SLEEP_MIN" type="number" min="0" max="240" step="1"></label>
+<label class="field">Listen for "Hey Reachy"<input id="KIT_WAKE_WORD" name="KIT_WAKE_WORD" type="checkbox"></label>
+<label class="field">Wake word strictness 0.2 to 0.95, lower hears you more easily<input id="KIT_WAKE_THRESHOLD" name="KIT_WAKE_THRESHOLD" type="number" min="0.2" max="0.95" step="0.05"></label>
+<label class="field">Start without a greeting<input id="KIT_SILENT_START" name="KIT_SILENT_START" type="checkbox"></label>
+<label class="field">Speaker volume<input id="KIT_VOLUME" name="KIT_VOLUME" type="number" min="0" max="100" step="1"></label>
+<button id="robot-save" type="submit">Save</button>
+</form>
+</section>
+<div id="robot-message" aria-live="polite"></div>
+</main>
+<script>
+"use strict";
+var MODE_LABELS = { stock: "Pollen as it ships", spark: "MaiPai Spark with Pollen's chat", home: "MaiPai Home answers" };
+var FIELDS = ["KIT_BOOT_TO_CHAT", "KIT_AUTO_SLEEP_MIN", "KIT_WAKE_WORD", "KIT_WAKE_THRESHOLD", "KIT_SILENT_START", "KIT_VOLUME"];
+var busy = false;
+var loaded = {};
+
+function el(tag, text, cls) {
+  var node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function say(text, bad) {
+  var msg = document.getElementById("robot-message");
+  msg.className = bad ? "bad" : "";
+  msg.textContent = text || "";
+}
+
+function renderStatus(state) {
+  var line = document.getElementById("robot-status");
+  line.textContent = "";
+  var reachable = state.reachable ? "Robot reachable" : "Robot not reachable";
+  line.appendChild(el("strong", reachable));
+  line.appendChild(el("span", "Mode: " + (MODE_LABELS[state.mode] || state.mode || "unknown"), "badge"));
+  line.appendChild(document.createTextNode(" Kit running: " + (state.running ? "yes" : "no") + "."));
+}
+
+function renderModes(state) {
+  var row = document.getElementById("robot-modes");
+  row.textContent = "";
+  (state.modes || []).forEach(function (mode) {
+    var button = el("button", mode === state.mode ? "In use: " + (MODE_LABELS[mode] || mode) : MODE_LABELS[mode] || mode);
+    button.type = "button";
+    button.disabled = busy || mode === state.mode;
+    button.addEventListener("click", function () { choose(mode); });
+    row.appendChild(button);
+  });
+  if (!(state.modes || []).length) row.appendChild(el("p", "The robot did not list any modes. Check the ssh connection, then reload this page."));
+}
+
+function read(input) {
+  return input.type === "checkbox" ? (input.checked ? "1" : "0") : input.value.trim();
+}
+
+function lock(on) {
+  busy = on;
+  Array.prototype.forEach.call(document.querySelectorAll("button"), function (b) { b.disabled = on; });
+}
+
+function fill(state) {
+  FIELDS.forEach(function (name) {
+    var input = document.getElementById(name);
+    if (!state.settings || state.settings[name] === undefined) return;
+    var next = String(state.settings[name]);
+    var dirty = loaded[name] !== undefined && read(input) !== loaded[name];
+    loaded[name] = next;
+    if (dirty) return;
+    if (input.type === "checkbox") input.checked = next === "1";
+    else input.value = next;
+  });
+}
+
+function load() {
+  return fetch("/api/robot").then(function (r) { return r.json(); }).then(function (state) {
+    document.getElementById("robot-banner").textContent = state.error || "";
+    renderStatus(state);
+    renderModes(state);
+    document.getElementById("robot-save").disabled = busy || !state.reachable;
+    if (state.reachable) fill(state);
+    return state;
+  }).catch(function () {
+    document.getElementById("robot-banner").textContent = "The dashboard did not answer. Check that it is running, then reload this page.";
+  });
+}
+
+function choose(mode) {
+  lock(true);
+  say("Switching...");
+  fetch("/api/robot/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: mode }) })
+    .then(function (r) { return r.json(); })
+    .then(function (res) { say(res.message, !res.ok); })
+    .catch(function () { say("Problem: the dashboard did not answer. Reload this page and check which mode the robot uses.", true); })
+    .then(function () { lock(false); return load(); });
+}
+
+document.getElementById("robot-form").addEventListener("submit", function (event) {
+  event.preventDefault();
+  var changes = {};
+  FIELDS.forEach(function (name) {
+    var value = read(document.getElementById(name));
+    if (value !== "" && value !== loaded[name]) changes[name] = value;
+  });
+  if (!Object.keys(changes).length) { say("Nothing changed."); return; }
+  lock(true);
+  say("Saving...");
+  fetch("/api/robot/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes) })
+    .then(function (r) { return r.json(); })
+    .then(function (res) { say(res.message, !res.ok); if (res.ok) loaded = {}; })
+    .catch(function () { say("Problem: the dashboard did not answer. Reload this page and save again.", true); })
+    .then(function () { lock(false); return load(); });
+});
+
+load();
+setInterval(function () { if (!busy) load(); }, 30000);
+</script>
+</body>
+</html>

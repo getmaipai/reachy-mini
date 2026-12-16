@@ -1,0 +1,131 @@
+{
+  "voice": {
+    "engine": "kitten-tts-mini-0.8",
+    "name": "Bruno",
+    "license": "Apache-2.0",
+    "credit": "Voice generated with KittenTTS mini 0.8, the Local Mini voice.",
+    "license_checked": false
+  },
+  "sample_rate": 24000,
+  "clips": [
+    {
+      "id": "brain.lost",
+      "text": "I can't reach my brain right now. I'll keep trying.",
+      "file": "brain_lost.wav",
+      "sha256": "f45b48ebf9145541033bd8629b0edd2a9de5dece7e8bfcdeb72b1d45388d9c89",
+      "duration_s": 4.291666666666667
+    },
+    {
+      "id": "brain.back",
+      "text": "I'm back.",
+      "file": "brain_back.wav",
+      "sha256": "762af0feaf4f87e54b13e04f7cbfcbec335c4667b0def8446483b8fbd4096550",
+      "duration_s": 1.5916666666666666
+    },
+    {
+      "id": "brain.retry",
+      "text": "Still trying to reconnect.",
+      "file": "brain_retry.wav",
+      "sha256": "ab155a2bc54bc4bafb85df86b602e8cdf5034ae82bc35788dc0e00541893122a",
+      "duration_s": 2.2666666666666666
+    },
+    {
+      "id": "battery.low",
+      "text": "My battery is low.",
+      "file": "battery_low.wav",
+      "sha256": "7a6e3a61c20e2e2298ca92156b43307531c6e8f805d389cdf206183a93f6569e",
+      "duration_s": 2.2666666666666666
+    },
+    {
+      "id": "sleep.going",
+      "text": "Going to sleep now.",
+      "file": "sleep_going.wav",
+      "sha256": "a4b10a99aac3b0abb46ca1ff5db1f5451167e7759753dac7c850f7f78833939b",
+      "duration_s": 1.9416666666666667
+    },
+    {
+      "id": "hello",
+      "text": "Hi there.",
+      "file": "hello.wav",
+      "sha256": "ad662295ebd0c79ab3d90b99f35885e24a8d224212c4654e89541276b9b74919",
+      "duration_s": 1.3916666666666666
+    },
+    {
+      "id": "goodbye",
+      "text": "Goodbye for now.",
+      "file": "goodbye.wav",
+      "sha256": "47f7d8704cdf5fc674b62df7b5c95cbc5a7cee1b9379aa9da3969a2cfe3d4165",
+      "duration_s": 1.7916666666666667
+    },
+    {
+      "id": "error.generic",
+      "text": "Sorry, something went wrong.",
+      "file": "error_generic.wav",
+      "sha256": "4c362a0a98a60434b10a8f74c2cb1521e501d6b67a9854b5c1190a8c8d251890",
+      "duration_s": 2.591666666666667
+    },
+    {
+      "id": "again",
+      "text": "Could you say that again?",
+      "file": "again.wav",
+      "sha256": "bb857e607218b6ba136f5be31b2f86f2fcad1246a6bfae61d2b4e1fdbc201f31",
+      "duration_s": 2.0416666666666665
+    },
+    {
+      "id": "wait",
+      "text": "One moment.",
+      "file": "wait.wav",
+      "sha256": "0589fc28ae9f4445b781f247bd8636c9b2f8995757c0d93b0073370b3d74c492",
+      "duration_s": 1.2916666666666667
+    },
+    {
+      "id": "line.carry.1",
+      "text": "Oh, hello up there.",
+      "file": "line_carry_1.wav",
+      "sha256": "fefca793395807e2a7a61f480bdb5c778750a34bbb7cd129bdbeb7ab0543084d",
+      "duration_s": 1.9916666666666667
+    },
+    {
+      "id": "line.carry.2",
+      "text": "I like the view from here.",
+      "file": "line_carry_2.wav",
+      "sha256": "0286bb59abca681b56cf185c705e8d7c6450f08226f1f36b0640cc9d4cfcd465",
+      "duration_s": 2.341666666666667
+    },
+    {
+      "id": "line.carry.3",
+      "text": "Carry me gently, please.",
+      "file": "line_carry_3.wav",
+      "sha256": "a51074f9d643eb658497c35d3a60cd92244e8fb8da86515ec35eb580f5ceea2e",
+      "duration_s": 2.3916666666666666
+    },
+    {
+      "id": "line.help.1",
+      "text": "Help! I fell over. Can you stand me up?",
+      "file": "line_help_1.wav",
+      "sha256": "63824e1a4105149d4248278cf0fa944643b5f855c74481d31c052d08093d5aba",
+      "duration_s": 2.6666666666666665
+    },
+    {
+      "id": "line.help.2",
+      "text": "Oops. I tipped over and I can't get up. A hand, please?",
+      "file": "line_help_2.wav",
+      "sha256": "df4623a8c9a1c0061915c88af67bcb672d198d77f6ed30c574e3ec2a89ff75aa",
+      "duration_s": 4.641666666666667
+    },
+    {
+      "id": "line.help.3",
+      "text": "Hello? I'm on my side. Could someone set me upright?",
+      "file": "line_help_3.wav",
+      "sha256": "5661201202b2f78bbcb03c79d87aebb3832d14f363c4f2d75d2f797126263085",
+      "duration_s": 3.3666666666666667
+    },
+    {
+      "id": "line.cant_see.1",
+      "text": "I can't see you. Step in front of me.",
+      "file": "line_cant_see_1.wav",
+      "sha256": "3036cf551ccc9d0dac0461b0bd1b53e4de838ee86a7c34cff2db1368c8a5dea6",
+      "duration_s": 2.591666666666667
+    }
+  ]
+}

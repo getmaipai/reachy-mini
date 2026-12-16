@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Publish a signed Reachy Mini wheel and wheelhouse release after owner confirmation.
+# Usage: scripts/publish-release.sh vX.Y.Z
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+TAG="${1:-}"
+[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Usage: $0 vX.Y.Z" >&2; exit 2; }
+shift
+[[ "$#" -eq 0 ]] || { echo "Usage: $0 vX.Y.Z" >&2; exit 2; }
+# Release rule (decision 0005): MaiPai Local is never published until the owner says it is ready.
+# The owner adds "<tag> Owner-approved: <date>" to release-approval.txt. Spark needs no release.
+grep -qE "^${TAG} Owner-approved: [0-9]{4}-[0-9]{2}-[0-9]{2}" release-approval.txt 2>/dev/null || {
+  echo "Refusing to publish $TAG: the owner has not approved this release. MaiPai Local is not available yet; add '$TAG Owner-approved: <date>' to release-approval.txt only when the owner says it is ready." >&2
+  exit 1
+}
+ITEM="maipai-release-signing-key"
+SSL=/opt/homebrew/bin/openssl
+[[ -x "$SSL" ]] || { echo "Homebrew OpenSSL is missing; run: brew install openssl" >&2; exit 1; }
+
+if ! security find-generic-password -s "$ITEM" >/dev/null 2>&1; then
+  echo "First release on this Mac: creating the signing key in the Keychain item $ITEM."
+  KEYDIR="$(mktemp -d)"; chmod 700 "$KEYDIR"
+  trap 'rm -rf "$KEYDIR"' EXIT
+  "$SSL" genpkey -algorithm ed25519 -out "$KEYDIR/key.pem"
+  security add-generic-password -s "$ITEM" -a maipai -w "$(cat "$KEYDIR/key.pem")"
+  rm -rf "$KEYDIR"
+fi
+
+gh auth status >/dev/null 2>&1 || gh auth login --git-protocol https --web
+
+[[ -z "$(git status --porcelain)" ]] || { echo "The Reachy Mini checkout has uncommitted changes; commit or discard them, then run again." >&2; exit 1; }
+git fetch -q origin main
+[[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || { echo "Local main is not the same as origin/main; push or pull first." >&2; exit 1; }
+
+bash scripts/cut-release.sh "$TAG" --signing-key "keychain:$ITEM"
+STAGE="$ROOT/dist/reachy-mini-release/$TAG-final"
+NOTES="$ROOT/dist/reachy-mini-release/$TAG-notes.md"
+PUB="$ROOT/dist/reachy-mini-release/$TAG-release-public.pem"
+
+echo
+echo "Ready to publish $TAG to getmaipai/reachy-mini with these assets:"
+ls -1 "$STAGE"
+read -r -p "Publish now? Type yes: " ANSWER
+[[ "$ANSWER" == "yes" ]] || { echo "Not published. Nothing was uploaded; the staged files are in $STAGE."; exit 0; }
+
+gh release create "$TAG" --repo getmaipai/reachy-mini --title "MaiPai for Reachy Mini $TAG" --notes-file "$NOTES" "$STAGE"/*
+
+echo
+echo "Published $TAG to getmaipai/reachy-mini."
+echo "Public key ($PUB):"
+cat "$PUB"

@@ -1,0 +1,1815 @@
+"""MaiPai interim companion kit for Reachy Mini: the kit service.
+
+A stopgap until MaiPai's local brain runs on the robot. It sits beside
+Pollen's software and changes none of it. It:
+  - drives the Reachy Eyes LED board from what the robot is doing
+  - wakes the robot and starts the chat app at boot
+  - puts the robot to sleep after a quiet stretch
+  - listens for "Hey Reachy" while asleep (wake_listener.py) and wakes it
+It reads:
+  - the daemon's status API: awake or asleep (head pose), apps, media
+  - the daemon's journal: conversation app events (emotions, dances, speech)
+  - the camera sensor's exposure and gain: room brightness
+Log: ~/maipai-kit/kit.log. Settings: ~/maipai-kit/kit.env (see README).
+"""
+import json
+import math
+import os
+import queue
+import random
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import datetime
+
+import functools
+import serial
+import reachy_eyes
+
+# A frozen eye board blocks writes forever: give every port a write timeout.
+serial.Serial = functools.partial(serial.Serial, write_timeout=1.0)
+
+KIT = os.path.expanduser("~/maipai-kit")
+LOG = os.path.join(KIT, "kit.log")
+API = "http://127.0.0.1:8000"
+
+
+def setting(name, default):
+    """Read a setting from the environment (kit.env is loaded by run.sh)."""
+    v = os.environ.get(name, "").strip()
+    return type(default)(v) if v else default
+
+
+AUTO_SLEEP_MIN = setting("KIT_AUTO_SLEEP_MIN", 10.0)   # 0 turns auto-sleep off
+BOOT_TO_CHAT = setting("KIT_BOOT_TO_CHAT", 0)          # 1 wakes and chats at boot; the default is a silent, asleep boot
+WAKE_WORD = setting("KIT_WAKE_WORD", 1)                # 1 listens for "Hey Reachy" while asleep
+WAKE_THRESHOLD = setting("KIT_WAKE_THRESHOLD", 0.7)
+CLIPS = setting("KIT_CLIPS", 0)                       # 1 says canned clips when Local Mini is down (spark/clips); off until the owner turns it on
+AGENT = setting("KIT_AGENT", 0)                       # 1 starts the body agent API (agent_api.py) for the brain computer; off until proven on a robot
+KIT_DISCOVERY = setting("KIT_DISCOVERY", 0)
+BRAIN_MODE = setting("KIT_BRAIN_MODE", "spark")      # stock, spark, or home (MaiPai Home answers; Pollen's chat app is not started)
+SLEEP_SOUND_VOLUME = setting("KIT_SLEEP_SOUND_VOLUME", 0.5)   # Home mode only: the sleep sound at this share of the volume (robot.sleep_sound_volume); 1 leaves it unchanged
+VOLUME = setting("KIT_VOLUME", 100)                     # speaker volume, set at start and after each wake
+SURVEY = setting("KIT_SURVEY", 1)                       # 1 looks around after being set down and sends the pictures to Home's place memory
+ANTENNA_APPSTART_WINDOW = 30.0                          # seconds an antenna touch still owns the appstart that follows it
+
+
+from motor_guard import MotorGuard, StockAppGuard
+import handling_watch
+import home_clips
+import motion_gate
+import owner_volume
+import sleep_sound
+import speaker
+import survey
+
+def _append(path, text):
+    """Add one block to a kit log file, or say on stderr where it went when the folder will not take it."""
+    try:
+        os.makedirs(KIT, exist_ok=True)
+        with open(path, "a") as f:
+            f.write(text)
+    except OSError as ex:
+        print(f"could not write {path}: {ex}. Check that this user owns {KIT}.", file=sys.stderr, flush=True)
+
+
+def log(msg):
+    _append(LOG, f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
+
+
+# ---------- looks ----------
+# A look is the steady part: color, intensity, breathing (energy),
+# asymmetry, shimmer. Effects (blink, ack, startle) are one-shots.
+def L(c="WHITE", i=0.87, en=0.0, a=0.1, sh=0.0):
+    return dict(c=c, i=i, en=en, a=a, sh=sh)
+
+
+IDLE = L(en=0.15)
+LISTEN = L("CYAN", 0.95, 0.0)
+THINK = L(i=0.8, a=0.3, sh=0.5)
+SPEAK = L(i=0.9, en=0.25)
+SLEEPY = L("AMBER", 0.2, 0.0)
+ERROR = L("RED", 0.7, 0.8)
+OFF = L("OFF", 0.0)
+
+RAINBOW = ["RED", "AMBER", "GREEN", "CYAN", "BLUE", "MAGENTA"]
+
+# Emotion families: (look, script name). Every emotion in Pollen's library.
+FAMILIES = [
+    ("happy", L("AMBER", 0.95, 0.35), "cheerful1 enthusiastic1 enthusiastic2 proud1 proud2 proud3 success1 success2 grateful1 welcoming1 welcoming2"),
+    ("laugh", L("AMBER", 0.95, 0.35), "laughing1 laughing2"),
+    ("love", L("MAGENTA", 0.8, 0.5), "loving1"),
+    ("calm", L("CYAN", 0.7, 0.3), "serenity1 calming1 relief1 relief2 understanding1 understanding2 helpful1 helpful2"),
+    ("curious", L("WHITE", 0.95, 0.0), "curious1 attentive1 attentive2 inquiring1 inquiring2 inquiring3 come1 waiting"),
+    ("thinking", THINK, "thoughtful1 thoughtful2"),
+    ("surprised", L("WHITE", 1.0, 0.0), "amazed1 surprised1 surprised2 oops1 oops2"),
+    ("scared", L("CYAN", 0.45, 0.0, 0.6, 0.4), "scared1 fear1 anxiety1"),
+    ("sad", L("BLUE", 0.35, 0.2), "sad1 sad2 downcast1 lonely1 resigned1 exhausted1 tired1 boredom1 boredom2"),
+    ("dying", L("WHITE", 0.8), "dying1"),
+    ("rage", L("RED", 0.9, 0.6), "furious1 rage1 frustrated1 reprimand1 reprimand2 reprimand3 go_away1 displeased1 displeased2"),
+    ("annoyed", L("RED", 0.8, 0.3), "irritated1 irritated2 impatient1 impatient2"),
+    ("disgust", L("GREEN", 0.55, 0.0, 0.7), "disgusted1 contempt1"),
+    ("unsure", L("WHITE", 0.6, 0.1, 0.6), "confused1 uncertain1 lost1 incomprehensible2 indifferent1 uncomfortable1"),
+    ("shy", L("WHITE", 0.4, 0.1, 0.6), "shy1"),
+    ("yes", L("WHITE", 0.9), "yes1"),
+    ("no", L("WHITE", 0.85), "no1 no_excited1"),
+    ("sadyesno", L("BLUE", 0.35, 0.2), "yes_sad1 no_sad1"),
+    ("sleep", SLEEPY, "sleep1 mini-deep-sleep"),
+    ("wake", IDLE, "wake-mini-up"),
+    ("party", L("RED", 0.95, 0.2), "dance1 dance2 dance3"),
+    ("electric", L("CYAN", 0.95, 0.2, 0.3, 0.7), "electric1"),
+    ("knock", L("WHITE", 0.9), "toc-toc-toc"),
+    ("sweep", L("RED", 0.8), "switch-personality"),
+    ("tag", L("BLUE", 0.8, 0.7), "write-tag"),
+]
+# Plain intents the app may pass instead of a move name.
+ALIAS = {"happy": "cheerful1", "joy": "cheerful1", "angry": "furious1", "mad": "furious1", "excited": "enthusiastic1",
+         "love": "loving1", "afraid": "scared1", "surprise": "surprised1", "sleepy": "tired1", "thinking": "thoughtful1",
+         "think": "thoughtful1", "bored": "boredom1", "calm": "calming1", "laugh": "laughing1", "dance": "dance1",
+         "disgust": "disgusted1", "thanks": "grateful1", "hello": "welcoming1", "welcome": "welcoming1", "annoyed": "irritated1"}
+EMO = {}
+for fam, look, names in FAMILIES:
+    for n in names.split():
+        EMO[n] = (fam, look)
+
+# Durations of each recorded move in seconds (read from Pollen's libraries).
+EMO_DUR = {"no1": 2.7, "dance3": 18.4, "tired1": 7.4, "welcoming2": 4.3, "sleep1": 19.8, "electric1": 3.5, "attentive2": 6.5, "mini-deep-sleep": 16.0, "uncomfortable1": 6.0, "furious1": 5.7, "anxiety1": 8.1, "no_excited1": 4.5, "inquiring1": 2.1, "laughing1": 4.6, "inquiring3": 2.9, "loving1": 5.6, "proud1": 3.8, "calming1": 6.1, "yes1": 3.4, "write-tag": 5.0, "relief2": 6.9, "sad1": 9.0, "success2": 2.4, "waiting": 10.0, "oops2": 2.7, "confused1": 7.9, "understanding1": 3.9, "disgusted1": 6.9, "rage1": 5.1, "proud3": 3.4, "success1": 2.3, "thoughtful2": 5.5, "thoughtful1": 5.9, "inquiring2": 2.6, "toc-toc-toc": 13.4, "no_sad1": 7.0, "boredom1": 15.7, "boredom2": 14.2, "reprimand2": 11.1, "downcast1": 5.9, "proud2": 3.2, "dying1": 5.7, "amazed1": 3.4, "curious1": 11.8, "helpful1": 4.4, "irritated2": 5.3, "displeased2": 2.9, "irritated1": 2.5, "dance1": 3.2, "shy1": 7.8, "switch-personality": 3.0, "fear1": 3.5, "oops1": 2.5, "displeased1": 3.4, "exhausted1": 18.3, "lonely1": 10.2, "indifferent1": 2.6, "dance2": 17.3, "surprised1": 2.5, "impatient1": 4.0, "attentive1": 4.3, "reprimand3": 4.3, "surprised2": 3.0, "helpful2": 3.8, "wake-mini-up": 15.7, "reprimand1": 4.7, "cheerful1": 2.8, "scared1": 7.2, "yes_sad1": 5.1, "go_away1": 4.8, "resigned1": 4.7, "understanding2": 2.6, "uncertain1": 6.1, "serenity1": 4.6, "relief1": 5.0, "enthusiastic2": 3.4, "welcoming1": 3.5, "sad2": 7.3, "incomprehensible2": 3.4, "enthusiastic1": 2.7, "laughing2": 2.9, "frustrated1": 6.0, "contempt1": 3.6, "impatient2": 3.9, "lost1": 8.1, "come1": 3.2, "grateful1": 2.5}
+DANCE_DUR = {"interwoven_spirals": 4.2, "sharp_side_tilt": 3.2, "side_peekaboo": 5.3, "polyrhythm_combo": 3.2, "jackson_square": 5.3}
+
+
+def script(fam, dur):
+    """Timed one-shots for a family: list of (seconds, op)."""
+    s = []
+    if fam in ("happy",):
+        s = [(0.1, "ACK"), (1.2, "BLINK"), (1.45, "BLINK")]
+    elif fam == "laugh":
+        s = [(t, "BLINK") for t in (0.4, 0.65, 1.6, 1.85)]
+    elif fam == "love":
+        s = [(1.5, "LONGBLINK")]
+    elif fam == "curious":
+        s = [(0.05, "ACK")]
+    elif fam == "surprised":
+        s = [(0.0, "STARTLE")]
+    elif fam == "scared":
+        s = [(0.0, "STARTLE")]
+    elif fam == "sad" or fam == "sadyesno":
+        s = [(1.0, "LONGBLINK"), (dur * 0.6, "LONGBLINK")]
+    elif fam == "dying":
+        s = [(t, "BLINK") for t in (0.5, 0.9, 1.1, 1.6)] + [(2.0, "FADEOFF"), (dur - 0.6, "FADEON")]
+    elif fam == "annoyed":
+        s = [(t, "BLINK") for t in (0.3, 0.55, 1.5, 1.75)]
+    elif fam == "yes":
+        s = [(0.2, "ACK"), (0.9, "ACK")]
+    elif fam == "no":
+        s = [(0.3, "DIP"), (1.0, "DIP")]
+    elif fam == "knock":
+        s = [(t, "BLINK") for t in (0.6, 1.1, 1.6)]
+    elif fam in ("party", "electric", "sweep"):
+        s = [(0.0, "PARTY")]
+    return s
+
+
+# ---------- the eyes device ----------
+class Eyes:
+    def __init__(self):
+        self.e = None
+        self.sent = {}
+        self.last_ok = 0.0
+        self.misses = 0
+        self.next_try = 0.0
+        self.t = None
+
+    def connect(self):
+        try:
+            e = reachy_eyes.create()
+        except Exception as ex:
+            e = None
+            log(f"connect error: {ex}")
+        if e is None:
+            return False
+        e._device._serial.write_timeout = 1.0
+        self.e = e
+        self.sent = {}
+        self.last_ok = time.time()
+        self.misses = 0
+        log("eyes connected")
+        return True
+
+    @property
+    def ok(self):
+        return self.e is not None and self.misses < 2
+
+    def raw(self, cmd):
+        if self.e is None:
+            return
+        try:
+            self.e._device._serial.write((cmd + "\n").encode())
+        except Exception as ex:
+            log(f"write failed ({cmd}): {ex}")
+
+    def apply(self, look, room, fade=None):
+        """Send only what changed. Intensity is scaled by the room level."""
+        want = dict(look)
+        want["i"] = round(max(0.0, min(1.0, look["i"] * room)), 2)
+        for k, fmt in (("c", "{v}"), ("i", "INTENSITY {v}"), ("en", "ENERGY {v}"), ("a", "ASYMMETRY {v}"), ("sh", "SHIMMER {v}")):
+            v = want[k]
+            if self.sent.get(k) != v:
+                if k == "c" and fade:
+                    self.raw(f"{v} {fade}")
+                else:
+                    self.raw(fmt.format(v=v))
+                self.sent[k] = v
+
+    def check(self, context):
+        """Health check every 5 s; reconnect every 30 s while frozen or missing."""
+        now = time.time()
+        if self.e is None:
+            # Connecting to a frozen board can block for 30 s (Linux waits to
+            # drain the port on close), so it runs off the main loop.
+            if now >= self.next_try and not (self.t and self.t.is_alive()):
+                self.next_try = now + 30
+                self.t = threading.Thread(target=self.connect, daemon=True)
+                self.t.start()
+            return
+        if now - self.last_ok < 5:
+            return
+        st = self.e._device.get_status()
+        if st and "REACHY_MINI_EYES" in st:
+            if self.misses:
+                log(f"RECOVERED after {self.misses} misses")
+            self.misses = 0
+            self.last_ok = now
+            return
+        self.misses += 1
+        self.last_ok = now
+        log(f"MISS {self.misses} while {context}")
+        if self.misses == 2:
+            log(f"FROZEN while {context}. Needs the robot off for 1-2 minutes.")
+        if self.misses >= 3:
+            dev, self.e = self.e._device, None
+            threading.Thread(target=dev.close, daemon=True).start()
+            self.next_try = now + 30
+
+
+# ---------- inputs ----------
+def get_json(path, timeout=2):
+    with urllib.request.urlopen(API + path, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def _post_raw(path, body=None, timeout=30):
+    data = json.dumps(body or {}).encode()
+    req = urllib.request.Request(API + path, data, {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read()
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+
+def _head_now():
+    """The head's yaw and pitch in degrees, for the gate's speed limit; (0, 0) when the daemon does not say."""
+    try:
+        pose = get_json("/api/state/full?with_head_pose=true", timeout=1).get("head_pose") or {}
+        return math.degrees(pose.get("yaw", 0.0)), math.degrees(pose.get("pitch", 0.0))
+    except Exception:
+        return 0.0, 0.0
+
+
+GATE = motion_gate.Gate(_post_raw, blocked=handling_watch.blocked, pose=_head_now)
+
+
+def post(path, body=None, timeout=30):
+    """Every call to the daemon goes through the motion gate (limits, spacing, nothing while held); a refusal raises MoveRefused."""
+    return GATE.call(path, body, timeout)
+
+
+def run_home_survey():
+    """One look-around in its own process: what home_survey.py reported, or what to do when it said nothing."""
+    python = os.environ.get("KIT_REACHY_PYTHON", "").strip() or "/venvs/apps_venv/bin/python"
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        done = subprocess.run([python, "-u", os.path.join(here, "home_survey.py")], capture_output=True, text=True,
+                              timeout=180)
+    except Exception as ex:
+        log(f"the look-around did not start ({ex}). Check that {python} exists on this robot, then set KIT_REACHY_PYTHON.")
+        return {"stopped": "home", "sent": 0}
+    _append(os.path.join(KIT, "home.log"), (done.stderr or "").rstrip() + "\n")
+    line = next((row for row in (done.stdout or "").splitlines() if row.startswith("SURVEY ")), None)
+    if line is None:
+        log(f"the look-around printed no result (exit {done.returncode}); read ~/maipai-kit/home.log for why")
+        return {"stopped": "home", "sent": 0}
+    try:
+        return json.loads(line[len("SURVEY "):])
+    except ValueError as ex:
+        log(f"the look-around result could not be read ({ex}). Run home_survey.py by hand to see what it says.")
+        return {"stopped": "home", "sent": 0}
+
+
+def startup_app():
+    """The app the robot starts on wake (Pollen's daemon config), chat by default."""
+    try:
+        with open(os.path.expanduser("~/.config/reachy_mini/daemon_config.json")) as f:
+            return json.load(f).get("startup_app") or "reachy_mini_conversation_app"
+    except Exception:
+        return "reachy_mini_conversation_app"
+
+
+def set_volume_now():
+    """Set the speaker volume right away, waiting up to 20 s for the daemon."""
+    for _ in range(10):
+        try:
+            post("/api/volume/set", {"volume": int(VOLUME)}, timeout=3)
+            return True
+        except Exception:
+            time.sleep(2)
+    log("could not set the volume before the app started")
+    return False
+
+
+def set_owner_volume(text):
+    """Home asked for a volume by voice: set the speaker now, keep it as the owner level (kit.env) and end any running hold."""
+    global VOLUME
+    try:
+        level = owner_volume.clamp_level(int(text))
+    except ValueError:
+        level = None
+    if level is None:
+        log(f"volume command ignored: {text!r}")
+        return
+    VOICE_VOLUME["at"] = time.monotonic()
+    VOLUME = level
+    try:
+        post("/api/volume/set", {"volume": level}, timeout=5)
+    except Exception as ex:
+        log(f"could not set the volume to {level}: {ex}")
+        return
+    owner_volume.store(os.path.join(KIT, "kit.env"), level)
+    log(f"volume set to {level} by voice command")
+
+
+VOICE_VOLUME = {"at": -1.0}   # monotonic time of the last volume change the person asked for by voice
+_HOLD = {"generation": 0}
+
+
+def hold_volume(get_current, set_volume, target, *, clock=time.monotonic, sleep=time.sleep, delay=20.0,
+                hold_s=120.0, interval=1.0, voice_at=lambda: -1.0, generation=lambda: 0, expected=None, note=None):
+    """Keep the speaker volume at `target` for one wake.
+
+    Waits `delay`, sets the volume once, then for `hold_s` seconds checks every `interval` and sets it again
+    whenever it differs. Every interval uses the monotonic clock (the robot's wall clock can jump at boot).
+    The hold ends early if the person changed the volume by voice after it started (their choice wins) or
+    a newer wake started its own hold. Each reset is logged with the value found and the seconds into the hold.
+    """
+    note = note or (lambda msg: None)
+    my_generation = generation() if expected is None else expected
+    sleep(delay)
+    start = clock()
+    first = True
+    while first or clock() - start < hold_s:
+        if generation() != my_generation:
+            return "superseded"
+        if voice_at() >= start:
+            note("volume hold ended: the volume was changed by voice")
+            return "voice"
+        try:
+            cur = get_current()
+            if first or cur != target:
+                set_volume(target)
+                note(f"volume set to {target} (was {cur}, {clock() - start:.0f}s into the hold)")
+        except Exception as ex:
+            note(f"could not set the volume: {ex}")
+        first = False
+        sleep(interval)
+    return "done"
+
+
+def set_volume_later(delay=20):
+    """Start one 120 s volume hold after a wake; a new wake replaces the hold before it."""
+    _HOLD["generation"] += 1
+    mine = _HOLD["generation"]
+
+    def run():
+        hold_volume(
+            lambda: get_json("/api/volume/current", timeout=3).get("volume"),
+            lambda v: post("/api/volume/set", {"volume": int(v)}, timeout=5),
+            int(VOLUME), delay=delay, voice_at=lambda: VOICE_VOLUME["at"],
+            generation=lambda: _HOLD["generation"], expected=mine, note=log,
+        )
+    threading.Thread(target=run, daemon=True).start()
+
+
+# ---------- wake cues ----------
+SOUNDS = os.path.join(KIT, "sounds")
+APPS_PYTHON = "/venvs/apps_venv/bin/python"
+SOFT_WAKE = setting("KIT_SOFT_WAKE", 1)        # 1 plays soft cue sounds while the robot gets ready
+WAKE_ASSETS = [
+    "/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/wake_up.wav",
+    "/venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/wake_up.wav",
+]
+
+
+def _tone(freq, secs, amp, rate=22050):
+    """One soft bell-like note: a sine with a quick fade in and a long fade out."""
+    n = int(secs * rate)
+    out = []
+    for i in range(n):
+        t = i / rate
+        env = min(1.0, t / 0.04) * math.exp(-3.2 * t / secs)
+        out.append(amp * env * (math.sin(2 * math.pi * freq * t) + 0.25 * math.sin(4 * math.pi * freq * t)))
+    return out
+
+
+def _write_wav(path, samples, rate=22050):
+    import struct
+    import wave
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, x)) * 32767)) for x in samples))
+
+
+def make_sounds():
+    """Write the two cue sounds once: a faint low pulse and a soft rising chime."""
+    os.makedirs(SOUNDS, exist_ok=True)
+    pulse = os.path.join(SOUNDS, "getting-ready.wav")
+    chime = os.path.join(SOUNDS, "ready.wav")
+    call = os.path.join(SOUNDS, "help.wav")
+    if not os.path.exists(call):
+        rest = [0.0] * int(0.15 * 22050)
+        _write_wav(call, _tone(880, 0.5, 0.3) + rest + _tone(660, 0.5, 0.3) + rest + _tone(440, 0.9, 0.3))
+    if not os.path.exists(pulse):
+        _write_wav(pulse, _tone(262, 1.1, 0.10))
+    if not os.path.exists(chime):
+        gap = [0.0] * int(0.18 * 22050)
+        a = _tone(659, 0.9, 0.22)
+        b = _tone(988, 1.2, 0.22)
+        mix = a + [0.0] * 0  # first note, then the second starts 0.18 s later
+        second = gap + b
+        n = max(len(mix), len(second))
+        mix += [0.0] * (n - len(mix))
+        second += [0.0] * (n - len(second))
+        _write_wav(chime, [x + y for x, y in zip(mix, second)])
+
+
+def _is_silent(path):
+    import wave
+    with wave.open(path) as w:
+        data = w.readframes(w.getnframes())
+    return not any(data)
+
+
+def _record_hash(asset):
+    """The package record's sha256 (base64, no padding) for this asset, or None when the record is not found."""
+    import glob
+    site = os.path.dirname(os.path.dirname(os.path.dirname(asset)))   # .../site-packages
+    for rec in glob.glob(os.path.join(site, "reachy_mini-*.dist-info", "RECORD")):
+        for line in open(rec):
+            if line.startswith("reachy_mini/assets/wake_up.wav,sha256="):
+                return line.split("sha256=")[1].split(",")[0].strip()
+    return None
+
+
+def _sha(path):
+    import base64
+    import hashlib
+    return base64.urlsafe_b64encode(hashlib.sha256(open(path, "rb").read()).digest()).rstrip(b"=").decode()
+
+
+def restore_wake_sound(assets=None, keep=None, note=None):
+    """Put Pollen's own wake tone back where an earlier kit silenced it. Returns how many files it restored.
+
+    The saved original must not be silent and must match the package record; a file is replaced by writing a new one and
+    renaming it over the asset, so the uv cache's hard link is never written through.
+    """
+    assets = WAKE_ASSETS if assets is None else assets
+    keep = keep or os.path.join(KIT, "wake_up.wav.original")
+    note = note or log
+    restored = 0
+    for path in assets:
+        try:
+            if not os.path.exists(path) or not _is_silent(path):
+                continue
+            if not os.path.exists(keep):
+                note(f"wake tone at {path} is silent and there is no saved original; reinstall the reachy_mini package to get it back")
+                continue
+            if _is_silent(keep):
+                note(f"saved wake tone {keep} is silent, so it was not used")
+                continue
+            want = _record_hash(path)
+            if want is not None and _sha(keep) != want:
+                note(f"saved wake tone {keep} does not match the package record, so it was not used")
+                continue
+            tmp = path + ".kit-new"
+            with open(keep, "rb") as src, open(tmp, "wb") as dst:
+                dst.write(src.read())
+            os.replace(tmp, path)
+            restored += 1
+            note(f"restored Pollen's wake tone at {path}")
+        except Exception as ex:
+            note(f"could not restore the wake tone {path}: {ex}")
+    return restored
+
+
+class ClipMonitor:
+    """Says the canned clips (spark/clips) when the brain is down: asks the app every 2 s whether its brain is connected,
+    lets clip_rules decide, and plays through the daemon on a worker thread (play_sound can block for a second)."""
+
+    def __init__(self):
+        import app_status
+        import clip_rules
+        self.status = app_status.backend_connected
+        self.rules = clip_rules.ClipRules()
+        self.pack = clip_rules.load_pack(os.path.join(KIT, "clips") if os.path.isdir(os.path.join(KIT, "clips")) else None)
+        self.looks = clip_rules.LOOKS
+        self.connected = None
+        self.next_poll = 0.0
+        self.polling = False
+        self.speech_at = self.user_at = self.audio_at = None
+
+    def heard(self, kind):
+        t = time.monotonic()
+        self.speech_at = t
+        if kind == "user":
+            self.user_at = t
+        else:
+            self.audio_at = t
+
+    def _poll(self):
+        try:
+            self.connected = self.status()
+        finally:
+            self.polling = False
+
+    def tick(self, app_running):
+        t = time.monotonic()
+        if t >= self.next_poll and not self.polling and app_running:
+            self.next_poll = t + 2
+            self.polling = True
+            threading.Thread(target=self._poll, daemon=True).start()
+        for clip_id, look in self.rules.observe(t, bool(app_running) and self.connected is not None, self.connected, self.speech_at, self.user_at, self.audio_at):
+            path = self.pack.get(clip_id)
+            log(f"clip {clip_id}")
+            if path and os.path.exists(path):
+                threading.Thread(target=play, args=(path,), daemon=True).start()
+            else:
+                log(f"clip {clip_id} is not in the pack on this robot; deploy again")
+            self.speech_at = t   # the robot is about to talk
+            if look:
+                yield look
+
+
+AGENT_OBJ = None
+AGENT_LOOKS = queue.Queue()
+AGENT_STATE = {"asleep": None, "eyes": False}
+
+
+def start_agent(eyes, clip_pack):
+    """Start the body agent API on its own thread. Only the brain computer and the admin addresses may call it."""
+    global AGENT_OBJ
+    import agent_api
+    allowed = {"127.0.0.1"} | set(os.environ.get("MAIPAI_REACHY_HUB_ADDRESS", "").split()) | set(os.environ.get("MAIPAI_REACHY_ADMIN_ADDRESSES", "").split())
+    known = {fam for fam, _look, _names in FAMILIES}
+
+    def set_look(name):
+        if name not in known or not eyes.ok:
+            return False
+        AGENT_LOOKS.put(name)
+        return True
+
+    def play_clip(name):
+        return play_clip_id(clip_pack, name)
+
+    AGENT_OBJ = agent_api.Agent(set_look, play_clip, lambda: dict(AGENT_STATE, eyes=eyes.ok), allowed)
+    srv = agent_api.make_server(AGENT_OBJ)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    log(f"body agent on port {srv.server_address[1]}")
+
+
+def play_clip_id(pack, clip_id):
+    log(f"clip {clip_id}")
+    path = pack.get(clip_id)
+    if not path or not os.path.exists(path):
+        return False
+    threading.Thread(target=play, args=(path,), daemon=True).start()
+    return True
+
+
+def start_discovery():
+    """Listen for brain announcements without affecting the kit's main loop."""
+    def loop():
+        try:
+            import socket
+            import discovery
+            import clip_rules
+            rediscovery = discovery.Rediscovery()
+            rediscovery.pair(os.environ.get("KIT_BRAIN_INSTANCE", "").strip())
+            pack = clip_rules.load_pack(os.path.join(KIT, "clips") if os.path.isdir(os.path.join(KIT, "clips")) else None)
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("", discovery.PORT))
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                             socket.inet_aton(discovery.GROUP) + socket.inet_aton("0.0.0.0"))
+            sock.settimeout(1.0)
+            last_tick = time.monotonic()
+            last_lost_clip = -1e30
+            while True:
+                before = rediscovery.address
+                discovery.listen_once(sock, rediscovery)
+                if before is None and rediscovery.address is not None:
+                    log(f"brain heard at {rediscovery.address[0]}:{rediscovery.address[1]}")
+                now = time.monotonic()
+                if now - last_tick >= 10.0:
+                    last_tick = now
+                    for event in rediscovery.tick():
+                        if event == ("lost",):
+                            log("brain lost")
+                            if now - last_lost_clip >= 300.0:
+                                play_clip_id(pack, "brain.lost")
+                                last_lost_clip = now
+                        elif event[0] in ("found", "repoint"):
+                            _, ip, port = event
+                            log(f"brain {event[0]} at {ip}:{port}")
+                            os.environ["KIT_BRAIN_ADDRESS"] = ip
+                            if event[0] == "found":
+                                play_clip_id(pack, "brain.back")
+        except Exception as ex:
+            log(f"discovery is off: {ex}")
+
+    thread = threading.Thread(target=loop, name="brain-discovery", daemon=True)
+    thread.start()
+    return thread
+
+
+def _wav_seconds(path):
+    try:
+        import wave
+        with wave.open(path) as w:
+            return w.getnframes() / float(w.getframerate())
+    except Exception:
+        return 2.0
+
+
+def play(name):
+    """Play one sound through the daemon, but only when the speaker is free (speaker.py: help lines first, then Home, then the rest)."""
+    path = home_clips.resolve(os.path.join(SOUNDS, name), os.path.join(KIT, "clips"), os.path.join(KIT, "home-clips"))   # Home's recording of a line, once synced
+    safety = os.path.basename(path).startswith(("help", "line_help"))
+    seconds = min(15.0, _wav_seconds(path) + 0.3)
+
+    def go():
+        try:
+            post("/api/media/play_sound", {"file": path}, timeout=5)
+        except Exception as ex:
+            log(f"could not play {name}: {ex}")
+            return
+        time.sleep(seconds)      # hold the speaker until the sound has ended
+
+    if not speaker.DEFAULT.play(speaker.SAFETY if safety else speaker.OTHER, name, go, ttl=seconds + 6):
+        log(f"dropped {os.path.basename(path)}: the speaker is in use")
+
+
+def play_async(name):
+    """play() waits for the sound to end; callers that must not wait (the handling watch, help calls) use this."""
+    threading.Thread(target=play, args=(name,), daemon=True).start()
+
+
+class Cue:
+    """A faint pulse every 2.5 s while the chat app starts, then one soft chime when it can hear you."""
+
+    def __init__(self):
+        self.stop = threading.Event()
+        self.thread = None
+        self.until = 0.0          # eyes pulse until then, or until ready
+
+    def connecting(self, now):
+        return now < self.until
+
+    def pulse_level(self, now):
+        """A very dim, slow breath: 0.06 to 0.20, one breath every 2.5 s."""
+        return 0.06 + 0.14 * (0.5 + 0.5 * math.sin(2 * math.pi * now / 2.5))
+
+    def begin(self):
+        if not self.connecting(time.time()):
+            self.until = time.time() + 45
+        if not SOFT_WAKE or (self.thread and self.thread.is_alive()):
+            return
+        self.stop.clear()
+        self.thread = threading.Thread(target=self._loop, daemon=True)
+        self.thread.start()
+
+    def _loop(self):
+        end = time.time() + 45
+        while not self.stop.is_set() and time.time() < end:
+            play("getting-ready.wav")
+            self.stop.wait(2.5)
+
+    def ready(self):
+        self.until = 0.0
+        if not SOFT_WAKE:
+            return
+        was_running = self.thread is not None and self.thread.is_alive()
+        self.stop.set()
+        if was_running:
+            time.sleep(0.3)
+            play("ready.wav")
+
+    def home_chime(self):
+        """Home brain option: one soft chime when Home hears you. No connecting cue runs here."""
+        self.until = 0.0
+        if not SOFT_WAKE:
+            return False
+        play("ready.wav")
+        return True
+
+
+CUE = Cue()
+
+
+class HomeVoice:
+    """The resident MaiPai Home voice client (home_client.py), for the Home brain option.
+
+    It starts with the kit and stays up while the robot sleeps, so a wake starts no program:
+    the kit says "wake" and the client opens the microphone and streams to Home. Its event
+    lines reach the main loop as ("home", (word, rest)).
+    """
+
+    def __init__(self, events):
+        self.events = events
+        self.proc = None
+        self.active = False          # a conversation with Home is open
+        self.woke_at = 0.0           # monotonic time of the last wake, for the hearing time in the log
+
+    def start(self):
+        if self.proc and self.proc.poll() is None:
+            return
+        here = os.path.dirname(os.path.abspath(__file__))
+        self.proc = subprocess.Popen(
+            [sys.executable, "-u", os.path.join(here, "home_client.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=open(os.path.join(KIT, "home.log"), "a"), text=True, bufsize=1, cwd=KIT)
+        threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
+        log("Home voice client started")
+
+    def _read(self, proc):
+        for line in proc.stdout:
+            word, _, rest = line.strip().partition(" ")
+            if word:
+                self.events.put(("home", (word, rest)))
+        if proc is self.proc:
+            self.events.put(("home", ("CLOSED", "the Home voice client stopped; the kit starts it again at the next wake. "
+                                                "Its own messages are in ~/maipai-kit/home.log")))
+
+    def _say(self, word):
+        self.start()                 # a client that died is started again here
+        try:
+            self.proc.stdin.write(word + "\n")
+            self.proc.stdin.flush()
+        except (OSError, ValueError) as ex:
+            log(f"could not reach the Home voice client: {ex}. It is started again at the next wake.")
+
+    def wake(self, since=None):
+        self.active = True
+        self.woke_at = since or time.monotonic()
+        self._say("wake")
+
+    def sleep(self):
+        self.active = False
+        self._say("sleep")
+
+
+RECONNECT_S = 120.0          # how long a dropped Home connection is retried before the robot lies down
+RECONNECT_FIRST_S, RECONNECT_EVERY_S = 5.0, 8.0
+DROPPED = ("the voice session stopped (Connection", "Home closed the voice connection")
+
+
+STILL_S = 10.0          # awake and motionless this long means something that should be moving it is not
+STILL_RAD, STILL_M = 0.01, 0.001
+
+
+class Stillness:
+    """How long the head and antennas have not moved. A robot sitting up without moving looks dead."""
+
+    def __init__(self):
+        self.seen = None
+        self.since = None
+
+    def update(self, now, state):
+        pose = state.get("head_pose") or {}
+        values = [pose.get(k, 0.0) for k in ("roll", "pitch", "yaw")] + list(state.get("antennas_position") or [])
+        height = pose.get("z", 0.0)
+        if (self.seen is None or len(values) != len(self.seen[0]) or abs(height - self.seen[1]) > STILL_M
+                or any(abs(a - b) > STILL_RAD for a, b in zip(values, self.seen[0]))):
+            self.seen, self.since = (values, height), now
+        return now - self.since
+
+
+class Companion:
+    """Boot to chat, auto-sleep after quiet, and wake on "Hey Reachy"."""
+
+    home = None                       # a HomeVoice when the brain option is Home
+    handling = None                   # watches for a fall or a lift (handling_watch), None when off
+    stillness = None                  # set at start-up: watches for a robot sitting up and not moving
+    survey = None                     # a survey.Trigger, set in __init__
+    stuck = 0                         # recoveries tried since it last moved
+    moves = 0                         # moving readings seen since the last recovery
+    heard_at = None                   # monotonic time the last wake word was read from the listener
+    antenna_at = 0.0                  # monotonic time of the last antenna touch, for the appstart follow-up
+    reconnect_until = None            # monotonic deadline while a dropped Home connection is retried
+    retry_at = 0.0
+    sway = None                       # [yaw, pitch, side] of the gentle movement while reconnecting
+    SURVEY_COOLDOWN_S = 20.0          # the wake listener waits this long after a look-around before it listens again
+
+    def __init__(self):
+        self.app = startup_app()
+        self.booted = BOOT_TO_CHAT and uptime() < 300
+        self.stillness = Stillness()
+        # Monotonic on purpose: the robot has no clock battery, so the clock can jump
+        # forward an hour when the network sets it, which once put it to sleep at boot.
+        self.last_talk = time.monotonic()
+        self.app_running = False
+        self.next_app_poll = 0.0
+        self.busy = None              # thread doing a wake or sleep
+        self.listener = None          # wake listener subprocess
+        self.wake_q = queue.Queue()
+        self.cooldown = 0.0
+        # A crash may have left the microphone released: count it as ours so
+        # the first tick hands it back unless the robot is asleep.
+        self.mic_borrowed = True
+        self.retry_at = 0.0           # no listener restart before this time
+        self.return_at = 0.0          # no microphone hand-back retry before this time
+        self.survey = survey.Trigger()
+
+    def activity(self, now):
+        self.last_talk = time.monotonic()
+
+    def _run(self, fn, *args):
+        if self.busy and self.busy.is_alive():
+            return
+        self.busy = threading.Thread(target=fn, args=args, daemon=True)
+        self.busy.start()
+
+    def _wake_and_chat(self, why):
+        """Start the chat app; it plays Pollen's own wake-up move from the sleep pose."""
+        if self.home is not None:
+            return self._wake_home(why)
+        log(f"waking up ({why})")
+        if self.handled:
+            log("held or lying down: not starting the chat app until it is standing again")
+            return
+        # The sleep pose leaves the motors disabled. Enable them before doing
+        # the slower app startup path so the head can begin its wake move now.
+        try:
+            post("/api/motors/set_mode/enabled")
+            log("wake motors enabled")
+        except Exception as ex:
+            log(f"could not enable wake motors: {ex}")
+        self.stop_listener()
+        self.return_mic()
+        # Lift the head now, once the daemon has the sound card back for its tone. The chat
+        # app takes about 4 s to load, then blocks about 2 s on its own wake move when it
+        # still finds the sleep pose; with the head already up it skips that move.
+        try:
+            post("/api/move/play/wake_up")
+            log("head lift started")
+        except Exception as ex:
+            log(f"could not start the head lift: {ex}. The chat app does it when it starts.")
+        self.cooldown = time.time() + 60
+        self.cue_begin()
+        if self._app_state() not in ("running", "starting"):
+            set_volume_now()   # before the app starts, so its first sound is at our volume
+            try:
+                post(f"/api/apps/start-app/{self.app}")
+                log(f"started {self.app}")
+            except Exception as ex:
+                log(f"could not start {self.app}: {ex}. Touch an antenna to start it.")
+        self.app_running = True
+        self.last_talk = time.monotonic()
+        set_volume_later()
+
+    def _wake_home(self, why):
+        """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
+        log(f"waking up ({why}), MaiPai Home answers")
+        move = not (GUARD.faulted or self.handled)   # stuck, held or fallen: it still hears and answers, without moving
+        if move:
+            try:
+                post("/api/motors/set_mode/enabled")
+            except Exception as ex:
+                log(f"could not enable wake motors: {ex}")
+        self.stop_listener()          # the wake listener holds the microphone until here
+        self.home.wake(self.heard_at if why == "wake word" else None)   # hearing starts now; it does not wait for the head
+        self.app_running = True
+        threading.Thread(target=self._camera_back, daemon=True).start()
+        try:
+            if move:
+                post("/api/move/play/wake_up")
+        except Exception as ex:
+            log(f"could not start the head lift: {ex}. The robot still hears you.")
+        self.cooldown = time.time() + 15
+        self.last_talk = time.monotonic()
+        set_volume_now()
+
+    def survey_tick(self, now, asleep):
+        """Start a look-around when one is due. True when one started, so the caller skips the rest of the tick."""
+        busy = self.busy and self.busy.is_alive()
+        if not (SURVEY and self.home is not None and self.handling is not None and not self.handled
+                and not GUARD.faulted and not busy):
+            return False
+        why = self.survey.due(now, time.monotonic() - self.last_talk)
+        if why is None:
+            return False
+        self._run(self._survey, why, asleep)
+        return True
+
+    def _survey(self, why, asleep):
+        log(f"{why}: looking around the room")
+        self.stop_listener()
+        if self.home.active:
+            self.home.sleep()
+            self.app_running = False
+            time.sleep(3)              # the body helper needs a moment to give the head back before anything moves it
+        try:
+            post("/api/motors/set_mode/enabled")
+        except Exception as ex:
+            log(f"could not enable the motors for the look-around: {ex}. The camera looks from wherever the head is.")
+        if asleep:
+            try:
+                post("/api/move/play/wake_up")
+            except Exception as ex:
+                log(f"could not lift the head: {ex}. The pictures come from wherever the head already is.")
+        self._camera_back()
+        result = run_home_survey()
+        log(survey.describe(result))
+        self.survey.done(time.monotonic(), result)
+        if self._say_place(result.get("say")) and not self.handled:
+            self._wake_home("the room question")          # the answer needs no wake word
+        elif not self.handled:
+            try:
+                post("/api/move/play/goto_sleep")
+            except Exception as ex:
+                log(f"could not lower the head after the look-around: {ex}. It lies down at the next auto-sleep.")
+        self.cooldown = time.time() + self.SURVEY_COOLDOWN_S
+
+    def _say_place(self, say):
+        """Play Home's line about the room, then delete it. True when it was heard and Home asked a question."""
+        if not say or not say.get("file"):
+            return False
+        path, heard = say["file"], []
+
+        def go():
+            try:
+                post("/api/media/play_sound", {"file": path}, timeout=5)
+            except Exception as ex:
+                log(f"could not say the room name: {ex}. Home still has the name.")
+                return
+            heard.append(True)
+            time.sleep(min(15.0, _wav_seconds(path) + 0.3))      # hold the speaker until the sound has ended
+
+        try:
+            if not speaker.DEFAULT.play(speaker.HOME, "room name", go, ttl=21):
+                log("did not say the room name: the speaker is in use. Home still has the name.")
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        return bool(heard) and bool(say.get("ask"))
+
+    def _camera_back(self):
+        """Lending the microphone to the wake listener also closes the camera. Take both back the moment we wake."""
+        if not self.mic_borrowed:
+            return
+        try:
+            post("/api/media/acquire")
+            self.mic_borrowed = False
+            log("camera back")
+        except Exception as ex:
+            log(f"could not get the camera back: {ex}. It comes back with the body helper.")
+
+    def cue_begin(self):
+        """Start the connecting cue. Home has no chat app to wait for, so its wakes never pulse."""
+        if self.home is not None:
+            return False
+        CUE.begin()
+        return True
+
+    def home_hearing(self):
+        """Home hears you: one soft chime for this wake, and nothing else."""
+        return CUE.home_chime()
+
+    def talking(self):
+        """True while something holds the conversation: Pollen's chat app or a Home session."""
+        if self.home is not None and self.home.active:
+            return True
+        return self._app_state() in ("running", "starting")
+
+    def _sleep_home(self, why, settle=0.3):
+        """End the Home session and lower the head. settle waits out a head lift that has only just started."""
+        log(f"{why}: going to sleep")
+        self.reconnect_until = None
+        self.home.sleep()
+        try:
+            time.sleep(settle)
+            sleep_sound.go_to_sleep(post, VOLUME, SLEEP_SOUND_VOLUME)     # Pollen's sleep sound is in the daemon: softer through the volume
+        except Exception as ex:
+            log(f"could not lower the head: {ex}")
+
+    def reconnecting(self):
+        return self.reconnect_until is not None
+
+    def reconnected(self):
+        if self.reconnecting():
+            log("Home is back")
+        self.reconnect_until = None
+
+    def home_closed(self, why):
+        """The session ended by itself. A dropped connection (Home restarting) is retried; anything else
+        (not paired, microphone lost) sleeps, so the wake word works again."""
+        self.home.active = False
+        self.app_running = False
+        log(f"Home voice stopped: {why}")
+        now = time.monotonic()
+        if not self.reconnecting() and why.startswith(DROPPED):
+            log(f"lost Home: staying up and reconnecting for up to {RECONNECT_S:g} s")
+            self.reconnect_until, self.retry_at, self.sway = now + RECONNECT_S, now + RECONNECT_FIRST_S, None
+        if not self.reconnecting():
+            self._run(self._sleep_home, "the Home conversation ended", 4.0)
+
+    def reconnect_tick(self, asleep):
+        now = time.monotonic()
+        if asleep:
+            self.reconnect_until = None
+        elif now >= self.reconnect_until:
+            self._run(self._sleep_home, "Home did not come back")
+        elif now >= self.retry_at:
+            self.retry_at = now + RECONNECT_EVERY_S
+            self._sway()
+            if not self.home.active:
+                self.stop_listener()
+                self.home.wake()
+                self.app_running = True
+                self.last_talk = now
+
+    def _sway(self):
+        """A slow look to one side and then the other while waiting: never sitting up frozen."""
+        if self.handled:
+            return
+        try:
+            if self.sway is None:
+                pose = get_json("/api/state/full")["head_pose"]
+                self.sway = [pose.get("yaw", 0.0), pose.get("pitch", 0.0), 1]
+            yaw, pitch, side = self.sway
+            self.sway[2] = -side
+            post("/api/move/goto", {"head_pose": {"x": 0, "y": 0, "z": 0, "roll": 0, "pitch": pitch,
+                                                  "yaw": yaw + side * 0.08},
+                                    "duration": 3.0, "interpolation": "minjerk"})
+        except Exception as ex:
+            log(f"could not move while reconnecting: {ex}")
+
+    def _sleep(self):
+        if self.home is not None and self.home.active:
+            return self._sleep_home(f"no one talked for {AUTO_SLEEP_MIN:g} min")
+        log(f"no one talked for {AUTO_SLEEP_MIN:g} min: going to sleep")
+        try:
+            post("/api/apps/stop-current-app", timeout=60)
+            time.sleep(2)
+            post("/api/move/play/goto_sleep")
+        except Exception as ex:
+            log(f"auto-sleep failed: {ex}")
+
+    def _app_state(self):
+        try:
+            st = get_json("/api/apps/current-app-status")
+            return (st or {}).get("state")
+        except Exception:
+            return None
+
+    def borrow_mic(self):
+        """Pollen's direct-access mode: the daemon lets go of the microphone."""
+        try:
+            post("/api/media/release")
+            time.sleep(1.5)            # the daemon needs a moment to close the device
+            self.mic_borrowed = True
+            return True
+        except Exception as ex:
+            log(f"could not borrow the microphone: {ex}")
+            return False
+
+    def return_mic(self):
+        if not self.mic_borrowed or time.time() < self.return_at:
+            return
+        if self.home is not None and self.home.active:
+            return                    # the Home client reads the sound card itself; the daemon gets it back with the chat app
+        try:
+            post("/api/media/acquire")
+            self.mic_borrowed = False
+            log("gave the microphone back to the robot")
+        except Exception as ex:
+            self.return_at = time.time() + 15
+            log(f"could not give the microphone back: {ex}. Retrying in 15 s.")
+
+    def antenna(self):
+        """An antenna touch is waking the robot: hand the microphone back now."""
+        self.stop_listener()
+        self.return_mic()
+
+    def _antenna_home(self):
+        """Home brain option: an antenna touch ends the chat app the daemon auto-starts, then wakes Home."""
+        try:
+            post("/api/apps/stop-current-app")
+            log("stopped the current app")
+        except Exception as ex:
+            log(f"could not stop the current app: {ex}. Waking Home anyway.")
+        self._wake_home("antenna touch")
+
+    def start_listener(self):
+        if self.listener and self.listener.poll() is None:
+            return
+        if time.time() < self.retry_at:
+            return
+        if self.listener:             # it exited by itself: wait before trying again
+            self.retry_at = time.time() + 30
+            self.listener = None
+            log("the wake word listener stopped by itself; retrying in 30 s")
+            return
+        if not self.borrow_mic():     # idempotent: safe if already released
+            return
+        here = os.path.dirname(os.path.abspath(__file__))
+        self.listener = subprocess.Popen(
+            [sys.executable, os.path.join(here, "wake_listener.py"), "--models", os.path.join(KIT, "models"),
+             "--threshold", str(WAKE_THRESHOLD)],
+            stdout=subprocess.PIPE, stderr=open(os.path.join(KIT, "wake.log"), "a"), text=True, cwd=KIT,
+            start_new_session=True)   # its own process group, so arecord stops with it
+        threading.Thread(target=self._read_listener, args=(self.listener,), daemon=True).start()
+        log("listening for the wake word")
+
+    def _read_listener(self, proc):
+        for line in proc.stdout:
+            if line.startswith("WAKE"):
+                self.wake_q.put(line.strip())
+                if AGENT_OBJ is not None:
+                    AGENT_OBJ.record_wake()
+
+    def stop_listener(self):
+        p, self.listener = self.listener, None
+        if p and p.poll() is None:
+            # Stop the listener and its arecord together, or the microphone
+            # stays busy and the robot cannot take it back.
+            try:
+                os.killpg(p.pid, signal.SIGTERM)
+                p.wait(5)
+            except Exception:
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except Exception:
+                    pass
+            log("stopped listening for the wake word")
+
+    @property
+    def handled(self):
+        """True while the motors are off because the robot is held or lying down."""
+        return bool(self.handling and self.handling.handled)
+
+    def watch_motion(self, now, state, asleep):
+        """Never leave the robot sitting up and frozen, whatever the cause: restart the conversation, then lie down."""
+        if self.home is None or self.stillness is None:
+            return
+        busy = self.busy and self.busy.is_alive()
+        if self.handled or asleep or busy or self.reconnecting() or state.get("control_mode") == "disabled" or now < self.cooldown:
+            self.stillness = Stillness()      # lying down, being handled or just woken is not frozen
+            return
+        still = self.stillness.update(now, state)
+        if still < STILL_S:
+            if still == 0.0:
+                self.moves += 1
+                if self.moves > 5:            # it is really moving again
+                    self.stuck = 0
+            return
+        self.stillness, self.moves = Stillness(), 0
+        self.stuck += 1
+        self.cooldown = now + 15
+        if self.stuck > 2:
+            self.stuck = 0
+            self._run(self._sleep_home, "awake but still not moving after two restarts")
+        else:
+            self._run(self._revive)
+
+    def _revive(self):
+        log(f"awake but not moving for {STILL_S:g} s: restarting the conversation")
+        if self.home.active:
+            self.home.sleep()
+            time.sleep(2)
+        self._wake_home("revive")
+
+    def tick(self, now, asleep, daemon_ok, media_on):
+        if not daemon_ok or asleep is None:
+            return
+        if now >= self.next_app_poll:
+            self.next_app_poll = now + 5
+            running = self.talking()
+            if running and not self.app_running:
+                self.last_talk = time.monotonic()
+            self.app_running = running
+        # Boot: wake and start chatting once, shortly after power-on.
+        if self.booted:
+            self.booted = False
+            if asleep and not self.app_running:
+                self._run(self._wake_and_chat, "boot")
+                return
+        # Wake word: only while asleep, with no app holding the robot.
+        busy = self.busy and self.busy.is_alive()
+        if self.home is not None and self.home.active and asleep and not self.handled and not busy and now >= self.cooldown:
+            # Something else put the robot to sleep (the dashboard, the API): end the session, or the wake word never listens again.
+            log("the robot is asleep: ending the Home conversation")
+            self.home.sleep()
+            self.app_running = False
+        # The Trigger keeps its own monotonic clock: the robot's wall clock can jump when the network sets it.
+        self.survey = self.survey or survey.Trigger()   # a Companion built without __init__ still gets one
+        self.survey.note_held(time.monotonic(), handling_watch.blocked())
+        if self.survey_tick(time.monotonic(), asleep):
+            return
+        if self.home is not None and self.reconnecting() and not busy:
+            self.reconnect_tick(asleep)
+        # Listen while asleep, and in Home mode also while sitting up with no conversation open (after a restart).
+        waiting = asleep or (self.home is not None and not self.home.active)
+        if WAKE_WORD and waiting and not self.reconnecting() and not self.app_running and not busy and now >= self.cooldown:
+            self.start_listener()
+        else:
+            if self.listener:
+                self.stop_listener()
+            if not busy:
+                self.return_mic()
+        while not self.wake_q.empty():
+            heard = self.wake_q.get()
+            if waiting and not self.app_running:
+                log(f"heard the wake word ({heard})")
+                self.heard_at = time.monotonic()
+                self.cooldown = now + 15
+                self._run(self._wake_and_chat, "wake word")
+        # Auto-sleep: chat app running, awake, and no one has spoken for a while.
+        if (AUTO_SLEEP_MIN > 0 and self.app_running and not asleep
+                and time.monotonic() - self.last_talk > AUTO_SLEEP_MIN * 60):
+            self.last_talk = time.monotonic()
+            if SURVEY and self.home is not None and self.handling is not None and not self.handled and not GUARD.faulted \
+                    and self.survey.idle_due(time.monotonic()):
+                self._run(self._survey, "idle", False)
+            else:
+                self._run(self._sleep)
+
+
+def uptime():
+    try:
+        with open("/proc/uptime") as f:
+            return float(f.read().split()[0])
+    except Exception:
+        return 1e9
+
+
+# Lines of the daemon journal the kit reacts to: (pattern, event kind).
+JOURNAL_PATTERNS = [
+    (re.compile(r"Tool call: play_emotion emotion=(\S+)"), "emotion"),
+    (re.compile(r"Tool call: dance move=(\S+) repeat=(\d+)"), "dance"),
+    (re.compile(r"Tool call: (stop_dance|stop_emotion|go_to_sleep)"), "tool"),
+    (re.compile(r"Tool call: camera"), "camera"),
+    (re.compile(r"Tool call: volume_control"), "volume"),
+    (re.compile(r"Tool call: head_tracking enabled=True"), "tracking"),
+    (re.compile(r"role=user content=(.*)"), "user"),
+    (re.compile(r"role=assistant content=(.*)"), "assistant"),
+    (re.compile(r"Turn latency: first audio delta"), "audio"),
+    (re.compile(r"audio_gstreamer:\d+ \| Audio pipeline latency"), "ready"),
+    (re.compile(r"audio_gstreamer:\d+ \| Head wobbler enabled"), "pipeline"),
+    (re.compile(r"Realtime session updated successfully"), "session"),
+    (re.compile(r"User intervention: flushing"), "barge"),
+    (re.compile(r"POST /api/move/play/goto_sleep"), "sleepmove"),
+    (re.compile(r"Stopping app"), "appstop"),
+    (re.compile(r"Starting app"), "appstart"),
+    (re.compile(r"Waking up from antenna touch|Auto-starting app from antenna"), "antenna"),
+    (re.compile(r"Motor '(\w+)' hardware errors"), "motor"),
+]
+
+
+def motors_off(ids):
+    """Torque off the named motors (the antennas), or every motor when ids is None."""
+    try:
+        if ids is None:
+            post("/api/motors/set_mode/disabled", timeout=10)
+        else:
+            code = ("from reachy_mini import ReachyMini\n"
+                    "with ReachyMini(connection_mode='localhost_only', media_backend='no_media', log_level='ERROR') as r:\n"
+                    f"    r.disable_motors(ids={ids!r})\n")
+            subprocess.Popen([APPS_PYTHON, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        log(f"motor fault: stopped moving {', '.join(ids) if ids else 'every motor'}")
+    except Exception as ex:
+        log(f"motor fault: could not turn the motor off: {ex}. Turn the robot off.")
+
+
+def ask_for_help(motors):
+    """Say that a motor is stuck: a falling three-note call, repeated while it stays that way."""
+    log(f"HELP: {', '.join(motors)} is stuck. Turn the robot off, check that nothing is catching it, and turn it on again.")
+    play_async("help.wav")
+
+
+GUARD = MotorGuard(motors_off, ask_for_help)
+
+
+def stop_stock_app():
+    """Pollen's chat app runs beside Home only by mistake: end it."""
+    try:
+        post("/api/apps/stop-current-app", timeout=20)
+        log("stopped Pollen's chat app: in Home mode Home answers")
+    except Exception as ex:
+        log(f"could not stop Pollen's chat app: {ex}")
+
+
+def _stock_state():
+    try:
+        return (get_json("/api/apps/current-app-status") or {}).get("state")
+    except Exception:
+        return None
+
+
+def _stock_help():
+    log("HELP: Pollen's chat app keeps starting beside Home. Turn the robot off and on again; if it repeats, run ~/maipai-kit/brain-mode.sh home.")
+    play_async("help.wav")
+
+
+STOCK_GUARD = StockAppGuard(_stock_state, stop_stock_app, _stock_help)
+
+
+class ReadyGate:
+    """Says once per app start that the robot can hear you.
+
+    The app prints "Audio pipeline latency" from a 5 second timer it sets when the audio pipeline
+    starts, so that line is 3 to 4 s later than the moment the robot can answer. The real moment is
+    the chat session coming up after the audio pipeline started. The latency line stays as the
+    signal for a brain that prints no session line.
+    """
+
+    REARM_S = 30.0    # a ready signal this long after the last one is a new wake whose start line was missed
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.reset()
+        self.done_at = None
+
+    def reset(self):
+        self.pipeline = False
+        self.session = False
+        self.done_at = None
+
+    def note(self, kind):
+        """Feed one journal event kind; True when this event is the moment to say ready."""
+        if kind in ("appstart", "appstop", "antenna"):
+            self.reset()
+            return False
+        if kind not in ("pipeline", "session", "ready"):
+            return False
+        if self.done_at is not None:
+            if kind != "ready" or self.clock() - self.done_at < self.REARM_S:
+                return False
+            self.reset()
+        if kind == "pipeline":
+            self.pipeline = True
+        elif kind == "session":
+            self.session = True
+        if kind == "ready" or (self.pipeline and self.session):
+            self.done_at = self.clock()
+            return True
+        return False
+
+
+READY = ReadyGate()
+
+
+# Every journal line that shows the conversation is alive restarts the quiet clock for auto-sleep.
+TALK_KINDS = {"emotion", "dance", "tool", "camera", "volume", "tracking", "user", "assistant", "audio", "barge"}
+
+
+def parse_journal_line(line):
+    """Return (kind, groups) for the first pattern that matches, else None."""
+    for rx, kind in JOURNAL_PATTERNS:
+        m = rx.search(line)
+        if m:
+            return kind, m.groups()
+    return None
+
+
+def journal_reader(q):
+    """Follow the daemon journal and push recognized events."""
+    while True:
+        try:
+            p = subprocess.Popen(["journalctl", "-u", "reachy-mini-daemon", "-f", "-n", "0", "-o", "cat"],
+                                 stdout=subprocess.PIPE, text=True, errors="ignore")
+            for line in p.stdout:
+                hit = parse_journal_line(line)
+                if hit:
+                    q.put(hit)
+        except Exception as ex:
+            log(f"journal reader error: {ex}")
+        time.sleep(5)
+
+
+def find_sensor():
+    for n in range(4):
+        d = f"/dev/v4l-subdev{n}"
+        try:
+            out = subprocess.run(["v4l2-ctl", "-d", d, "--get-ctrl", "exposure,analogue_gain"],
+                                 capture_output=True, text=True, timeout=3).stdout
+            if "exposure" in out:
+                return d
+        except Exception:
+            pass
+    return None
+
+
+def room_level(sensor):
+    """Light level from the camera sensor: long exposure and high gain mean a dark room.
+    Returns the target intensity scale, or None when it cannot be read."""
+    try:
+        out = subprocess.run(["v4l2-ctl", "-d", sensor, "--get-ctrl", "exposure,analogue_gain"],
+                             capture_output=True, text=True, timeout=3).stdout
+        v = dict(re.findall(r"(\w+): (\d+)", out))
+        exp, code = int(v["exposure"]), int(v["analogue_gain"])
+    except Exception:
+        return None, None
+    gain = 1024.0 / max(1, 1024 - code)
+    ev = math.log2(max(1.0, exp * gain))  # 15.8 is the sensor's limit (dark)
+    # Measured 9 Dec: ceiling light on 14.7, lights off 15.8.
+    pts = [(12.0, 0.87), (14.7, 0.60), (15.4, 0.35), (15.8, 0.15)]
+    if ev <= pts[0][0]:
+        lvl = pts[0][1]
+    elif ev >= pts[-1][0]:
+        lvl = pts[-1][1]
+    else:
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            if x0 <= ev <= x1:
+                lvl = y0 + (y1 - y0) * (ev - x0) / (x1 - x0)
+                break
+    return lvl / 0.87, round(ev, 1)
+
+
+# ---------- main ----------
+SUPPORTED_APP = "1.3.1"
+
+
+def app_version():
+    """The installed conversation app version, read from its dist-info folder name, or None."""
+    import glob
+    for d in glob.glob("/venvs/apps_venv/lib/python3.*/site-packages/reachy_mini_conversation_app-*.dist-info"):
+        return os.path.basename(d)[len("reachy_mini_conversation_app-"):-len(".dist-info")]
+    return None
+
+
+def main():
+    if setting("KIT_BRAIN_MODE", "spark") == "stock":
+        log("Stock is selected; Spark behavior is disabled")
+        return
+    log("service start")
+    try:
+        result = subprocess.run([os.path.join(KIT, "mic-firmware.sh"), "apply"],
+                                capture_output=True, text=True, timeout=30)
+        if result.returncode:
+            log(f"microphone setup failed (exit {result.returncode}): {result.stderr.strip() or result.stdout.strip()}")
+        else:
+            log(f"microphone setup applied: {result.stdout.strip()}")
+    except Exception as ex:
+        log(f"microphone setup failed: {ex}")
+    try:
+        result = subprocess.run([os.path.join(KIT, "camera-color.sh"), "apply"],
+                                capture_output=True, text=True, timeout=30)
+        if result.returncode:
+            log(f"camera color setup failed (exit {result.returncode}): {result.stderr.strip() or result.stdout.strip()}")
+        else:
+            log(f"camera color setup applied: {result.stdout.strip()}")
+    except Exception as ex:
+        log(f"camera color setup failed: {ex}")
+    seen = app_version()
+    if seen != SUPPORTED_APP:
+        log(f"WARNING: the conversation app is {seen or 'not found'}, this kit was proved with {SUPPORTED_APP}; check the journal patterns and the wake behavior")
+    if SOFT_WAKE:
+        make_sounds()
+    restore_wake_sound()   # Pollen's own wake tone stays; an earlier kit had silenced it
+    set_volume_later(5)
+    os.makedirs(KIT, exist_ok=True)
+    # A listener left over from an earlier run would keep the microphone busy.
+    subprocess.run(["pkill", "-f", "maipai-kit/wake_listener.py"], check=False)
+    eyes = Eyes()
+    comp = Companion()
+    comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: speaker.DEFAULT.busy() or bool(comp.app_running) or bool(getattr(comp, "home", None) is not None and comp.home.active))
+    clips = None
+    if CLIPS:
+        try:
+            clips = ClipMonitor()
+        except Exception as ex:   # a missing pack or module never stops the eyes and the sleep logic
+            log(f"canned clips are off: {ex}")
+    if AGENT:
+        try:
+            import clip_rules
+            start_agent(eyes, clip_rules.load_pack(os.path.join(KIT, "clips") if os.path.isdir(os.path.join(KIT, "clips")) else None))
+        except Exception as ex:   # the agent never stops the eyes and the sleep logic
+            log(f"body agent is off: {ex}")
+    if KIT_DISCOVERY:
+        start_discovery()
+    q = queue.Queue()
+    threading.Thread(target=journal_reader, args=(q,), daemon=True).start()
+    if BRAIN_MODE == "home":
+        comp.home = HomeVoice(q)
+        comp.home.start()
+    import link_watchdog
+    link_watchdog.start(log)   # checks the gateway and the brain computer; see link_watchdog.py
+    sensor = find_sensor()
+    log(f"camera sensor: {sensor}")
+
+    room = 0.6 / 0.87   # assume a normal room until measured
+    room_target = room
+    next_room = 0.0
+    asleep = None
+    state = None
+    sleepy_until = 0.0
+    daemon_ok = True
+    next_poll = 0.0
+    media_on = False
+
+    overlay = None          # dict(look, until, ops, t0, fam)
+    convo = None            # ("listen"|"think"|"speak", until)
+    next_blink = time.time() + random.uniform(1, 12)
+    party_step = 0.0
+    ramp = None             # (start_i, end_i, t0, dur, look)
+
+    while True:
+        now = time.time()
+        AGENT_STATE["asleep"] = asleep
+        while AGENT_OBJ is not None and not AGENT_LOOKS.empty():   # a look the brain computer asked for through the body agent
+            fam = AGENT_LOOKS.get()
+            look = next(lk for f, lk, _n in FAMILIES if f == fam)
+            overlay = dict(look=look, until=now + 3.0, ops=script(fam, 3.0), t0=now, fam=fam)
+
+        # --- poll the daemon once a second ---
+        if now >= next_poll:
+            next_poll = now + 1.0
+            try:
+                st = get_json("/api/state/full?with_antenna_positions=true&with_control_mode=true")
+                state = st
+                hp = st.get("head_pose") or {}
+                pitch, z = hp.get("pitch", 0.0), hp.get("z", 0.0)
+                # Sleep pose: head tipped forward about 24 degrees and lowered 4 cm.
+                now_asleep = pitch > 0.3 and z < -0.03
+                if not daemon_ok:
+                    log("daemon reachable again")
+                daemon_ok = True
+                if asleep is not None and now_asleep != asleep:
+                    log(f"{'ASLEEP' if now_asleep else 'AWAKE'} (pitch {pitch:.2f}, z {z:.3f})")
+                    if not now_asleep:
+                        set_volume_later()   # any wake, however it started: the app resets it to 62
+                        # Waking: fade up from off, then two blinks.
+                        eyes.apply(dict(IDLE, i=0.0), room)
+                        ramp = (0.0, IDLE["i"], now, 2.0, IDLE)
+                        overlay = dict(look=IDLE, until=now + 3.2, ops=[(2.5, "BLINK"), (2.8, "BLINK")], t0=now, fam="wake")
+                    sleepy_until = 0.0
+                asleep = now_asleep
+                if now >= next_room - 9:  # media state, checked with the room reading
+                    try:
+                        media_on = not get_json("/api/daemon/status").get("media_released", True)
+                    except Exception:
+                        pass
+            except Exception:
+                if daemon_ok:
+                    log("daemon not reachable")
+                daemon_ok = False
+
+        comp.tick(now, asleep, daemon_ok, media_on)
+        if daemon_ok and asleep is not None and state is not None:
+            comp.watch_motion(now, state, asleep)
+            state = None                       # judge each reading once
+        if clips is not None:
+            for look in clips.tick(comp.app_running):
+                eyes.raw(look)
+
+        # --- room brightness every 10 s, only while the camera is streaming ---
+        if sensor and now >= next_room:
+            next_room = now + 10
+            if media_on:
+                lvl, ev = room_level(sensor)
+                if lvl is not None and abs(lvl - room_target) > 0.03:
+                    log(f"room light ev {ev} -> eye level {lvl * 0.87:.2f}")
+                    room_target = lvl
+        # glide toward the target over about 30 s, but not mid-sentence
+        if not (convo and convo[0] == "speak"):
+            room += (room_target - room) * 0.0033
+
+        # --- events from the conversation app ---
+        while not q.empty():
+            kind, g = q.get()
+            if kind in TALK_KINDS:
+                comp.activity(now)
+            if kind == "emotion":
+                name = g[0].strip("'\"")
+                # The app may name a bare intent ("sad") instead of a move ("sad1").
+                base = re.sub(r"\d+$", "", name.lower().replace(" ", "_"))
+                key = name if name in EMO else next((k for k in (base + "1", base + "2", base, ALIAS.get(base)) if k in EMO), None)
+                if key is None:
+                    key = next((k for k in EMO if k.startswith(base)), None)
+                fam, look = EMO[key] if key else ("curious", EMO["curious1"][1])
+                dur = EMO_DUR.get(key or name, 4.0)
+                log(f"emotion {name} -> {fam}")
+                if fam == "sleep":
+                    sleepy_until = now + 30
+                    overlay = None
+                    ramp = ((eyes.sent.get("i") or 0.6) / max(room, 0.01), SLEEPY["i"], now, 8.0, SLEEPY)
+                else:
+                    overlay = dict(look=look, until=now + dur, ops=script(fam, dur), t0=now, fam=fam)
+            elif kind == "dance":
+                name, rep = g[0], int(g[1])
+                dur = DANCE_DUR.get(name, 2.1) * max(1, rep) + 0.5
+                log(f"dance {name} x{rep}")
+                overlay = dict(look=L("RED", 0.95, 0.2), until=now + dur, ops=[(0.0, "PARTY")], t0=now, fam="party")
+            elif kind == "tool" and g[0] in ("stop_dance", "stop_emotion"):
+                overlay = None
+            elif kind in ("sleepmove",) or (kind == "tool" and g[0] == "go_to_sleep"):
+                log("getting sleepy")
+                sleepy_until = now + 30
+                overlay = None
+                convo = None
+                ramp = (IDLE["i"], SLEEPY["i"], now, 3.0, SLEEPY)
+            elif kind in ("pipeline", "session", "ready"):
+                if READY.note(kind):
+                    log("ready to talk")
+                    CUE.ready()
+                    eyes.raw("ACK")
+            elif kind == "home":
+                word, rest = g
+                since = (time.monotonic() - comp.home.woke_at) * 1000
+                if word == "MIC":
+                    log(f"microphone open {since:.0f} ms after the wake")
+                elif word == "HEARING":
+                    log(f"ready to talk (Home hears you {since:.0f} ms after the wake)")
+                    comp.home_hearing()
+                    comp.reconnected()
+                    eyes.raw("ACK")
+                elif word == "STATE":
+                    convo = {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(rest)
+                    if rest == "speaking":
+                        comp.activity(now)
+                elif word in ("USER", "ASSISTANT"):
+                    comp.activity(now)
+                    if word == "USER":
+                        eyes.raw("ACK")
+                elif word == "UP":
+                    log(f"Home voice client is up ({rest})")
+                elif word == "CLOSED" and comp.home.active:
+                    convo = None
+                    comp.home_closed(rest)
+                elif word == "VOLUME":
+                    set_owner_volume(rest)
+                elif word == "SLEEP" and comp.home.active:
+                    why = (f"no one talked for {AUTO_SLEEP_MIN:g} min" if rest == "quiet"
+                           else "Home requested sleep")
+                    comp._run(comp._sleep_home, why, 0.3)
+            elif kind == "camera":
+                eyes.raw("STARTLE")
+            elif kind == "volume" or kind == "tracking":
+                if kind == "volume":
+                    VOICE_VOLUME["at"] = time.monotonic()
+                eyes.raw("ACK")
+            elif kind == "user":
+                if clips is not None:
+                    clips.heard("user")
+                comp.activity(now)
+                eyes.raw("ACK")
+                convo = ("think", now + 8)
+            elif kind == "barge":
+                comp.activity(now)
+                eyes.raw("ACK")
+                convo = ("listen", now + 6)
+            elif kind == "audio":
+                if clips is not None:
+                    clips.heard("audio")
+                convo = ("speak", now + 6)
+            elif kind == "assistant":
+                if clips is not None:
+                    clips.heard("audio")
+                text = g[0]
+                convo = ("speak", now + 1.0 + len(text) / 14.0)
+            elif kind == "motor":
+                GUARD.seen(g[0])
+            elif kind == "antenna" or kind == "appstart":
+                if GUARD.faulted:                 # a stuck antenna reads as a touch: end the app, move nothing
+                    comp._run(lambda: post("/api/apps/stop-current-app"))
+                    continue
+                READY.note(kind)
+                comp.cue_begin()
+                if comp.home is not None and kind == "antenna":
+                    comp.antenna_at = now
+                    comp._run(comp._antenna_home)
+                elif comp.home is not None and kind == "appstart" and now - comp.antenna_at <= ANTENNA_APPSTART_WINDOW:
+                    comp._run(comp._antenna_home)
+                elif comp.home is not None and kind == "appstart":      # the first wake after a restart starts it too
+                    comp._run(stop_stock_app)
+                else:
+                    comp.antenna()
+            elif kind == "appstop":
+                READY.note(kind)
+                convo = None
+                overlay = None
+
+        if convo and now > convo[1]:
+            convo = None
+        if overlay and now > overlay["until"]:
+            overlay = None
+        if sleepy_until and now > sleepy_until and not asleep:
+            sleepy_until = 0.0
+
+        # --- pick the look ---
+        GUARD.tick()
+        if comp.home is not None and STOCK_GUARD.due():
+            comp._run(STOCK_GUARD.tick)
+        if not daemon_ok:
+            look, ctx = ERROR, "daemon down"
+        elif GUARD.faulted:
+            look, ctx = ERROR, "motor stuck"
+        elif asleep:
+            look, ctx = OFF, "asleep"
+        elif sleepy_until:
+            look, ctx = SLEEPY, "getting sleepy"
+        elif overlay:
+            look, ctx = overlay["look"], f"emotion/dance {overlay['fam']}"
+        elif CUE.connecting(now):
+            look, ctx = L("WHITE", round(round(CUE.pulse_level(now) / 0.02) * 0.02, 2)), "connecting"
+        elif convo:
+            look, ctx = {"listen": LISTEN, "think": THINK, "speak": SPEAK}[convo[0]], convo[0]
+        else:
+            look, ctx = IDLE, "idle"
+
+        if ramp:
+            i0, i1, t0, dur, rlook = ramp
+            k = min(1.0, (now - t0) / dur)
+            if rlook is look or rlook == look:
+                look = dict(look, i=round(i0 + (i1 - i0) * k, 2))
+            if k >= 1.0:
+                ramp = None
+
+        eyes.check(ctx)
+        if eyes.ok:
+            if asleep:
+                eyes.apply(OFF, room, fade=1.5)
+            else:
+                party = overlay and any(op == "PARTY" for _, op in overlay["ops"])
+                if party:
+                    if now >= party_step:
+                        step = int((now - overlay["t0"]) * 2)
+                        party_step = now + 0.5
+                        col = "WHITE" if overlay["fam"] == "electric" and step % 3 == 2 else RAINBOW[step % 6]
+                        look = dict(look, c=col)
+                        eyes.apply(look, room, fade=0.15)
+                        if step % 4 == 3 and overlay["fam"] != "sweep":
+                            eyes.raw("BLINK")
+                else:
+                    eyes.apply(look, room, fade=0.6)
+                # timed one-shots for the current emotion
+                if overlay:
+                    t = now - overlay["t0"]
+                    due = [o for o in overlay["ops"] if o[0] <= t and o[1] != "PARTY"]
+                    for o in due:
+                        overlay["ops"].remove(o)
+                        op = o[1]
+                        if op in ("BLINK", "ACK", "STARTLE"):
+                            eyes.raw(op)
+                        elif op == "LONGBLINK":
+                            eyes.raw("INTENSITY 0.02")
+                            eyes.sent["i"] = None
+                            overlay["ops"].append((t + 0.45, "RESTORE"))
+                        elif op == "DIP":
+                            eyes.raw("INTENSITY 0.25")
+                            eyes.sent["i"] = None
+                            overlay["ops"].append((t + 0.2, "RESTORE"))
+                        elif op == "FADEOFF":
+                            ramp = (look["i"], 0.0, now, 2.0, overlay["look"])
+                        elif op == "FADEON":
+                            ramp = (0.0, overlay["look"]["i"], now, 0.6, overlay["look"])
+                        elif op == "RESTORE":
+                            eyes.sent["i"] = None
+                # natural blinking, not while listening, asleep or partying
+                quiet = (convo and convo[0] == "listen") or (overlay and overlay["fam"] in ("curious", "party", "electric", "sweep"))
+                if now >= next_blink:
+                    gap_hi = 20 if sleepy_until else 12
+                    next_blink = now + random.uniform(1 if not sleepy_until else 4, gap_hi)
+                    if not quiet:
+                        eyes.raw("BLINK")
+                        if random.random() < 0.13:
+                            time.sleep(0.25)
+                            eyes.raw("BLINK")
+        time.sleep(0.05)
+
+
+if __name__ == "__main__":
+    import traceback
+    while True:
+        try:
+            main()
+        except Exception:
+            log("CRASH, restarting in 5 s: " + traceback.format_exc())
+            time.sleep(5)

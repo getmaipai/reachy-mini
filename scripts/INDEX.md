@@ -1,0 +1,85 @@
+# Scripts index (generated, do not edit)
+
+One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). Regenerate: `python3 scripts/make-script-index.py`.
+
+- `scripts/boundary-check.sh`: keep this repo inside its boundary (AGENTS.md hard rules). Zero model tokens.
+- `scripts/build-wheelhouse.sh`: Resolve Reachy Mini's pinned runtime for a Reachy Mini CM4 and stage only wheels.
+- `scripts/check-extra.sh`: this robot's own gates, run last by check.sh (bot-owned, never overwritten by sync-bot.sh).
+- `scripts/check-no-keys.py`: refuse any build image, release folder or source tree that contains a key (safety fix).
+- `scripts/check.sh`: repo gate. Hygiene over every tracked file, boundary, lint, secrets, docs reading grade and generated indexes; runs no tests.
+- `scripts/cloud-label-check.sh`: keep "Cloud" off brain-option labels (one shared rule for every bot). Zero model tokens.
+- `scripts/cut-release.sh`: Stage and sign a Reachy Mini wheel and wheelhouse release. This script never publishes it.
+- `scripts/dashboard-run.sh`: start, stop or check the shared dashboard for the robot, from the deployed host release on this computer.
+- `scripts/dashboard-words-check.py`: hold the settings page to its word budget (front pages, detail pages, jargon); the logic is maipai_bot_host.settings_ui.budget.
+- `scripts/docs-grade.py`: Reading level of the user docs (Flesch-Kincaid grade), worst pages first, with their longest sentences.
+- `scripts/duplex/`: Three policies for one long spoken reply: stop dead, duck to 25 percent, and graded (wait and see, slow when a voice persists, cut at a word
+- `scripts/echo_measure.py`: Echo residual measurement for the duplex conversation bench test.
+- `scripts/fresh-check.sh`: tell a session at once when its checkout is stale, so nobody reads old code.
+- `scripts/gitx.sh`: git with the https environment already applied, so a session never sources the env file by hand. Usage: bash scripts/gitx.sh <git args>
+- `scripts/host-deploy.sh`: install the host on this computer (the one beside the robot) as a numbered release, keep the one before it, roll back in one command.
+- `scripts/hygiene-check.sh`: block British spellings (American only), any mention of projects on the private word list, em dashes and filler words in
+- `scripts/install-hooks.sh`: point this clone at the tracked hooks (repo-local config only, never global). Run once per clone.
+- `scripts/install-reachy.sh`: Install MaiPai for Reachy Mini on a Reachy Mini unit over SSH: copy the wheel, pip
+- `scripts/land.sh`: ONE landing command. From your worktree branch with everything committed: fetch origin, rebase onto origin/main, push the branch to origin m
+- `scripts/lint-check.py`: Lint gate for the host: ruff correctness rules (F, E9: unused imports and variables, undefined names, syntax errors) with a baseline of the 
+- `scripts/make-script-index.py`: Writes scripts/INDEX.md: one line per top-level entry of scripts/ (file or folder) with its purpose, so a session reads one page instead of 
+- `scripts/parity-count.sh`: count the parity scoreboard per option and check it (interim until commons C1; removed in slice 41).
+- `scripts/place-proof/`: folder; record.py: Record a sweep of head positions and save one picture per view.
+- `scripts/prepare-release.sh`: Build and stage the Reachy Mini wheel, aarch64 wheelhouse, and SHA-256 checksums.
+- `scripts/probe_eyes.py`: Arrival-day probe for the Reachy Eyes board (device check 8).
+- `scripts/publish-release.sh`: Publish a signed Reachy Mini wheel and wheelhouse release after owner confirmation.
+- `scripts/quiet-window.sh`: keep the robot silent between two clock times today, then put the volume back. Changes only the speaker volume, through the daemon's own API
+- `scripts/render-clips.sh`: render the robot's canned clip pack once, on this computer, with the Local Mini voice (KittenTTS); nothing is synthesized on the robot.
+- `scripts/render-shared-docs.py`: Render shared host user pages with Reachy Mini names.
+- `scripts/repo-map.py`: Writes the repo index: docs/design/INDEX.md (a short front page) and one file per area in docs/design/index/ (host, tests, docs, scripts, ot
+- `scripts/repo-map.sh`: regenerate the repo index (docs/design/INDEX.md front page and docs/design/index/<area>.md); `--check` exits 1 when any file is stale. Zero 
+- `scripts/robot/`: folder; brain_egress.py: List the outside-the-home connections of the model processes on this computer (macOS and Linux, through lsof).
+- `scripts/robot-conf/`: folder; maipai.nft: Base Reachy egress policy. Values are substituted by configure.sh.
+- `scripts/robot-drift.sh`: Say whether the kit files on the robot match spark/ in this repo.
+- `scripts/robot-postmortem.sh`: read-only checks to run first when the robot comes back after dropping off the network. It changes nothing on the robot.
+- `scripts/run-bg.sh`: run a long command (a build, a long test run, the gate) with its full output in a log file and
+- `scripts/shared-docs.txt`: Generated by commons bot-template/make-shared-lists.py: shared bot-host docs pages. Do not edit; a bot holding one of these is duplicating c
+- `scripts/shared-modules.txt`: Generated by commons bot-template/make-shared-lists.py: shared bot-host modules. Do not edit; a bot holding one of these is duplicating comm
+- `scripts/sign-release-sums.sh`: sign the SHA256SUMS file of a release with the release key so the host can verify an update before installing it.
+- `scripts/signing-key.sh`: Store a key once with: security add-generic-password -s maipai-release-signing-key -a maipai -w "$(cat key.pem)" then delete the file.
+- `scripts/spark-deploy.sh`: put the Spark kit on the robot with a stamp, a kept copy of what it replaces, hooks and a one-command rollback.
+- `scripts/spelling-allow.txt`: Allow-list for scripts/spelling-check.py. Format: <path glob> :: <regex> (skip matching lines) or <path glob> :: * (skip the file).
+- `scripts/spelling-check.py`: fail on British spellings in text files (American spelling everywhere).
+- `scripts/status-heartbeat.sh`: run the live Reachy build status page on this Mac: a launchd job (com.maipai.reachy-status) that refreshes the facts every 120 s and serves 
+- `scripts/status-page.html`: Show Reachy build and robot status from the latest status upload.
+- `scripts/status-push.sh`: collect the build facts (counts, slices, proofs, robot health) into .runs/status/current.json for the Reachy build status page.
+- `scripts/status-url.txt`: the URL for the Reachy build-status dashboard artifact.
+- `scripts/test-changed.py`: Run only the host tests a change can affect: tests that name the changed module (import scan, cached in .runs/test-imports.json), same-name 
+- `scripts/test-changed.sh`: run only the host tests the change can affect (see scripts/test-changed.py). Usage: bash scripts/test-changed.sh [--list] [paths...]
+- `scripts/timeout.sh`: `timeout` for shells that do not have it. Usage: bash scripts/timeout.sh SECONDS command args... Exit 124 on a timeout, like GNU timeout.
+- `scripts/typecheck.py`: Type check (mypy) of the files listed in scripts/typecheck-files.txt (bot-owned; a missing or empty list checks nothing). Imported modules a
+- `scripts/udev/`: folder; reachy-eyes-setup.sh: Give the daemon's service user serial access to the Reachy Eyes LED
+- `scripts/verify-app-endpoint.sh`: prove Pollen's app can be pointed at the hosted service (Stock) and answers 3 typed turns, and that nothing switches on its own.
+- `scripts/verify-brain-switch.sh`: prove the dashboard's brain page switches Pollen's app between Stock and Local Mini in 30 seconds either way, shows the health of each, neve
+- `scripts/verify-dashboard.sh`: prove the dashboard serves, shows the real robot's state, and renders its page.
+- `scripts/verify-host-reach.sh`: prove the deployed host, run on this computer, reads the robot's daemon by name and takes no robot lock.
+- `scripts/verify-mini-install.sh`: prove the Local Mini tier installs on this computer through bot-host's brain setup, answers typed turns on loopback, and keeps nothing outsi
+- `scripts/verify-mini-quality.sh`: prove Local Mini answers what was asked: 12 spoken prompts (after three turns that got one repeated answer) get distinct, relevant replies, 
+- `scripts/verify-mini-talk.sh`: prove Local Mini talks through Pollen's app with the egress guard closed: 5 typed turns answered, the answer wait timed, and the app reconne
+- `scripts/verify-people-gate.sh`: prove HP1 (people gate v0): the host replays recorded scenes into a Home test hub, which answers a person with a face in the voice's directi
+- `scripts/verify-robot-agent.sh`: prove the body agent answers from the brain computer: health, a look, one short spoken clip and the wake-event list, each within its time.
+- `scripts/verify-robot-clips.sh`: prove the robot says its canned "I can't reach my brain" clip within 5 seconds of losing Local Mini, says "I'm back" when it returns, never 
+- `scripts/verify-robot-cues.sh`: prove on the real robot that the Notice glance and the Offer tilt move the head as planned, by running the deployed body helper, sending it 
+- `scripts/verify-robot-doa-frame.sh`: measure on the real robot which frame the daemon's voice direction (/api/state/doa) is in: relative to the head or relative to the body.
+- `scripts/verify-robot-e2e-cues.sh`: prove the whole path for Home's cues on the real robot: this Mac's speaker says the wake word and two lines, the hub decides, and the robot'
+- `scripts/verify-robot-egress.sh`: prove Stock has telemetry off and no PostHog peers, then prove closed egress blocks WAN while preserving LAN and restores Stock.
+- `scripts/verify-robot-hold.sh`: prove on the real robot that a face it has found keeps the head when a voice comes from somewhere else, and that the head turns again once t
+- `scripts/verify-robot-journal.sh`: prove the robot keeps its system journal across reboots, capped, and that the kit logs stay small.
+- `scripts/verify-robot-link.sh`: prove the robot's link watchdog fires its recovery action when the gateway is unreachable, then stands down when it answers again.
+- `scripts/verify-robot-ports.sh`: prove the robot's ports 8000 and 22 answer only the listed computers, and SSH still works after the rules.
+- `scripts/verify-robot-rediscovery.sh`: prove brain rediscovery on a robot. This online proof is never part of offline verification.
+- `scripts/verify-robot-root.sh`: prove the robot can be managed with the one root helper alone (slice 6): deploy, rollback and every system hook run while the broad password
+- `scripts/verify-robot-sleep.sh`: prove auto-sleep is honest: the robot never sleeps while a conversation is alive, and sleeps once it has been quiet.
+- `scripts/verify-robot-volume.sh`: prove the speaker volume stays at the kit.env setting through a wake and five SSH logins.
+- `scripts/verify-robot-wake-tone.sh`: prove Pollen's own wake tone is back (the file matches the package record), the robot boots asleep and silent, and a wake lifts the head wit
+- `scripts/verify-robot-wifi.sh`: prove Wi-Fi power save is off on the robot's saved profiles and the link to the gateway is clean for 60 s.
+- `scripts/verify-robot.sh`: print the robot's health in one line (daemon version, control loop rate, volume). One SSH session.
+- `scripts/verify-route-a-server.sh`: prove the interim front answers a recorded question with audio, echoes all 17 tools, keeps nothing outside the home open, and report its mem
+- `scripts/verify-spark-deploy.sh`: prove on the real robot that a deploy is stamped and hashed, the kit runs, and one command undoes it.
+- `scripts/verify-spark.sh`: the Spark kit's offline tests (journal patterns, deploy and rollback against a scratch home). No robot needed.
+- `scripts/verify.sh`: ONE command that proves a change. Prints one result line; the exit code is the verdict (0 pass, 1 fail). Full output goes to .runs/verify-<m

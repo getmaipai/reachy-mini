@@ -1,0 +1,57 @@
+---
+title: "MaiPai Spark for Reachy Mini"
+type: reference
+audience: user
+---
+# MaiPai Spark for Reachy Mini
+
+MaiPai Spark makes your Reachy Mini Wireless easy to live with. It works today. Every feature was tested on a real robot.
+
+Choosing Stock on the brain page restores Pollen's behavior and turns off Spark extras. Choosing Local Mini reapplies them. Pollen usage telemetry stays off either way. After a Pollen software or audio firmware update, follow [the update steps for developers](https://github.com/getmaipai/reachy-mini/blob/main/docs/dev/spark/updating.md) to refresh Spark and check the robot.
+
+## What it does
+
+- **Turns on asleep and silent.** You can set it to start chatting instead.
+- **Goes to sleep when it is quiet.** After 10 minutes with no one talking, it lowers its head.
+- **Wakes when you say "Hey Reachy".** You can also touch an antenna.
+- **Starts quietly.** It does not say its usual hello. It waits for you to speak.
+- **Turns toward your voice.** With MaiPai Home answering, the robot turns to you while you talk, head first and then its body, and stays there. It never turns faster than 60 degrees a second, so a quarter turn takes two to three seconds. After it finds your face it keeps looking at you, and a voice from somewhere else, such as a TV, does not pull its head away. If it loses your face for about four seconds, it turns to the next voice again. You can also say "turn to me" or "look over here". It does not look around by itself: searching for people is off unless you turn on `KIT_SCAN`. With it on, the robot looks slowly round up to 90 degrees each way for at most ten seconds when it wakes, and locks on the first face it sees; if you talk to it and it has not seen anyone for a minute it does the same, at most once a minute. Every other move it makes on its own is slow and short, and when someone speaks it turns to them in one slow move and keeps looking at them. It moves to another person only when that person is clearly the one talking. After 20 quiet seconds with no one in view it slowly faces the front again. It never says that it cannot see you, unless you turn on `KIT_SAY_CANT_SEE`. After 20 quiet seconds with no one in view, it faces the front again.
+- **Knows when you pick it up or it falls.** While you hold or carry it, it turns its motors off, then wakes again when you put it down upright. It says a short line when you pick it up, and if it falls over it calls for help every minute until you stand it up. Each line is picked from a few, and never the same one twice in a row. With MaiPai Home, these lines are in your companion's voice ([settings](settings.md#the-voice-of-the-recorded-lines)).
+- **Keeps the volume at 100%.** Pollen's own setting is 62%.
+- **Tells you when it is ready.** A faint pulse plays and the eyes breathe very dimly while the robot wakes up, and one soft chime plays when it can hear you, about 8 seconds after you say "Hey Reachy".
+- **Lights the Reachy Eyes.** White when idle, blue-green when listening, a color for each feeling. The eyes dim in a dark room.
+
+When it wakes, it looks around and stays with the first person it finds nearby. It looks you in the eyes. If it hears you but cannot see you, it looks up once. It does not say it can see you when no face is in its picture.
+
+While it is awake, it always keeps moving a little. If it stops for 10 seconds, it starts the conversation again by itself, or lies down to sleep if that does not work. If Home restarts while you are talking, it stays up and reconnects by itself. After 2 minutes without Home, it lies down.
+
+## When using MaiPai Home
+
+During a Home conversation, say “that's the TV” while the TV is talking to make Reachy ignore that direction. Say “stop ignoring” to undo it. This feature needs MaiPai Home.
+
+Reachy does not answer everything it hears. When it is not sure you are talking to it, it shows you with its head and says nothing:
+
+- **A quick look.** If you talk about Reachy to someone else, it looks your way for about a second and then looks back. It does not answer.
+- **A head tilt.** If you might be talking to it, it turns to you and tilts its head for about two seconds. Keep talking and it answers what you said. Stay quiet and it looks away again.
+
+It tilts its head at most three times in ten minutes. After two tilts in a row that nobody answers from the same place, it stops tilting toward that place for five minutes. These moves need MaiPai Home.
+
+## What you need
+
+- A Reachy Mini Wireless that is set up and on your Wi-Fi.
+- A computer on the same network with SSH. Any Mac or Linux computer works.
+- The Reachy Eyes board is optional. Spark works without it.
+
+## Be clear about what it is
+
+- **It is not local AI.** Unless [MaiPai Home answers](settings.md#let-maipai-home-answer-early), the chat uses Pollen's cloud service, so your voice leaves your home. The wake word runs on the robot. The full local version is [MaiPai Local](local.md), and it is not available yet.
+- **Privacy while asleep.** Stock keeps an outbound connection to Pollen's hosted service even while asleep. Usage telemetry is off and Spark does not contact PostHog; closed mode blocks outside connections when using Mini, Own or Home.
+- **The wake word model is for non-commercial use only.** It is licensed CC BY-NC-SA 4.0.
+- **MaiPai Spark is an independent project.** Pollen Robotics did not make it and does not endorse it.
+
+## Next
+
+- [Install it](install.md)
+- [Change the settings](settings.md)
+- [Add a phone hotspot as a second network](wifi.md)
+- [Fix a problem](troubleshooting.md)

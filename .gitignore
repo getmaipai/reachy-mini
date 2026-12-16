@@ -1,0 +1,15 @@
+.runs/
+data-scratch/
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+build/
+/site/
+docs/site/node_modules/
+docs/site/out/
+docs/site/.next/
+docs/site/.kit/
+.DS_Store
+*.actual.png
+spark/home-clips*/

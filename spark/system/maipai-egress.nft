@@ -1,0 +1,20 @@
+# MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft.
+# Outbound traffic follows the endpoint: loopback, the home LAN, the router's DNS and NTP,
+# and the brain computer are allowed (no blanket established rule: a connection to the internet that was open before the rules loaded must stop too); in closed mode everything else is counted and dropped.
+table inet maipai_egress
+delete table inet maipai_egress
+table inet maipai_egress {
+@SETS@
+  chain output {
+    type filter hook output priority -10; policy accept;
+    oifname "lo" accept
+    udp dport 53 ip daddr @dns4 accept
+    tcp dport 53 ip daddr @dns4 accept
+    udp dport 123 ip daddr @ntp4 accept
+    ip daddr @brain4 accept
+    ip6 daddr @brain6 accept
+    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4 } accept
+    ip6 daddr { fe80::/10, fc00::/7, ff00::/8 } accept
+    counter log prefix "maipai-egress-drop " drop
+  }
+}

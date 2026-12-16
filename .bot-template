@@ -1,0 +1,6 @@
+# Written by bot-template/new-bot.sh. sync-bot.sh reads these values; edit them only to rename the bot.
+BOT_NAME=MaiPai for Reachy Mini
+COMMAND=reachy-mini
+PACKAGE=maipai-reachy-mini
+MODULE=maipai_body
+REPO=getmaipai/reachy-mini

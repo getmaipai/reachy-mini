@@ -1,0 +1,18 @@
+# MaiPai Reachy input rules. 20-ports.sh fills the @...@ markers and loads this file with nft.
+# Only SSH (22), the daemon API (8000) and Pollen's app page (7860) are guarded; every other port is untouched.
+# The marker line below is replaced by 20-ports.sh with the four address sets (admin4, admin6 for SSH; api4, api6 for the two web ports).
+table inet maipai_input
+delete table inet maipai_input
+table inet maipai_input {
+@SETS@
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname "lo" accept
+    ct state established,related accept
+    tcp dport 22 ip saddr @admin4 accept
+    tcp dport 22 ip6 saddr @admin6 accept
+    tcp dport { 7860, 8000 } ip saddr @api4 accept
+    tcp dport { 7860, 8000 } ip6 saddr @api6 accept
+    tcp dport { 22, 7860, 8000 } counter drop
+  }
+}

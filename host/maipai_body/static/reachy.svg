@@ -1,0 +1,18 @@
+<svg class="reachy-picture" viewBox="0 0 320 240" role="img" aria-label="Reachy Mini">
+<rect x="0" y="0" width="320" height="240" fill="#000"/>
+<g stroke-linecap="round">
+<path d="M132 74 L116 34" stroke="#e8eaee" stroke-width="3"/>
+<circle cx="114" cy="28" r="6" fill="#e8eaee"/>
+<path d="M188 74 L204 34" stroke="#e8eaee" stroke-width="3"/>
+<circle cx="206" cy="28" r="6" fill="#e8eaee"/>
+</g>
+<ellipse cx="160" cy="196" rx="62" ry="26" fill="#b9bec7"/>
+<ellipse cx="160" cy="188" rx="62" ry="26" fill="#dfe3e9"/>
+<rect x="96" y="72" width="128" height="96" rx="42" fill="#f4f6f8"/>
+<rect x="96" y="72" width="128" height="96" rx="42" fill="none" stroke="#c9ced7" stroke-width="2"/>
+<circle cx="132" cy="118" r="20" fill="#1b1f26"/>
+<circle cx="188" cy="118" r="20" fill="#1b1f26"/>
+<circle cx="126" cy="111" r="6" fill="#8f98a6"/>
+<circle cx="182" cy="111" r="6" fill="#8f98a6"/>
+<path d="M148 152 q12 8 24 0" fill="none" stroke="#c9ced7" stroke-width="3"/>
+</svg>

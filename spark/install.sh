@@ -1,0 +1,100 @@
+#!/bin/bash
+# Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
+#
+# Run on a computer that can SSH to the robot as pollen:
+#   bash spark/install.sh [robot-host]
+# robot-host defaults to reachy-mini.local. It uses ~/.ssh/id_reachy_mini when that file exists; set KIT_SSH_KEY to pick another key.
+# Safe to run again: it updates the files and keeps your kit.env settings.
+set -euo pipefail
+
+HOST="${1:-reachy-mini.local}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+SSH_OPTS=(-o ConnectTimeout=10)
+KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"   # the usual key file name; the key itself is never in the repo
+[ -f "$KEY" ] && SSH_OPTS+=(-i "$KEY")
+
+# Pinned sources. Update the hashes when you move a pin.
+EYES_REPO="https://github.com/brainwavecollective/reachy-eyes.git"
+EYES_COMMIT="79fc35ead731f5bb620020dd1dfec8b16b5afe4b"
+# Shared robot code (fall and lift detection): the commit of commons tag bot-host-v0.26.0.
+BOT_HOST_COMMIT="82f4bf1cd64fb51ead74029554722b67365c53e6"
+MODEL_REPO="https://huggingface.co/YannisTevissen/hey-reachy-wakeword/resolve/886d87b870e71da83fcb5894c00a0bcc5cef3b4d"
+MODELS="melspectrogram.onnx:ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f
+embedding_model.onnx:70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f
+hey_reachy.onnx:c948025ea32cf1f437b507e1d6ee98eb02c31bba6a7419b98f12388d807a24fd"
+
+echo "1/4 Checking SSH to pollen@$HOST"
+if ! ssh "${SSH_OPTS[@]}" "pollen@$HOST" true; then
+  echo "Could not reach pollen@$HOST over SSH. Check the robot is on and on your network, and that your SSH key is on the robot."
+  exit 1
+fi
+
+echo "2/4 Copying the kit files"
+ssh "${SSH_OPTS[@]}" "pollen@$HOST" "mkdir -p ~/maipai-kit/models"
+scp -q "${SSH_OPTS[@]}" "$HERE/kit_service.py" "$HERE/motor_guard.py" "$HERE/handling_watch.py" "$HERE/speaker.py" "$HERE/motion_gate.py" "$HERE/sleep_sound.py" "$HERE/owner_volume.py" "$HERE/wake_listener.py" "$HERE/home_client.py" "$HERE/home_body.py" "$HERE/home_gestures.py" "$HERE/home_hold.py" "$HERE/home_pair.py" "$HERE/survey.py" "$HERE/home_survey.py" "$HERE/home_clips.py" "$HERE/run.sh" \
+  "$HERE/default-volume.sh" "$HERE/mic-firmware.sh" "$HERE/camera-color.sh" "$HERE/check.sh" "$HERE/silent-start.sh" "$HERE/brain-mode.sh" "$HERE/kit.env.example" "$HERE/requirements.lock" "pollen@$HOST:maipai-kit/"
+
+echo "3/4 Setting up on the robot (eyes library, wake word models, boot jobs)"
+ssh "${SSH_OPTS[@]}" "pollen@$HOST" \
+  "EYES_REPO='$EYES_REPO' EYES_COMMIT='$EYES_COMMIT' BOT_HOST_COMMIT='$BOT_HOST_COMMIT' MODEL_REPO='$MODEL_REPO' MODELS='$MODELS' bash -s" <<'REMOTE'
+set -euo pipefail
+KIT="$HOME/maipai-kit"
+cd "$KIT"
+chmod +x run.sh default-volume.sh mic-firmware.sh camera-color.sh check.sh silent-start.sh brain-mode.sh
+[ -f kit.env ] || cp kit.env.example kit.env
+mkdir -p originals
+[ -e originals/startup_settings.json ] || { [ ! -e "$HOME/.config/reachy_mini/conversation_app/startup_settings.json" ] || cp -p "$HOME/.config/reachy_mini/conversation_app/startup_settings.json" originals/startup_settings.json; }
+[ -e originals/crontab ] || crontab -l > originals/crontab 2>/dev/null || true
+
+if [ ! -x .venv/bin/python ]; then
+  python3 -m venv .venv || { echo "Could not create a Python venv. Install python3-venv on the robot, then run install.sh again."; exit 1; }
+fi
+if [ ! -d eyes-lib/.git ]; then
+  git clone -q "$EYES_REPO" eyes-lib
+fi
+git -C eyes-lib fetch -q origin
+git -C eyes-lib checkout -q "$EYES_COMMIT"
+.venv/bin/pip install -q -r requirements.lock
+.venv/bin/pip install -q --no-deps ./eyes-lib
+.venv/bin/pip install -q --no-deps "https://github.com/getmaipai/commons/archive/$BOT_HOST_COMMIT.tar.gz#subdirectory=bot-host"
+
+echo "$MODELS" | while IFS=: read -r name sum; do
+  if [ -f "models/$name" ] && echo "$sum  models/$name" | sha256sum -c --quiet 2>/dev/null; then
+    continue
+  fi
+  curl -sfL -o "models/$name.part" "$MODEL_REPO/$name" || { echo "Could not download $name. Check the robot's internet connection, then run install.sh again."; exit 1; }
+  if ! echo "$sum  models/$name.part" | sha256sum -c --quiet; then
+    rm -f "models/$name.part"
+    echo "$name did not match its pinned checksum, so it was not installed. Report this as a kit bug."
+    exit 1
+  fi
+  mv "models/$name.part" "models/$name"
+done
+
+# Replace any earlier copy of the eyes service and its boot jobs.
+pkill -f "^.venv/bin/python eyes_service" 2>/dev/null || true
+pkill -f "maipai-kit/kit_service.py" 2>/dev/null || true
+pkill -f "maipai-kit/wake_listener.py" 2>/dev/null || true
+pkill -f "maipai-kit/home_client.py" 2>/dev/null || true
+( crontab -l 2>/dev/null | grep -v -E "eyes_service|default-volume|maipai-kit" || true
+  echo "@reboot $KIT/run.sh"
+  echo "*/5 * * * * $KIT/run.sh"
+  echo "@reboot $KIT/default-volume.sh >> $KIT/volume.log 2>&1"
+) | crontab -
+if grep -Eq '^KIT_BRAIN_MODE="?home' "$KIT/kit.env"; then
+  bash "$KIT/brain-mode.sh" home
+elif grep -q '^KIT_BRAIN_MODE=spark' "$KIT/kit.env"; then
+  bash "$KIT/brain-mode.sh" spark
+else
+  bash "$KIT/brain-mode.sh" stock
+fi
+REMOTE
+
+echo "4/4 Checking the kit started"
+sleep 4
+if ssh "${SSH_OPTS[@]}" "pollen@$HOST" "pgrep -f maipai-kit/kit_service.py >/dev/null"; then
+  echo "Done. The kit runs on $HOST. Its log is ~/maipai-kit/kit.log on the robot."
+else
+  echo "The kit did not start. Read ~/maipai-kit/kit.log on the robot for the reason."
+  exit 1
+fi

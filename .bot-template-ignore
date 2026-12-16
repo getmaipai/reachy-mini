@@ -1,0 +1,9 @@
+# Files sync-bot.sh skips: yours from now on. One path or glob per line.
+README.md
+SECURITY.md
+VERIFY.md
+scripts/spelling-allow.txt
+# Newer than the template here; backport to commons bot-template is open (see docs/design/decisions.md, 2026-12-10).
+.gitleaks.toml
+CLAUDE.md
+scripts/check.sh

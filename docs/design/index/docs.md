@@ -1,0 +1,136 @@
+# Docs index (generated, do not edit)
+
+Every page under `docs/`; dated notes that were retired live in the history section. Regenerate: `python3 scripts/repo-map.py`.
+
+- `docs/.docs-gate-baseline.json` (5): no header
+- `docs/decisions/0001-keep-the-repo-independent.md` (24): Context
+- `docs/decisions/0002-use-the-shared-host-package.md` (24): Context
+- `docs/decisions/0003-keep-python.md` (24): Context
+- `docs/decisions/0004-ship-an-interim-companion-kit.md` (24): Context
+- `docs/decisions/0005-name-the-parts-and-hold-the-full-release.md` (27): Context
+- `docs/decisions/0006-leave-roaming-to-the-access-points.md` (28): Context
+- `docs/decisions/0007-the-robot-runs-the-body-only.md` (28): Context
+- `docs/decisions/how-it-works.md` (23): The body half
+- `docs/decisions/index.md` (22): Records
+- `docs/design/boundary-debt.txt` (4): no header
+- `docs/design/boundary-modules.txt` (1): no header
+- `docs/design/dashboard-review-2026-12-16.md` (20): Dashboard review, 2026-12-16
+- `docs/design/decisions.md` (40): Design decisions
+- `docs/design/shared-code-allow.txt` (7): Modules this robot keeps although the name or path matches a shared bot-host module. One line each, with the r
+- `docs/design/reachy-experience/addressee-detection-design.md` (78): Who owns what
+- `docs/design/reachy-experience/app-resource-management.md` (60): Evidence and scope
+- `docs/design/reachy-experience/apps-and-integrations.md` (46): One classification rule
+- `docs/design/reachy-experience/attention*` (2 files, .md): One attention arbiter (first: `attention-and-local-processing-design.md`)
+- `docs/design/reachy-experience/bot-host-findings.md` (26): Where to read more
+- `docs/design/reachy-experience/build-and-prove-plan.md` (385): Build and prove plan: each Reachy function, with a test a script can run
+- `docs/design/reachy-experience/code-review.md` (112): Code review of host and spark against the Reachy experience
+- `docs/design/reachy-experience/daily-plan.md` (719): Daily plan: a fully local Reachy that matches the stock one, one slice at a time
+- `docs/design/reachy-experience/dashboard*` (2 files, .md): Dashboard feed stall (first: `dashboard-feed-stall.md`)
+- `docs/design/reachy-experience/experience-map.md` (680): Experience map: every behavior of the stock Reachy Mini
+- `docs/design/reachy-experience/full-duplex-turn-taking-design.md` (428): Full-duplex conversation that feels human
+- `docs/design/reachy-experience/home-platform-features.md` (355): MaiPai Home platform features that the Reachy plan implies
+- `docs/design/reachy-experience/language*` (2 files, .md): Product evidence (first: `language-research.md`)
+- `docs/design/reachy-experience/lessons-learned.md` (359): Lessons learned for MaiPai Local on Reachy Mini
+- `docs/design/reachy-experience/microduck-comparison.md` (263): Microduck comparison: what Pollen built for its newer robot
+- `docs/design/reachy-experience/parity-scoreboard.md` (283): Parity scoreboard: each stock Reachy behavior on the four brain options
+- `docs/design/reachy-experience/people-and-sources-design.md` (878): People and sound sources: how Reachy learns who is in the room, who is on a call and what is only playback
+- `docs/design/reachy-experience/pollen*` (2 files, .md): Pollen's speed and quality techniques, and what Home takes from each (first: `pollen-advantages-for-home.md`)
+- `docs/design/reachy-experience/prior*` (2 files, .md): Reachy Mini prior-art index (first: `prior-art-index.md`)
+- `docs/design/reachy-experience/proofs-needing-owner.md` (56): Proofs that need the owner's window
+- `docs/design/reachy-experience/pure-stock.md` (43): Pure Stock behavior
+- `docs/design/reachy-experience/quiet-mode-design.md` (498): Quiet mode: how Reachy stops talking, stays quiet and asks to speak again
+- `docs/design/reachy-experience/sound-catalog.md` (218): Sound catalog: every tone and sound the stock Reachy Mini can make
+- `docs/design/reachy-experience/spoken-commands-design.md` (475): Spoken command arbitration
+- `docs/design/reachy-experience/stack-model-backlog.md` (238): Stack model backlog
+- `docs/design/reachy-experience/wake-word-license.md` (28): Wake word license check (Slice 24 prep)
+- `docs/design/reachy-experience/prior-art/01-pollen-platform.md` (238): Prior art 01: the Pollen platform
+- `docs/design/reachy-experience/prior-art/02-pollen-apps-and-wake.md` (283): Projects reviewed
+- `docs/design/reachy-experience/prior-art/03-speech-to-speech-server.md` (255): Sources and labels
+- `docs/design/reachy-experience/prior-art/04-desktop-local-forks.md` (326): Projects reviewed
+- `docs/design/reachy-experience/prior-art/05-jetson-and-gpu-builds.md` (710): Projects reviewed
+- `docs/design/reachy-experience/prior-art/06-feature-builds.md` (219): Projects reviewed
+- `docs/design/reachy-experience/prior-art/07-security-and-reverse-engineering.md` (194): Projects reviewed
+- `docs/dev/contributing.md` (27): Contribute to MaiPai for Reachy Mini
+- `docs/dev/index.md` (42): MaiPai for Reachy Mini: developer guide
+- `docs/dev/local-ai/design-reachy-mini-2026-09-27.md` (704): Design record: Reachy Mini as a MaiPai Bot body (2026-09-27)
+- `docs/dev/local-ai/index.md` (32): MaiPai Local: developer notes
+- `docs/dev/local-ai/reachy-mini-gap-audit-2026-09-27.md` (809): Reachy Mini gap audit (2026-09-27)
+- `docs/dev/local-ai/reachy-mini-media-stack-2026-10-05.md` (14): Reachy Mini media stack, 2026-10-05
+- `docs/dev/local-ai/research-minicpm5-reachy-mini-2026-09-27.md` (175): Research note: MiniCPM5-1B and Reachy Mini Wireless (2026-09-27)
+- `docs/dev/spark/dashboard.md` (61): Run the Reachy dashboard
+- `docs/dev/spark/design-lessons.md` (288): Spark design lessons
+- `docs/dev/spark/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
+- `docs/dev/spark/index.md` (66): MaiPai Spark: developer notes
+- `docs/dev/spark/setup.md` (79): Set up a computer to manage the robot
+- `docs/dev/spark/updating.md` (23): Updating Pollen software and audio firmware with Spark
+- `docs/dev/spark/wifi.md` (59): How the robot handles several Wi-Fi networks and access points
+- `docs/dev/stock-robot/conversation.md` (208): Conversation
+- `docs/dev/stock-robot/default-personality.md` (133): The default personality, in full
+- `docs/dev/stock-robot/hardware.md` (91): Hardware
+- `docs/dev/stock-robot/index.md` (69): How the Reachy Mini Wireless works
+- `docs/dev/stock-robot/movement-and-vision.md` (175): Movement and vision
+- `docs/dev/stock-robot/personality-and-tools.md` (140): Personality and tools
+- `docs/dev/stock-robot/rebuild-guide.md` (119): Rebuild guide
+- `docs/dev/stock-robot/resources.md` (62): Resources
+- `docs/dev/stock-robot/robot-snapshot.md` (92): Robot snapshot
+- `docs/dev/stock-robot/sources.md` (38): Where the stock robot's code and data are published
+- `docs/dev/stock-robot/system-software.md` (105): System software
+- `docs/dev/stock-robot/tool-schemas.md` (590): The 21 tool schemas the conversation app sends, in full
+- `docs/site/.gitignore` (9): generated from ../ by scripts/sync-docs.ts
+- `docs/site/README.md` (61): Run the MaiPai for Reachy Mini site
+- `docs/site/features.json` (15): no header
+- `docs/site/next.config.mjs` (15): GitHub Pages serves a project site under /<repo>. Set DOCS_BASE_PATH for it.
+- `docs/site/package.json` (33): no header
+- `docs/site/postcss.config.mjs` (7): no header
+- `docs/site/tsconfig.json` (49): no header
+- `docs/site/scripts/sync-docs.ts` (186): Builds content/docs and content/release.json from the repo's own files, so the site never holds a second copy.
+- `docs/site/scripts/sync-kit.ts` (16): Copies the pinned @maipai/docs-kit sources into .kit/ (git-ignored, regenerated every build).
+- `docs/site/src/app/about/page.tsx` (34): AI transparency page (org standard, user audience). Edit CHECKS to match this repo's docs/VERIFICATION.md.
+- `docs/site/src/app/api/search/route.ts` (9): https://docs.orama.com/docs/orama-js/supported-languages
+- `docs/site/src/app/docs/[[...slug]]/page.tsx` (55): no header
+- `docs/site/src/app/docs/layout.tsx` (11): no header
+- `docs/site/src/app/global.css` (41): System font stack: nothing is fetched. */
+- `docs/site/src/app/layout.tsx` (13): System fonts only: no next/font/google, so the built site never calls a font host.
+- `docs/site/src/app/page.tsx` (49): The landing page is built from data: features.json (hero and feature cards) and
+- `docs/site/src/app/legal/page.tsx` (24): Word for word from the org docs/TRADEMARKS.md. Do not reword it.
+- `docs/site/src/components/mdx.tsx` (12): no header
+- `docs/site/src/components/provider.tsx` (9): Fumadocs' provider supplies the light and dark theme and the docs search.
+- `docs/site/src/components/search.tsx` (35): no header
+- `docs/site/src/lib/layout.shared.tsx` (25): Docs nav: the same links as the landing nav. One Docs link, Sponsor, and View on GitHub.
+- `docs/site/src/lib/shared.ts` (10): no header
+- `docs/site/src/lib/site.ts` (19): no header
+- `docs/site/src/lib/source.ts` (30): See https://fumadocs.dev/docs/headless/source-api for more info
+- `docs/user/choose-a-brain.md` (36): Choose an AI for Reachy Mini
+- `docs/user/compare.md` (56): Compare MaiPai for Reachy Mini
+- `docs/user/getting-started.md` (31): Get Reachy Mini talking
+- `docs/user/index.md` (33): MaiPai for Reachy Mini help
+- `docs/user/install-the-host.md` (31): Install the host and robot software
+- `docs/user/reachy*` (2 files, .md): What leaves Reachy Mini (first: `reachy-mini-privacy.md`)
+- `docs/user/troubleshooting.md` (31): Troubleshooting
+- `docs/user/shared/choose-a-brain.md` (42): Choose an AI for MaiPai for Reachy Mini
+- `docs/user/shared/faq.md` (38): Questions people ask
+- `docs/user/shared/glossary.md` (27): Glossary
+- `docs/user/shared/index.md` (30): MaiPai for Reachy Mini user guide
+- `docs/user/shared/install-the-host.md` (20): Install the host
+- `docs/user/shared/languages.md` (20): Switch the language
+- `docs/user/shared/local-stack.md` (43): Install MaiPai Mini AI
+- `docs/user/shared/mini-ai-updates.md` (29): Update MaiPai Mini AI
+- `docs/user/shared/privacy.md` (30): What stays private
+- `docs/user/shared/run-as-a-service.md` (20): Keep the host running
+- `docs/user/shared/security.md` (22): Keep the host secure
+- `docs/user/shared/settings.md` (30): Change a setting
+- `docs/user/shared/status-and-health.md` (20): See what is running
+- `docs/user/shared/troubleshooting.md` (25): Troubleshooting
+- `docs/user/shared/updates.md` (20): Update software
+- `docs/user/shared/use-your-own-stack.md` (26): Use your own stack
+- `docs/user/shared/with-maipai-home.md` (20): Use MaiPai Home as the AI
+- `docs/user/spark/commands.md` (13): Voice commands in Home mode
+- `docs/user/spark/index.md` (57): MaiPai Spark for Reachy Mini
+- `docs/user/spark/install.md` (66): Install MaiPai Spark
+- `docs/user/spark/local.md` (14): MaiPai Local: not available yet
+- `docs/user/spark/settings.md` (63): MaiPai Spark settings
+- `docs/user/spark/troubleshooting.md` (60): MaiPai Spark troubleshooting
+- `docs/user/spark/wifi.md` (50): Add a phone hotspot as a second network
+
+## History (dated notes, kept for the record)
+

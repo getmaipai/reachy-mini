@@ -1,0 +1,1240 @@
+"""Stock Reachy body behavior for a live Home session. Run with the daemon's Python."""
+import json
+import math
+import time
+import numpy as np
+import os
+import queue
+import signal
+import sys
+import threading
+import urllib.error
+import urllib.request
+
+import home_pair
+import home_gestures
+import home_hold
+import motion_gate
+import speaker
+from motion_gate import YAW_LIMIT_DEG, MOVE_SETTLE_S   # the limits live in motion_gate.py, the one gate
+
+
+def open_robot(factory):
+    """The robot with media, or the same robot without it when media cannot come up."""
+    try:
+        return factory(media_backend="default")
+    except Exception as exc:
+        print(f"robot started without media ({type(exc).__name__}); the scene upload stays off", file=sys.stderr, flush=True)
+        return factory(media_backend="no_media")
+
+
+DAEMON_API = "http://127.0.0.1:8000"
+LOOP_S = 0.02                     # the motion loop wakes this often and drains everything waiting
+COMMANDS = ("listening", "thinking", "speak", "stop", "quit", "look_up", "scan")
+MOVE_COMMANDS = ("turn_by", "look_by", "face_front", "hold_still")      # Home's spoken commands, passed with their numbers
+LOOK_UP_GAP_S = 20.0              # at most one look_up command per this many seconds
+LOOK_UP_MAX_RUN = 3               # ... and at most this many in a row until a face is seen or person goes false
+TURN_GAP_S = 1.5                  # at least this long between two turns toward a speaker
+TURN_MIN_DEG = 3.0                # ignore a turn smaller than this; small moves only add noise
+# The daemon finds faces; we do the steering. Its own steering returns to straight ahead after losing a face and
+# overrides every move, so it runs at a weight too small to move anything.
+DETECT_WEIGHT = 0.01
+FACE_POLL_S = 0.15
+FACE_GAIN_DEG = 17.0             # degrees of yaw for a face at the edge of the picture; the loop closes the rest
+FACE_PITCH_DEG = 16.0            # measured: 18 to 20 degrees per unit of picture; this lands most of it in one step
+NOSE_Y = 0.12                    # the detector reports the nose; holding it a little low in the picture puts the eyes in the middle
+SEARCH_GAP_S = 60.0              # one voice scan per this long, and none after a failed scan until it passes
+NO_FACE_SCAN_S = 60.0            # a voice scan only when no face was seen for this long
+# Pitch is positive nose down, so looking up is negative. A seated adult's eyes (about 1.2 m) are 7 to 14 degrees above a camera
+# about 0.95 m up at 1 to 2 m, so scans, voice turns and the home pose look 8 degrees up (the head also sags about 9 degrees
+# below what is asked, which the face steering already allows for).
+HOME_PITCH_DEG = -8.0
+SCAN_DEG_PER_S = 25.0            # a scan turns this fast on average (170 degrees one way in about 7 s): a sweep must never look like a spin
+SWEEP_SEGMENT_DEG = 45.0         # one eased move per segment, head and body together
+SWEEP_WIDE_DEG = 90.0            # a scan goes no wider than this unless a confirmed voice direction points further
+FREE_MOVE_MAX_DEG = 60.0         # every head move goes at most this far from where the head is now
+FREE_MOVE_DEG_PER_S = 40.0       # ... and at most this fast on average: the soft start peaks at 1.5 times this, the 60 a second ceiling
+FRONT_LIMIT_DEG = 90.0           # no source other than a voice takes the head past this far from straight ahead
+VOICE_SOURCES = ("voice", "spoken")    # sources whose name starts with one of these may go past FRONT_LIMIT_DEG
+RECENTER_DEG_PER_S = 20.0
+BIG_TURN_DEG = 45.0              # a turn bigger than this is one slow move, not retargeted while it runs
+SWEEP_MAX_S = 10.0                # every scan, wake or voice, ends by this long after it starts, then goes back to the front
+SWEEP_DWELL_S = 0.4              # look at the picture this long at each stop, no longer
+SWEEP_LIMIT_DEG = SWEEP_WIDE_DEG
+CANT_SEE_GAP_S = 60.0            # the "I can't see you" line at most this often
+CANT_SEE_CLIP = "line_cant_see_1.wav"
+RECENTER_IDLE_S = 20.0           # no face and no word for this long: face the front again, once
+NEUTRAL_DEG = 3.0                # closer than this to straight ahead counts as neutral
+FACE_DEADBAND_X = 0.15           # a face this near the middle is being looked at
+FACE_DEADBAND_Y = 0.10
+FACE_START_X, FACE_START_Y = 0.38, 0.26    # further off than this starts a correction
+FACE_STEADY = 0.3                # two looks in a row must agree this closely, or it is a flicker
+BODY_LEAD_SHARE = 0.4            # how far the body has come when the head arrives
+FIRST_FRAME_S = 1.0              # the first picture after waking goes up this soon, not after a whole period
+NECK_MAX_DEG = 50.0              # never more twist than this while the body is still on its way
+CAMERA_WARM_S = 4.0                # a camera just taken back gives black pictures for a moment
+DARK_MEAN = 45                     # measured: black wake-up pictures 33, the same room lit about 95
+SEARCH_HOLD_S = 12.0              # never hold pictures longer than this, whatever the look around does
+TURN_PICTURE_DEG = 12.0           # a turn this big changes what is in view: take another picture when the head arrives
+LOOK_NOW_GAP_S = 5.0              # at most one look_now frame per this many seconds
+
+
+def acquire_media(opener=urllib.request.urlopen):
+    """Hand the media devices back to the robot, which the daemon let go while Home slept."""
+    try:
+        request = urllib.request.Request(DAEMON_API + "/api/media/acquire", data=b"{}", method="POST",
+                                         headers={"Content-Type": "application/json"})
+        with opener(request, timeout=8) as response:
+            response.read()
+        return True
+    except Exception as exc:
+        print(f"could not acquire media ({type(exc).__name__}); the camera may stay dark", file=sys.stderr, flush=True)
+        return False
+
+
+def apply_state(manager, command):
+    """Put the stock movement engine into the state Home just reported."""
+    if manager is None:
+        return
+    if command == "speak":
+        manager.set_speaking(True)
+        manager.set_listening(False)
+    elif command in ("listening", "stop"):
+        manager.set_speaking(False)
+        manager.set_listening(False)
+    elif command == "thinking":
+        manager.set_listening(True)      # antennas hold still while the brain works, as the stock app does
+        manager.set_speaking(False)
+
+
+def face_target(opener=urllib.request.urlopen):
+    """(x, y) of the face the daemon sees, each -1 to 1 across the picture, or None."""
+    try:
+        with opener("http://127.0.0.1:8000/api/media/tracking/face", timeout=1.0) as response:
+            face = json.loads(response.read())["face_target"]
+        return (float(face["x"]), float(face["y"])) if face["detected"] is True else None
+    except Exception:
+        return None
+
+
+class FaceSteer:
+    """Turns looks at a face into corrections, only when two in a row agree.
+
+    It starts only when the face is well off the middle and then finishes the job. Without that, the idle movement
+    itself (and a person's small movements) set off a correction every second, which looked like twitching.
+    """
+
+    def __init__(self, chasing=False):
+        self.last = None
+        self.chasing = chasing          # True right after a turn or a look-around: settle precisely once
+
+    def moved(self):
+        self.last = None                # pictures from before the move say nothing now
+
+    def update(self, face):
+        """(yaw change, pitch change) in degrees to bring the face to the middle, or None to stay."""
+        last, self.last = self.last, face
+        if face is None or last is None or abs(face[0] - last[0]) > FACE_STEADY:
+            return None
+        x, y = face
+        high = y - NOSE_Y
+        if not self.chasing and abs(x) <= FACE_START_X and abs(high) <= FACE_START_Y:
+            return None
+        yaw = -x * FACE_GAIN_DEG if abs(x) > FACE_DEADBAND_X else 0.0
+        pitch = high * FACE_PITCH_DEG if abs(high) > FACE_DEADBAND_Y else 0.0
+        self.chasing = bool(yaw or pitch)
+        return (yaw, pitch) if self.chasing else None
+
+
+def scan_enabled():
+    """The robot.scan setting (KIT_SCAN), off unless set: no wake scan, no voice scan."""
+    return os.environ.get("KIT_SCAN", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+def make_wake_scan(detector):
+    return WakeScan() if (detector is not None and scan_enabled()) else None
+
+
+def step_seconds(a, b):
+    """How long one scan segment takes: the scan speed, or slower if the gate's limits say so."""
+    return motion_gate.plan_duration(a, b, max(0.4, abs(b - a) / SCAN_DEG_PER_S))
+
+
+def capped_move(now_yaw, now_pitch, yaw, pitch, duration):
+    """(yaw, pitch, seconds) of a free move: no further than FREE_MOVE_MAX_DEG and no faster than FREE_MOVE_DEG_PER_S."""
+    change = yaw - now_yaw
+    if abs(change) > FREE_MOVE_MAX_DEG:
+        yaw = now_yaw + math.copysign(FREE_MOVE_MAX_DEG, change)
+    seconds = max(duration, abs(yaw - now_yaw) / FREE_MOVE_DEG_PER_S, abs(pitch - now_pitch) / FREE_MOVE_DEG_PER_S)
+    return yaw, pitch, seconds
+
+
+def plan_move(now_yaw, now_pitch, yaw, pitch, duration, source):
+    """(yaw, pitch, seconds) for one head move from (now_yaw, now_pitch), whatever asked for it.
+
+    Every source gets the same cap: FREE_MOVE_MAX_DEG away and no faster than FREE_MOVE_DEG_PER_S. Only a voice keeps the
+    head past FRONT_LIMIT_DEG; anything else stops at the wider of FRONT_LIMIT_DEG and where a voice already left it."""
+    yaw, pitch = motion_gate.clamp(yaw, pitch)
+    if not str(source).startswith(VOICE_SOURCES) and abs(yaw) > FRONT_LIMIT_DEG and abs(yaw) > abs(now_yaw):
+        yaw = math.copysign(max(FRONT_LIMIT_DEG, abs(now_yaw)), yaw)
+    yaw, pitch, seconds = capped_move(now_yaw, now_pitch, yaw, pitch, duration)
+    seconds = max(motion_gate.plan_duration(now_yaw, yaw, seconds), motion_gate.plan_duration(now_pitch, pitch, seconds))
+    return yaw, pitch, seconds
+
+
+def move_log(source, now_yaw, yaw, pitch, seconds, now_pitch=None):
+    """One line for home.log: who moved the head, from where to where, and for how long."""
+    tilt = f"{pitch:.1f}" if now_pitch is None else f"{now_pitch:.1f} -> {pitch:.1f}"
+    return f"move: {source} head {now_yaw:.1f} -> {yaw:.1f} deg, pitch {tilt}, {seconds:.1f} s"
+
+
+class OutsideMove:
+    """Another program is moving the head (a look-around run by hand, Pollen's app): follow it, never fight it."""
+
+    def __init__(self):
+        self.active = False
+        self.last = None
+
+    def update(self, now, actual_yaw, aim_yaw, own_until):
+        """True when the kit should take the present pose as its aim now."""
+        if now < own_until or abs(actual_yaw - aim_yaw) <= OUTSIDE_DEG:
+            self.active = False
+            return False
+        self.active = True
+        if self.last is not None and now - self.last < OUTSIDE_FOLLOW_S:
+            return False
+        self.last = now
+        return True
+
+
+OUTSIDE_DEG = 20.0        # the head is this far from where the kit last sent it, with no move of its own under way
+OUTSIDE_FOLLOW_S = 0.3    # follow another program's move this often, so nothing snaps back when it lets go
+
+
+def recenter_seconds(distance_deg):
+    return max(1.5, abs(distance_deg) / RECENTER_DEG_PER_S)
+
+
+def turn_under_way(change, now, busy_until, clear):
+    """A big turn is one slow move: a new turn_to is ignored until it is done, unless a clear speaker asks."""
+    return bool(not clear and abs(change) > BIG_TURN_DEG and now < busy_until)
+
+
+LOOK_HOLD_S = 10.0               # a spoken look is held about this long, then the head goes back
+HOLD_STILL_MAX_S = 120.0
+LOOK_MAX_YAW_DEG, LOOK_MAX_PITCH_DEG = 60.0, 30.0       # a look is small
+
+
+class CommandPlan:
+    """Moves Home asked for by voice: turn around, look somewhere, face front, hold still. Each is a few slow capped segments.
+
+    next(now) gives the next (yaw, pitch, seconds) or None; the loop makes it with move_head, which caps it again."""
+
+    def __init__(self):
+        self.steps = []
+        self.back = None            # (yaw, pitch, seconds) a look returns to
+        self.back_at = None
+        self.still_until = 0.0
+
+    def _speed(self, max_dps):
+        try:
+            return max(5.0, min(FREE_MOVE_DEG_PER_S, float(max_dps)))
+        except (TypeError, ValueError):
+            return FREE_MOVE_DEG_PER_S
+
+    def _segments(self, start, end, speed):
+        """Steps from start (yaw, pitch) to end in pieces of at most FREE_MOVE_MAX_DEG, each at the given speed."""
+        count = max(1, math.ceil(abs(end[0] - start[0]) / FREE_MOVE_MAX_DEG - 1e-9))
+        steps, last = [], start
+        for i in range(1, count + 1):
+            point = (start[0] + (end[0] - start[0]) * i / count, start[1] + (end[1] - start[1]) * i / count)
+            if i == count:
+                point = end
+            seconds = max(abs(point[0] - last[0]), abs(point[1] - last[1])) / speed
+            steps.append((point[0], point[1], max(0.6, seconds)))
+            last = point
+        return steps
+
+    def _release(self):
+        self.still_until = 0.0
+        self.steps, self.back, self.back_at = [], None, None
+
+    def turn_by(self, current_yaw, yaw_deg, max_dps, now):
+        self._release()
+        want = current_yaw + yaw_deg
+        if abs(want) > YAW_LIMIT_DEG and abs(current_yaw - yaw_deg) <= YAW_LIMIT_DEG:
+            want = current_yaw - yaw_deg               # the other way round stays inside the limits
+        want = max(-YAW_LIMIT_DEG, min(YAW_LIMIT_DEG, want))
+        self.steps = self._segments((current_yaw, HOME_PITCH_DEG), (want, HOME_PITCH_DEG), self._speed(max_dps))
+
+    def look_by(self, current, yaw_deg, pitch_deg, max_dps, now):
+        self._release()
+        speed = self._speed(max_dps)
+        dy = max(-LOOK_MAX_YAW_DEG, min(LOOK_MAX_YAW_DEG, yaw_deg))
+        dp = max(-LOOK_MAX_PITCH_DEG, min(LOOK_MAX_PITCH_DEG, pitch_deg))
+        end = (max(-YAW_LIMIT_DEG, min(YAW_LIMIT_DEG, current[0] + dy)),
+               max(motion_gate.PITCH_MIN_DEG, min(motion_gate.PITCH_MAX_DEG, current[1] + dp)))
+        self.steps = self._segments(current, end, speed)
+        self.back = self._segments(end, current, speed)[-1]
+        self.back_at = now + LOOK_HOLD_S
+
+    def face_front(self, current, max_dps, now):
+        self._release()
+        self.steps = self._segments(current, (0.0, HOME_PITCH_DEG), self._speed(max_dps))
+
+    def hold_still(self, now, seconds):
+        self.steps, self.back, self.back_at = [], None, None
+        try:
+            seconds = max(0.0, min(HOLD_STILL_MAX_S, float(seconds)))
+        except (TypeError, ValueError):
+            seconds = 30.0
+        self.still_until = now + seconds
+
+    def holding(self, now):
+        return now < self.still_until
+
+    def busy(self):
+        return bool(self.steps or self.back)
+
+    def next(self, now):
+        if self.holding(now):
+            return None
+        if self.steps:
+            return self.steps.pop(0)
+        if self.back is not None and now >= self.back_at:
+            step, self.back = self.back, None
+            return step
+        return None
+
+
+def arc_stops(side, limit=None):
+    """The stops of one whole arc: out to the limit on `side`, back through the middle, out to the limit on the other side."""
+    limit = max(SWEEP_LIMIT_DEG, min(YAW_LIMIT_DEG, abs(limit or 0.0)))     # 90, or as far as a confirmed voice points
+    magnitudes = [SWEEP_SEGMENT_DEG * n for n in range(1, int(limit // SWEEP_SEGMENT_DEG) + 1)]
+    if magnitudes[-1] < limit:
+        magnitudes.append(limit)                            # 45, 90 (or on to the voice): segments of 45 degrees or less
+    return [side * v for v in magnitudes] + [side * v for v in magnitudes[-2::-1]] + [0.0] + [-side * v for v in magnitudes]
+
+
+def scan_log(kind, yaw, pitch, faces):
+    """One log line per scan stop: where the camera looked, at what pitch, and how many faces its detector found."""
+    return f"scan: {kind} stop yaw={yaw:.0f} pitch={pitch:.0f} faces={faces}"
+
+
+def say_cant_see_enabled():
+    """The robot.say_cant_see setting (KIT_SAY_CANT_SEE), off unless set: the robot never speaks about not seeing you."""
+    return os.environ.get("KIT_SAY_CANT_SEE", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+class Search:
+    """Heard someone and no face in view: look up toward the voice, then sweep slowly round to find them, once per SEARCH_GAP_S.
+
+    The sweep goes toward the heard side first, one eased move per segment to SWEEP_LIMIT_DEG and back through the
+    middle to the other side; the next face poll stops it the moment a face is seen (next() drops what is left)."""
+
+    def __init__(self):
+        self.steps = []
+        self.last = None
+        self.running = False        # kept for the loop's check; a sweep is just its steps
+        self.started = None         # when the sweep in progress began (SWEEP_MAX_S counts from here)
+        self.homing = False         # the way back to the front has begun
+        self.finished = False       # a whole sweep ended with no face
+        self.said = None            # when the "I can't see you" line was last said
+
+    def start(self, yaw, now):
+        if self.steps or (self.last is not None and now - self.last < SEARCH_GAP_S):
+            return False
+        self.last = now
+        self.started, self.homing = now, False
+        side = -1.0 if yaw < -SWEEP_SEGMENT_DEG / 2 else 1.0
+        # The heard side first, then the other; the last step is the way back to the front, level.
+        self.steps = [(stop, SCAN_PITCH_DEG) for stop in arc_stops(side, yaw)] + [(0.0, HOME_PITCH_DEG)]
+        return True
+
+    def expired(self, now):
+        """True when the sweep has used its SWEEP_MAX_S and has not yet started home: stop at once."""
+        return bool(self.steps and not self.homing and self.started is not None and now - self.started >= SWEEP_MAX_S)
+
+    def begin(self, yaw, now, face, why, face_seen_at=None, scan_on=True):
+        """Start the one search unless a face is in view or was seen in the last NO_FACE_SCAN_S, or one ran lately;
+        the log line to print, or None."""
+        if not scan_on or face is not None or (face_seen_at is not None and now - face_seen_at < NO_FACE_SCAN_S) or not self.start(yaw, now):
+            return None
+        return f"turn: scanning, no face, {why}"
+
+    def next(self, face, now=None):
+        """The next (yaw, pitch) to try, or None when there is a face or nowhere left.
+
+        Past SWEEP_MAX_S (when now is given) everything left is dropped for one move back to the front, and the next
+        scan waits SEARCH_GAP_S from here."""
+        if face is not None:
+            self.steps = []
+            self.running = False
+        elif now is not None and self.expired(now):
+            self.steps = [(0.0, HOME_PITCH_DEG)]
+            self.homing = True
+            self.last = now
+        if self.steps:
+            step = self.steps.pop(0)
+            self.finished = not self.steps          # the whole arc was seen and nobody came into view: the way home starts now
+            return step
+        return None
+
+    def take_finished(self, now):
+        """True once when a full sweep found nobody, and at most once per CANT_SEE_GAP_S: time to say so."""
+        if not self.finished:
+            return False
+        self.finished = False
+        if self.said is not None and now - self.said < CANT_SEE_GAP_S:
+            return False
+        self.said = now
+        return True
+
+
+class Recenter:
+    """Face the front again, once, when nobody has been seen or heard for RECENTER_IDLE_S."""
+
+    def __init__(self, start=0.0):
+        self.quiet_from = start     # the last face seen or word heard
+        self.done = False           # recentered during this quiet spell
+
+    def activity(self, now):
+        self.quiet_from, self.done = now, False
+
+    def update(self, now, face, aim, busy):
+        """(yaw, pitch) to return to, or None."""
+        if face is not None:
+            self.activity(now)
+            return None
+        if busy or self.done or now - self.quiet_from < RECENTER_IDLE_S:
+            return None
+        if abs(aim[0]) <= NEUTRAL_DEG and abs(aim[1] - HOME_PITCH_DEG) <= NEUTRAL_DEG:
+            return None
+        self.done = abs(aim[0]) <= FREE_MOVE_MAX_DEG      # a far head comes home 60 degrees at a time, each a slow move
+        return (0.0, HOME_PITCH_DEG)
+
+
+SCAN_AFTER_WAKE_S = 0.5          # starting this helper takes seconds, so the head lift is over by then
+SCAN_PITCH_DEG = HOME_PITCH_DEG  # the robot sits below people
+SCAN_DWELL_S = 0.3               # let the picture go still before looking at it
+HALF_WIDTH_DEG, HALF_HEIGHT_DEG = 45.0, 30.0
+SCAN_CLOSE_SIZE = 0.006          # a face this much of the picture is someone near: stop looking and stay with them
+
+
+class WakeScan:
+    """Look around once after waking and settle on the closest person: the biggest face."""
+
+    def __init__(self, started=None):
+        self.stops = [0.0] + arc_stops(1.0)    # straight ahead first, then the whole arc once, as the voice search does
+        self.started = started       # when the scan began; SWEEP_MAX_S counts from here
+        self.best = None             # (size, yaw, pitch)
+        self.looking = False         # at a stop, waiting to look at the picture
+
+    def add(self, faces, yaw, pitch):
+        """faces are (size, x, y), x and y -1 to 1 across the picture, seen while facing yaw and pitch."""
+        for size, x, y in faces:
+            if self.best is None or size > self.best[0]:
+                self.best = (size, yaw - x * HALF_WIDTH_DEG, pitch + (y - NOSE_Y) * HALF_HEIGHT_DEG)
+        if self.best is not None:
+            self.stops = []          # found someone: stop here and lock on; looking further only turns away from them
+
+    def expired(self, now):
+        return bool(self.stops and self.started is not None and now - self.started >= SWEEP_MAX_S)
+
+    def next_stop(self, now=None):
+        if now is not None:
+            if self.started is None:
+                self.started = now
+            elif self.expired(now):
+                self.stops = []      # out of time: back to the front
+        return self.stops.pop(0) if self.stops else None
+
+    def target(self):
+        """(yaw, pitch) to settle on: the face found, or the default front and level when nobody was found."""
+        return (self.best[1], self.best[2]) if self.best else (0.0, HOME_PITCH_DEG)
+
+
+def faces_in(detector, frame):
+    """(size, x, y) for each face in a camera picture."""
+    height, width = frame.shape[:2]
+    return [(face.bbox[2] * face.bbox[3] / (width * height), face.nose[0] / (width - 1) * 2 - 1, face.nose[1] / (height - 1) * 2 - 1)
+            for face in detector.detect(frame)]
+
+
+def facing(pose):
+    """(yaw, pitch) in degrees of a head pose."""
+    return (math.degrees(math.atan2(pose[1][0], pose[0][0])),
+            math.degrees(math.asin(max(-1.0, min(1.0, -pose[2][0])))))
+
+
+def turned_to(pose, yaw, pitch):
+    """The same head pose (position and roll kept) facing yaw and pitch, in degrees."""
+    roll = math.atan2(pose[2][1], pose[2][2])
+    y, p = math.radians(yaw), math.radians(pitch)
+    cy, sy, cp, sp, cr, sr = math.cos(y), math.sin(y), math.cos(p), math.sin(p), math.cos(roll), math.sin(roll)
+    out = np.array(pose, dtype=float)
+    out[:3, :3] = [[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+                   [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+                   [-sp, cp * sr, cp * cr]]
+    return out
+
+
+def cap_set_target(robot, clock=time.monotonic):
+    """Put the speed ceiling on robot.set_target, the one call every head and body target of this helper passes.
+
+    The movement manager sends its target 60 times a second through it; so do a face lock, a turn, a scan, a cue and the
+    idle pose. Each is held to motion_gate.CEILING_DEG_PER_S from the measured pose. Antennas pass untouched."""
+    ceiling = motion_gate.SpeedCeiling(clock=clock, leads=CEILING_LEADS)
+    send = getattr(robot, "set_target", None)
+    if send is None:
+        return None                     # nothing here sends targets (a stand-in robot in a test)
+
+    def set_target(head=None, antennas=None, body_yaw=None):
+        try:
+            now_yaw, now_pitch = facing(robot.get_current_head_pose())
+            now_body = math.degrees(robot.get_current_joint_positions()[0][0])
+        except Exception:
+            return None                 # no measured pose yet: send nothing rather than an unchecked target
+        want = facing(head) if head is not None else (None, None)
+        yaw, pitch, body = ceiling.step([want[0], want[1], None if body_yaw is None else math.degrees(body_yaw)],
+                                        [now_yaw, now_pitch, now_body])
+        return send(head=None if head is None else turned_to(head, yaw, pitch), antennas=antennas,
+                    body_yaw=None if body_yaw is None else math.radians(body))
+
+    robot.set_target = set_target
+    return ceiling
+
+
+def eased(move_class):
+    """The same move with a soft start and stop; the stock one runs at a constant speed, which looks mechanical."""
+    class Eased(move_class):
+        def evaluate(self, t):
+            p = max(0.0, min(1.0, t / self.duration))
+            return super().evaluate(self.duration * p * p * (3 - 2 * p))
+    return Eased
+
+
+def body_target_deg(yaw):
+    """Where the body ends up for a head facing yaw: the same way, but never past its own limit (the head covers the rest)."""
+    return max(-motion_gate.BODY_YAW_LIMIT_DEG, min(motion_gate.BODY_YAW_LIMIT_DEG, yaw))
+
+
+def sweep_seconds(steps, start_yaw):
+    """How long a planned sweep takes up to the moment its arc is covered (the way home is not counted):
+    each segment at the gate's speed and acceleration limits plus the look at each stop."""
+    total, at = 0.0, start_yaw
+    for yaw, _pitch in steps[:-1]:
+        total += step_seconds(at, yaw) + SWEEP_DWELL_S
+        at = yaw
+    return total
+
+
+def say_line(path, post, spk=None, seconds=None):
+    """Play one canned line through the speaker owner at the lowest priority: Home's turn or a help line wins; False when dropped."""
+    spk = spk or speaker.DEFAULT
+    if seconds is None:
+        try:
+            import wave
+            with wave.open(path) as w:
+                seconds = min(15.0, w.getnframes() / float(w.getframerate()) + 0.3)
+        except Exception:
+            seconds = 3.0
+
+    def go():
+        post("/api/media/play_sound", {"file": path}, timeout=5)
+        time.sleep(seconds)
+    try:
+        return spk.play(speaker.OTHER, os.path.basename(path), go, ttl=seconds + 6)
+    except Exception as exc:
+        print(f"say_line: could not play {os.path.basename(path)}: {exc}", file=sys.stderr, flush=True)
+        return False
+
+
+def daemon_post(path, body, timeout=5):
+    request = urllib.request.Request(DAEMON_API + path, data=json.dumps(body).encode(), method="POST",
+                                     headers={"Content-Type": "application/json"})
+    urllib.request.urlopen(request, timeout=timeout).read()
+
+
+def body_on_the_way(body_now, yaw):
+    """Where the body is when the head has arrived: behind it, but never far enough to wring the neck."""
+    mid = body_now + (body_target_deg(yaw) - body_now) * BODY_LEAD_SHARE
+    return max(yaw - NECK_MAX_DEG, min(yaw + NECK_MAX_DEG, mid))
+
+
+def idle_at(move_class, create_head_pose, yaw, pitch):
+    """Small signs of life around where the robot is looking: breathing, antenna sway, slow tilts and glances.
+
+    The stock idle does this around straight ahead, which would swing the head off the person.
+    """
+    class Idle(move_class):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self._held = kwargs.get("start_antennas")   # where the move before it left the antennas
+
+        def evaluate(self, t):
+            ramp = max(0.0, min(1.0, t / 3.0))          # ease in, so nothing jumps when it starts
+            wave = lambda hz, phase=0.0: math.sin(2 * math.pi * hz * t + phase) - math.sin(phase)
+            pose = create_head_pose(
+                0, 0, ramp * 0.005 * wave(0.1),                                     # breathing
+                ramp * 1.5 * wave(0.045, 2.0),                                      # slow tilt
+                pitch + ramp * (1.2 * wave(0.06, 1.0) + 0.6 * wave(0.14)),          # slow nod
+                yaw + ramp * (2.2 * wave(0.04) + 1.0 * wave(0.11, 2.0)),            # slow look about
+                degrees=True)
+            sway = ramp * math.radians(10.0) * math.sin(2 * math.pi * 0.2 * t)     # quiet antennas
+            antennas = np.array([-0.1745 + sway, 0.1745 - sway])
+            if self._held is not None:                  # glide there from where they were held: starting at the rest angle
+                ease = ramp * ramp * (3 - 2 * ramp)     # at once was a step of up to 10 degrees after every head move
+                held = np.array(self._held, dtype=float)
+                antennas = held + ease * (antennas - held)
+            return pose, antennas, math.radians(yaw)
+
+    return Idle
+
+
+FACE_LEAD_DEG = 20.0       # a face lock asks for at most this far from where the head really is
+CEILING_PITCH_LEAD_DEG = 20.0    # the head rests about 9 degrees above the pitch it is sent; the ceiling keeps this much lead
+CEILING_LEADS = (motion_gate.CEILING_LEAD_DEG, CEILING_PITCH_LEAD_DEG, motion_gate.CEILING_LEAD_DEG)    # head yaw, head pitch, body yaw
+
+
+def face_aim(aim, step, measured):
+    """The (yaw, pitch) a face lock asks for next, or None when that would only repeat the last one.
+
+    It builds on what was last asked (see next_aim), but stays within FACE_LEAD_DEG of the measured pose: when the head
+    does not follow, the aim stops there, so it never climbs to a limit and the same target is never sent again.
+    Each move restarts the idle motion, antennas included, so a move that changes nothing is a visible twitch."""
+    want = list(next_aim(aim, step))
+    for axis in (0, 1):                 # the head is already asked FACE_STALL_DEG further this way and has not come: no more
+        lead = aim[axis] - measured[axis]
+        if abs(lead) >= FACE_STALL_DEG and lead * step[axis] > 0:
+            want[axis] = aim[axis]
+    new = tuple(max(real - FACE_LEAD_DEG, min(real + FACE_LEAD_DEG, value)) for value, real in zip(want, measured))
+    new = motion_gate.clamp(*new)
+    if abs(new[0] - aim[0]) < FACE_MIN_STEP_DEG and abs(new[1] - aim[1]) < FACE_MIN_STEP_DEG:
+        return None
+    return new
+
+
+FACE_MIN_STEP_DEG = 0.5
+FACE_STALL_DEG = 15.0      # more than the 9 to 13 degrees the head rests off its pitch; past this it is not following
+
+
+def next_aim(aim, step):
+    """The next (yaw, pitch) to ask for. It builds on what was last asked, not on where the head is: the head
+    settles about 9 degrees higher than told, so measuring from it repeats the same correction for ever."""
+    return (max(-YAW_LIMIT_DEG, min(YAW_LIMIT_DEG, aim[0] + step[0])), max(motion_gate.PITCH_MIN_DEG, min(motion_gate.PITCH_MAX_DEG, aim[1] + step[1])))
+
+
+_last_move_s = 0.0
+
+
+def move_seconds():
+    """How long the last move_head takes per segment after the gate's limits; callers wait this long, not the time they asked for."""
+    return _last_move_s
+
+
+def move_head(robot, manager, yaw, pitch, duration, together=False, limit=True, source="unnamed"):
+    """Look at yaw: the head leads, the body follows until it faces the same way, and both stay there.
+
+    together=True moves head and body as one eased move (a sweep: no neck twist builds up, half the time).
+    limit is kept so callers do not break and is ignored: plan_move caps every move at FREE_MOVE_MAX_DEG and
+    FREE_MOVE_DEG_PER_S. source names the mover in the log line printed once the moves are queued."""
+    global _last_move_s
+    import handling_watch
+    _last_move_s = 0.0
+    if handling_watch.blocked():
+        return yaw, pitch       # held or lying down: no head or body move is queued, whoever asked
+    from reachy_mini_conversation_app.dance_emotion_moves import GotoQueueMove
+    from reachy_mini.utils import create_head_pose
+    move = eased(GotoQueueMove)
+    pose = robot.get_current_head_pose()
+    joints = robot.get_current_joint_positions()
+    antennas, body_yaw = joints[1], joints[0][0]
+    now_yaw, now_pitch = facing(pose)
+    yaw, pitch, duration = plan_move(now_yaw, now_pitch, yaw, pitch, duration, source)
+    _last_move_s = duration
+    target = create_head_pose(0, 0, 0, 0, pitch, yaw, degrees=True)
+    middle = math.radians(body_on_the_way(math.degrees(body_yaw), yaw))
+    body = math.radians(body_target_deg(yaw))
+    steps = ((pose, body_yaw, middle, duration),          # head arrives, body part way
+             (target, middle, body, duration))            # body comes round under a still head
+    if together:
+        steps = ((pose, body_yaw, body, duration),)      # head and body arrive together
+    manager.clear_move_queue()      # drop an earlier hold, or this move waits behind it
+    for start, body_from, body_to, seconds in steps:
+        manager.queue_move(move(
+            target_head_pose=target, start_head_pose=start, target_antennas=antennas, start_antennas=antennas,
+            target_body_yaw=body_to, start_body_yaw=body_from, duration=seconds))
+    idle = idle_at(GotoQueueMove, create_head_pose, yaw, pitch)     # then stay there, alive, until the next move
+    manager.queue_move(idle(target_head_pose=target, start_head_pose=target, target_antennas=antennas,
+                            start_antennas=antennas, target_body_yaw=body, start_body_yaw=body, duration=float("inf")))
+    if source != "outside":
+        print(f"{time.strftime('%H:%M:%S')} {move_log(source, now_yaw, yaw, pitch, duration, now_pitch)}", file=sys.stderr, flush=True)
+    return yaw, pitch
+
+
+def scene_seconds():
+    """How often a frame goes up; KIT_HOME_SCENE_S overrides the five second default."""
+    try:
+        value = float(os.environ.get("KIT_HOME_SCENE_S", ""))
+    except ValueError:
+        return 5.0
+    return value if value > 0 else 5.0
+
+
+ASK_TURN_WAIT_S = 0.6            # time for the turn that the speech causes to reach the body helper
+ASK_MAX_WAIT_S = 3.0             # never hold the picture longer than this; Home is waiting to answer
+
+
+def ask_delay(now, settled_at):
+    """How long to hold the picture someone asked about, so it is taken after the head has arrived."""
+    return min(ASK_MAX_WAIT_S, max(ASK_TURN_WAIT_S, settled_at - now))
+
+
+def wait_for_light(camera, stopping, pause=0.3, warm_s=None):
+    """Waits until the camera gives more than a black picture, but no longer than warm_s: the room may be dark."""
+    if not hasattr(camera, "get_frame"):
+        return True                                # no raw picture to judge
+    until = time.monotonic() + (CAMERA_WARM_S if warm_s is None else warm_s)
+    while time.monotonic() < until:
+        try:
+            frame = camera.get_frame()
+            if frame is not None and frame[::8, ::8].mean() >= DARK_MEAN:
+                return True
+        except Exception:
+            return True                            # no raw picture to judge: send what there is
+        if stopping.wait(pause):
+            return False
+    return True
+
+
+def picture_after_turn(look_now, turned, delay, searching=None):
+    """Once the head has arrived, ask for a picture of what it now faces."""
+    def arrived():
+        if searching is not None:
+            searching.clear()
+        turned.set()
+        look_now.set()
+    timer = threading.Timer(delay, arrived)
+    timer.daemon = True
+    timer.start()
+
+
+def trace_frame(kind, status, posted_at, held_s):
+    """One timing row per picture in the turn trace: when, which kind, how long Home took. Never the picture. Off unless KIT_TURN_TRACE is set."""
+    path = os.environ.get("KIT_TURN_TRACE")
+    if not path:
+        return
+    try:
+        row = {"t": round(time.time(), 2), "frame": kind, "status": status,
+               "post_ms": round((time.perf_counter() - posted_at) * 1000), "held_ms": None if held_s is None else round(held_s * 1000)}
+        with open(path, "a") as out:
+            out.write(json.dumps(row) + "\n")
+    except Exception:
+        pass                                   # a diagnostic must never affect the camera
+
+
+def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stopped=None, look_now=None, settled=None, count=None, wake=None, turned=None, searching=None):
+    """Post a frame to Home on its own clock, so motion never waits on the network.
+
+    wake is the event an ask sets: the wait between background pictures ends the moment it is set, so
+    the asked picture is taken when speech starts and not after the period has run out.
+    """
+    period = scene_seconds()
+    succeeded = False
+    last_look_up = None           # monotonic time of the last queued look_up, if any
+    first = True
+    look_up_run = 0               # look_up commands queued since a face was seen or person went false
+    last_asked_at = None          # monotonic time of the last posted ask frame, if any
+    heard_at = 0.0                # when that ask was heard, on the trace's own clock
+    due = None                    # monotonic time the next background picture is due, while a wait is running
+    scene_url = base + "/api/devices/me/vision?purpose=scene"
+    ask_url = base + "/api/devices/me/vision?purpose=ask"
+    while not stopping.is_set():
+        asked = arrived = False
+        if look_now is not None and look_now.is_set():
+            look_now.clear()
+            now = time.monotonic()
+            arrived = turned is not None and turned.is_set()      # the head just got there: the last picture is of elsewhere
+            if arrived:
+                turned.clear()
+            if arrived or (succeeded and (last_asked_at is None or now - last_asked_at >= LOOK_NOW_GAP_S)):
+                asked = True      # someone started talking: post now instead of waiting out the period
+                heard_at = time.perf_counter()
+                last_asked_at = now
+            else:
+                trace_frame("ask_skipped", None, time.perf_counter(), None)
+        pause, first = (0.0 if asked else min(period, FIRST_FRAME_S) if first else period), False
+        if wake is None:
+            if stopping.wait(pause):
+                break
+        else:
+            now = time.monotonic()
+            due = now + pause if due is None else due      # a wait an ask cut short keeps its own deadline
+            if not asked:
+                wake.wait(max(0.0, due - now))
+            if stopping.is_set():
+                break
+            if not asked and look_now is not None and look_now.is_set():
+                continue                                   # speech started mid-wait: that picture goes first
+            due = None
+        if asked and not arrived and settled is not None:
+            started = time.monotonic()
+            looking = False
+            if count is not None:
+                try:
+                    looking = count() > 0 and settled() <= started      # already on them: take it now
+                except Exception:
+                    pass
+            if not looking and stopping.wait(ask_delay(started, settled())):
+                break
+            late = settled() - time.monotonic()            # the turn may have started while we waited
+            if late > 0 and stopping.wait(min(late, started + ASK_MAX_WAIT_S - time.monotonic())):
+                break
+        if searching is not None and searching.is_set():
+            give_up = time.monotonic() + SEARCH_HOLD_S      # what it sees while looking for you is not your view
+            while searching.is_set() and time.monotonic() < give_up:
+                if stopping.wait(0.1):
+                    break
+            if stopping.is_set():
+                break
+            searching.clear()                               # gave up: never leave the camera stuck
+        if not succeeded and camera is not None and not wait_for_light(camera, stopping):
+            break
+        jpeg = camera.get_frame_jpeg() if camera is not None else None
+        if not jpeg:
+            continue
+        kind, posted_at = ("ask" if asked else "scene"), time.perf_counter()
+        held_s = posted_at - heard_at if asked else None      # speech start to the picture being taken
+        try:
+            url = ask_url if asked else scene_url
+            people = None
+            if count is not None:
+                try:
+                    people = count()        # with 0, Home will not claim to see anyone
+                except Exception:
+                    pass
+            request = urllib.request.Request(
+                url if people is None else f"{url}&people={min(20, people)}", data=jpeg, method="POST",
+                headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": base})
+            with urllib.request.urlopen(request, timeout=30.0, context=home_pair.ssl_context()) as response:
+                body = response.read()
+                trace_frame(kind, response.status, posted_at, held_s)
+                if not succeeded:
+                    succeeded = True
+                    print(f"scene upload succeeded: {response.status}", file=sys.stderr, flush=True)
+                if robot is not None and commands is not None:
+                    try:
+                        reply = json.loads(body)
+                        person = bool(reply.get("person"))
+                        detected = robot.get_tracked_face(wait=False).detected
+                        if person and not detected:
+                            now = time.monotonic()
+                            if (last_look_up is None or now - last_look_up >= LOOK_UP_GAP_S) and look_up_run < LOOK_UP_MAX_RUN:
+                                last_look_up = now
+                                look_up_run += 1
+                                commands.put("look_up")
+                        elif detected or not person:
+                            look_up_run = 0
+                    except Exception:
+                        pass                          # an unreadable reply or face report just means no look_up
+        except urllib.error.HTTPError as exc:
+            trace_frame(kind, exc.code, posted_at, held_s)
+            if exc.code == 403:
+                print("scene uploads stopped after HTTP 403; check the device token", file=sys.stderr, flush=True)
+                if stopped is not None:
+                    stopped.set()
+                return
+            if exc.code in (429, 503):       # Home is busy or restarting: nothing went wrong
+                continue
+            print(f"scene upload failed: HTTP {exc.code}", file=sys.stderr, flush=True)
+        except Exception as exc:
+            trace_frame(kind, 0, posted_at, held_s)
+            print(f"scene upload failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+
+
+def main():
+    stopping = threading.Event()
+    commands = queue.Queue()
+
+    signal.signal(signal.SIGTERM, lambda *_: stopping.set())
+
+    def report(feature, exc):
+        print(f"{feature} failed to start: {type(exc).__name__}", file=sys.stderr, flush=True)
+
+    audio_frames = queue.Queue(maxsize=4)
+    look_now = threading.Event()      # set when speech starts: the camera thread posts a frame at once
+    turned = threading.Event()        # set with it when the head has just arrived somewhere new
+    searching = threading.Event()     # set while it looks around for you: no picture goes to Home
+
+    def read_audio():
+        while not stopping.is_set():
+            try:
+                line = sys.stdin.readline()
+                if not line:
+                    stopping.set()
+                    return
+                item = json.loads(line)
+                if item.get("command") == "turn_to":
+                    try:
+                        yaw = float(item["yaw"])
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                    commands.put(("turn_to", yaw, bool(item.get("clear"))))
+                elif item.get("command") in MOVE_COMMANDS:
+                    commands.put((item["command"], item))
+                elif item.get("command") == "look_now":
+                    turned.set()
+                    look_now.set()
+                elif item.get("command") == "cue":
+                    commands.put(("cue", item.get("cue"), item.get("bearing_rad")))
+                elif item.get("command") in COMMANDS:
+                    commands.put(item["command"])
+                elif item.get("command") == "audio":
+                    try:
+                        audio_frames.put_nowait((item["play_at_ns"], bytes.fromhex(item["pcm"])))
+                    except queue.Full:
+                        try:
+                            audio_frames.get_nowait()
+                        except queue.Empty:
+                            pass
+                        audio_frames.put_nowait((item["play_at_ns"], bytes.fromhex(item["pcm"])))
+            except Exception:
+                continue
+
+    # The audio producer never waits on the motion process or its command socket.
+    threading.Thread(target=read_audio, daemon=True).start()
+
+    from reachy_mini import ReachyMini
+    from reachy_mini.daemon.commands import SetSpeechOffsetsCmd, SetWobblingCmd
+    from reachy_mini.motion.head_wobbler import HeadWobbler
+
+    base = os.environ["KIT_HOME_URL"].rstrip("/")
+    cookie = os.environ["KIT_HOME_COOKIE"]
+    acquire_media()
+    robot = open_robot(lambda **kwargs: ReachyMini(connection_mode="localhost_only", log_level="ERROR", **kwargs))
+    cap_set_target(robot)     # before anything can move: every target from here on passes the speed ceiling
+    camera = None
+    wobbler = None
+    manager = None
+    try:
+        # Use the daemon camera IPC only. The audio devices stay owned by Home's ALSA streams.
+        try:
+            camera = robot.media
+        except Exception as exc:
+            report("camera", exc)
+            camera = None
+        wobbler = HeadWobbler(
+            lambda offsets: robot.client.send_command(SetSpeechOffsetsCmd(offsets=list(offsets))),
+            sample_rate=16000,
+        )
+        wobbler.start()
+        try:
+            robot.client.send_command(SetWobblingCmd(enabled=True))
+        except Exception as exc:
+            report("wobble", exc)
+        # The stock conversation app owns the body: it breathes when idle and drives set_target at 100 Hz.
+        # The daemon only finds faces here (see DETECT_WEIGHT); head and body moves go through the manager, and the
+        # antennas move with it, so there is no set_target_antenna_joint_positions call of our own to keep in step.
+        try:
+            from reachy_mini_conversation_app.moves import MovementManager
+            manager = MovementManager(current_robot=robot)
+            manager.start()
+            # Off first: the kit closes the camera while asleep, and the finder keeps its dead connection until it restarts.
+            robot.stop_head_tracking()
+            robot.start_head_tracking(weight=DETECT_WEIGHT)   # not the manager's: it would hand the head over
+        except Exception as exc:
+            report("movement manager", exc)
+            manager = None
+        head = [0.0]              # monotonic time the current head move is done, shared with the camera
+        detector = None
+        try:
+            from reachy_mini.vision.face_detector import FaceDetector
+            detector = FaceDetector()
+        except Exception as exc:
+            report("face count", exc)
+
+        def count_faces():
+            return 0 if face_target() is None else 1     # the finder steers to one face; 0 means it sees nobody
+
+        if detector is not None and manager is not None:
+            searching.set()
+        threading.Thread(target=run_camera, args=(camera, base, cookie, stopping, robot, commands),
+                         kwargs={"look_now": look_now, "wake": look_now, "turned": turned, "searching": searching, "settled": lambda: head[0], "count": count_faces}, daemon=True).start()
+        wobbling = True
+        last_command = None
+        last_turn_at = None       # monotonic time of the last queued turn_to, if any
+        turn_until = 0.0          # a big turn queued by turn_to is under way until then (a cue's busy time does not count)
+        busy_until = 0.0          # no face steering while a move is under way
+        face_steer = FaceSteer(chasing=True)
+        aim = facing(robot.get_current_head_pose())      # what was last asked of the head
+        search = Search()
+        recenter = Recenter(start=time.monotonic())
+        outside = OutsideMove()      # another program moving the head: follow it instead of fighting it
+        spoken = CommandPlan()    # moves Home asked for by voice
+        last_face_seen = None     # monotonic time of the last face the camera found, for the voice scan's 60 s rule
+        scan_wanted = False       # Home heard a voice it could not place
+        cues = home_gestures.CueRunner()
+        hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
+        heard_yaw = None          # where the last voice came from, until we have looked for its owner
+        next_face_at = 0.0
+        scan_from = time.monotonic() + SCAN_AFTER_WAKE_S
+        scan = make_wake_scan(detector)           # None unless robot.scan (KIT_SCAN) is on
+        while not stopping.is_set():
+            while True:
+                try:
+                    play_at_ns, pcm = audio_frames.get_nowait()
+                except queue.Empty:
+                    break
+                wobbler.feed(np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0, play_at_ns)
+            while True:
+                try:
+                    command = commands.get_nowait()
+                except queue.Empty:
+                    break
+                name = command[0] if isinstance(command, tuple) else command
+                recenter.activity(time.monotonic())
+                if name == "scan":
+                    scan_wanted = True
+                    continue
+                if name in MOVE_COMMANDS:
+                    now = time.monotonic()
+                    item = command[1]
+                    cues.cancel()
+                    search.steps = []
+                    scan = None                  # a spoken move replaces anything the robot was doing on its own
+                    here = facing(robot.get_current_head_pose())
+                    if name == "turn_by":
+                        spoken.turn_by(here[0], item.get("yaw_deg", 0.0), item.get("max_deg_per_s"), now)
+                    elif name == "look_by":
+                        spoken.look_by(here, item.get("yaw_deg", 0.0), item.get("pitch_deg", 0.0), item.get("max_deg_per_s"), now)
+                    elif name == "face_front":
+                        spoken.face_front(here, item.get("max_deg_per_s"), now)
+                    else:
+                        spoken.hold_still(now, item.get("seconds", 30.0))
+                        if manager is not None:
+                            manager.clear_move_queue()
+                            aim = move_head(robot, manager, here[0], here[1], 0.4, source="spoken hold")   # stay exactly here
+                            busy_until = now + move_seconds() + MOVE_SETTLE_S
+                    print(f"{time.strftime('%H:%M:%S')} command: {name} {json.dumps({k: v for k, v in item.items() if k != 'command'})}",
+                          file=sys.stderr, flush=True)
+                    continue
+                if name == "stop":
+                    wobbler.stop()
+                    if wobbling:
+                        robot.client.send_command(SetWobblingCmd(enabled=False))
+                        wobbling = False
+                elif name == "speak":
+                    wobbler.start()
+                    if not wobbling:
+                        robot.client.send_command(SetWobblingCmd(enabled=True))
+                        wobbling = True
+                elif command == "quit":
+                    stopping.set()
+                elif name == "turn_to":
+                    now = time.monotonic()
+                    yaw = command[1]
+                    clear = len(command) > 2 and bool(command[2])      # Home's client heard a clear other speaker
+                    scan = None               # a voice says where to look better than looking around does
+                    if last_command != "speak":
+                        heard_yaw = yaw
+                    current_yaw = facing(robot.get_current_head_pose())[0]
+                    change = yaw - current_yaw
+                    stamp = time.strftime("%H:%M:%S")
+                    reason = None
+                    if manager is None:
+                        reason = "no movement manager"
+                    elif last_command == "speak":
+                        reason = "speaking"
+                    elif last_turn_at is not None and now - last_turn_at < TURN_GAP_S:
+                        reason = "too soon"
+                    elif spoken.holding(now):
+                        reason = "holding still"
+                    elif turn_under_way(change, now, turn_until, clear):
+                        reason = "still turning"
+                    elif abs(change) < TURN_MIN_DEG:
+                        reason = "already there"
+                    elif hold.refuses(change, now, clear):
+                        reason = "holding a face"
+                        heard_yaw = None            # no look around toward that voice: the head stays on the person
+                    if reason:
+                        if searching.is_set():
+                            picture_after_turn(look_now, turned, 0.5, searching)
+                        print(f"{stamp} turn: skipped ({reason}) head {current_yaw:.1f} -> {yaw:.1f} deg",
+                              file=sys.stderr, flush=True)
+                    else:
+                        last_turn_at = now
+                        cues.cancel()
+                        hold_was = hold.holding(now)      # a face in view keeps its own pitch
+                        hold.clear()                # the head goes where the voice is: nothing is held until a face is found there
+                        duration = max(0.6, abs(change) / 90)
+                        aim = move_head(robot, manager, yaw, aim[1] if hold_was else HOME_PITCH_DEG, duration, source="voice clear" if clear else "voice")    # no face: look up at where a seated adult's eyes are
+                        busy_until = now + 2 * move_seconds() + MOVE_SETTLE_S
+                        turn_until = busy_until
+                        face_steer = FaceSteer(chasing=True)
+                        if abs(change) >= TURN_PICTURE_DEG or searching.is_set():
+                            searching.set()
+                            picture_after_turn(look_now, turned, duration + 0.3, searching)
+                        print(f"{stamp} turn: head {current_yaw:.1f} -> {yaw:.1f} deg", file=sys.stderr, flush=True)
+                elif name == "cue":
+                    blocked = None
+                    if manager is None:
+                        blocked = "no movement manager"
+                    elif last_command == "speak":
+                        blocked = "speaking"
+                    elif scan is not None:
+                        blocked = "looking around"
+                    elif search.steps or searching.is_set():
+                        blocked = "searching"
+                    reason = cues.start(command[1], home_gestures.bearing_yaw_deg(command[2]), aim, time.monotonic(), blocked)
+                    outcome = "started" if reason is None else f"skipped ({reason})"
+                    print(f"{time.strftime('%H:%M:%S')} cue: {command[1]} {outcome}", file=sys.stderr, flush=True)
+                elif name == "look_up" and manager is not None and last_command != "speak":
+                    # Tilt up only: keep facing the same way, or the head swings away from the person.
+                    yaw = facing(robot.get_current_head_pose())[0]
+                    cues.cancel()
+                    print(f"{time.strftime('%H:%M:%S')} look_up: tilting at {yaw:.1f} deg", file=sys.stderr, flush=True)
+                    aim = move_head(robot, manager, yaw, -20.0, 1.0, source="look up")
+                    busy_until = time.monotonic() + 2 * move_seconds() + MOVE_SETTLE_S
+                    face_steer = FaceSteer()
+                if name == "cue":
+                    continue
+                if name not in ("look_up", "turn_to"):
+                    apply_state(manager, name)
+                last_command = name
+            if manager is not None:
+                for step in cues.due(time.monotonic()):
+                    aim = home_gestures.perform(step, robot, manager)
+                    hold.clear()                    # Home sent this cue: it never waits on the hold
+                    face_steer = FaceSteer(chasing=True)      # after the cue, settle on the face once
+                busy_until = max(busy_until, cues.busy_until)  # no face steering while a cue is under way
+            now = time.monotonic()
+            head[0] = busy_until
+            if manager is not None and scan is None and not search.steps and not spoken.busy() and busy_until > 0.0:
+                import handling_watch
+                if not handling_watch.blocked():        # nothing to fall out of step with until the kit has moved the head once
+                    try:
+                        here = facing(robot.get_current_head_pose())
+                    except Exception as exc:
+                        report("head pose while following another program", exc)
+                        here = aim
+                    was = outside.active
+                    if outside.update(now, here[0], aim[0], busy_until):
+                        if not was:
+                            print(f"{time.strftime('%H:%M:%S')} move: outside, another program is moving the head "
+                                  f"(now {here[0]:.1f}, the kit asked {aim[0]:.1f}); following it", file=sys.stderr, flush=True)
+                        aim = move_head(robot, manager, here[0], here[1], 0.4, source="outside")
+                        hold.clear()
+                        face_steer = FaceSteer()
+                        recenter.activity(now)
+            now = time.monotonic()
+            if scan is not None and manager is not None and now >= scan_from and (now >= busy_until or scan.expired(now)):
+                try:
+                    if scan.looking:
+                        frame = camera.get_frame() if camera is not None else None
+                        if frame is not None:
+                            found = faces_in(detector, frame)
+                            here = facing(robot.get_current_head_pose())
+                            print(f"{time.strftime('%H:%M:%S')} {scan_log('wake', here[0], here[1], len(found))}", file=sys.stderr, flush=True)
+                            scan.add(found, *here)
+                        else:
+                            print(f"{time.strftime('%H:%M:%S')} scan: wake no picture from the camera at this stop", file=sys.stderr, flush=True)
+                    stop = scan.next_stop(now)
+                    goal = (stop, SCAN_PITCH_DEG) if stop is not None else scan.target()
+                    current = facing(robot.get_current_head_pose())[0]
+                    duration = max(0.4, abs(goal[0] - current) / SCAN_DEG_PER_S)
+                    aim = move_head(robot, manager, goal[0], goal[1], duration, together=True, source="wake scan")
+                    hold.clear()                    # looking around: what was held before says nothing now
+                    busy_until = time.monotonic() + move_seconds() + SCAN_DWELL_S     # the head is there; the body follows
+                    scan.looking = True
+                    face_steer = FaceSteer(chasing=True)
+                    scan_best = scan.best
+                    if scan_best:
+                        last_face_seen = time.monotonic()
+                    if stop is None:
+                        print(f"{time.strftime('%H:%M:%S')} wake look: {'settling on a face' if scan.best else 'saw nobody'} at {goal[0]:.0f}",
+                              file=sys.stderr, flush=True)
+                        scan = None
+                        if not scan_best:
+                            search.last = time.monotonic()      # nobody on waking: no voice scan for SEARCH_GAP_S
+                        picture_after_turn(look_now, turned, duration + 0.3, searching)
+                except Exception as exc:
+                    report("look-around after waking", exc)
+                    scan = None
+                    searching.clear()
+            if manager is not None and scan is None and not spoken.holding(now) and not spoken.busy() and (now >= busy_until or search.expired(now)) and now >= next_face_at:
+                next_face_at = now + FACE_POLL_S
+                face = face_target()
+                hold.see(face, now)
+                if scan_wanted:
+                    scan_wanted = False
+                    message = search.begin(facing(robot.get_current_head_pose())[0], now, face, "readings weak", last_face_seen,
+                                           scan_on=scan_enabled())
+                    print(f"{time.strftime('%H:%M:%S')} {message or 'turn: not scanning (a face was seen lately, or one scan ran lately)'}"
+                          f" faces={0 if face is None else 1} pitch={HOME_PITCH_DEG:.0f}", file=sys.stderr, flush=True)
+                heard_yaw = None                # a voice scan is asked for by Home's "thinking" only: an addressed turn, never any noise
+                if face is not None:
+                    recenter.activity(now)
+                    last_face_seen = now
+                import handling_watch
+                if search.steps and handling_watch.blocked():
+                    search.steps = []           # held or lying down: no sweep
+                if search.steps or face is not None:
+                    goal = search.next(face, now)
+                    if search.take_finished(now) and say_cant_see_enabled():
+                        print(f"{time.strftime('%H:%M:%S')} turn: swept the whole range, no face; saying so", file=sys.stderr, flush=True)
+                        threading.Thread(target=say_line, daemon=True, args=(
+                            os.path.join(os.path.dirname(os.path.abspath(__file__)), "clips", CANT_SEE_CLIP), daemon_post)).start()
+                    if goal is not None:
+                        duration = max(0.4, abs(goal[0] - facing(robot.get_current_head_pose())[0]) / SCAN_DEG_PER_S)
+                        aim = move_head(robot, manager, goal[0], goal[1], duration, together=True, source="voice scan")    # head and body in one move
+                        hold.clear()                # looking for the voice's owner: the old face is behind us
+                        busy_until = now + move_seconds() + SWEEP_DWELL_S
+                        face_steer = FaceSteer()
+                        print(f"{time.strftime('%H:%M:%S')} {scan_log('voice', goal[0], goal[1], 0 if face is None else 1)}", file=sys.stderr, flush=True)
+                        face = None
+                step = face_steer.update(face)
+                goal = face_aim(aim, step, facing(robot.get_current_head_pose())) if step is not None else None
+                if goal is not None:
+                    duration = max(0.35, abs(step[0]) / 60)
+                    aim = move_head(robot, manager, goal[0], goal[1], duration, source="face lock")      # a face lock follows the person
+                    busy_until = now + move_seconds() + MOVE_SETTLE_S          # the head is there; the body follows
+                if step is not None:
+                    face_steer.moved()
+            if manager is not None and not spoken.holding(now) and spoken.busy() and now >= busy_until and last_command != "speak":
+                step = spoken.next(now)
+                if step is not None:
+                    aim = move_head(robot, manager, step[0], step[1], step[2], source="spoken")    # capped again: 60 degrees, the speed ceiling
+                    hold.clear()
+                    busy_until = now + move_seconds() + MOVE_SETTLE_S
+                    face_steer = FaceSteer()
+            if (manager is not None and scan is None and not search.steps and not searching.is_set() and not spoken.busy()
+                    and not spoken.holding(now) and last_command != "speak" and now >= busy_until):
+                goal = recenter.update(now, None, aim, False)
+                if goal is not None:
+                    aim = move_head(robot, manager, goal[0], goal[1], recenter_seconds(max(abs(aim[0]), abs(aim[1]))), source="recenter")    # a slow eased move toward the front, 60 degrees at most
+                    hold.clear()
+                    busy_until = now + 2 * move_seconds() + MOVE_SETTLE_S
+                    face_steer = FaceSteer()
+                    print(f"{time.strftime('%H:%M:%S')} turn: recentering, idle", file=sys.stderr, flush=True)
+            stopping.wait(LOOP_S)
+    finally:
+        try:
+            if manager is not None:
+                manager.stop(reset_to_neutral=False)     # first, so the go-to-sleep move is not fought
+        finally:
+            try:
+                if wobbler is not None:
+                    wobbler.close()
+                robot.client.send_command(SetWobblingCmd(enabled=False))
+            finally:
+                if camera is not None:
+                    camera.close()
+                robot.client.disconnect()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

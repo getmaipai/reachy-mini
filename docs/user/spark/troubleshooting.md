@@ -1,0 +1,60 @@
+---
+title: "MaiPai Spark troubleshooting"
+type: reference
+audience: user
+---
+# MaiPai Spark troubleshooting
+
+Fix the common MaiPai Spark problems: frozen eyes, wrong volume, an unwanted hello, a missed wake word, no sleep, and a blurry camera.
+
+## The eyes do not light up
+
+The eyes board can freeze. Its software has no way to restart itself. Only power fixes it.
+
+1. Turn the robot off.
+2. Wait at least 2 minutes. Twenty seconds is not enough.
+3. Turn it on.
+
+If it freezes again, report it. It has been reported to the eyes' maker: [reachy-eyes issue 3](https://github.com/brainwavecollective/reachy-eyes/issues/3).
+
+## The volume is not 100%
+
+The service sets the volume before chat starts and again 20 seconds after each wake. If it is wrong, read `~/maipai-kit/kit.log` on the robot. Look for "volume set". A message that says it could not means the robot's service was not ready yet. Wake the robot again.
+
+## The robot says hello when it wakes
+
+Check `KIT_SILENT_START` in `~/maipai-kit/kit.env`. It should be 1. Run `~/maipai-kit/silent-start.sh` on the robot.
+
+## "Hey Reachy" does not wake it
+
+1. Make sure the robot is asleep. The wake word only works while it sleeps.
+2. Speak clearly about one meter away.
+3. Try the threshold change in [settings](settings.md).
+
+## The robot does not go to sleep
+
+It sleeps after 10 quiet minutes. Any speech or a loud room restarts the clock. Check `KIT_AUTO_SLEEP_MIN`.
+
+## It plays three falling notes and stops moving
+
+A motor is stuck, often an antenna. The robot turns that motor off and asks for help. It still hears and answers you.
+
+1. Turn the robot off.
+2. Check that nothing is catching the antennas or the head.
+3. Turn it on again.
+
+## The camera looks blurry
+
+Spark puts the camera in continuous autofocus mode, so the robot refocuses by itself. If pictures are still blurry, clean the lens or check that nothing blocks it.
+
+## The camera colors look wrong
+
+Red clothing can look magenta. Spark sets the camera white balance to daylight, and the robot applies it at every start. Set `KIT_CAMERA_AWB=auto` in `~/maipai-kit/kit.env` if you want Pollen's own setting back.
+
+## Where are the logs
+
+On the robot: `~/maipai-kit/kit.log` and `~/maipai-kit/wake.log`.
+
+## The robot never speaks over itself
+
+Only one sound plays at a time. If Home is talking, a cue or a line about being carried waits or is dropped. A call for help (a fall, a stuck motor) is the one sound that may cut in. When the robot is held or lying down it does not move its head or body, and it will not switch its motors on or start the wake move more than once every 10 seconds. Fast head turns are slowed to a gentle speed on purpose.

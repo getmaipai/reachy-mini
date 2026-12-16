@@ -1,0 +1,15 @@
+# Exact versions of the robot's kit venv, read from the robot on 2026-12-10 (Python 3.13). install.sh installs
+# these before the eyes library. Move a pin only with a proof on the robot.
+# pydantic and its four helpers (for maipai-bot-host) were added 2026-12-14 and are not yet proven on the robot.
+annotated-types==0.8.0
+flatbuffers==25.12.19
+numpy==2.5.5
+onnxruntime==1.32.0
+packaging==26.4
+protobuf==7.36.2
+pydantic-core==2.50.5
+pydantic==2.14.4
+pyserial==3.5
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+websockets==15.0.1

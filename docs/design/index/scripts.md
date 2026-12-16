@@ -1,0 +1,12 @@
+# Scripts index (generated, do not edit)
+
+The purpose of every script is in `scripts/INDEX.md` (generated from each script's `# Intent:` line). Files below `scripts/` folders: Regenerate: `python3 scripts/repo-map.py`.
+
+- [scripts/INDEX.md](../../../scripts/INDEX.md)
+- `scripts/duplex/` (8 files, .md, .py, .sh, .swift, .txt): Duplex overlap bench on the robot (first: `README.md`)
+- `scripts/duplex/live/` (4 files, .py): Thin Reachy client for Home duplex voice: robot audio over ssh, one websocket to Home, played position reporte (first: `bridge.py`)
+- `scripts/place-proof/` (7 files, .py, .sh): Record a sweep of head positions and save one picture per view. (first: `record.py`)
+- `scripts/robot-conf/` (2 files, .nft, .sh): data files (first: `configure.sh`)
+- `scripts/robot/` (14 files, .py, .sh): List the outside-the-home connections of the model processes on this computer (macOS and Linux, through lsof). (first: `brain_egress.py`)
+- `scripts/robot/tests/` (1 files, .py): data files (first: `test_status_collect.py`)
+- `scripts/udev/` (1 files, .sh): Give the daemon's service user serial access to the Reachy Eyes LED (first: `reachy-eyes-setup.sh`)

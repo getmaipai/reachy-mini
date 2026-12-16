@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Intent: put the Spark kit on the robot with a stamp, a kept copy of what it replaces, hooks and a one-command rollback.
+# Usage: bash scripts/spark-deploy.sh [--rollback | --undo HOOK | --verify | --local DIR] [robot-host]
+#   (no flag)   run the offline tests, send spark/ with SHA-256 hashes, swap it in, restart the kit, say which commit runs
+#   --rollback  put back the files the last deploy replaced
+#   --undo HOOK run one system hook's undo (HOOK is the file name without .sh, for example 20-ports)
+#   --verify    check the files on the robot against the hashes of the last deploy
+#   --local DIR the same steps against a scratch home directory (offline tests); no robot, no restart
+# Key: KIT_SSH_KEY, else ~/.ssh/id_reachy_mini. SPARK_SRC overrides the spark/ directory (the deploy proof uses it).
+# kit.env, the venv, models, eyes-lib and logs are never touched. Files in spark/system/NN-name.sh are hooks: apply, undo, pre-deploy, post-deploy.
+# Placement: Reachy-only body tooling. Upstream: none.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+ACTION=deploy; LOCAL=""; HOST=""; HOOK=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --rollback) ACTION=rollback ;;
+    --verify) ACTION=verify ;;
+    --undo) ACTION=undo; HOOK="${2:-}"; shift ;;
+    --local) LOCAL="${2:-}"; shift ;;
+    -*) echo "spark-deploy: unknown option $1. See the usage at the top of this script."; exit 2 ;;
+    *) HOST="$1" ;;
+  esac
+  shift
+done
+HOST="${HOST:-reachy-mini.local}"
+SRC="${SPARK_SRC:-spark}"
+KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
+[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+UNREACHABLE="spark-deploy: could not reach the robot. Check power, Wi-Fi and KIT_SSH_KEY."
+
+rcmd() {  # run a shell command on the robot (or in the scratch home)
+  if [ -n "$LOCAL" ]; then HOME="$LOCAL" SPARK_LOCAL=1 bash -c "$1"; else "${SSH[@]}" "pollen@$HOST" "$1"; fi
+}
+sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
+run_remote() {  # run deploy-remote.sh from the stage; the stage is removed afterwards except for a deploy, which removes it itself
+  rcmd "bash ${SPARK_TRACE:+-x} ~/maipai-kit/.stage/deploy-remote.sh $*; rc=\$?; [ '$ACTION' = deploy ] || rm -rf ~/maipai-kit/.stage; exit \$rc"
+}
+
+case "$ACTION" in
+  rollback|verify|undo)
+    [ -f "$SRC/deploy-remote.sh" ] || { echo "spark-deploy: $SRC/deploy-remote.sh is missing. Restore it from git."; exit 1; }
+    rcmd 'rm -rf ~/maipai-kit/.stage && mkdir -p ~/maipai-kit/.stage' || { echo "$UNREACHABLE"; exit 1; }
+    tar -C "$SRC" -cf - deploy-remote.sh | rcmd 'tar -C ~/maipai-kit/.stage -xf -' || { echo "$UNREACHABLE"; exit 1; }
+    run_remote "$ACTION $HOOK"; exit $?
+    ;;
+esac
+
+if [ -z "$LOCAL" ] && [ "${SPARK_SKIP_TESTS:-}" != 1 ]; then
+  bash scripts/verify.sh spark >/dev/null || { echo "spark-deploy: the offline tests failed. Run: bash scripts/verify.sh spark"; exit 1; }
+fi
+WORK="$(mktemp -d)"; trap 'rm -rf "${WORK:?}"' EXIT
+mkdir -p "$WORK/files"
+# managed files: everything under spark/ except tests, docs, the installer and caches
+( cd "$SRC" && find . -type f ! -path './tests/*' ! -path '*/__pycache__/*' ! -name '*.pyc' ! -name README.md ! -name install.sh ! -name deploy-remote.sh ! -name '.DS_Store' | sed 's|^\./||' | sort ) > "$WORK/list"
+[ -s "$WORK/list" ] || { echo "spark-deploy: nothing to deploy under $SRC."; exit 1; }
+: > "$WORK/MANIFEST"
+while read -r f; do echo "$(sha "$SRC/$f")  $f" >> "$WORK/MANIFEST"; done < "$WORK/list"
+tar -C "$SRC" -cf - -T "$WORK/list" | tar -C "$WORK/files" -xf -
+COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+DIRTY=0
+[ -n "$(git status --porcelain -- spark 2>/dev/null)" ] && DIRTY=1
+[ "$SRC" = spark ] || DIRTY=1
+printf 'commit=%s\ndirty=%s\nat=%s\n' "$COMMIT" "$DIRTY" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$WORK/STAMP"
+cp "$SRC/deploy-remote.sh" "$WORK/deploy-remote.sh"
+: > "$WORK/ENV"   # settings the robot's hooks need, from this computer's environment
+for k in MAIPAI_REACHY_HUB_ADDRESS MAIPAI_REACHY_ADMIN_ADDRESSES MAIPAI_REACHY_ROUTER_ADDRESS KIT_EGRESS_MODE KIT_AGENT KIT_BOOT_TO_CHAT KIT_DISCOVERY KIT_BRAIN_INSTANCE; do
+  [ -n "${!k:-}" ] && echo "$k=${!k}" >> "$WORK/ENV"
+done
+rcmd 'rm -rf ~/maipai-kit/.stage && mkdir -p ~/maipai-kit/.stage' || { echo "$UNREACHABLE"; exit 1; }
+tar -C "$WORK" -cf - files MANIFEST STAMP ENV deploy-remote.sh | rcmd 'tar -C ~/maipai-kit/.stage -xf -' || { echo "spark-deploy: the copy to the robot failed. Run it again."; exit 1; }
+run_remote deploy

@@ -1,0 +1,99 @@
+#!/bin/bash
+# Intent: the one root program the kit needs on the robot, with a short fixed list of subcommands and checked arguments.
+# Installed as /usr/local/sbin/maipai-system by 05-root-helper.sh; /etc/sudoers.d/maipai lets the pollen user run only this path with no password.
+# Usage (through sudo): maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | units-reload | reboot | detach-grant | restore-aside | restore-grant
+#   nft-load FILE   load nft rules from FILE, which must be a regular file (no symlink) directly in /home/pollen/maipai-kit
+#   nft-drop        delete the table inet maipai_input
+#   journal         make the system journal persistent and capped (apply) or put Pollen's setting back (undo)
+#   audio           mask (apply) or unmask (undo) the user PipeWire units for every user
+#   wifi-powersave  turn Wi-Fi power save off (apply) or back to the default (undo), for the default and every saved Wi-Fi profile
+#   nft-list        print the loaded nft rules (read only)
+#   journal-status  print how many persistent journal directories exist and their size in MB (read only)
+#   units-reload    systemctl daemon-reload after a unit file changed
+#   reboot          software reboot
+#   detach-grant    move the broad password-free grant to /root/pollen-nopasswd.removed after checking sudo still parses (the last step of slice 6; helper version 1 only)
+#   restore-aside   put the broad grant back from /etc/sudoers.d/pollen-nopasswd.aside (used only by the slice 6 proof, which moves the grant aside for one run)
+#   restore-grant   put back the broad password-free grant from /root/pollen-nopasswd.removed (exists only in helper version 1)
+# MAIPAI_SYSTEM_DRY=1 prints the commands instead of running them (offline tests).
+# Placement: Reachy-only root helper. Upstream: none. Every new version needs the owner's approval.
+VERSION=1
+KITDIR=/home/pollen/maipai-kit
+run() { if [ -n "${MAIPAI_SYSTEM_DRY:-}" ]; then echo "would run: $*"; else "$@"; fi; }
+die() { echo "maipai-system: $*" >&2; exit 2; }
+UNITS="pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service"
+
+case "${1:-}" in
+  version) echo "$VERSION" ;;
+  nft-load)
+    f="${2:-}"
+    [ -n "$f" ] || die "nft-load needs a file. Example: maipai-system nft-load $KITDIR/maipai-input.rules"
+    case "$f" in "$KITDIR"/*) ;; *) die "nft-load only reads files in $KITDIR, not $f" ;; esac
+    case "${f#"$KITDIR"/}" in */*|..*) die "nft-load only reads a file directly in $KITDIR" ;; esac
+    { [ -f "$f" ] && [ ! -L "$f" ]; } || die "$f is not a regular file"
+    run nft -c -f "$f" || die "nft rejected $f; nothing was changed"
+    run nft -f "$f"
+    ;;
+  nft-drop) run nft delete table inet maipai_input ;;
+  journal)
+    case "${2:-}" in
+      apply)
+        run mkdir -p /etc/systemd/journald.conf.d /var/log/journal
+        if [ -n "${MAIPAI_SYSTEM_DRY:-}" ]; then echo "would write /etc/systemd/journald.conf.d/zz-maipai.conf"; else
+          printf '[Journal]\nStorage=persistent\nSystemMaxUse=200M\nSystemKeepFree=1G\n' > /etc/systemd/journald.conf.d/zz-maipai.conf; fi
+        run systemd-tmpfiles --create --prefix /var/log/journal
+        run systemctl restart systemd-journald
+        run journalctl --flush
+        ;;
+      undo) run rm -f /etc/systemd/journald.conf.d/zz-maipai.conf; run systemctl restart systemd-journald ;;
+      *) die "journal needs apply or undo" ;;
+    esac
+    ;;
+  audio)
+    case "${2:-}" in
+      apply) run systemctl --global mask $UNITS ;;
+      undo) run systemctl --global unmask $UNITS ;;
+      *) die "audio needs apply or undo" ;;
+    esac
+    ;;
+  wifi-powersave)
+    DROPIN=/etc/NetworkManager/conf.d/zz-maipai-wifi-powersave.conf
+    case "${2:-}" in
+      apply) value=2 ;;
+      undo) value=0 ;;
+      *) die "wifi-powersave needs apply or undo" ;;
+    esac
+    if [ "$value" = 2 ]; then
+      if [ -n "${MAIPAI_SYSTEM_DRY:-}" ]; then echo "would write $DROPIN"; else printf '[connection]\nwifi.powersave = 2\n' > "$DROPIN"; fi
+    else
+      run rm -f "$DROPIN"
+    fi
+    run nmcli general reload conf
+    nmcli -t -f NAME,TYPE connection show 2>/dev/null | awk -F: '$2=="802-11-wireless"{print $1}' | while IFS= read -r n; do
+      run nmcli connection modify "$n" 802-11-wireless.powersave "$value"
+    done
+    ;;
+  units-reload) run systemctl daemon-reload ;;
+  nft-list) run nft list ruleset ;;
+  journal-status)
+    echo "dirs=$(ls -d /var/log/journal/*/ 2>/dev/null | wc -l) mb=$(du -sm /var/log/journal 2>/dev/null | cut -f1)"
+    ;;
+  reboot) run systemctl reboot ;;
+  detach-grant)
+    [ "$VERSION" = 1 ] || die "this helper version cannot detach the grant"
+    [ -f /etc/sudoers.d/pollen-nopasswd ] || die "the broad grant is already gone"
+    [ -f /etc/sudoers.d/maipai ] || die "the helper's own sudoers file is missing, so removing the broad grant would lock out remote management"
+    run install -m 0400 -o root -g root /etc/sudoers.d/pollen-nopasswd /root/pollen-nopasswd.removed
+    run rm -f /etc/sudoers.d/pollen-nopasswd
+    run visudo -c || { run install -m 0440 -o root -g root /root/pollen-nopasswd.removed /etc/sudoers.d/pollen-nopasswd; die "visudo failed after removing the grant; it was put back"; }
+    ;;
+  restore-aside)
+    [ -f /etc/sudoers.d/pollen-nopasswd.aside ] || die "there is no moved-aside grant to restore"
+    run mv /etc/sudoers.d/pollen-nopasswd.aside /etc/sudoers.d/pollen-nopasswd
+    ;;
+  restore-grant)
+    [ "$VERSION" = 1 ] || die "this helper version cannot restore the grant"
+    [ -f /root/pollen-nopasswd.removed ] || die "there is no saved grant to restore"
+    run install -m 0440 -o root -g root /root/pollen-nopasswd.removed /etc/sudoers.d/pollen-nopasswd
+    ;;
+  *) die "usage: maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | units-reload | reboot | detach-grant | restore-aside | restore-grant" ;;
+esac

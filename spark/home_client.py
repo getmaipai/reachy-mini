@@ -1,0 +1,1239 @@
+"""MaiPai Home voice on the robot: the body half of a full duplex conversation.
+
+Part of the MaiPai Spark kit, used when the brain option is Home (KIT_BRAIN_MODE=home).
+The kit service starts this once and keeps it running while the robot sleeps, so a wake
+costs no program start: the libraries are loaded and the sign-in is already done. On
+"wake" it opens the microphone, connects to Home's /api/voice/duplex and streams. Home
+owns speech recognition, the model, the voice and the talk-over rules; this file only
+moves audio and reports how much of a reply reached the speaker.
+
+Commands, one per line on stdin:   wake | sleep | quit   (end of input also quits)
+Events, one per line on stdout:
+  UP paired|unpaired        started; whether a pairing token is saved
+  MIC <ms>                  the microphone is open, ms after "wake"; what is said from here on is kept for Home
+  HEARING <ms>              the first microphone audio reached Home, ms after "wake"
+  STATE listening|thinking|speaking
+  USER <text>               what Home heard, once final
+  ASSISTANT <text>          what Home said
+  SLEEP                     sleep was asked for (Home's sleep command, or "sleep" on stdin)
+  SLEEP quiet               the idle clock ended the session because no one talked
+  CLOSED <reason>           the session ended; the reason says what to do when it is a fault
+"""
+import asyncio
+import json
+import math
+import os
+import queue
+import shlex
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+
+import numpy as np
+
+import home_clips
+import home_pair
+import motion_gate
+import owner_volume
+import speaker
+
+RATE = 16000
+HERE = os.path.dirname(os.path.abspath(__file__))
+BLOCK_MS = 20
+FRAMES = RATE * BLOCK_MS // 1000
+CAPTURE_CHANNELS = 2
+MIC_CHANNEL = 1          # the processed (echo canceled) tap of the Reachy Mini Audio card
+LEAD_S = 0.06            # audio kept ahead of the speaker; a cut or a slow-down lands within this plus one block
+REPORT_S = 0.1
+HELD_BLOCKS = 250        # microphone blocks kept while Home connects (5 s), so the first words are not lost
+DUPLEX_PATH = "/api/voice/duplex"
+ENDPOINT = "reachy"
+CAPTURE = f"arecord -q -D reachymini_audio_src -f S16_LE -r {RATE} -c {CAPTURE_CHANNELS} -t raw"
+HOME_WAIT_S = 4.0           # Home's reply waits this long for a lower-priority sound (a cue, a canned line) to end, then plays
+HOME_TTL_S = 3.0           # Home's lease on the speaker, renewed with every block
+HOME_HOLD_S = 0.6          # let go this long after the last block
+PLAYBACK = f"aplay -q -D reachymini_audio_sink -f S16_LE -r {RATE} -c 2 -t raw --buffer-time=100000"
+PAIR_HINT = "run ~/maipai-kit/.venv/bin/python ~/maipai-kit/home_pair.py on the robot and approve the code in Home"
+
+
+def emit(line):
+    print(line, flush=True)
+
+
+def ws_url(base):
+    """The duplex socket behind Home's address: http becomes ws, https becomes wss."""
+    scheme, _, rest = base.rstrip("/").partition("://")
+    return {"http": "ws", "https": "wss"}.get(scheme.lower(), scheme.lower()) + "://" + rest.split("/", 1)[0] + DUPLEX_PATH
+
+
+def mic_channel(raw, channels=CAPTURE_CHANNELS, channel=MIC_CHANNEL):
+    """Keep only the processed microphone channel of the interleaved capture."""
+    return np.frombuffer(raw, "<i2").reshape(-1, channels)[:, channel].astype("<i2").tobytes()
+
+
+WIRELESS = "/proc/net/wireless"
+WLAN = "wlan0"           # the Reachy Mini Wi-Fi interface, as the kernel names it
+BOARD = "reachy-mini"
+ROUTE_SECONDS = 0.5       # how long to wait for proof that Home really sits behind that address
+
+
+def host_of(base):
+    """The host name behind a Home address, without scheme, path or port."""
+    authority = base.partition("://")[2].partition("/")[0]
+    return authority.rsplit(":", 1)[0] if ":" in authority else authority
+
+
+def local_ip(base):
+    """The address this robot uses to reach Home, or None when no route exists."""
+    host = host_of(base)
+    tail = base.partition("://")[2].partition("/")[0]
+    try:
+        port = int(tail.rpartition(":")[2])
+    except ValueError:
+        port = 80
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect((host, port))
+            found = probe.getsockname()[0]
+        finally:
+            probe.close()
+    except OSError as exc:
+        print(f"no local address for {base} ({exc}); check the network", file=sys.stderr, flush=True)
+        return None
+    # A datagram connect only shows some interface could answer, so ask for a real connection too.
+    try:
+        route = socket.create_connection((host, port), ROUTE_SECONDS)
+        route.close()
+    except OSError as exc:
+        print(f"{found} cannot reach Home at {base} ({exc}); check that Home is on", file=sys.stderr, flush=True)
+        return None
+    return found
+
+
+def signal_level(path=WIRELESS, interface=WLAN):
+    """Wi-Fi link quality for one interface from /proc/net/wireless, or None when it is not there.
+
+    The kernel line reads " wlan0: 0000   70.  -40.  -256  0 ...": status, link, level, noise, then counters.
+    """
+    try:
+        with open(path) as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        name, _, rest = line.strip().partition(":")
+        if name != interface:
+            continue
+        columns = rest.split()
+        if len(columns) < 3:
+            return None
+        try:
+            return int(round(float(columns[2])))      # status, link, level, noise, counters
+        except ValueError:
+            return None
+    return None
+
+
+def device_name():
+    """A stable name for this robot, so Home can tell two robots apart."""
+    try:
+        with open("/etc/machine-id") as f:
+            return f.read().strip()[:12] or ENDPOINT
+    except OSError:
+        return ENDPOINT
+
+
+class Player:
+    """Reply audio waiting for the speaker, and how much of the reply has been heard.
+
+    Blocks are handed to the sound card at most LEAD_S ahead of real time, so the played
+    position is what was written minus what is still ahead.
+    """
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.lock = threading.Lock()
+        self.generation = 0
+        self._reset()
+
+    def _reset(self):
+        self.pending = np.zeros(0, dtype="<i2")
+        self.written = 0
+        self.ends_at = 0.0
+        self.taken_from = None
+
+    def start(self, generation):
+        """A new reply begins: forget the previous one and its clock."""
+        with self.lock:
+            self.generation = generation
+            self._reset()
+
+    def push(self, payload):
+        with self.lock:
+            self.pending = np.concatenate([self.pending, np.frombuffer(payload, "<i2")])
+
+    def take(self):
+        """The next 20 ms to play, or None when nothing waits."""
+        with self.lock:
+            if not self.pending.size:
+                return None
+            chunk, self.pending = self.pending[:FRAMES], self.pending[FRAMES:]
+            self.taken_from = self.generation
+            return chunk
+
+    def wrote(self, chunk):
+        """Note that a block went to the sound card."""
+        with self.lock:
+            if self.taken_from != self.generation:
+                return                      # a new reply started meanwhile: this block was the old one
+            self.ends_at = max(self.ends_at, self.clock()) + chunk.size / RATE
+            self.written += chunk.size
+
+    def ahead_s(self):
+        with self.lock:
+            return max(0.0, self.ends_at - self.clock())
+
+    def position_ms(self):
+        with self.lock:
+            ahead = max(0.0, self.ends_at - self.clock())
+            return max(0.0, self.written / RATE - ahead) * 1000
+
+    def flush(self, fade_ms=120):
+        """Fade what waits to silence over fade_ms and drop the rest."""
+        with self.lock:
+            steps = max(1, fade_ms * RATE // 1000)
+            tail = self.pending[:steps].astype("float32")
+            ramp = 1.0 - np.arange(tail.size, dtype="float32") / steps
+            self.pending = (tail * ramp).astype("<i2")
+
+
+    def drained(self):
+        with self.lock:
+            return not self.pending.size and self.clock() >= self.ends_at
+
+
+PIPE_QUEUE = 50           # lines waiting for the body helper; when full the oldest audio line goes, never a command
+
+
+class BodyFeatures:
+    """Run the daemon's installed Reachy SDK in its own Python process."""
+
+    def _start_writer(self):
+        """One writer per process drains that process's own queue onto its stdin, so callers never wait on the pipe."""
+        proc = self.proc
+        lines = self.lines = queue.Queue(maxsize=PIPE_QUEUE)      # a fresh queue per session: old writers stay out
+
+        def write_lines():
+            while True:
+                try:
+                    line = lines.get()
+                except (OSError, ValueError):
+                    return
+                if line is None:
+                    return
+                try:
+                    proc.stdin.write(line)
+                    proc.stdin.flush()
+                except (OSError, ValueError, AttributeError):
+                    pass
+
+        self._writer = threading.Thread(target=write_lines, daemon=True)
+        self._writer.start()
+
+    def start(self, base, cookie):
+        if not self.enabled or (self.proc and self.proc.poll() is None):
+            return
+        here = os.path.dirname(os.path.abspath(__file__))
+        python = os.environ.get("KIT_REACHY_PYTHON", "/venvs/apps_venv/bin/python")
+        try:
+            self.proc = subprocess.Popen(
+                [python, "-u", os.path.join(here, "home_body.py")],
+                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=None, text=True, bufsize=1,
+                env=dict(os.environ, KIT_HOME_URL=base, KIT_HOME_COOKIE=cookie))
+        except OSError:
+            self.proc = None
+            return
+        self._start_writer()
+
+    head_deg = None                 # defaults for the follows-the-head rules, so a bare instance works
+    ignore_until = 0.0
+    turn_log = ()
+
+    def __init__(self, enabled=True):
+        self.enabled = enabled
+        self.proc = None
+        self.lines = queue.Queue(maxsize=PIPE_QUEUE)
+        self._writer = None
+        self.turn_samples = []          # (monotonic time, target degrees) from the direction poller
+        self.speech_onset = SpeechOnset()
+        self.mic = MicActivity()        # fed by the microphone loop, read by the direction loop
+        self.turned = False             # one early turn per stretch of speech
+        self._why = None                # the last reason logged for no turn
+        self.last_target = None         # (monotonic time, degrees) of the last turn sent
+        self.turning_until = 0.0        # readings taken while the head moves are motor noise
+        self.prev_target = None         # the turn before last_target, to tell a reversal from a continuation
+        self.last_scan = None           # monotonic time of the last scan asked for
+        self.head_deg = None            # where the head pointed at the last poll
+        self.turn_log = []              # (time, offset of the target from the head) of the turns sent, for the follows-the-head check
+        self.ignore_until = 0.0         # no voice turn until then: the reading followed the head
+        self.last_angle = None          # the daemon's last raw angle, to tell a held value from a new reading
+
+    def on_poll(self, now, doa, full, mic_active, own_voice):
+        """One direction poll: re-arm on silence, record a fresh reading, maybe turn early. Pure of the clock."""
+        daemon = bool(doa.get("speech_detected")) if isinstance(doa, dict) else False
+        if self.speech_onset.update(daemon or mic_active, now):
+            self.turned = False         # speech after at least LOOK_ONSET_S of quiet: a new utterance
+        angle = doa.get("angle") if isinstance(doa, dict) else None
+        try:
+            head = math.degrees(float(full["head_pose"]["yaw"]))
+            if self.head_deg is not None and abs(head - self.head_deg) > HEAD_MOVING_DEG:
+                self.turning_until = max(self.turning_until, now + OWN_NOISE_TAIL_S)     # the motors are loud: not a direction
+            self.head_deg = head
+        except (KeyError, TypeError, ValueError):
+            pass
+        if own_voice:                   # the robot's own voice is not a direction
+            self.turning_until = max(self.turning_until, now + OWN_NOISE_TAIL_S)
+            self.last_angle = angle
+            return
+        target = head_target_deg(doa, full, mic_active)
+        if target is not None:
+            self.note_direction(now, target, angle=angle, daemon=daemon)
+            self.turn_early(now)
+        self.last_angle = angle
+
+    def note_direction(self, when, target, angle=None, daemon=True):
+        """Keep one direction reading for the turn decision; only the last few seconds matter.
+
+        When only the microphone says speech (daemon False), an angle equal to the last one is the daemon holding
+        its old value, not a new reading, and does not count."""
+        if when < self.turning_until:
+            return
+        if not daemon and angle is not None and angle == self.last_angle:
+            return
+        self.turn_samples = [(t, v) for t, v in self.turn_samples if when - t <= TURN_WINDOW_S]
+        self.turn_samples.append((when, target))
+
+    def state(self, value, now=None):
+        """Tell the body helper which conversation state Home is in, so it can move with it."""
+        if not self.proc or self.proc.poll() is not None:
+            return
+        if value == "speaking":
+            self._command("speak")
+        elif value in ("listening", "thinking"):
+            if value == "listening":
+                self._why = None            # only a stretch of silence re-arms the early turn, not every listening
+            if value == "thinking":
+                now = time.monotonic() if now is None else now
+                target = stable_target(self.turn_samples, now)
+                fresh = [reading for when, reading in self.turn_samples if now - when <= TURN_WINDOW_S]
+                if target is None and len(fresh) == 1 and not self.turned:
+                    target = fresh[0]       # a short sentence gives one reading; the face and the look-around correct it
+                if target is not None and self.last_target is not None and now - self.last_target[0] < THINKING_TURN_GAP_S:
+                    print("turn: thinking turn skipped, the head turned a moment ago", file=sys.stderr, flush=True)
+                elif target is not None:
+                    clear = self.is_clear(target, now)
+                    vetted = self.vet_voice_turn(target, now, clear)
+                    if vetted is not None:
+                        print(f"turn: samples={len(fresh)} spread=[{min(fresh):.1f},{max(fresh):.1f}] "
+                              f"target={vetted:.1f}", file=sys.stderr, flush=True)
+                        self.send_turn(vetted, now, clear)
+                else:
+                    print(f"turn: no target (samples={len(fresh)})", file=sys.stderr, flush=True)
+                    if self.last_scan is None or now - self.last_scan >= SCAN_GAP_S:
+                        self.last_scan = now        # a voice it cannot place: look round for the person, if no face is in view
+                        self._command("scan")
+            self._command(value)
+
+    def _enqueue(self, line):
+        """Queue one JSON line for the writer thread, dropping the oldest audio line when the queue is full."""
+        try:
+            self.lines.put_nowait(line)
+            return
+        except queue.Full:
+            pass
+        waiting = list(self.lines.queue)
+        for index, old in enumerate(waiting):          # an audio line goes first; a command never does
+            if '"command":"audio"' in old:
+                del self.lines.queue[index]
+                break
+        else:
+            try:
+                self.lines.get_nowait()
+            except queue.Empty:
+                pass
+        try:
+            self.lines.put_nowait(line)
+        except queue.Full:
+            pass
+
+    def _command(self, value):
+        if not self.proc or self.proc.poll() is not None:
+            return
+        self._enqueue(json.dumps({"command": value}) + "\n")
+
+    def audio(self, chunk, play_at_ns):
+        """Offer PCM to the body helper without waiting for motion or its queue."""
+        if not self.proc or self.proc.poll() is not None:
+            return
+        payload = {"command": "audio", "play_at_ns": play_at_ns,
+                   "pcm": chunk.astype("<i2", copy=False).tobytes().hex()}
+        self._enqueue(json.dumps(payload, separators=(",", ":")) + "\n")
+
+    def turn_early(self, now):
+        """Turn while the person is still talking, once about a second of readings agree."""
+        if self.turned and self.last_target is not None and now - self.last_target[0] >= TURN_REARM_S:
+            self.turned = False         # speech that never went quiet long enough for a new onset still counts as new after a while
+        if self.turned:
+            self._why_not("already turned during this speech")
+            return
+        fresh = [t for when, t in self.turn_samples if now - when <= TURN_READING_AGE_S]
+        if len(fresh) < EARLY_TURN_SAMPLES:
+            return
+        target = stable_target(self.turn_samples, now, max_age=TURN_READING_AGE_S)
+        if target is None:
+            self._why_not(f"readings disagree ({min(fresh):.0f} to {max(fresh):.0f} degrees, no clear majority)")
+            return
+        clear = self.is_clear(target, now)
+        target = self.vet_voice_turn(target, now, clear)
+        if target is None or not self.turn_allowed(target, now, fresh):
+            return
+        self.turned = True
+        self._why = None
+        self.send_turn(target, now, clear)
+
+    def follows_head(self, now):
+        """True when the last two turns were the same way by about the same offset: the reading moves with the head."""
+        recent = [offset for when, offset in self.turn_log if now - when <= FOLLOW_WINDOW_S]
+        return len(recent) >= 2 and (recent[-1] > 0) == (recent[-2] > 0) and abs(recent[-1] - recent[-2]) <= FOLLOW_SIMILAR_DEG
+
+    def vet_voice_turn(self, target, now, clear):
+        """The target a voice reading may turn the head to, or None.
+
+        A voice already within IN_FRONT_DEG of the heading is in front enough. A reading that has twice drawn the same
+        turn by the same offset follows the head (its own motors, fan or echo): ignored for FOLLOW_IGNORE_S. A voice
+        alone never takes the head past VOICE_ONLY_MAX_DEG; only a clear speaker (five agreeing readings) may."""
+        if now < self.ignore_until:
+            self._why_not("ignoring, reading follows the head")
+            return None
+        if self.follows_head(now):
+            self.ignore_until = now + FOLLOW_IGNORE_S
+            print("turn: ignoring, reading follows the head", file=sys.stderr, flush=True)
+            return None
+        if abs(target) > VOICE_ONLY_MAX_DEG and not clear:
+            if self.head_deg is not None and abs(self.head_deg) >= VOICE_ONLY_MAX_DEG and (self.head_deg > 0) == (target > 0):
+                self._why_not("a voice alone does not turn the head further round")
+                return None
+            target = math.copysign(VOICE_ONLY_MAX_DEG, target)
+        if self.head_deg is not None and abs(target - self.head_deg) <= IN_FRONT_DEG:
+            self._why_not(f"the voice is already in front ({target - self.head_deg:.0f} degrees off the heading)")
+            return None
+        return target
+
+    def turn_allowed(self, target, now, fresh):
+        """The two rules that keep the head from scattering: a gap between any two turns, and no quick turn back.
+
+        A turn back toward where the head just came from (the opposite way to the last turn) inside REVERSE_WINDOW_S
+        needs a target more than REVERSE_MIN_DEG away and REVERSE_READINGS fresh readings that agree."""
+        if self.last_target is None:
+            return True
+        when, last = self.last_target
+        if now - when < MIN_TURN_GAP_S:
+            self._why_not(f"the last turn was {now - when:.1f} s ago")
+            return False
+        if self.prev_target is not None and now - when < REVERSE_WINDOW_S:
+            before = last - self.prev_target
+            step = target - last
+            if before and step and (before > 0) != (step > 0):
+                agree = [t for t in fresh if abs(t - target) <= TURN_TOLERANCE_DEG]
+                if abs(step) <= REVERSE_MIN_DEG or len(agree) < REVERSE_READINGS:
+                    self._why_not("a turn back needs a far target and five agreeing readings")
+                    return False
+        return True
+
+    def _why_not(self, reason):
+        """Say once why the head did not turn, so a silent log never has to be guessed at."""
+        if reason != self._why:
+            self._why = reason
+            print(f"turn: not yet, {reason}", file=sys.stderr, flush=True)
+
+    def turn_to_speaker(self, now):
+        """"Turn to me": use what is being heard now, or the last place a voice was followed to."""
+        target = stable_target(self.turn_samples, now)
+        if target is None and self.last_target is not None and now - self.last_target[0] <= LAST_TARGET_S:
+            target = self.last_target[1]
+        if target is None:
+            print("turn: asked, but no voice direction yet", file=sys.stderr, flush=True)
+            return
+        self.send_turn(target, now)
+
+    def is_clear(self, target, now):
+        """True when CLEAR_READINGS or more readings in the window agree with target: someone is clearly speaking from there."""
+        agree = [t for when, t in self.turn_samples if now - when <= TURN_WINDOW_S and abs(t - target) <= TURN_TOLERANCE_DEG]
+        return len(agree) >= REVERSE_READINGS
+
+    def send_turn(self, target, now, clear=False):
+        self.prev_target = self.head_deg if self.head_deg is not None else (self.last_target[1] if self.last_target else None)
+        if self.head_deg is not None:
+            self.turn_log = (list(self.turn_log) + [(now, target - self.head_deg)])[-4:]
+        self.last_target = (now, target)
+        print(f"turn: sending target={target:.1f}" + (" (clear speaker)" if clear else ""), file=sys.stderr, flush=True)
+        command = {"command": "turn_to", "yaw": target}
+        if clear:
+            command["clear"] = True         # the body may switch away from a held face for this speaker
+        self._enqueue(json.dumps(command) + "\n")
+        self.turn_samples = []          # the turn used these readings; start fresh next time
+        self.turning_until = now + TURN_SETTLE_S
+
+    def look_now(self):
+        """Ask the body helper for a frame right away, on the same path turn_to takes."""
+        if not self.proc or self.proc.poll() is not None:
+            return
+        self._enqueue(json.dumps({"command": "look_now"}) + "\n")
+
+    def command(self, item):
+        """Pass a spoken movement command to the body helper. True when it was sent."""
+        if not self.proc or self.proc.poll() is not None:
+            return False
+        self.turn_samples = []              # readings from before the head moves say nothing now
+        self._enqueue(json.dumps(item) + "\n")
+        return True
+
+    def cue(self, name, bearing_rad, now):
+        """Pass a silent body cue from Home to the body helper. True when it was sent."""
+        if name not in CUE_NAMES or not self.proc or self.proc.poll() is not None:
+            return False
+        item = {"command": "cue", "cue": name}
+        if isinstance(bearing_rad, (int, float)) and not isinstance(bearing_rad, bool) and math.isfinite(bearing_rad):
+            item["bearing_rad"] = float(bearing_rad)
+        self._enqueue(json.dumps(item) + "\n")
+        self.turn_samples = []          # readings from before the head moved say nothing now
+        self.turning_until = now + CUE_SETTLE_S
+        return True
+
+    def flush(self):
+        self._command("stop")
+
+    def sleep(self):
+        if self.proc and self.proc.poll() is None:
+            self._command("quit")
+            self._enqueue(None)               # the sentinel goes in after "quit"; _enqueue never blocks, even on a full queue
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
+        self.proc = None
+
+
+class Fault(Exception):
+    """A session that cannot run; the text says what went wrong and what to do."""
+
+
+class IdleClock:
+    """How long it has been since the last word, so a silent session can end itself."""
+
+    def __init__(self, seconds, clock=time.monotonic):
+        self.seconds = float(seconds)
+        self.clock = clock
+        self.last = clock()
+
+    def touch(self):
+        self.last = self.clock()
+
+    def expired(self, speaking=False):
+        """True once seconds have passed since the last word. 0 or less never expires."""
+        if speaking or self.seconds <= 0:
+            return False
+        return (self.clock() - self.last) >= self.seconds
+
+
+CHECK_IN_S = 60             # Home shows a robot offline after 150 s without one
+PLAYOUT_DRAIN_S = 0.12
+DOA_POLL_S = 0.2
+DOA_URL = "http://127.0.0.1:8000/api/state/doa"
+FULL_STATE_URL = "http://127.0.0.1:8000/api/state/full"
+
+
+def _get_json(url):
+    """Read one local daemon state endpoint with a short, bounded timeout."""
+    with urllib.request.urlopen(url, timeout=0.15) as response:
+        return json.loads(response.read())
+
+
+LOOK_ONSET_S = 2.0            # speech must be absent this long before a new onset counts
+
+
+class MicActivity:
+    """Says whether the robot's own microphone hears speech right now, without any model: block loudness against a slow quiet floor.
+
+    The daemon's speech_detected flag is sparse and late on the robot, so a direction reading also counts while this is active.
+    """
+
+    def __init__(self):
+        self.floor = None
+        self.loud_at = None
+
+    def update(self, block, now):
+        samples = np.asarray(block).astype("float32")
+        rms = float(np.sqrt(np.mean(samples * samples))) if samples.size else 0.0
+        if self.floor is None or rms < self.floor:
+            self.floor = rms
+        else:
+            self.floor += (rms - self.floor) * 0.002        # the floor creeps up slowly, so speech never becomes the floor
+        if rms >= max(MIC_MIN_RMS, self.floor * MIC_FLOOR_MULTIPLE):
+            self.loud_at = now
+
+    def active(self, now):
+        return self.loud_at is not None and now - self.loud_at <= MIC_HANGOVER_S
+
+
+class SpeechOnset:
+    """Reports the moment someone starts speaking, after a stretch without speech.
+
+    Pure state: hand it whether the daemon heard speech and when, and it answers True exactly
+    once per onset. Continuous speech reports once; a gap of quiet_s or more starts a new one.
+    """
+
+    def __init__(self, quiet_s=LOOK_ONSET_S):
+        self.quiet_s = float(quiet_s)
+        self.last_speech_at = None      # when speech was last reported, or None before the first word
+
+    def update(self, detected, now):
+        """True when speech appears now after at least quiet_s without it."""
+        if not detected:
+            return False
+        onset = self.last_speech_at is None or now - self.last_speech_at >= self.quiet_s
+        self.last_speech_at = now
+        return onset
+
+
+MIC_MIN_RMS = 250.0           # a block quieter than this is never speech (16-bit units; the room's hum on the robot is far below)
+MIC_FLOOR_MULTIPLE = 4.0      # speech is this many times the quiet floor
+MIC_HANGOVER_S = 0.4          # a loud block counts as speech for this long, so the gaps between words do not drop it
+TURN_READING_AGE_S = 1.0      # an early turn uses only readings this fresh
+TURN_WINDOW_S = 4.0           # direction readings older than this do not count toward a turn
+TURN_TOLERANCE_DEG = 20       # readings this far from the median still agree about who spoke
+LAST_TARGET_S = 20.0          # "turn to me" may reuse a direction this old
+EARLY_TURN_SAMPLES = 3        # this many fresh agreeing readings (0.2 s apart) before turning mid-sentence
+TURN_REARM_S = 8.0            # a stretch of speech that runs on this long after a turn may turn the head again
+SCAN_GAP_S = 60.0             # at most one scan request per this long (Home's "thinking" means the speech was addressed to the robot)
+FREE_SPEED_DEG_S = 30.0         # no spoken move is faster than this
+LOOK_YAW_MAX_DEG, LOOK_PITCH_MAX_DEG = 60.0, 30.0     # a spoken look is small
+IN_FRONT_DEG = 20.0            # a voice this close to the heading is in front enough: no turn
+FOLLOW_SIMILAR_DEG = 8.0      # two turns this alike in offset, same way: the reading follows the head
+FOLLOW_WINDOW_S = 120.0       # ... when both happened within this long
+FOLLOW_IGNORE_S = 30.0        # and the voice is ignored this long
+VOICE_ONLY_MAX_DEG = 90.0     # a voice reading alone never takes the head past this; a clear speaker may
+HEAD_MOVING_DEG = 1.0         # the head moved more than this between two polls: its motors are noise
+OWN_NOISE_TAIL_S = 0.5        # readings stay ignored this long after the robot's own noise stops
+MIN_TURN_GAP_S = 4.0          # no two turns closer than this
+THINKING_TURN_GAP_S = 6.0     # the thinking turn is skipped when the head turned this recently
+REVERSE_WINDOW_S = 30.0       # a turn the other way inside this window must clear the next two limits
+REVERSE_MIN_DEG = 60.0
+REVERSE_READINGS = 5
+TURN_SETTLE_S = 1.5           # ignore readings this long after a turn starts
+CUE_NAMES = ("notice", "offer", "relax")
+CUE_SETTLE_S = 4.0            # direction readings taken while a cue moves the head are motor noise
+TURN_LIMIT_DEG = motion_gate.YAW_LIMIT_DEG   # body plus head reach about 225 degrees; a head angle wraps past 180, less the margin
+
+
+TRACE_MAX_BYTES = 4_000_000
+FACE_URL = "http://127.0.0.1:8000/api/media/tracking/face"
+EVIDENCE_HALF_VIEW_DEG = 30.0      # the camera is taken to cover a voice this close to where the head points (the lens sees about 51 each way)
+EVIDENCE_TAN_HALF_FOV = 640 / 518  # the same pinhole as host/maipai_body/people/source_evidence.py
+EVIDENCE_FACE_KEEP_S = 1.5         # a face seen this recently still counts, with its age
+
+
+def trace_turn(path, doa, full, playing):
+    """One row of what the head is doing: angles only, never audio or words. Off unless KIT_TURN_TRACE is set."""
+    try:
+        if os.path.exists(path) and os.path.getsize(path) > TRACE_MAX_BYTES:
+            os.replace(path, path + ".1")
+        try:
+            face = _get_json(FACE_URL)["face_target"]
+        except Exception:
+            face = {}
+        row = {"t": round(time.time(), 2), "angle": doa.get("angle"), "speech": doa.get("speech_detected"),
+               "head_yaw": full.get("head_pose", {}).get("yaw"), "body_yaw": full.get("body_yaw"),
+               "face": face.get("detected"), "face_x": face.get("x"), "playing": playing}
+        with open(path, "a") as out:
+            out.write(json.dumps(row) + "\n")
+    except Exception:
+        pass                                   # a diagnostic must never affect the conversation
+
+
+def head_target_deg(doa, full, mic_active=False):
+    """Where the head should point, in degrees, or None when no one is speaking or data is missing.
+
+    Speech counts when the daemon says so or the kit's own microphone is loud (mic_active); the angle comes from the daemon either way."""
+    if not isinstance(doa, dict) or not isinstance(full, dict) or not (doa.get("speech_detected") or mic_active):
+        return None
+    pose = full.get("head_pose", {})
+    try:
+        angle = float(doa["angle"])
+        yaw = float(pose["yaw"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    target = math.degrees(yaw + (math.pi / 2 - angle))
+    return max(-TURN_LIMIT_DEG, min(TURN_LIMIT_DEG, target))
+
+
+def stable_target(samples, now, max_age=None):
+    """The direction the freshest readings mostly agree on, or None when no direction clearly wins.
+
+    samples are (monotonic time, target degrees). Readings within TURN_TOLERANCE_DEG of each other form a group.
+    The largest group wins when it has at least two readings and more than all the others together, and its median
+    is the answer. Readings that fall in two groups (the speaker and a reflection) give the bigger group; a tie gives None.
+    """
+    fresh = [target for when, target in samples if now - when <= (max_age or TURN_WINDOW_S)]
+    if len(fresh) < 2:
+        return None
+    best = []
+    for center in fresh:
+        group = [t for t in fresh if abs(t - center) <= TURN_TOLERANCE_DEG]
+        if len(group) > len(best):
+            best = group
+    if len(best) < 2 or len(best) <= len(fresh) - len(best):
+        return None
+    return float(np.median(np.array(best, dtype="float64")))
+
+
+def room_direction(doa, full):
+    """Return the room-frame speech direction, or None when state is incomplete."""
+    if not isinstance(doa, dict) or not isinstance(full, dict) or not doa.get("speech_detected"):
+        return None
+    pose = full.get("head_pose", {})
+    try:
+        angle = float(doa["angle"])
+        yaw = float(pose["yaw"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return angle - yaw
+
+
+class SourceEvidence:
+    """What the robot saw at one moment of speech, in the source_evidence v1 shape Home reads, plus head_yaw_deg and looked."""
+
+    def __init__(self):
+        self.finder_works = False   # the daemon's face finder has reported a face this session, so an empty picture means something
+        self.last_face = None       # (monotonic time, bearing in degrees) of the last face seen
+
+    def sample(self, doa, full, face, now, settled, t_ns=None):
+        if not isinstance(doa, dict) or not isinstance(full, dict) or not doa.get("speech_detected"):
+            return None
+        try:
+            angle = float(doa["angle"])
+            yaw = float(full["head_pose"]["yaw"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        wrap = lambda deg: (deg + 180) % 360 - 180
+        head = wrap(math.degrees(yaw))
+        voice = wrap(head + 90 - math.degrees(angle))
+        if isinstance(face, dict) and face.get("detected") is True:
+            self.finder_works = True
+            try:
+                bearing = wrap(head + math.degrees(math.atan(-float(face["x"]) * EVIDENCE_TAN_HALF_FOV)))
+                self.last_face = (now, bearing)
+            except (KeyError, TypeError, ValueError):
+                pass                       # a bad x is treated as no face
+        faces = []
+        if face is not None and self.last_face is not None and now - self.last_face[0] <= EVIDENCE_FACE_KEEP_S:
+            seen_at, bearing = self.last_face
+            faces = [{"bearing_deg": round(bearing, 2), "age_ms": round((now - seen_at) * 1000, 1)}]
+        looked = (self.finder_works and settled and face is not None
+                  and abs(wrap(voice - head)) <= EVIDENCE_HALF_VIEW_DEG)
+        return {"v": 1, "t_ns": time.time_ns() if t_ns is None else t_ns, "speech": True,
+                "voice_bearing_deg": round(voice, 2), "align_ms": 0.0 if face is not None else 60000.0,
+                "faces": faces, "head_yaw_deg": round(head, 2), "looked": bool(looked)}
+
+
+def idle_seconds():
+    """Quiet seconds that end a Home session: KIT_HOME_IDLE_S when set, else KIT_AUTO_SLEEP_MIN minutes.
+
+    Zero or less means the session never ends on its own; only a wake of sleep does.
+    """
+    value = os.environ.get("KIT_HOME_IDLE_S", "").strip()
+    if not value:
+        minutes = os.environ.get("KIT_AUTO_SLEEP_MIN", "").strip() or "10"
+        value = str(float(minutes) * 60)
+    return float(value)
+
+
+class HomeVoice:
+    evidence_on = False     # set per conversation: KIT_HOME_EVIDENCE=1, or Home's send_evidence command
+    evidence = None
+
+    def __init__(self):
+        self.base = (os.environ.get("KIT_HOME_URL", "").strip()).rstrip("/")
+        self.url = os.environ.get("KIT_HOME_WS_URL", "").strip() or (ws_url(self.base) if self.base else "")
+        self.capture_cmd = shlex.split(os.environ.get("KIT_HOME_CAPTURE", "").strip() or CAPTURE)
+        self.playback_cmd = shlex.split(os.environ.get("KIT_HOME_PLAYBACK", "").strip() or PLAYBACK)
+        self.cookie = None
+        self.signing = threading.Lock()
+        self.body = BodyFeatures(enabled=os.environ.get("KIT_HOME_BODY", "0") == "1")
+        self.idle_seconds = idle_seconds()
+        self.sleep_reason = ""          # empty when sleep was asked for, "quiet" when the idle clock ended it
+        self.sleep_requested = asyncio.Event()
+        self.session_running = False      # awake while a conversation runs, asleep between them
+        self.evidence_on = os.environ.get("KIT_HOME_EVIDENCE", "0").strip() == "1"
+        self.evidence = SourceEvidence()
+
+    def paired(self):
+        try:
+            home_pair.read_token()
+            return True
+        except RuntimeError:
+            return False
+
+    def sign_in(self):
+        """Trade the saved device token for a session cookie (blocking; kept for later wakes)."""
+        if not self.base:
+            raise Fault("KIT_HOME_URL is not set; put Home's address in ~/maipai-kit/kit.env "
+                        "(KIT_HOME_URL=http://192.0.2.20:8787) and restart the kit")
+        with self.signing:
+            if self.cookie:             # the warm-up at start already did it
+                return self.cookie
+            try:
+                token = home_pair.read_token()
+            except RuntimeError:
+                raise Fault(f"this robot is not paired with MaiPai Home; {PAIR_HINT}") from None
+            try:
+                self.cookie = home_pair.session_cookie(self.base, token)
+            except RuntimeError as exc:
+                raise Fault(f"{exc}. If Home no longer knows this robot, {PAIR_HINT}") from None
+            return self.cookie
+
+    def check_in(self):
+        """Tell Home this robot is on (blocking). Home calls it offline otherwise."""
+        payload = {"online": True, "last_seen": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                   "activity": "awake" if self.session_running else "asleep",
+                   "board": BOARD}
+        ip = local_ip(self.base)
+        if ip:
+            payload["ip"] = ip
+        rssi = signal_level(interface=os.environ.get("KIT_HOME_WLAN", WLAN),
+                            path=os.environ.get("KIT_HOME_WIRELESS", WIRELESS))
+        if rssi is not None:
+            payload["rssi"] = rssi
+        body = json.dumps(payload).encode()
+        request = urllib.request.Request(f"{self.base}/api/devices/me/checkin", data=body, method="PUT", headers={
+            "Content-Type": "application/json", "Origin": self.base, "Cookie": self.cookie or self.sign_in()})
+        try:
+            urllib.request.urlopen(request, timeout=8, context=home_pair.ssl_context()).close()
+        except urllib.error.HTTPError as exc:
+            if exc.code == 401:
+                self.cookie = None      # the sign-in ran out: the next one signs in again
+            raise Fault(f"Home refused the check-in ({exc.code}); {PAIR_HINT}") from None
+        except OSError as exc:
+            raise Fault(f"could not reach MaiPai Home at {self.base} ({exc}); check that Home is on") from None
+
+    def check_in_soon(self):
+        """Report both ends of a session right away, so the page moves without waiting for the beat."""
+        threading.Thread(target=self._check_in_quietly, daemon=True).start()
+
+    def _check_in_quietly(self):
+        try:
+            self.check_in()
+        except Exception:
+            pass                      # the minute-long beat reports the same fault again
+
+    def _get_asset(self, path):
+        """One file from Home with this robot's sign-in (blocking)."""
+        request = urllib.request.Request(self.base + path, method="GET", headers={"Origin": self.base, "Cookie": self.cookie or self.sign_in()})
+        with urllib.request.urlopen(request, timeout=20, context=home_pair.ssl_context()) as response:
+            return response.read()
+
+    def sync_clips(self):
+        """Fetch the lines Home recorded in the companion's voice when they changed (blocking). Never raises."""
+        try:
+            return home_clips.sync(self._get_asset, os.path.join(HERE, "clips"), os.path.join(HERE, "home-clips"))
+        except Exception as exc:
+            return f"failed: {type(exc).__name__}: {exc}"
+
+    async def connect(self):
+        from websockets.asyncio.client import connect
+        from websockets.exceptions import InvalidStatus
+        loop = asyncio.get_running_loop()
+        for attempt in (1, 2):
+            if self.cookie is None:
+                await loop.run_in_executor(None, self.sign_in)
+            try:
+                trust = home_pair.ssl_context() if self.url.startswith("wss:") else None
+                return await connect(self.url, additional_headers={"Cookie": self.cookie, "Origin": self.base},
+                                     compression=None, open_timeout=6, **({"ssl": trust} if trust else {}))
+            except InvalidStatus as exc:
+                status = exc.response.status_code
+                if status in (401, 403) and attempt == 1:
+                    self.cookie = None          # the sign-in ran out: do it again once
+                    continue
+                if status == 404:
+                    raise Fault("Home answered 404: full duplex voice is off there; turn it on in Home's voice "
+                                "settings, then say Hey Reachy again") from None
+                raise Fault(f"Home refused the voice connection ({status}); {PAIR_HINT}") from None
+            except (OSError, asyncio.TimeoutError) as exc:
+                raise Fault(f"could not reach MaiPai Home at {self.base} ({exc}); check KIT_HOME_URL in "
+                            "~/maipai-kit/kit.env and that Home is on, then say Hey Reachy again") from None
+
+    async def session(self, woke_at):
+        """One conversation: from the wake until sleep, a fault, or Home closing the socket."""
+        capture = playback = socket = None
+        tasks = []
+        self.evidence_on = os.environ.get("KIT_HOME_EVIDENCE", "0").strip() == "1"
+        self.evidence = SourceEvidence()
+        player = Player()
+        stop = threading.Event()
+        idle = IdleClock(self.idle_seconds)
+        try:
+            if not self.base:
+                raise Fault("KIT_HOME_URL is not set; put Home's address in ~/maipai-kit/kit.env "
+                            "(KIT_HOME_URL=http://192.0.2.20:8787) and restart the kit")
+            if not self.paired():
+                raise Fault(f"this robot is not paired with MaiPai Home; {PAIR_HINT}")
+            capture = await asyncio.create_subprocess_exec(*self.capture_cmd, stdout=subprocess.PIPE,
+                                                           stderr=subprocess.DEVNULL)
+            playback = subprocess.Popen(self.playback_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            held = asyncio.Queue()
+            tasks = [asyncio.create_task(self._microphone(capture, held, woke_at))]   # listen while Home connects
+            socket = await self.connect()
+            await socket.send(json.dumps({"type": "hello", "endpoint": ENDPOINT, "device": device_name()}))
+            self.body.start(self.base, self.cookie)
+            self.session_running = True
+            self.check_in_soon()
+            threading.Thread(target=self._play, args=(player, playback, stop, self.body), daemon=True).start()
+            tasks += [asyncio.create_task(self._send(held, socket, woke_at)),
+                      asyncio.create_task(self._listen(socket, player, idle)),
+                      asyncio.create_task(self._report(socket, player)),
+                      asyncio.create_task(self._idle_watch(player, idle)),
+                      asyncio.create_task(self._direction(socket, player))]
+            try:
+                done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                if self.sleep_requested.is_set():
+                    return
+                for task in done:
+                    task.result()
+                raise Fault("Home closed the voice connection; say Hey Reachy to start again")
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+        finally:
+            stop.set()
+            self.body.sleep()
+            self.session_running = False
+            self.check_in_soon()
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            if capture is not None and capture.returncode is None:
+                capture.kill()
+            if playback is not None:
+                try:
+                    playback.stdin.close()
+                except OSError:
+                    pass
+                try:
+                    playback.wait(2)
+                except subprocess.TimeoutExpired:
+                    playback.kill()
+            if socket is not None:
+                try:
+                    await asyncio.wait_for(socket.close(), 2)
+                except Exception:   # the socket is going away either way
+                    pass
+
+    async def _microphone(self, capture, held, woke_at):
+        """Read 20 ms microphone blocks for the whole session, also while Home connects and while it speaks."""
+        first = True
+        want = FRAMES * CAPTURE_CHANNELS * 2
+        while True:
+            try:
+                raw = await capture.stdout.readexactly(want)
+            except asyncio.IncompleteReadError:
+                raise Fault("the microphone stopped (reachymini_audio_src); the kit puts the robot back to sleep, "
+                            "say Hey Reachy to try again") from None
+            if first:
+                first = False
+                emit(f"MIC {round((time.monotonic() - woke_at) * 1000)}")
+            if held.qsize() >= HELD_BLOCKS:
+                held.get_nowait()           # Home is slow to answer: keep the newest 5 s
+            block = mic_channel(raw)
+            self.body.mic.update(np.frombuffer(block, "<i2"), time.monotonic())
+            held.put_nowait(block)
+
+    async def _send(self, held, socket, woke_at):
+        """Pass the microphone blocks to Home in order, starting with what was said while it connected."""
+        first = True
+        while True:
+            await socket.send(await held.get())
+            if first:
+                first = False
+                emit(f"HEARING {round((time.monotonic() - woke_at) * 1000)}")
+
+    async def _idle_watch(self, player, idle):
+        """End the session when nothing is said or heard for idle.seconds."""
+        while True:
+            await asyncio.sleep(0.2)
+            if idle.expired(speaking=not player.drained()):
+                self.sleep_requested.set()
+                return
+
+    @staticmethod
+    def _number(value, low, high):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            return None
+        return float(max(low, min(high, value)))
+
+    def perform_command(self, payload):
+        """Act on one of Home's spoken commands (volume, turn, look_direction, face_front, hold_still).
+
+        True when it was a command this robot performs and its numbers were usable; anything else is ignored. Every number is
+        clamped here, again by the body helper, and the move itself goes through the capped move and the motion gate. The
+        robot makes no sound: Home says the confirmation on the reply path."""
+        name = payload.get("name") if isinstance(payload, dict) else None
+        cap = self._number(payload.get("max_deg_per_s", FREE_SPEED_DEG_S), 5.0, FREE_SPEED_DEG_S) if isinstance(payload, dict) else None
+        cap = FREE_SPEED_DEG_S if cap is None else cap
+        if name == "volume":
+            level = owner_volume.clamp_level(payload.get("level"))
+            if level is None:
+                return False
+            emit(f"VOLUME {level}")          # the kit sets it through the daemon and stores it in its settings
+            return True
+        if name == "turn":
+            yaw = self._number(payload.get("yaw_deg"), -180.0, 180.0)
+            if yaw is None:
+                return False
+            return self.body.command({"command": "turn_by", "yaw_deg": yaw, "max_deg_per_s": cap})
+        if name == "look_direction":
+            yaw = self._number(payload.get("yaw_deg"), -LOOK_YAW_MAX_DEG, LOOK_YAW_MAX_DEG)
+            pitch = self._number(payload.get("pitch_deg"), -LOOK_PITCH_MAX_DEG, LOOK_PITCH_MAX_DEG)
+            if yaw is None or pitch is None:
+                return False
+            return self.body.command({"command": "look_by", "yaw_deg": yaw, "pitch_deg": pitch, "max_deg_per_s": cap})
+        if name == "face_front":
+            return self.body.command({"command": "face_front", "max_deg_per_s": cap})
+        if name == "hold_still":
+            seconds = self._number(payload.get("seconds", 30.0), 1.0, 120.0)
+            if seconds is None:
+                return False
+            return self.body.command({"command": "hold_still", "seconds": seconds})
+        return False
+
+    async def _listen(self, socket, player, idle):
+        """Apply what Home sends: reply audio, cuts, transcripts and states."""
+        async for message in socket:
+            if isinstance(message, (bytes, bytearray)):
+                player.push(bytes(message))
+                continue
+            try:
+                payload = json.loads(message)
+            except ValueError:
+                continue
+            kind = payload.get("type") if isinstance(payload, dict) else None
+            if kind == "audio":
+                player.start(int(payload.get("generation", player.generation + 1)))
+            elif kind == "flush":
+                player.flush(int(payload.get("fade_ms", 120)))
+                self.body.flush()
+            elif kind == "command" and payload.get("name") == "sleep":
+                while not player.drained():
+                    await asyncio.sleep(0.02)
+                await asyncio.sleep(PLAYOUT_DRAIN_S)
+                self.sleep_requested.set()
+                self.sleep_reason = ""
+                return
+            elif kind == "command" and self.perform_command(payload):
+                idle.touch()
+            elif kind == "command" and payload.get("name") == "look_at_speaker":
+                self.body.turn_to_speaker(time.monotonic())
+            elif kind == "command" and payload.get("name") == "send_evidence":
+                self.evidence_on = True
+            elif kind == "look":
+                self.body.look_now()          # you finished asking: the picture that goes with it, taken now
+            elif kind == "cue":
+                self.body.cue(payload.get("cue"), payload.get("bearing_rad"), time.monotonic())
+            elif kind == "state":
+                emit(f"STATE {payload.get('value', '')}")
+                self.body.state(payload.get("value", ""))
+                idle.touch()
+            elif kind == "transcript" and payload.get("final", True):
+                role = "USER" if payload.get("role") == "user" else "ASSISTANT"
+                emit(f"{role} {' '.join(str(payload.get('text', '')).split())}")
+                idle.touch()
+
+    async def _report(self, socket, player):
+        """Tell Home how far the reply got, ten times a second."""
+        while True:
+            await socket.send(json.dumps({"type": "played", "generation": player.generation,
+                                          "ms": math.ceil(player.position_ms())}))
+            await asyncio.sleep(REPORT_S)
+
+    async def _direction(self, socket, player):
+        """Forward local speech direction without blocking audio or owning session health."""
+        loop = asyncio.get_running_loop()
+        while True:
+            try:
+                doa, full = await asyncio.gather(
+                    loop.run_in_executor(None, _get_json, DOA_URL),
+                    loop.run_in_executor(None, _get_json, FULL_STATE_URL))
+                if os.environ.get("KIT_TURN_TRACE"):
+                    await loop.run_in_executor(None, trace_turn, os.environ["KIT_TURN_TRACE"], doa, full,
+                                               player.ahead_s() > 0)
+                face = None
+                if self.evidence_on:
+                    if self.evidence is None:
+                        self.evidence = SourceEvidence()
+                    try:
+                        face = (await loop.run_in_executor(None, _get_json, FACE_URL))["face_target"]
+                    except Exception:
+                        face = None
+                mic_active = self.body.mic.active(time.monotonic())
+                self.body.on_poll(time.monotonic(), doa, full, mic_active, player.ahead_s() > 0)
+                direction = room_direction(doa, full)
+                if direction is not None and player.ahead_s() <= 0:
+                    await socket.send(json.dumps({"type": "direction", "rad": direction}))
+                    if self.evidence_on:
+                        sample = self.evidence.sample(doa, full, face, time.monotonic(),
+                                                      time.monotonic() >= self.body.turning_until)
+                        if sample is not None:
+                            await socket.send(json.dumps({"type": "evidence", "source": sample}))
+                if not (direction is not None and player.ahead_s() <= 0) and self.evidence_on:
+                    self.evidence.sample(doa, full, face, time.monotonic(),
+                                         time.monotonic() >= self.body.turning_until)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                pass                       # state polling and direction hints never own the session
+            await asyncio.sleep(DOA_POLL_S)
+
+    @staticmethod
+    def _play(player, playback, stop, body, spk=None):
+        """Hand reply blocks to the sound card on the clock, never far ahead of the speaker.
+
+        Holds the speaker (speaker.py, priority HOME) while a reply plays, so no cue or canned line mixes with it;
+        a help line (SAFETY) may ask Home's turn to stop, and it does until the help line is done."""
+        spk = spk or speaker.DEFAULT
+        lease, last = None, 0.0
+        while not stop.is_set():
+            chunk = player.take()
+            if chunk is None:
+                if lease is not None and time.monotonic() - last > HOME_HOLD_S:
+                    lease.release()
+                    lease = None
+                time.sleep(0.005)
+                continue
+            if lease is None:
+                lease = spk.claim(speaker.HOME, HOME_TTL_S, "home")
+                waited = 0.0
+                while (lease is None and waited < HOME_WAIT_S and not stop.is_set()
+                       and (spk.holder_prio() or speaker.HOME) < speaker.HOME):      # a cue or canned line is short: wait, never drop the reply
+                    time.sleep(0.05)
+                    waited += 0.05
+                    lease = spk.claim(speaker.HOME, HOME_TTL_S, "home")
+            elif lease.valid():
+                lease.renew(HOME_TTL_S)
+            else:
+                lease.release()
+                lease = None
+            last = time.monotonic()
+            try:
+                play_at_ns = time.monotonic_ns() + int(player.ahead_s() * 1_000_000_000)
+                body.audio(chunk, play_at_ns)
+                if lease is not None:       # without the speaker this block is skipped, but the clock and the body's mouth go on
+                    playback.stdin.write(np.repeat(chunk, 2).tobytes())   # the sink takes two channels
+                    playback.stdin.flush()
+            except (OSError, ValueError):
+                return
+            player.wrote(chunk)
+            ahead = player.ahead_s()
+            if ahead > LEAD_S:
+                time.sleep(ahead - LEAD_S)
+        if lease is not None:
+            lease.release()
+
+    async def run_session(self, woke_at):
+        try:
+            await self.session(woke_at)
+            if self.sleep_requested.is_set():
+                emit(f"SLEEP {self.sleep_reason}".strip())
+        except asyncio.CancelledError:
+            emit("CLOSED asleep")
+            raise
+        except Fault as fault:
+            emit(f"CLOSED {fault}")
+        except Exception as exc:   # anything else ends this session only; the client stays up for the next wake
+            emit(f"CLOSED the voice session stopped ({type(exc).__name__}: {exc}); say Hey Reachy to start again")
+
+
+async def main():
+    loop = asyncio.get_running_loop()
+    commands = asyncio.Queue()
+
+    def read_commands():
+        for line in sys.stdin:
+            loop.call_soon_threadsafe(commands.put_nowait, line.strip())
+        loop.call_soon_threadsafe(commands.put_nowait, "quit")
+
+    threading.Thread(target=read_commands, daemon=True).start()
+    voice = HomeVoice()
+    paired = voice.paired()
+    emit("UP paired" if paired else "UP unpaired")
+    if paired and voice.base:
+        def warm():     # sign in now, so the first wake does not wait for it
+            try:
+                voice.sign_in()
+            except Fault as fault:
+                print(f"sign-in will be retried at the next wake: {fault}", file=sys.stderr, flush=True)
+        loop.run_in_executor(None, warm)
+    async def heartbeat():
+        said = ""
+        clips_said = ""
+        while True:
+            try:
+                await loop.run_in_executor(None, voice.check_in)
+                said = ""
+                result = await loop.run_in_executor(None, voice.sync_clips)
+                if result == "updated" or (result != clips_said and result not in ("same", "none")):
+                    print(f"recorded lines from Home: {result}", file=sys.stderr, flush=True)
+                clips_said = result
+            except Fault as fault:
+                if str(fault) != said:      # once per fault, not once a minute
+                    said = str(fault)
+                    print(f"check-in failed: {fault}", file=sys.stderr, flush=True)
+            await asyncio.sleep(CHECK_IN_S)
+
+    beat = asyncio.create_task(heartbeat()) if paired and voice.base else None  # noqa: F841 - kept so it is not collected
+    task = None
+    while True:
+        command = await commands.get()
+        if command == "wake":
+            if task is None or task.done():
+                voice.sleep_requested.clear()
+                voice.sleep_reason = "quiet"       # the idle clock owns this session unless sleep is asked for first
+                task = asyncio.create_task(voice.run_session(time.monotonic()))
+        elif command in ("sleep", "quit"):
+            if task is not None and not task.done():
+                if command == "sleep":
+                    voice.sleep_requested.set()
+                    voice.sleep_reason = ""
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+                else:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+            else:
+                voice.body.sleep()
+            if command == "quit":
+                return
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass

@@ -1,0 +1,7 @@
+# Modules this robot keeps although the name or path matches a shared bot-host module. One line each, with the reason. The list may only shrink.
+# Rule: commons docs/dev/shared-dashboard-code.md
+settings_ui_adapters.py  # three gaps of the shared settings engine (host state at boot, brain row target, search in the dashboard language); each moves to a commons hook, then this goes
+settings_ui_p_ai.py  # Reachy's rows on the shared AI page (interpreter, language coach, web search entries); robot wording, no shared equivalent
+settings_ui_p_home.py  # Reachy's Home page rows (robot state, pairing); the Home page frame is shared
+settings_ui_p_system.py  # Reachy's System rows (host version, keep the host running, phone login link)
+settings_ui_p_voice.py  # Reachy's voice rows (microphone, speaker); hardware specific

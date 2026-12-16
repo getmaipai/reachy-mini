@@ -1,0 +1,34 @@
+---
+title: "What leaves Reachy Mini"
+type: explanation
+audience: user
+---
+# What leaves Reachy Mini
+
+The installer lets the robot talk to the host and to your local network. What happens to your questions depends on the AI you choose.
+
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](spark/index.md).
+
+## Installer network controls
+
+The current installer pins the Reachy daemon version. It disables Hugging Face downloads and saved Hugging Face tokens. It turns off the vendor TURN relay and removes other installed apps. It also sets a firewall. The default firewall allows the hub and local network services. Tailnet access is optional.
+
+The installer runs over SSH and uses the SSH access already set up for your account. It does not ask for, save, or print an SSH password. The release wheel, dependency archive, and checksum files are copied to the robot during installation.
+
+## AI traffic
+
+The dashboard has an **Allow usage analytics** switch. It shows the daemon setting for every AI choice, including Stock. You can change it there. It starts with the robot's current setting. Analytics may send software, hardware, and operating system versions, app start and stop events, and a random install ID. Robot settings can override the switch. The dashboard shows when they do.
+
+- **MaiPai Mini AI:** The host downloads the listed model and speech files. After setup, model and speech processing runs on the host computer.
+- **Your own model:** The host sends the request to the model and speech addresses you enter.
+- **MaiPai Home AI:** The host sends the request to the MaiPai Home address you enter.
+
+A service you choose may keep data under its own rules. Check those rules before sending private information. Read [host privacy details](shared/privacy.md) for more.
+
+## What is not verified here
+
+This page describes installer settings and the AI routes you set up. It has no packet capture from a real Reachy Mini Wireless. So it cannot prove every connection that the robot's system or daemon makes. The installer code is in `scripts/install-reachy.sh` and `scripts/robot-conf/`.
+
+## Still need help?
+
+See [Troubleshooting](troubleshooting.md). Do not share passwords, access tokens, or private conversation text.

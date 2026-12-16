@@ -1,0 +1,115 @@
+<!-- Intent: Show Reachy build and robot status from the latest status upload. -->
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reachy build status</title><style>:root{--color-fg:#1c1a17;--color-fg-muted:#6b665e;--color-bg:#fbfaf8;--color-panel:#fff;--color-border-line:#ddd8cf;--color-ok:#2e8b57;--color-warn:#c98a00;--color-bad:#c0392b;--cds-font-size-title:30px;--cds-font-size-heading:18px;--cds-font-size-caption:12px;--cds-gap-sm:8px;--cds-gap-md:14px;--cds-gap-lg:20px;--cds-pad-lg:16px;--cds-radius:8px;--font-anthropic-sans:system-ui,sans-serif;--font-anthropic-serif:Georgia,serif}@media(prefers-color-scheme:dark){:root{--color-fg:#ebe7df;--color-fg-muted:#a39e94;--color-bg:#1b1a18;--color-panel:#25231f;--color-border-line:#3b3833}}body{margin:0;padding:16px;background:var(--color-bg);color:var(--color-fg);font-family:system-ui,sans-serif}</style><style>
+.rb{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:var(--cds-gap-lg);font-family:var(--font-anthropic-sans)}
+.rb h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);margin:0}
+.rb h2{font-size:var(--cds-font-size-heading);margin:0 0 var(--cds-gap-sm)}
+.rb .sub{color:var(--color-fg-muted);margin:4px 0 0}
+.rb .status{font-size:var(--cds-font-size-heading);margin:var(--cds-gap-sm) 0 0}
+.rb .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--cds-gap-md)}
+.rb .card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);min-width:0}
+.rb .big{font-family:var(--font-anthropic-serif);font-size:34px;font-variant-numeric:tabular-nums}
+.rb .lbl{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.rb .bar{height:6px;border-radius:3px;background:var(--color-border-line);margin-top:8px;overflow:hidden}
+.rb .bar i{display:block;height:100%;background:var(--color-ok)}
+.rb .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--cds-gap-md)}
+.rb .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.rb .sl{border:1px solid var(--color-border-line);border-left-width:5px;border-radius:6px;padding:6px 8px;min-width:0;background:var(--color-panel)}
+.rb .sl b{font-variant-numeric:tabular-nums}.rb .sl span{display:block;font-size:12px;color:var(--color-fg-muted);overflow-wrap:anywhere}
+.rb .done{border-left-color:var(--color-ok)}.rb .running{border-left-color:var(--color-warn);background:color-mix(in srgb,var(--color-warn) 12%,var(--color-panel))}
+.rb .next{border-left-color:#3b7dd8}.rb .gated{border-left-color:#8b7bd8}.rb .owner{border-left-color:var(--color-bad)}.rb .queued{border-left-color:var(--color-border-line)}
+.rb .key{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--color-fg-muted);margin-bottom:8px}
+.rb .key s{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;text-decoration:none}
+.rb ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rb li{overflow-wrap:anywhere}.rb li small{color:var(--color-fg-muted);display:block}
+.rb dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}.rb dt{color:var(--color-fg-muted)}.rb dd{margin:0;overflow-wrap:anywhere}
+.rb .stale{background:var(--color-bad);color:#fff;border-radius:var(--cds-radius);padding:12px 16px;font-weight:600}.rb .ages{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rb .age{font-size:12px;border:1px solid var(--color-border-line);border-radius:10px;padding:1px 8px}.rb .age.old{border-color:var(--color-bad);color:var(--color-bad)}.rb table{width:100%;border-collapse:collapse;font-size:13px}.rb th,.rb td{text-align:left;padding:4px 8px 4px 0;vertical-align:top;overflow-wrap:anywhere}.rb .tw{overflow-x:auto}.rb .st-running{color:var(--color-ok)}.rb .st-stuck{color:var(--color-bad);font-weight:600}.rb .pill{display:inline-block;border-radius:10px;padding:0 8px;font-size:12px}
+.rb .yes{background:color-mix(in srgb,var(--color-ok) 25%,transparent)}.rb .no{background:color-mix(in srgb,var(--color-bad) 25%,transparent)}
+.rb .claims{font-size:13px;color:var(--color-fg-muted);margin:8px 0 0;padding-left:18px}
+</style></head><body>
+<div class="rb">
+<div class="stale" data-draw="stale" hidden></div>
+<header><h1>Reachy build status</h1>
+<p class="status" id="headline" data-draw="headline" data-source="status" data-field="headline">-</p>
+<p class="sub">Last updated <span data-draw="updated">-</span>. Facts come from the plan, the proof results and the robot, pushed after each slice lands.</p><div class="ages" data-draw="ages"></div></header>
+
+<section id="numbers"><h2>Where the build stands</h2>
+<div class="tiles">
+<div class="card"><div class="big" data-draw="t-home">-</div><div class="lbl">Home parity, rows matching of 118</div><div class="bar"><i data-draw="b-home"></i></div></div>
+<div class="card"><div class="big" data-draw="t-mini">-</div><div class="lbl">Local Mini basics, of 81</div><div class="bar"><i data-draw="b-mini"></i></div></div>
+<div class="card"><div class="big" data-draw="t-own">-</div><div class="lbl">Own, of 58</div><div class="bar"><i data-draw="b-own"></i></div></div>
+<div class="card"><div class="big" data-draw="t-stock">-</div><div class="lbl">Stock, of 120</div><div class="bar"><i data-draw="b-stock"></i></div></div>
+</div></section>
+
+<section id="slices"><h2>The slices</h2>
+<div class="key"><span><s style="background:var(--color-ok)"></s>proven</span><span><s style="background:var(--color-warn)"></s>running</span><span><s style="background:#3b7dd8"></s>next</span><span><s style="background:#8b7bd8"></s>waits on another team</span><span><s style="background:var(--color-bad)"></s>waits on the owner</span><span><s style="background:var(--color-border-line)"></s>later</span></div>
+<div class="board" data-draw="board"></div></section>
+
+<div class="cols">
+<section id="robot" class="card"><h2>The robot</h2><dl data-draw="robot"></dl></section>
+<section id="needs" class="card"><h2>Needs the owner</h2><ul data-draw="owner"></ul></section>
+</div>
+<section id="ledger" class="card"><h2>Design and build ledger</h2><strong data-draw="ledger-count">-</strong><ul class="claims" data-draw="ledger-items"></ul></section>
+<section id="running" class="card"><h2>Workers</h2><div class="tw"><table><thead><tr><th>Name</th><th>Kind</th><th>Doing</th><th>Started</th><th>Last activity</th><th>State</th></tr></thead><tbody data-draw="workers"></tbody></table></div></section>
+<section id="feed" class="card"><h2>What changed in the last hour</h2><ul data-draw="feed"></ul></section>
+<section id="events" class="card"><h2>Last 10 events</h2><ul data-draw="events"></ul></section>
+</div>
+<script>
+let DOC=null, FAILED=false;
+const dash={data:()=>({status:DOC?'ok':'loading',data:DOC?[DOC]:[]}),_d:{},draw(n,f){this._d[n]=f},drawAll(){document.querySelectorAll('[data-draw]').forEach(el=>{const f=this._d[el.dataset.draw];if(f)try{f(el)}catch(e){console.error(e)}})}};
+
+const row = () => DOC;
+const arr = (v) => Array.isArray(v) ? v : (typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return []; } })() : []);
+const obj = (v) => (v && typeof v === 'object') ? v : (typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return {}; } })() : {});
+const txt = (el, t) => { el.textContent = t; };
+const when = (s) => s ? s.replace('T', ' ').replace('Z', ' UTC') : 'never';
+dash.draw('headline', (el) => { const r = row(); txt(el, r ? (isStale(r) ? 'STALE. Last known: ' : '') + r.headline : 'No data yet'); });
+dash.draw('updated', (el) => { const r = row(); txt(el, r ? when(r.updated_at) : '-'); });
+for (const k of ['home', 'mini', 'own', 'stock']) {
+  dash.draw('t-' + k, (el) => { const r = row(); if (!r) return txt(el, '-'); const c = obj(r.counts); txt(el, c[k] + ' of ' + c[k + '_of']); });
+  dash.draw('b-' + k, (el) => { const r = row(); if (!r) return; const c = obj(r.counts); el.style.width = Math.min(100, 100 * c[k] / c[k + '_of']) + '%'; });
+}
+const SORT = ['running', 'next', 'owner', 'gated', 'queued', 'done'];
+dash.draw('board', (el) => {
+  const r = row(); el.replaceChildren(); if (!r) return;
+  for (const s of arr(r.slices)) {
+    const d = document.createElement('div'); d.className = 'sl ' + s.status;
+    const b = document.createElement('b'); b.textContent = s.n + '. ' + s.title;
+    const m = document.createElement('span'); m.textContent = s.detail || '';
+    d.append(b, m); el.append(d);
+  }
+});
+dash.draw('robot', (el) => {
+  const r = row(); el.replaceChildren(); if (!r) return; const o = obj(r.robot);
+  const add = (k, v, pill) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd');
+    if (pill) { const p = document.createElement('span'); p.className = 'pill ' + (pill === 'y' ? 'yes' : 'no'); p.textContent = v; dd.append(p); } else dd.textContent = v; el.append(dt, dd); };
+  add('Reachable', o.reachable ? 'yes' : 'no', o.reachable ? 'y' : 'n');
+  add('Last contact', when(o.last_contact));
+  if (o.reachable) { add('Uptime', o.uptime || '-'); add('Daemon', (o.daemon_version || '?') + ' (' + (o.daemon_state || '?') + ')'); add('Wi-Fi network', o.wifi || '-'); add('Volume', (o.volume || '?') + '%'); add('Journal persistent', o.journal_persistent ? 'yes' : 'no', o.journal_persistent ? 'y' : 'n'); }
+  add('Robot vitals', 'CPU ' + (o.cpu_temp || 'unknown') + ', throttled ' + (o.throttled || 'unknown') + ', battery unknown');
+});
+dash.draw('ledger-count', (el) => { const r = row(); const l = obj(r && r.ledger); txt(el, r ? 'Design and build ledger: ' + l.done + ' of ' + l.total + ' DONE' : '-'); });
+dash.draw('ledger-items', (el) => { const r = row(); el.replaceChildren(); if (!r) return; for (const x of arr(obj(r.ledger).not_done)) { const li = document.createElement('li'); li.textContent = x.id + ': ' + x.claim; el.append(li); } if (!el.childNodes.length) { const li = document.createElement('li'); li.textContent = 'All ledger items are DONE.'; el.append(li); } });
+var list = (name, key, f) => dash.draw(name, (el) => { const r = row(); el.replaceChildren(); if (!r) return;
+  const a = arr(r[key]); if (!a.length) { const li = document.createElement('li'); li.textContent = 'Nothing right now.'; el.append(li); }
+  for (const x of a) { const li = document.createElement('li'); f(li, x); el.append(li); } });
+list('sessions', 'sessions', (li, s) => { li.textContent = s.name + ' (' + s.state + ')'; const m = document.createElement('small'); m.textContent = s.note || ''; li.append(m); });
+list('owner', 'owner', (li, o) => { li.textContent = o.ask; const m = document.createElement('small'); m.textContent = 'Why only you: ' + o.why + '. Blocks: ' + o.blocks; li.append(m); });
+list('events', 'events', (li, e) => { li.textContent = e.text; const m = document.createElement('small'); m.textContent = when(e.at); li.append(m); });
+
+const AGE_LIMIT = 5 * 60 * 1000;
+const ageOf = (s) => { const t = Date.parse(s); return isNaN(t) ? null : Date.now() - t; };
+const human = (ms) => ms == null ? 'never' : ms < 90000 ? Math.round(ms / 1000) + ' s ago' : ms < 5400000 ? Math.round(ms / 60000) + ' min ago' : Math.round(ms / 3600000) + ' h ago';
+const isStale = (r) => FAILED || !r || ageOf(r.updated_at) == null || ageOf(r.updated_at) > AGE_LIMIT;
+dash.draw('stale', (el) => { const r = row(); const st = isStale(r); el.hidden = !st; if (st) txt(el, (FAILED ? 'STALE: the heartbeat is not answering. ' : 'STALE: ') + 'nothing refreshed these facts for over 5 minutes (last refresh ' + (r ? human(ageOf(r.updated_at)) : 'never') + '). Do not trust the numbers below.'); });
+dash.draw('ages', (el) => { const r = row(); el.replaceChildren(); if (!r) return; const g = obj(r.groups);
+  for (const [k, lbl] of [['parity', 'Parity'], ['slices', 'Slices'], ['workers', 'Workers'], ['robot', 'Robot']]) { const a = ageOf(g[k]); const s = document.createElement('span'); s.className = 'age' + (a == null || a > (k === 'parity' ? 864e5 : k === 'robot' ? 6e5 : 36e5) ? ' old' : ''); s.textContent = lbl + ': ' + human(a); el.append(s); } });
+dash.draw('workers', (el) => { const r = row(); el.replaceChildren(); if (!r) return;
+  const ws = arr(r.sessions).sort((a, b) => (b.last || '').localeCompare(a.last || '')).slice(0, 60);
+  for (const w of ws) { const tr = document.createElement('tr');
+    for (const v of [w.name, w.kind, (w.where ? '[' + w.where + '] ' : '') + (w.doing || w.note || ''), when(w.started), when(w.last), w.state]) { const td = document.createElement('td'); td.textContent = v || ''; tr.append(td); }
+    tr.lastChild.className = 'st-' + w.state; el.append(tr); } });
+list('feed', 'feed', (li, e) => { li.textContent = e.text; const m = document.createElement('small'); m.textContent = when(e.at); li.append(m); });
+
+async function load(){try{const r=await fetch('/current.json',{cache:'no-store'});DOC=await r.json();FAILED=false;if(!DOC.updated_at)DOC=null}catch(e){FAILED=true}dash.drawAll()}
+load();setInterval(load,15000);setInterval(()=>dash.drawAll(),15000);
+</script></body></html>

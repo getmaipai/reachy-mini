@@ -1,0 +1,15 @@
+{
+  "note": "The one source for the landing page. Edit a line here, not in the page code. Each bullet must be true today; cut one that stops being true.",
+  "hero": {
+    "eyebrow": "Private, local AI software for your Reachy Mini",
+    "title": { "before": "Give Reachy Mini a voice, ", "hl": "with AI you choose", "after": "." },
+    "lead": "MaiPai is software for the Reachy Mini Wireless robot: an app on the robot and a host on your computer. Your robot talks to a model you choose, and nothing leaves your home unless you point it there.",
+    "small": "Open source, AGPL-3.0. Built for Raspberry Pi based Reachy Mini Wireless."
+  },
+  "cta": { "label": "Get started", "href": "/docs" },
+  "areas": [
+    { "slug": "companion", "name": "Your robot, your AI", "card": "Reachy Mini listens and answers through the model and speech services you choose.", "icon": "<path d=\"M5 19c0-4 3-6 3-6l3 3s-2 3-6 3zM9 13c0-5 5-9 11-9 0 6-4 11-9 11\"/>" },
+    { "slug": "your-ai", "name": "Choose how its AI runs", "card": "Use your own AI services, run a small local model on your computer, or connect MaiPai Home.", "icon": "<path d=\"M4 12h16M12 4v16\"/>" },
+    { "slug": "privacy", "name": "Private by default", "card": "Requests go to the services you configure. Choose where your robot's questions and speech are processed.", "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>" }
+  ]
+}

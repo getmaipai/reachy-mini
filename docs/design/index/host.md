@@ -1,0 +1,136 @@
+# Host index (generated, do not edit)
+
+Modules and subpackages of `host/`, one line per file (families of five or more files with a shared prefix are one line). Regenerate: `python3 scripts/repo-map.py`.
+
+- `host/.gitkeep` (0): no header
+- `host/pyproject.toml` (162): The distribution name matches the daemon app entry point registered below
+- `host/robot.example.toml` (108): Select "llm" to run without Home, or "home" to use the Home adapter.
+- `host/bench/replay_endpoint.py` (130): Replay recorded turns through the real LocalSttClient end-of-turn logic on a virtual clock (no robot, no wall 
+- `host/bench/script-20.json` (107): no header
+- `host/maipai_body/__init__.py` (72): MaiPai Reachy Mini's Python host: everything that touches the robot, behind the HAL seam in ``maipai_bot_host.
+- `host/maipai_body/app.py` (1445): MaiPai Reachy Mini's host app: the daemon's one running app, and a fake-body mode for development.
+- `host/maipai_body/brain_adapters.py` (90): Lazy Reachy services for the shared brain and setup framework.
+- `host/maipai_body/captions.py` (10): Caption rows: a reply cut into short lines, and the reply type that says how many characters a row holds and w
+- `host/maipai_body/cli.py` (268): Host setup and status commands.
+- `host/maipai_body/host_seams.py` (73): What this robot hands the shared speech package (maipai-bot-host 0.11.0): six seams, filled once from ``maipai
+- `host/maipai_body/own_probe.py` (113): Own mode, honest about the owner's stack: one small request per part says what it can do and what it lacks.
+- `host/maipai_body/paths.py` (22): Where the host keeps its files: one data folder, found the same way by every part.
+- `host/maipai_body/robot_config.py` (216): Reachy configuration composition and optional body package wiring.
+- `host/maipai_body/settings*` (8 files, .json, .py): no header (first: `settings_keys_hidden.json`)
+- `host/maipai_body/assets/brand/PROVENANCE.md` (17): Brand assets provenance
+- `host/maipai_body/bodies/__init__.py` (17): One profile per supported body, each behind the HAL seam in ``maipai_bot_host.hal``.
+- `host/maipai_body/bodies/fake/__init__.py` (5): Configurable replay body for robot-object tests.
+- `host/maipai_body/bodies/fake/fake.py` (146): Configurable fake body that records commands and replays state frames.
+- `host/maipai_body/bodies/fake/profile.py` (40): The replay body's synthetic limits and default capability subset.
+- `host/maipai_body/bodies/fake/fixtures/robot-state.jsonl` (3): no header
+- `host/maipai_body/bodies/reachy_mini/` (package, 23 files): The Reachy Mini body: the daemon client behind the HAL seam, and a fake for tests.. Modules: app_endpoint, audio_config, budget_gate, client, daemon_reach, duck_controller, envelope, environment_checks, eyes_client, fake, journal_transcript, motors, offline_checks, parity_checks, ...
+- `host/maipai_body/bodies/reachy_mini/fixtures/README.md` (12): Reachy Mini fixtures
+- `host/maipai_body/bodies/reachy_mini/fixtures/daemon_status.json` (33): no header
+- `host/maipai_body/bodies/reachy_mini/fixtures/openapi.json` (5659): no header
+- `host/maipai_body/bodies/reachy_mini/fixtures/state_frames.jsonl` (45): no header
+- `host/maipai_body/bodies/reachy_mini/fixtures/faces/README.md` (23): Synthetic camera frames
+- `host/maipai_body/bodies/reachy_mini/fixtures/faces/face*` (3 files, .npy): no header (first: `face_center.npy`)
+- `host/maipai_body/bodies/reachy_mini/fixtures/faces/generate.py` (51): Draws the synthetic frames in this directory. Deterministic: same output every run.
+- `host/maipai_body/bodies/reachy_mini/fixtures/faces/no_face.npy` (2): no header
+- `host/maipai_body/expression/__init__.py` (38): The expression package: the primitive vocabulary, rendered on a body's HAL seam.
+- `host/maipai_body/expression/envelope.py` (91): The calibrated envelope: fractions of the profile's declared axis limits.
+- `host/maipai_body/expression/motion_worker.py` (672): S-EXPR-01R's one 50 Hz writer and bounded per-axis motion mixer.
+- `host/maipai_body/expression/reachy_mini_renderer.py` (337): RM-02: the primitive table's Reachy Mini column (``dev.md`` section 5).
+- `host/maipai_body/link/__init__.py` (1): Brain link utilities.
+- `host/maipai_body/measure/` (package, 16 files): Bench measurement tooling for the design's section 12 rows (M-R1 to M-R5).. Modules: battery, bench, cue_motion, kws, link_loss, loop_bench, motion, netcapture, report, run_header, stamps, stand_in_hub, turn_driver, wake_doa, ...
+- `host/maipai_body/moves/` (package, 12 files): MOVES-01: the recorded moves package (design record section 11).. Modules: allowlist, library, pinning, player, react, recorded_move, recorder, service, store, teach
+- `host/maipai_body/people/__init__.py` (13): People and sources (HP1 of docs/design/reachy-experience/people-and-sources-design.md).
+- `host/maipai_body/people/replay.py` (90): Replay a recorded scene into the host's turn path against a Home dev hub (HP1, proof line `people-gate-v0`).
+- `host/maipai_body/people/source_evidence.py` (106): Turn face boxes and the array's direction angle into the `source_evidence` Home's turn route reads (gate v0).
+- `host/maipai_body/people/turn_session.py` (28): Carries `source_evidence` on the turn stream without touching the shared TurnClient (commons stays unedited; p
+- `host/maipai_body/reachy_dashboard/__init__.py` (304): EXPR-05: a body-agnostic web dashboard.
+- `host/maipai_body/reachy_dashboard/__main__.py` (6): ``python -m maipai_body.reachy_dashboard``: serve the Reachy Mini dashboard (the launcher is shared; this robo
+- `host/maipai_body/reachy_dashboard/brain_switch.py` (307): The brain page logic and routes: one click points Pollen's conversation app on the robot at Stock or Local Min
+- `host/maipai_body/reachy_dashboard/pages.py` (35): The pages of this dashboard, each wrapped by the shared layout (``maipai_bot_host.dashboard_shell.apply``): th
+- `host/maipai_body/reachy_dashboard/robot_kit.py` (457): The dashboard's link to the Spark kit on the robot, over SSH.
+- `host/maipai_body/reachy_dashboard/usage_settings.py` (91): Dashboard controls for Reachy daemon usage telemetry.
+- `host/maipai_body/reachy_dashboard/wiring.py` (60): Attach the settings features that are available in both host and dashboard servers.
+- `host/maipai_body/selftest/__init__.py` (4): The robot's self-test: the runner, the report and the terminal command are shared (``maipai_bot_host.selftest`
+- `host/maipai_body/selftest/__main__.py` (6): Run the robot's self-test from a terminal: ``python -m maipai_body.selftest``.
+- `host/maipai_body/static/brain.html` (84): brain-banner, #brain-message { margin: 12px 0; padding: 10px; border-radius: 10px; }
+- `host/maipai_body/static/dashboard*` (3 files, .css, .html, .js): The page chrome (sidebar, colors, type) comes from the shared dashboard shell; this file holds only the body-s (first: `dashboard.css`)
+- `host/maipai_body/static/index.html` (94): no header
+- `host/maipai_body/static/robot.html` (153): robot-banner, #robot-message { margin: 12px 0; padding: 10px; border-radius: 10px; }
+- `host/maipai_body/vision/detect.py` (94): Five-point face landmarks for alignment.
+- `host/maipai_packages/__init__.py` (2): Optional local packages. Each one is off by default and costs nothing while off: nothing here is
+- `host/maipai_packages/captions.py` (27): Caption rows: a reply cut into short lines, and the reply type that says how many characters a row holds and w
+- `host/maipai_packages/specs.py` (28): Registers the optional feature packages this robot carries with the shared package registry.
+- `host/maipai_packages/coding_companion/__init__.py` (11): The coding companion: the robot shows what a coding agent on this computer is doing.
+- `host/maipai_packages/coding_companion/clean.py` (58): Everything the agent sends is cleaned before it is shown, and refused when it looks like a secret or a path.
+- `host/maipai_packages/coding_companion/handler.py` (17): The spoken request: "what is my coding agent doing". Answered here from a fixed phrase, with no model call.
+- `host/maipai_packages/coding_companion/hook.py` (67): A hook a coding agent runs to tell the robot its state. It sends the state, the kind and the project name, and
+- `host/maipai_packages/coding_companion/server.py` (140): The agent's endpoint: POST /status on 127.0.0.1 with the package's own token.
+- `host/maipai_packages/coding_companion/state.py` (68): The agent's latest state, as the package keeps it. Only the newest state is kept (changes are coalesced).
+- `host/maipai_packages/home_assistant/__init__.py` (12): Home Assistant voice and camera snapshots, as an optional local package (off by default).
+- `host/maipai_packages/home_assistant/client.py` (197): The Home Assistant connection: conversation text in, speech text out; one camera picture on request.
+- `host/maipai_packages/home_assistant/shortcut.py` (40): One Home Assistant switch for a Shortcuts button: toggle a light, switch, fan or input boolean.
+- `host/maipai_packages/interpreter/__init__.py` (19): Interpreter (docs/plan/language-coach-and-interpreter.md, part A): you speak, the robot shows the translation 
+- `host/maipai_packages/interpreter/core.py` (197): The interpreter: a heard sentence goes to the owner's own model in one short request and comes back as a trans
+- `host/maipai_packages/interpreter/model.py` (27): The owner's own model as a plain function ``ask(prompt) -> text`` for the interpreter (an OpenAI-style chat ad
+- `host/maipai_packages/interpreter/wiring.py` (41): How the host builds the one interpreter from robot.toml: the owner's model, the route, the start language. One
+- `host/maipai_packages/language_coach/__init__.py` (201): Language coach (docs/plan/language-coach-and-interpreter.md, part B): a lesson, flash cards and a five questio
+- `host/maipai_packages/language_coach/errors.py` (7): One error for every refusal in the language coach: the message says what went wrong and what to do, and the da
+- `host/maipai_packages/language_coach/extra.py` (52): Extra cards from your own model (docs/plan/language-coach-and-interpreter.md, part B).
+- `host/maipai_packages/language_coach/seed.py` (68): The seed phrase packs (docs/plan/language-coach-and-interpreter.md, part B): original text written for this pr
+- `host/maipai_packages/language_coach/store.py` (115): Files the coach keeps in its folder, all plain JSON, nothing leaves the computer.
+- `host/maipai_packages/language_coach/voice.py` (86): The spoken request for the language coach: "walk me through basic phrases", "teach me Spanish phrases", "quiz 
+- `host/maipai_packages/language_coach/seed/de.json` (117): no header
+- `host/maipai_packages/language_coach/seed/es.json` (117): no header
+- `host/maipai_packages/language_coach/seed/fr.json` (117): no header
+- `host/maipai_packages/language_coach/seed/it.json` (117): no header
+- `host/maipai_packages/language_coach/seed/pt.json` (117): no header
+- `host/maipai_packages/memory_notes/__init__.py` (12): Local memory for several adults as plain per-person notes files.
+- `host/maipai_packages/memory_notes/admission.py` (93): What may be stored, and who may read it (shaped like the shared memory admission concept).
+- `host/maipai_packages/memory_notes/chat_facts.py` (225): Plain rules that pick a few personal facts out of what a person said, and that choose which stored notes fit a
+- `host/maipai_packages/memory_notes/chat_memory.py` (178): Remember small personal things the person says while chatting, and bring a fitting one back later.
+- `host/maipai_packages/memory_notes/store.py` (404): One plain text file per person; one note per line: ``- 2026-11-18 [ab12cd] the note``.
+- `host/maipai_packages/pantry/` (package, 13 files): Content pantry (docs/design/content-pantry.md): jokes, riddles, trivia and stories the host generates with the. Modules: dedupe, filter, generator, library, model, record, seed_loader, shelf, sync, talk_fallback, twenty_fallback, unit_link
+- `host/maipai_packages/pantry/objects/core.json` (532): no header
+- `host/maipai_packages/pantry/objects/de.json` (108): no header
+- `host/maipai_packages/pantry/objects/es.json` (108): no header
+- `host/maipai_packages/pantry/objects/fr.json` (108): no header
+- `host/maipai_packages/pantry/objects/it.json` (108): no header
+- `host/maipai_packages/pantry/objects/pt.json` (108): no header
+- `host/maipai_packages/pantry/seed/` (30 files, .json): data files (first: `de-joke.json`)
+- `host/maipai_packages/wake_word_maker/__init__.py` (10): Make your own wake word on this computer: record clips on the settings page, train a small model, check it, in
+- `host/maipai_packages/wake_word_maker/flow.py` (86): Train, check and install: the steps the settings page walks through, run in the background so the page can sho
+- `host/maipai_packages/wake_word_maker/store.py` (64): Clips on disk: one folder per word, positives and negatives, each a mono 16-bit 16 kHz WAV of about a second.
+- `host/maipai_packages/wake_word_maker/engine/__init__.py` (1): The small local wake-word trainer (features, dataset, training, checking). Copied from scripts/wakeword with o
+- `host/maipai_packages/wake_word_maker/engine/eval_kws.py` (72): Measure long-negative false accepts (one per wake event, 1.5 s refractory) and held-out positive recall.
+- `host/maipai_packages/wake_word_maker/engine/features.py` (77): Small, dependency-light audio helpers for local wake-word experiments.
+- `host/maipai_packages/wake_word_maker/engine/make_dataset.py` (153): Build an augmented, local train/validation dataset.
+- `host/maipai_packages/wake_word_maker/engine/train_kws.py` (102): Train a small NumPy MLP keyword classifier.
+- `host/maipai_packages/web_search/__init__.py` (5): Optional, off-by-default web search for recent spoken questions.
+- `host/maipai_packages/web_search/search.py` (453): Web search handler. Sources in order: Wikipedia API (plain facts), Google or Bing News RSS (recent news), then
+- `host/personas/cooking.en.txt` (9): no header
+- `host/personas/cooking.es.txt` (9): no header
+- `host/scripts/link_ladder_unit_check.py` (109): LINK-STATE-01: run the offline ladder's body cues on the real unit.
+- `host/scripts/make_kws_fixtures.py` (106): Rung 1 fixtures: SYNTHESIZED speech for the keyword spotter's tests. Not recordings.
+- `host/scripts/measure*` (11 files, .py): M-R2's simulator rows: cue to first state-feed delta, amplitude, peak velocity, (first: `measure_expr01.py`)
+- `host/scripts/pin_moves_library.py` (74): Pin Pollen's emotions and dances libraries: write ``moves/pins.json`` from the live datasets.
+- `host/scripts/probe_eyes.py` (67): Arrival-day probe for the Reachy Eyes board (device check 8).
+- `host/scripts/record_fixtures.py` (116): Record the Reachy Mini fixtures the fake replays, against a running daemon.
+- `host/scripts/render_offline_clips.py` (107): G4b: render the offline speech clips from the hub's Pocket TTS.
+- `host/scripts/teach_move_live.py` (64): MOVES-02 on a physical unit: teach a move by hand, name it, replay it.
+- `host/spec-vendor/EXTRAS.txt` (3): Files vendored from a newer tag than STAMP.md names: path<space>tag<space>commons-path. scripts/spec-drift-che
+- `host/spec-vendor/MANIFEST.sha256` (391): no header
+- `host/spec-vendor/STAMP.md` (4): no header
+- `host/spec-vendor/indicator-standard.md` (47): Ring indicator standard
+- `host/spec-vendor/spec/assets/robot-assets.json` (65): no header
+- `host/spec-vendor/spec/fixtures/records/` (183 files, .json): data files (first: `api-key.example.json`)
+- `host/spec-vendor/spec/fixtures/records/invalid/entity*` (4 files, .json): no header (first: `entity.geo-area-two-decimals.json`)
+- `host/spec-vendor/spec/fixtures/systems/valid-stackchan-example.json` (229): no header
+- `host/spec-vendor/spec/gen/py/` (package, 92 files): generated by datamodel-codegen:. Modules: _validators, acknowledgment_schema, answer_block_schema, api_key_schema, artifact_schema, biometric_print_schema, blocklists_schema, chat_folder_schema, coding_mode_readiness_schema, content_ceiling_schema, conversation_schema, conversation_turn_schema, data_class_schema, data_folder_schema, ...
+- `host/spec-vendor/spec/records/py/__init__.py` (0): no header
+- `host/spec-vendor/spec/records/py/validate.py` (524): The cross-field rules spec/records/ts/validate.ts already proves for
+- `host/spec-vendor/spec/schemas/` (100 files, .json): data files (first: `acknowledgment.schema.json`)
+- `host/spec-vendor/spec/vocab/capabilities.json` (96): no header
+- `host/spec-vendor/spec/vocab/look-vocabulary.json` (406): no header
+- `host/spec-vendor/spec/vocab/robot-api.json` (55): no header
+- `host/spec-vendor/spec/voice/fixtures/normalize-for-speech.json` (52): no header
+- `host/spec-vendor/spec/voice/py/normalize_for_speech.py` (482): Speech normalization, the Python twin of spec/voice/ts/normalizeForSpeech.ts

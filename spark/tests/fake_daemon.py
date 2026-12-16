@@ -1,0 +1,43 @@
+"""A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests."""
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+DEFAULT = {
+    "/api/state/full": {"control_mode": "disabled", "head_pose": {"pitch": 0.537, "z": -0.0457}},
+    "/api/volume/current": {"volume": 100},
+    "/api/apps/current-app-status": None,
+}
+
+
+def start(routes=None):
+    """Start the fake on a free port; return (server, base_url). Stop it with server.shutdown()."""
+    table = dict(DEFAULT, **(routes or {}))
+    posted = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path in table:
+                body = json.dumps(table[self.path]).encode()
+                self.send_response(200)
+            else:
+                body = b"{}"
+                self.send_response(404)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            posted.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    server.posted = posted
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, "http://127.0.0.1:%d" % server.server_address[1]
