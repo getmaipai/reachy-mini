@@ -1,6 +1,11 @@
+---
+title: "Voice commands in Home mode"
+type: reference
+audience: user
+---
 # Voice commands in Home mode
 
-Page type: reference. Summary: when MaiPai Home is answering, you can say a few movement and volume phrases and the robot does them. Home says the confirmation; the robot adds no sound of its own.
+When MaiPai Home is answering, you can say a few movement and volume phrases and the robot does them. Home says the confirmation; the robot adds no sound of its own.
 
 | Say (after the name, or as a follow-up) | The robot |
 |---|---|

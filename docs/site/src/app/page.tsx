@@ -20,7 +20,7 @@ export default function Page() {
             <p className="small">{h.small}</p>
             <div className="cta">
               <Link className="btn pri" href={features.cta.href}>{features.cta.label}</Link>
-              <a className="btn" href={`https://github.com/${site.repo.user}/${site.repo.repo}/releases`}>Releases</a>
+              <Link className="btn" href="/docs/user/compare">Compare</Link>
             </div>
           </div>
         </div>

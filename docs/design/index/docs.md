@@ -78,7 +78,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/stock-robot/tool-schemas.md` (590): The 21 tool schemas the conversation app sends, in full
 - `docs/site/.gitignore` (9): generated from ../ by scripts/sync-docs.ts
 - `docs/site/README.md` (61): Run the MaiPai for Reachy Mini site
-- `docs/site/features.json` (15): no header
+- `docs/site/features.json` (55): no header
 - `docs/site/next.config.mjs` (15): GitHub Pages serves a project site under /<repo>. Set DOCS_BASE_PATH for it.
 - `docs/site/package.json` (33): no header
 - `docs/site/postcss.config.mjs` (7): no header
@@ -101,7 +101,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/site/src/lib/site.ts` (19): no header
 - `docs/site/src/lib/source.ts` (30): See https://fumadocs.dev/docs/headless/source-api for more info
 - `docs/user/choose-a-brain.md` (36): Choose an AI for Reachy Mini
-- `docs/user/compare.md` (56): Compare MaiPai for Reachy Mini
+- `docs/user/compare.md` (61): Compare MaiPai for Reachy Mini
 - `docs/user/getting-started.md` (31): Get Reachy Mini talking
 - `docs/user/index.md` (33): MaiPai for Reachy Mini help
 - `docs/user/install-the-host.md` (31): Install the host and robot software
@@ -124,8 +124,8 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/shared/updates.md` (20): Update software
 - `docs/user/shared/use-your-own-stack.md` (26): Use your own stack
 - `docs/user/shared/with-maipai-home.md` (20): Use MaiPai Home as the AI
-- `docs/user/spark/commands.md` (13): Voice commands in Home mode
-- `docs/user/spark/index.md` (57): MaiPai Spark for Reachy Mini
+- `docs/user/spark/commands.md` (18): Voice commands in Home mode
+- `docs/user/spark/index.md` (59): MaiPai Spark for Reachy Mini
 - `docs/user/spark/install.md` (66): Install MaiPai Spark
 - `docs/user/spark/local.md` (14): MaiPai Local: not available yet
 - `docs/user/spark/settings.md` (63): MaiPai Spark settings

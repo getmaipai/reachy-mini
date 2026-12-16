@@ -18,9 +18,12 @@ MaiPai Spark turns a stock Reachy Mini Wireless into a companion. We tested ever
 - **Starts chat quietly**, without its usual hello.
 - **Sleeps when no one talks** for 10 minutes.
 - **Sets the volume to 100%.** Pollen's own setting is 62%.
-- **Lights the Reachy Eyes** with a color for each feeling.
+- **Lights the Reachy Eyes** with a color for each feeling (optional board).
+- **Knows when you carry it or it falls.** It turns its motors off, and calls for help after a fall.
+- **Works away from home** once you [add a phone hotspot](docs/user/spark/wifi.md).
+- **Has a [web dashboard](docs/user/spark/dashboard.md)** for your computer: robot health, moves and settings.
 
-If you run [MaiPai Home](docs/user/spark/settings.md#let-maipai-home-answer-early), it can answer instead (early). The robot then turns toward your voice and can tell you what it sees.
+If you run [MaiPai Home](docs/user/spark/settings.md#let-maipai-home-answer-early), it can answer instead (early). The robot then turns toward your voice, tilts its head when it is not sure you mean it, obeys [voice commands](docs/user/spark/commands.md) and can tell you what it sees.
 
 Spark itself is not local AI. Without MaiPai Home, the chat uses Pollen's cloud service. Read the [Spark guide](docs/user/spark/index.md), then [install it](docs/user/spark/install.md).
 
@@ -34,7 +37,7 @@ MaiPai Local is our long-term goal: a Reachy Mini that runs on 100% local AI, wi
 
 - [Spark user guide](docs/user/spark/index.md)
 - [Developer guide](docs/dev/index.md): the stock robot, Spark, and MaiPai Local, each in its own section
-- [Run the Reachy dashboard](docs/dev/spark/dashboard.md): developer tooling to see the robot and change Spark's mode and settings
+- [How Spark compares](docs/user/compare.md)
 - [Design decisions](docs/decisions/index.md)
 - [Contributing](docs/dev/contributing.md)
 

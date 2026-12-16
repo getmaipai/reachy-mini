@@ -1,15 +1,55 @@
 {
   "note": "The one source for the landing page. Edit a line here, not in the page code. Each bullet must be true today; cut one that stops being true.",
   "hero": {
-    "eyebrow": "Private, local AI software for your Reachy Mini",
-    "title": { "before": "Give Reachy Mini a voice, ", "hl": "with AI you choose", "after": "." },
-    "lead": "MaiPai is software for the Reachy Mini Wireless robot: an app on the robot and a host on your computer. Your robot talks to a model you choose, and nothing leaves your home unless you point it there.",
-    "small": "Open source, AGPL-3.0. Built for Raspberry Pi based Reachy Mini Wireless."
+    "eyebrow": "For your Reachy Mini Wireless",
+    "title": {
+      "before": "Make Reachy Mini ",
+      "hl": "easy to live with",
+      "after": "."
+    },
+    "lead": "MaiPai Spark works today: your robot starts quietly, wakes when you say \"Hey Reachy\" and sleeps when no one talks. Its chat uses Pollen's cloud service unless your MaiPai Home answers (early). A fully local AI, MaiPai Local, is not available yet.",
+    "small": "Open source, AGPL-3.0. Tested on one Reachy Mini Wireless."
   },
-  "cta": { "label": "Get started", "href": "/docs" },
+  "cta": {
+    "label": "Get started",
+    "href": "/docs"
+  },
   "areas": [
-    { "slug": "companion", "name": "Your robot, your AI", "card": "Reachy Mini listens and answers through the model and speech services you choose.", "icon": "<path d=\"M5 19c0-4 3-6 3-6l3 3s-2 3-6 3zM9 13c0-5 5-9 11-9 0 6-4 11-9 11\"/>" },
-    { "slug": "your-ai", "name": "Choose how its AI runs", "card": "Use your own AI services, run a small local model on your computer, or connect MaiPai Home.", "icon": "<path d=\"M4 12h16M12 4v16\"/>" },
-    { "slug": "privacy", "name": "Private by default", "card": "Requests go to the services you configure. Choose where your robot's questions and speech are processed.", "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>" }
+    {
+      "slug": "quiet",
+      "name": "Quiet by default",
+      "card": "Starts asleep and silent, skips the hello, and sleeps after 10 quiet minutes. You can change these.",
+      "icon": "<path d=\"M5 19c0-4 3-6 3-6l3 3s-2 3-6 3zM9 13c0-5 5-9 11-9 0 6-4 11-9 11\"/>"
+    },
+    {
+      "slug": "wake",
+      "name": "Wake it your way",
+      "card": "Say \"Hey Reachy\" or touch an antenna. A soft chime tells you it can hear you.",
+      "icon": "<path d=\"M4 12h16M12 4v16\"/>"
+    },
+    {
+      "slug": "care",
+      "name": "Knows when it is handled",
+      "card": "Turns its motors off while you carry it, and calls for help if it falls.",
+      "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>"
+    },
+    {
+      "slug": "eyes",
+      "name": "Shows how it feels",
+      "card": "With the optional Reachy Eyes board, a color for each feeling, dimmed in a dark room.",
+      "icon": "<path d=\"M5 19c0-4 3-6 3-6l3 3s-2 3-6 3zM9 13c0-5 5-9 11-9 0 6-4 11-9 11\"/>"
+    },
+    {
+      "slug": "dashboard",
+      "name": "A dashboard for your computer",
+      "card": "See the robot and its health, move it and change Spark's mode and settings.",
+      "icon": "<path d=\"M4 12h16M12 4v16\"/>"
+    },
+    {
+      "slug": "home",
+      "name": "MaiPai Home can answer (early)",
+      "card": "It turns toward your voice, obeys phrases like \"turn around\", and can tell you what it sees.",
+      "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>"
+    }
   ]
 }

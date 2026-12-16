@@ -33,6 +33,11 @@ The stock robot and MaiPai Spark work today. MaiPai Home can answer through Spar
 | Speaker volume at start | 62% | 100%, and you can change it | Planned | Planned | 100%, and you can change it |
 | Reachy Eyes show feelings (optional board) | No | Yes | Planned | Planned | Thinking and talking |
 | Turns and looks at you | Yes | Yes | Planned | Planned | Yes |
+| Turns toward your voice across the room | No | No | Planned | Planned | Yes |
+| Movement and volume phrases, such as "turn around" | No | No | Planned | Planned | Yes |
+| Motors off when carried, help call after a fall | No | Yes | Planned | Planned | Yes |
+| Dashboard with robot health and settings | No | Yes | Planned | Planned | Yes |
+| Saved phone hotspot for use away from home | Set up yourself | Guided steps | Planned | Planned | Guided steps |
 | Dances and shows emotions | Yes | Yes | Planned | Planned | No |
 | Answers questions about what the camera sees | Yes | Yes | Planned | No | Yes |
 | Remembers facts about you | A short list | A short list | Planned | No | Planned |
