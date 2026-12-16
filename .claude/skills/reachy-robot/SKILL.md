@@ -1,9 +1,9 @@
 ---
 name: reachy-robot
-description: Deploy, restart, test and read logs for MaiPai Spark on a Reachy Mini Wireless over SSH. Use before touching the robot or spark/kit_service.py.
+description: Deploy, restart, test and read logs for MaiPai Agent on a Reachy Mini Wireless over SSH. Use before touching the robot or spark/kit_service.py.
 ---
 
-# Work on the robot (MaiPai Spark)
+# Work on the robot (MaiPai Agent)
 
 Set once: `R="ssh -i ${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini} pollen@reachy-mini.local"`. The robot login is user `pollen` with the key file `~/.ssh/id_reachy_mini` (the file name only; the key never goes in the repo). `~/.ssh/config` on the owner's MacBook has a `reachy-mini` entry, so plain `ssh reachy-mini` works with no password; on another machine follow `docs/dev/spark/setup.md`. If the file is missing you are on another machine: do not try passwords; tell the owner to copy the key from the MacBook (`~/.ssh/id_reachy_mini`) or run the install from the MacBook.
 

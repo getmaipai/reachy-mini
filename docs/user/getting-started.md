@@ -7,7 +7,7 @@ audience: user
 
 Install the host and robot software, then choose the AI that will answer you. The first setup takes about 30 minutes if the release files and network details are ready.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [MaiPai as it works today](spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](spark/index.md).
 
 ## What you need
 

@@ -9,6 +9,6 @@ MaiPai Local is our plan for a Reachy Mini that runs on 100% local AI without Ma
 
 **It is not ready.** It has not been tested on a real robot. There is no release and no install guide you can follow. Do not try to build it.
 
-What works today is [MaiPai as it works today](index.md).
+What works today is [the MaiPai Agent](index.md).
 
 MaiPai Local will be published only after the owner has seen it work on a real robot.

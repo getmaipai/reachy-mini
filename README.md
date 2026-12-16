@@ -12,6 +12,8 @@ Pair your Reachy Mini with [MaiPai Home](docs/user/spark/settings.md#let-maipai-
 
 ## What you get
 
+The MaiPai Agent is the software that goes on the robot so MaiPai can control it.
+
 - **Completely local AI** with MaiPai Home.
 - **Wake word and gentle wake.** Say "Hey Reachy". A faint pulse and a soft chime tell you it can hear you.
 - **Looks at the right person.** It turns to your voice, finds your face and stays on you. It can also look around for you.

@@ -5,7 +5,7 @@ audience: user
 ---
 # What MaiPai does on Reachy Mini
 
-MaiPai adds everyday features to your Reachy Mini Wireless. They work today. Every feature was tested on a real robot.
+The MaiPai Agent goes on your Reachy Mini Wireless so MaiPai can control it, and adds everyday features. They work today. Every feature was tested on a real robot.
 
 Choosing Stock on the brain page restores Pollen's behavior and turns off MaiPai extras. Choosing Local Mini reapplies them. Pollen usage telemetry stays off either way. After a Pollen software or audio firmware update, follow [the update steps for developers](https://github.com/getmaipai/reachy-mini/blob/main/docs/dev/spark/updating.md) to refresh MaiPai and check the robot.
 

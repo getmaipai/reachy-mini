@@ -3,25 +3,25 @@
 Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo-map.py`.
 
 - `./*` (4 files, , .toml): Written by bot-template/new-bot.sh. sync-bot.sh reads these values; edit them only to rename the bot. (first: `.bot-template`)
-- `AGENTS.md` (62): MaiPai for Reachy Mini
+- `AGENTS.md` (63): MaiPai for Reachy Mini
 - `CLAUDE.md` (7): Read first for Reachy work
 - `CODE_OF_CONDUCT.md` (25): Code of conduct
 - `CONTRIBUTING.md` (32): Contributing
 - `LICENSE` (666): no header
 - `NOTICE` (30): no header
-- `README.md` (67): What you get
+- `README.md` (69): What you get
 - `SECURITY.md` (19): Security
 - `SUPPORT.md` (20): Support
 - `THIRD-PARTY.md` (60): Third-party notices
 - `VERIFY.md` (23): Check this project yourself
-- `.claude/skills/reachy-robot/SKILL.md` (30): Work on the robot (MaiPai Spark)
+- `.claude/skills/reachy-robot/SKILL.md` (30): Work on the robot (MaiPai Agent)
 - `.githooks/commit-msg` (2): no header
 - `.githooks/pre-commit` (10): Hygiene over the whole tree, then the lint gate over the staged Python files (an unused import fails the commi
 - `.githooks/pre-push` (8): a push to main never carries stale generated indexes (they fail check.sh on main). Runs after the final rebase
 - `.github/ISSUE_TEMPLATE/bug_report.yml` (53): no header
 - `.github/ISSUE_TEMPLATE/config.yml` (5): no header
 - `.github/ISSUE_TEMPLATE/feature_request.yml` (38): no header
-- `spark/README.md` (61): MaiPai Spark for Reachy Mini
+- `spark/README.md` (61): MaiPai Agent for Reachy Mini
 - `spark/agent_api.py` (105): The body agent: a small HTTP API on the robot that the host on the brain computer can call (Slice 14).
 - `spark/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `spark/brain-mode.sh` (123): Select Stock (Pollen as shipped), Spark (MaiPai behavior with Pollen's chat app) or Home (Spark, and MaiPai Ho

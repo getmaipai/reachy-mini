@@ -1,11 +1,11 @@
 ---
-title: "MaiPai Spark: developer notes"
+title: "MaiPai Agent: developer notes"
 type: reference
 audience: developer
 ---
-# MaiPai Spark: developer notes
+# MaiPai Agent: developer notes
 
-MaiPai Spark is the interim kit that runs on a stock Reachy Mini Wireless today. It is the only part of this repo that is tested on a real robot. The code is in [`spark/`](https://github.com/getmaipai/reachy-mini/tree/main/spark); how to install and use it is in the [user guide](../../user/spark/index.md).
+MaiPai Agent is the interim kit that runs on a stock Reachy Mini Wireless today. It is the only part of this repo that is tested on a real robot. The code is in [`spark/`](https://github.com/getmaipai/reachy-mini/tree/main/spark); how to install and use it is in the [user guide](../../user/spark/index.md).
 
 **Status:** working, verified on one robot on 2026-12-09 (ReachyMiniOS 0.2.7, daemon 1.16.0, conversation app 1.3.1). It is not local AI: Pollen's conversation app sends the voice to a cloud service. The full local brain is [MaiPai Local](../local-ai/index.md), which is not available yet.
 

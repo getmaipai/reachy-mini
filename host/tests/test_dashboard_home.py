@@ -47,10 +47,10 @@ def test_home_data_for_the_local_admin():
     assert dash._get_route(handler, "/api/home") is True
     data = handler.sent
     assert data["name"] == "Reachy Mini" and data["online"] is True
-    assert "Mode: MaiPai" in data["status"] and "Volume setting 100%" in data["status"]
+    assert "Mode: MaiPai Agent" in data["status"] and "Volume setting 100%" in data["status"]
     assert data["actions"] == []  # the sidebar is the one way to another page
     assert [(s["label"], s["done"]) for s in data["steps"]] == [
-        ("Connect your robot (Robot page)", True), ("Start the MaiPai kit (Robot page)", True), ("Choose how it answers (Robot page)", True),
+        ("Connect your robot (Robot page)", True), ("Start the MaiPai Agent (Robot page)", True), ("Choose how it answers (Robot page)", True),
     ]
     assert all(not s["href"] for s in data["steps"])
 
@@ -106,7 +106,7 @@ def _brain(kit):
 
 
 def test_the_home_data_names_the_kits_real_brain_for_each_mode():
-    for mode, label in (("stock", "Stock"), ("spark", "MaiPai"), ("home", "MaiPai Home")):
+    for mode, label in (("stock", "Stock"), ("spark", "MaiPai Agent"), ("home", "MaiPai Home")):
         kit = robot_kit.FakeKitRobot()
         kit.set_mode(mode)
         brain = _brain(kit)

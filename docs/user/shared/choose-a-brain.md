@@ -8,7 +8,7 @@ audience: user
 
 Pick where your robot gets its answers: on this computer, from MaiPai Home, or from services you run.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [MaiPai as it works today](../spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../spark/index.md).
 
 Open **AI** in the host dashboard to compare the choices. Select one to see its settings. The choice marked **In use now** is active.
 

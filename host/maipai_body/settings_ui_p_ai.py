@@ -11,7 +11,7 @@ from __future__ import annotations
 
 JS = r"""
 /* ---- AI, this robot's part (settings_ui_p_ai.py) ---- */
-/* what the robot really runs: the kit's mode (Stock, MaiPai Spark, MaiPai Home) and what it does, from /api/home; never the Local host's own brain config */
+/* what the robot really runs: the kit's mode (Stock, MaiPai Agent, MaiPai Home) and what it does, from /api/home; never the Local host's own brain config */
 XLOAD.kit=()=>api('/api/home');
 /* one plain card for the Voice and AI pages: the mode, then the line of the part asked for (voice, wake, ai); the words come from the host (MODE_CARDS), so a page never describes MaiPai Local */
 const kitCard=async(v,part,title)=>{const r=await api('/api/home'),k=r.ok&&r.d&&r.d.brain;

@@ -9,7 +9,7 @@ The dashboard is a web page on your computer that shows the robot and changes th
 
 ## Before you start
 
-- [MaiPai Spark](../../user/spark/install.md) is installed on the robot.
+- [MaiPai Agent](../../user/spark/install.md) is installed on the robot.
 - Your computer reaches the robot with the SSH key `~/.ssh/id_reachy_mini`. Set `KIT_SSH_KEY` to use another key.
 - `uv` is installed.
 
@@ -49,7 +49,7 @@ Open the dashboard at `127.0.0.1`. The robot pages and their changes are refused
 
 The robot page edits `~/maipai-kit/kit.env` and leaves your other lines alone. [Spark settings](../../user/spark/settings.md) explains each one. Saving restarts the kit unless the mode is Stock.
 
-The AI, Listening engine and Speaking engine rows (and their search hits) show the kit's real mode: Stock, MaiPai Spark or MaiPai Home, from the `brain` field of `/api/home`. They never read the Local host's own brain config, so "MaiPai Mini AI" does not appear while Local is not available. The AI page marks a path "In use now" through the shared `BRAIN_NOW` seam (bot-host 0.32.3): Stock and Home are paths of that page; Spark is none, so nothing is marked and "Now running: MaiPai Spark" shows above the list. A robot that does not answer reads "Robot not reachable"; another computer sees no label, because only the local admin triggers the ssh trip. `KitRobot.status()` reuses one ssh answer for 4 seconds, so several rows cost one trip.
+The AI, Listening engine and Speaking engine rows (and their search hits) show the kit's real mode: Stock, MaiPai Agent or MaiPai Home, from the `brain` field of `/api/home`. They never read the Local host's own brain config, so "MaiPai Mini AI" does not appear while Local is not available. The AI page marks a path "In use now" through the shared `BRAIN_NOW` seam (bot-host 0.32.3): Stock and Home are paths of that page; Spark is none, so nothing is marked and "Now running: MaiPai Agent" shows above the list. A robot that does not answer reads "Robot not reachable"; another computer sees no label, because only the local admin triggers the ssh trip. `KitRobot.status()` reuses one ssh answer for 4 seconds, so several rows cost one trip.
 
 The Voice and AI pages are one plain card each, written for the kit's real mode (`MODE_CARDS` in `reachy_dashboard/__init__.py`, sent as `brain.card` by `/api/home`). Home: voice, listening and the AI are set in MaiPai Home, and the robot itself listens for "Hey Reachy". Spark and Stock: Pollen's app listens, speaks and thinks in the cloud; the kit adds the wake word (Spark). Items that need MaiPai Local (voice downloads, the wake word maker, the Mini AI panel, Interpreter, Language coach, Web search, Keep the host running) are not shown, because Local is not available yet. The Get started list names the Robot page, where the mode is chosen.
 
@@ -57,5 +57,5 @@ Home mode is offered only when the robot's `brain-mode.sh` accepts it. Pair the 
 
 ## Related pages
 
-- [MaiPai Spark: developer notes](index.md)
+- [MaiPai Agent: developer notes](index.md)
 - [MaiPai Local: developer notes](../local-ai/index.md)

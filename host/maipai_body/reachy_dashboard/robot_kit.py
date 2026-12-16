@@ -28,7 +28,7 @@ SILENT_START = "bash ~/maipai-kit/silent-start.sh"
 HEALTH_TTL = 10.0
 HEALTH_SCRIPT = linux_health.script(
     services=["reachy-mini-daemon.service", "gpio-shutdown-daemon.service"],
-    processes={"MaiPai robot software": "maipai-kit/kit_service[.]py"},
+    processes={"MaiPai Agent": "maipai-kit/kit_service[.]py"},
     logs={"kit": "~/maipai-kit/kit.log", "home link": "~/maipai-kit/home.log", "wake word": "~/maipai-kit/wake.log"},
 )
 

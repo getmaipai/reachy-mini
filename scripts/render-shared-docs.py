@@ -17,7 +17,7 @@ def front_matter(name: str, body: str) -> str:
     return '---\ntitle: "%s"\ntype: %s\naudience: user\n---\n' % (title.replace('"', "'"), PAGE_TYPE.get(Path(name).stem, "how-to"))
 
 
-NOTICE = "> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../spark/index.md)."
+NOTICE = "> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../spark/index.md)."
 
 
 def with_notice(body: str) -> str:

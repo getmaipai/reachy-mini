@@ -5,7 +5,7 @@ audience: developer
 ---
 # Spark design lessons
 
-Findings from building and testing MaiPai Spark on a real robot, written down because each one changes the final design. Each entry gives the symptom, the cause, what the kit does, and what MaiPai Local must do. Dated 2026-12-09.
+Findings from building and testing MaiPai Agent on a real robot, written down because each one changes the final design. Each entry gives the symptom, the cause, what the kit does, and what MaiPai Local must do. Dated 2026-12-09.
 
 ## 1. The volume resets to 62 at unpredictable times
 

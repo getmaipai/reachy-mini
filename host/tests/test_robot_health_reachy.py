@@ -2,7 +2,7 @@
 
 from maipai_body.reachy_dashboard.robot_kit import KitRobot
 
-OUT = "::temp\ntemp=56.0'C\n::service reachy-mini-daemon.service\nactive\n::process MaiPai robot software\n::log kit x\ncould not reach Home\n"
+OUT = "::temp\ntemp=56.0'C\n::service reachy-mini-daemon.service\nactive\n::process MaiPai Agent\n::log kit x\ncould not reach Home\n"
 
 
 def test_health_reads_the_robot_once_and_caches_it():
@@ -17,7 +17,7 @@ def test_health_reads_the_robot_once_and_caches_it():
     kit.health()
     assert len(sent) == 1
     assert "reachy-mini-daemon.service" in sent[0] and "kit.log" in sent[0] and "home.log" in sent[0]
-    assert {c["name"]: c["state"] for c in checks}["MaiPai robot software"] == "failed"
+    assert {c["name"]: c["state"] for c in checks}["MaiPai Agent"] == "failed"
     assert events and events[0]["source"] == "kit"
 
 

@@ -118,7 +118,7 @@ When a session starts the app sends one more message as the user, so the robot s
 
 That is the "hello there" you hear every time the robot wakes. An empty `greeting` does not turn it off, because the app falls back to the built-in text.
 
-## How MaiPai Spark makes the start silent
+## How MaiPai Agent makes the start silent
 
 Spark copies this personality into `user_personalities/silent_start/profile.md` and adds this header line:
 

@@ -1,9 +1,9 @@
 ---
-title: "Install MaiPai on the robot"
+title: "Install the MaiPai Agent"
 type: reference
 audience: user
 ---
-# Install MaiPai on the robot
+# Install the MaiPai Agent
 
 You run one command on your computer. It sets up the robot over SSH. It changes one Pollen file, to fix the camera's color and focus, and keeps the original beside it. Switching to Stock puts the original back. Pollen's own wake-up tone plays as shipped.
 

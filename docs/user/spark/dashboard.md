@@ -9,7 +9,7 @@ The dashboard is a web page on your computer for your robot. It shows whether th
 
 ## Before you start
 
-- [MaiPai is installed](install.md) on the robot.
+- [The MaiPai Agent is installed](install.md) on the robot.
 - Your computer is a Mac or Linux computer with `uv`, and it can sign in to the robot with SSH.
 - You have the MaiPai folder you downloaded during the install.
 
@@ -27,7 +27,7 @@ You will see the robot's card with its mode and volume.
 |---|---|
 | Home | See if the robot is online, its mode and its volume |
 | Control | See how the head, body and antennas are placed, and press move buttons |
-| Robot | Choose Stock, MaiPai or Home, and change MaiPai's settings |
+| Robot | Choose Stock, MaiPai Agent or Home, and change MaiPai's settings |
 | Health | See temperature, power, space, memory and recent errors |
 
 Some other pages belong to MaiPai Local, which is not available yet.

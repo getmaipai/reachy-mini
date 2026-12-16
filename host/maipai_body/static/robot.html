@@ -29,7 +29,7 @@ label.field input[type="checkbox"] { min-height: 0; width: 20px; height: 20px; v
 </section>
 <section class="card">
 <h2>Kit settings</h2>
-<p class="notice">In Stock mode the kit is stopped, so these settings take effect after you choose MaiPai or MaiPai Home.</p>
+<p class="notice">In Stock mode the kit is stopped, so these settings take effect after you choose MaiPai Agent or MaiPai Home.</p>
 <form id="robot-form">
 <label class="field">Start chatting when the robot turns on<input id="KIT_BOOT_TO_CHAT" name="KIT_BOOT_TO_CHAT" type="checkbox"></label>
 <label class="field">Quiet minutes before it sleeps, 0 turns sleep off<input id="KIT_AUTO_SLEEP_MIN" name="KIT_AUTO_SLEEP_MIN" type="number" min="0" max="240" step="1"></label>
@@ -44,7 +44,7 @@ label.field input[type="checkbox"] { min-height: 0; width: 20px; height: 20px; v
 </main>
 <script>
 "use strict";
-var MODE_LABELS = { stock: "Pollen as it ships", spark: "MaiPai with Pollen's chat", home: "MaiPai Home answers" };
+var MODE_LABELS = { stock: "Pollen as it ships", spark: "MaiPai Agent with Pollen's chat", home: "MaiPai Home answers" };
 var FIELDS = ["KIT_BOOT_TO_CHAT", "KIT_AUTO_SLEEP_MIN", "KIT_WAKE_WORD", "KIT_WAKE_THRESHOLD", "KIT_SILENT_START", "KIT_VOLUME"];
 var busy = false;
 var loaded = {};

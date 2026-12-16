@@ -7,7 +7,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/decisions/0002-use-the-shared-host-package.md` (24): Context
 - `docs/decisions/0003-keep-python.md` (24): Context
 - `docs/decisions/0004-ship-an-interim-companion-kit.md` (24): Context
-- `docs/decisions/0005-name-the-parts-and-hold-the-full-release.md` (27): Context
+- `docs/decisions/0005-name-the-parts-and-hold-the-full-release.md` (28): Context
 - `docs/decisions/0006-leave-roaming-to-the-access-points.md` (28): Context
 - `docs/decisions/0007-the-robot-runs-the-body-only.md` (28): Context
 - `docs/decisions/how-it-works.md` (23): The body half
@@ -60,7 +60,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/spark/dashboard.md` (61): Run the Reachy dashboard
 - `docs/dev/spark/design-lessons.md` (291): Spark design lessons
 - `docs/dev/spark/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
-- `docs/dev/spark/index.md` (66): MaiPai Spark: developer notes
+- `docs/dev/spark/index.md` (66): MaiPai Agent: developer notes
 - `docs/dev/spark/setup.md` (79): Set up a computer to manage the robot
 - `docs/dev/spark/updating.md` (23): Updating Pollen software and audio firmware with Spark
 - `docs/dev/spark/wifi.md` (59): How the robot handles several Wi-Fi networks and access points
@@ -127,7 +127,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/spark/commands.md` (18): Voice commands in Home mode
 - `docs/user/spark/dashboard.md` (38): Use the dashboard
 - `docs/user/spark/index.md` (59): What MaiPai does on Reachy Mini
-- `docs/user/spark/install.md` (66): Install MaiPai on the robot
+- `docs/user/spark/install.md` (66): Install the MaiPai Agent
 - `docs/user/spark/local.md` (14): MaiPai Local: not available yet
 - `docs/user/spark/settings.md` (61): Settings
 - `docs/user/spark/troubleshooting.md` (60): Troubleshooting on the robot

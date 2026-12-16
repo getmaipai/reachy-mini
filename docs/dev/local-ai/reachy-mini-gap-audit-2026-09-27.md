@@ -10,7 +10,7 @@ not in a commit message. Line numbers are as of `bot` `3333b68` and
 `home` `159e3ee8`; the installed vendor SDK is `reachy-mini` 1.11.0 in
 `body/.venv`.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../spark/index.md).
 
 The design record this audits against is
 [`design-reachy-mini-2026-09-27.md`](design-reachy-mini-2026-09-27.md)
