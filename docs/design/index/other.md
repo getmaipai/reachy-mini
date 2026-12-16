@@ -39,6 +39,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/mic-firmware.sh` (181): no header
 - `spark/motion_gate.py` (165): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
 - `spark/motor_guard.py` (102): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
+- `spark/move-clock.sh` (52): Pollen's play_move reads the clock twice, so a goto's last step (or a clock step) can ask for a time outside t
 - `spark/owner_volume.py` (34): The owner's speaker volume, set by a spoken command: validated here and stored in the kit settings (kit.env, K
 - `spark/run.sh` (14): Start the kit service on the robot. cron calls this at boot and every
 - `spark/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
@@ -62,6 +63,6 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
 - `spark/tests/conftest.py` (17): Offline tests for the Spark kit: stub the two robot-only libraries so kit_service imports on any computer.
 - `spark/tests/fake_daemon.py` (43): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
-- `spark/tests/test*` (57 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `spark/tests/test*` (58 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `spark/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `spark/tests/fixtures/person_phase_traces.json` (1): no header
