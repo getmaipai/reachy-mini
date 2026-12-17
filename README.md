@@ -6,7 +6,7 @@
 
 <h3>Your own local AI robot buddy. Software for the Reachy Mini Wireless.</h3>
 
-[Documentation](docs/user/agent/index.md) · [Compare](docs/user/compare.md) · [Install](docs/user/agent/install.md) · [Releases](#not-available-yet-local-ai-without-maipai-home) · [Sponsor](https://github.com/sponsors/JesseWebDotCom)
+[Documentation](docs/user/agent/index.md) · [Compare](docs/user/compare.md) · [Install](docs/user/agent/install.md) · [Releases](#choose-its-ai) · [Sponsor](https://github.com/sponsors/JesseWebDotCom)
 
 MaiPai for Reachy Mini aims for a buddy on your desk, not a speaker with a face. It wakes when you call it, turns to whoever is talking, stays with them and notices when you pick it up. Pair it with [MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer) and the AI is completely local: listening, thinking, talking and seeing run on your own computer. [Compare it with the stock robot](docs/user/compare.md).
 
