@@ -29,7 +29,7 @@ The settings are in one file on the robot: `~/maipai-kit/kit.env`. Edit it over 
 
 ## The voice of the recorded lines
 
-The robot keeps a few short lines on board: what it says when you pick it up, its call for help after a fall, and the lines for when it loses its brain. They play with MaiPai Home off.
+The robot keeps a few short lines on board: what it says when you pick it up, its call for help after a fall, and the lines for when it loses its brain. Home also gives it a set of lines for being carried, tilted and put down, and writes new ones about once a day. All of these play with MaiPai Home off. When Home answers within a second, the robot says a brand new line instead. The line it says the moment you pick it up always comes from the robot itself, so there is no wait.
 
 With the `home` choice, Home records these lines in your robot's companion voice and the robot fetches them. It checks for a new set when it starts and about once a minute after that. When you change the voice or the companion in Home, the robot has the new set a few minutes later. If it was off, it gets the set the next time it turns on.
 

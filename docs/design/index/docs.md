@@ -58,7 +58,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/local-ai/reachy-mini-media-stack-2026-10-05.md` (14): Reachy Mini media stack, 2026-10-05
 - `docs/dev/local-ai/research-minicpm5-reachy-mini-2026-09-27.md` (175): Research note: MiniCPM5-1B and Reachy Mini Wireless (2026-09-27)
 - `docs/dev/spark/dashboard.md` (61): Run the Reachy dashboard
-- `docs/dev/spark/design-lessons.md` (303): Spark design lessons
+- `docs/dev/spark/design*` (3 files, .md): Spark design lessons (first: `design-lessons.md`)
 - `docs/dev/spark/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
 - `docs/dev/spark/index.md` (66): MaiPai Agent: developer notes
 - `docs/dev/spark/setup.md` (79): Set up a computer to manage the robot
@@ -126,7 +126,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/shared/with-maipai-home.md` (20): Use MaiPai Home as the AI
 - `docs/user/spark/commands.md` (18): Voice commands in Home mode
 - `docs/user/spark/dashboard.md` (38): Use the dashboard
-- `docs/user/spark/index.md` (59): What MaiPai does on Reachy Mini
+- `docs/user/spark/index*` (3 files, .md): What MaiPai does on Reachy Mini (first: `index.md`)
 - `docs/user/spark/install.md` (66): Install the MaiPai Agent
 - `docs/user/spark/local.md` (14): MaiPai Local: not available yet
 - `docs/user/spark/settings.md` (61): Settings

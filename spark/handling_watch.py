@@ -8,6 +8,7 @@ Once we turned them off ourselves, the first reading with the motors already off
 Motors we did not disable are never enabled here.
 """
 import dataclasses
+import glob
 import math
 import os
 import random
@@ -31,6 +32,19 @@ CYCLE_WINDOW_S = 120.0      # more than MAX_CYCLES motor-off events inside this 
 MAX_CYCLES = 3
 LATCH_S = 600.0             # ...so the watch leaves the motors alone for this long
 CARRY_GAP_S = 30.0          # at most one carry line every 30 s, so a robot walked around is not chatty
+HELD_FIRST_S = 8.0          # carried this long without being set down: one line about it
+HELD_EVERY_S = 25.0         # ...then another every 25 s, at most three in one hold
+HELD_MAX = 3
+TIPPED_MIN_S = 2.0          # no tipped line in the first seconds of a lift, while the hand is still finding its grip
+TIPPED_MAX = 2              # at most two tipped lines in one hold
+TIPPED_GAP_S = 20.0         # ...and at least this apart
+DOWN_MIN_S = 2.0            # a hold shorter than this ends quietly, with no put-down line
+LINE_GAP_S = 6.0            # at least this between two held or tipped lines
+DOWN_GAP_S = 3.0            # a put-down line may follow one after only this
+HARD_READINGS = 5           # this many readings in a row tilted well off vertical is a hard move
+TILT_COS = 0.64             # ...more than 50 degrees off vertical
+JOLT_M_S2 = 4.0             # ...or this far from gravity in size
+TURN_RAD_S = 2.5            # ...or the body turning this fast
 CLIPS = {                   # pools of lines (spark/clips): each moment picks one at random, never the one it said last
     "carry": ("line_carry_1.wav", "line_carry_2.wav", "line_carry_3.wav"),
     "help": ("line_help_1.wav", "line_help_2.wav", "line_help_3.wav"),
@@ -158,7 +172,8 @@ def parse_state(state):
 class HandlingActions:
     """Turns the motors off and on around a hold, asks for help after a fall, and logs each change once."""
 
-    def __init__(self, post, play, log, clips_dir="", pick=random.choice, clock=time.monotonic, busy=lambda: False, get=None, run=None):
+    def __init__(self, post, play, log, clips_dir="", pick=random.choice, clock=time.monotonic, busy=lambda: False, get=None, run=None,
+                 home_dir="", live=None, speaking=lambda: False):
         self.post = post            # post(path): one call to the daemon API
         self.play = play            # play(name): a cue sound from the kit's sounds directory
         self.log = log              # log(message): one line in the kit log
@@ -168,13 +183,22 @@ class HandlingActions:
         self.get = get              # get(path): one read from the daemon API, for the moves it is playing
         self.run = run or (lambda fn: threading.Thread(target=fn, name="handling-stop", daemon=True).start())
         self.busy = busy            # busy(): True while Home or the chat app may be speaking; no line then, one voice at a time
+        self.home_dir = home_dir    # where Home's recorded move lines live; they change whenever a set is synced in
+        self.live = live            # live(event): a path Home recorded for this moment, or None when it has none
+        self.speaking = speaking    # speaking(): True while some other voice owns the speaker right now
         self._prev_on = True
         self._offs = []             # when the motors went off, for the cycle limit
         self._latched_until = 0.0
         self._last_line = {}        # pool -> the clip said last, so the next one differs
+        self._said = {}             # pool -> what has been said from it, so nothing repeats until the pool is done
         self._carry_at = None       # when the last carry line was said
         self._was_holding = False
         self._carry_owed = False    # a carry line that could not be said because the speaker was taken
+        self._hold_since = None     # when the hold now running began
+        self._held_count = 0        # held lines said in this hold
+        self._tipped_count = 0      # tipped lines said in this hold
+        self._next_held_at = None   # when the next held line may be said
+        self._held_at = self._tipped_at = self._down_at = None      # when each of them was last said
         self.handled = False        # True while the torque is off because we took it off
         self._said_failure = None   # one log line per distinct refusal, not one per reading
         self._seen = None           # (motion, posture) of the last report, so a change is logged once
@@ -210,14 +234,23 @@ class HandlingActions:
             self.log(f"HELP: the robot fell over ({motion}, {posture}). Stand me up by hand, then check that nothing is catching.")
             self._say("help")
         holding = bool(getattr(report, "holding", False)) and not getattr(report, "fallen", False)
-        if holding and not self._was_holding and (self._carry_at is None or self.clock() - self._carry_at >= CARRY_GAP_S):
-            self._carry_owed = True
+        was = self._was_holding
+        self._was_holding = holding
+        if holding and not was:
+            self._hold_since = now
+            self._held_count = self._tipped_count = 0
+            self._next_held_at = now + HELD_FIRST_S
+            if self._carry_at is None or now - self._carry_at >= CARRY_GAP_S:
+                self._carry_owed = True
         if self._carry_owed and not holding:
             self._carry_owed = False        # put down before the speaker was free: nothing to say any more
         if self._carry_owed and self._say("carry"):
             self._carry_owed = False
             self._carry_at = self.clock()
-        self._was_holding = holding
+        if holding and was:
+            self._maybe_held(now)
+        elif not holding and was and not getattr(report, "fallen", False):
+            self._maybe_down(now)
         seen = (motion, posture)
         if seen != self._seen:
             self._seen = seen
@@ -231,6 +264,87 @@ class HandlingActions:
         if (self._carry_at is None or now - self._carry_at >= CARRY_GAP_S) and self._say("carry"):
             self._carry_at = now
 
+    def tipped(self):
+        """The robot was moved hard while it was in a hand: one line about it, twice at most per hold."""
+        now = self.clock()
+        if not self._was_holding or self._tipped_count >= TIPPED_MAX:
+            return
+        if self.busy():
+            return                      # like the carry line: it waits for the speaker, but not for another voice to end
+        if self._hold_since is not None and now - self._hold_since < TIPPED_MIN_S:
+            return
+        if self._tipped_at is not None and now - self._tipped_at < TIPPED_GAP_S:
+            return
+        recent = self._recent_line_at()
+        if recent is not None and now - recent < LINE_GAP_S:
+            return
+        self._tipped_count += 1
+        self._tipped_at = now
+        self.run(lambda: self._event_line("tipped", "tipped"))
+
+    def _recent_line_at(self):
+        """When the newest of the held, tipped and down lines was said, so their spacing can be checked."""
+        times = [t for t in (self._held_at, self._tipped_at, self._down_at) if t is not None]
+        return max(times) if times else None
+
+    def _maybe_held(self, now):
+        """Still being carried: one line after HELD_FIRST_S and then every HELD_EVERY_S, three at most in one hold."""
+        if self._held_count >= HELD_MAX or now < self._next_held_at:
+            return
+        recent = self._recent_line_at()
+        if recent is not None and now - recent < LINE_GAP_S:
+            return
+        if self.speaking():
+            return
+        self._held_count += 1
+        self._held_at = now
+        self._next_held_at = now + HELD_EVERY_S
+        self.run(lambda: self._event_line("held", "held", still=lambda: self._was_holding))
+
+    def _maybe_down(self, now):
+        """Put down: one line about it, unless the hold was too short to be worth mentioning."""
+        if self._hold_since is not None and now - self._hold_since < DOWN_MIN_S:
+            return
+        if self._down_at is not None and now - self._down_at < DOWN_GAP_S:
+            return
+        if self.speaking():
+            return
+        self._down_at = now
+        self.run(lambda: self._event_line("down", "down", still=lambda: not self._was_holding))
+
+    def _choices(self, pool):
+        """Every line that may be said for one event: the stored ones, read from the folder every time because a sync swaps them,
+        plus the bundled carry set."""
+        found = sorted(glob.glob(os.path.join(self.home_dir, f"move-{pool}-*.wav"))) if self.home_dir else []
+        return found + [os.path.join(self.clips_dir, clip) for clip in CLIPS.get(pool, ())]
+
+    def _rotate(self, pool, choices):
+        """One of choices, never repeating one until the whole set has been said."""
+        done = [c for c in self._said.get(pool, []) if c in choices]
+        fresh = [c for c in choices if c not in done] or list(choices)
+        choice = self.pick(fresh)
+        done.append(choice)
+        self._said[pool] = done
+        return choice
+
+    def _event_line(self, pool, event, still=None):
+        """Say one line for an event: Home's recording when it answers, else the stored one, else nothing at all."""
+        if still is not None and not still():
+            return None
+        path = None
+        if self.live:
+            try:
+                path = self.live(event) or None
+            except Exception:
+                path = None
+        if path is None:
+            choices = self._choices(pool)
+            path = self._rotate(pool, choices) if choices else None
+        if path is None:
+            return None
+        self.play(path)
+        return path
+
     def _stop_moves(self):
         if self.get is None:
             return
@@ -243,13 +357,18 @@ class HandlingActions:
                 self.log(f"handling: could not stop the running move: {ex}. New moves are still refused while it is held.")
 
     def _say(self, pool):
-        """Say one line from the pool, different from the last one said from it. False when the speaker is taken."""
-        choices = [c for c in CLIPS[pool] if c != self._last_line.get(pool)] or list(CLIPS[pool])
+        """Say one line from the pool, at once. False when the speaker is taken or the pool holds nothing."""
         if pool != "help" and self.busy():
             return False        # a help line is a safety line: the speaker owner (speaker.py) lets it past Home's turn
-        clip = self.pick(choices)
-        self._last_line[pool] = clip
-        self.play(os.path.join(self.clips_dir, clip))
+        choices = self._choices(pool)
+        if not choices:
+            return False
+        if pool == "help":      # the help rule: never the one said last
+            clip = self.pick([c for c in choices if c != self._last_line.get(pool)] or list(choices))
+            self._last_line[pool] = clip
+        else:
+            clip = self._rotate(pool, choices)
+        self.play(clip)
         return True
 
     def _call(self, path, what):
@@ -280,6 +399,7 @@ class Watch:
         self.monitor, self.actions, self.to_body, self.log, self.loud = monitor, actions, to_body, log, loud
         self.own = own or OwnMotion()
         self.first = FirstSign()
+        self.hard = HardMove()
         self._rpy = None
         self._t = None
         self._mode = None
@@ -318,10 +438,31 @@ class Watch:
             _set_file(FLAG + "-feel", False)
         report = self.monitor.update(reading, now)
         self.actions.apply(report, state.get("control_mode"))
+        if self.hard.update(reading) and held():
+            self.actions.tipped()
         return report
 
 
-def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lambda: False):
+class HardMove:
+    """The robot was moved hard: five readings in a row tilted well off vertical, a jolt away from gravity, or a fast turn."""
+
+    def __init__(self):
+        self.count = 0
+
+    def update(self, reading):
+        if reading is None:
+            self.count = 0
+            return False
+        accel = tuple(reading.accelerometer)
+        size = math.sqrt(sum(a * a for a in accel))
+        hard = ((size and accel[2] / size < TILT_COS) or abs(size - GRAVITY_M_S2) > JOLT_M_S2
+                or math.sqrt(sum(g * g for g in reading.gyroscope)) > TURN_RAD_S)
+        self.count = self.count + 1 if hard else 0
+        return self.count >= HARD_READINGS
+
+
+def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lambda: False, home_dir="", live=None,
+          speaking=lambda: False):
     """Start the watch in a daemon thread and return its HandlingActions, or None when it is off or unusable."""
     if os.environ.get("KIT_HANDLING", "").strip() == "0":
         return None
@@ -333,7 +474,8 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
 
     _set_flag(False)
     _set_file(FLAG + "-feel", False)
-    actions = HandlingActions(post=post, play=play, log=log, clips_dir=clips_dir, busy=busy, get=get_json)
+    actions = HandlingActions(post=post, play=play, log=log, clips_dir=clips_dir, busy=busy, get=get_json, home_dir=home_dir,
+                              live=live, speaking=speaking)
     watch = Watch(HandlingMonitor(), actions, to_body_frame, log, loud=loud)
     stop = threading.Event()
     failed = False

@@ -59,16 +59,20 @@ def sync(get, bundled_dir, home_dir):
         missing = [c["id"] for c in wanted if home_id(c["id"]) not in by_home_id]
         if missing:
             return f"incomplete: Home has not recorded {missing[0]} yet"
+        moves = [c for c in clips if c["id"].startswith("move-") and re.fullmatch(r"[a-z0-9-]+", c["id"])]
+        taken = {c["file"] for c in wanted}
+        moves = [c for c in moves if f"{c['id']}.wav" not in taken]
+        every = list(wanted) + [{"id": c["id"], "file": f"{c['id']}.wav", "recorded": c} for c in moves]
 
         if installed_sha(home_dir) == bundle["bundle_sha256"] and all(
-                os.path.exists(os.path.join(home_dir, c["file"])) for c in wanted):
+                os.path.exists(os.path.join(home_dir, c["file"])) for c in every):
             return "same"
 
         shutil.rmtree(staging, ignore_errors=True)
         os.makedirs(staging, exist_ok=True)
-        for entry in wanted:
-            recorded = by_home_id[home_id(entry["id"])]
-            data = get(CLIP_PATH + home_id(entry["id"]))
+        for entry in every:
+            recorded = entry.get("recorded") or by_home_id[home_id(entry["id"])]
+            data = get(CLIP_PATH + recorded["id"])
             if len(data) != recorded["bytes"]:
                 return fail(f"{entry['id']} did not match its checksum")
             if hashlib.sha256(data).hexdigest() != recorded["sha256"]:
@@ -77,8 +81,9 @@ def sync(get, bundled_dir, home_dir):
                 f.write(data)
 
         manifest = {"voice": {"engine": "maipai-home", "name": by_home_id[home_id(wanted[0]["id"])]["voice_id"]},
-                    "clips": [{"id": c["id"], "text": by_home_id[home_id(c["id"])]["text"], "file": c["file"],
-                               "sha256": by_home_id[home_id(c["id"])]["sha256"]} for c in wanted]}
+                    "clips": [{"id": c["id"], "text": (c.get("recorded") or by_home_id[home_id(c["id"])])["text"],
+                               "file": c["file"],
+                               "sha256": (c.get("recorded") or by_home_id[home_id(c["id"])])["sha256"]} for c in every]}
         with open(os.path.join(staging, "manifest.json"), "w") as f:
             json.dump(manifest, f)
         with open(os.path.join(staging, SHA_FILE), "w") as f:

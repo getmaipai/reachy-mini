@@ -58,6 +58,7 @@ HOME_TTL_S = 3.0           # Home's lease on the speaker, renewed with every blo
 HOME_HOLD_S = 0.6          # let go this long after the last block
 PLAYBACK = f"aplay -q -D reachymini_audio_sink -f S16_LE -r {RATE} -c 2 -t raw --buffer-time=100000"
 PAIR_HINT = "run ~/maipai-kit/.venv/bin/python ~/maipai-kit/home_pair.py on the robot and approve the code in Home"
+LINE_DIR = "/tmp/maipai-lines"      # where a line Home recorded for a moment of being handled lands
 
 
 def emit(line):
@@ -859,6 +860,30 @@ class HomeVoice:
         except Exception as exc:
             return f"failed: {type(exc).__name__}: {exc}"
 
+    def live_line(self, event):
+        """Ask Home for a line recorded for one moment of being handled (blocking). Returns the file it wrote, or "".
+
+        It waits at most a second, so nothing here signs in: without a session cookie there is no line this time."""
+        if not self.base or not self.cookie:
+            return ""
+        try:
+            body = json.dumps({"event": event}).encode()
+            request = urllib.request.Request(f"{self.base}/api/devices/me/handling", data=body, method="POST",
+                                             headers={"Content-Type": "application/json", "Origin": self.base, "Cookie": self.cookie})
+            with urllib.request.urlopen(request, timeout=1.0, context=home_pair.ssl_context()) as response:
+                data = b"" if response.status != 200 else response.read()
+            if not data:
+                return ""
+            os.makedirs(LINE_DIR, exist_ok=True)
+            final = os.path.join(LINE_DIR, f"move-{event}-live.wav")
+            staging = f"{final}.{os.getpid()}.part"
+            with open(staging, "wb") as f:
+                f.write(data)
+            os.replace(staging, final)          # whole or not at all: the kit reads it the moment it is named
+            return final
+        except Exception:
+            return ""
+
     async def connect(self):
         from websockets.asyncio.client import connect
         from websockets.exceptions import InvalidStatus
@@ -1211,6 +1236,12 @@ async def main():
             await asyncio.sleep(CHECK_IN_S)
 
     beat = asyncio.create_task(heartbeat()) if paired and voice.base else None  # noqa: F841 - kept so it is not collected
+    lines = set()          # live line requests in flight, kept so they are not collected mid-flight
+
+    async def answer_line(seq, event):
+        path = await loop.run_in_executor(None, voice.live_line, event)
+        emit(f"LINE {seq} {path}")
+
     task = None
     while True:
         command = await commands.get()
@@ -1219,6 +1250,11 @@ async def main():
                 voice.sleep_requested.clear()
                 voice.sleep_reason = "quiet"       # the idle clock owns this session unless sleep is asked for first
                 task = asyncio.create_task(voice.run_session(time.monotonic()))
+        elif command.startswith("handling "):
+            parts = command.split(maxsplit=2)
+            seq, event = parts[1], (parts[2] if len(parts) > 2 else "")
+            lines.add(asyncio.create_task(answer_line(seq, event)))      # a slow Home never holds up the next command
+            lines = {t for t in lines if not t.done()}
         elif command in ("sleep", "quit"):
             if task is not None and not task.done():
                 if command == "sleep":

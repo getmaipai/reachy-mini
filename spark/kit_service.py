@@ -727,7 +727,7 @@ def play(name):
     (speaker.py: help lines first, then the carry line, then Home, then the rest)."""
     path = home_clips.resolve(os.path.join(SOUNDS, name), os.path.join(KIT, "clips"), os.path.join(KIT, "home-clips"))   # Home's recording of a line, once synced
     safety = os.path.basename(path).startswith(("help", "line_help"))
-    cut_in = os.path.basename(path).startswith("line_carry")      # an answer to a hand: it takes the speaker from Home or a cue
+    cut_in = os.path.basename(path).startswith(("line_carry", "move-carry", "move-tipped"))      # an answer to a hand: it takes the speaker from Home or a cue
     seconds = min(15.0, _wav_seconds(path) + 0.3)
     over_cue = cut_in and speaker.DEFAULT.holder_prio() == speaker.OTHER
 
@@ -810,6 +810,31 @@ class HomeVoice:
         self.proc = None
         self.active = False          # a conversation with Home is open
         self.woke_at = 0.0           # monotonic time of the last wake, for the hearing time in the log
+        self.lines = queue.Queue()   # answers to a handling line request, as (seq, path)
+        self._line_seq = 0
+
+    def line_arrived(self, rest):
+        """One answer from the Home voice client: "<seq> <path>", the path empty when Home had no line for it."""
+        seq, _, path = rest.strip().partition(" ")
+        self.lines.put((seq.strip(), path.strip()))
+
+    def live_line(self, event, timeout=1.0):
+        """Ask Home for a line recorded for this moment of being handled and wait briefly for its file, or None."""
+        self._line_seq += 1
+        seq = str(self._line_seq)
+        self.lines = queue.Queue()               # nothing left over from an earlier event
+        self._say(f"handling {seq} {event}")
+        deadline = time.monotonic() + timeout
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return None
+            try:
+                got = self.lines.get(timeout=left)
+            except queue.Empty:
+                return None
+            if got[0] == seq:
+                return got[1] or None            # an answer to another event is dropped, and an empty path means none
 
     def start(self):
         if self.proc and self.proc.poll() is None:
@@ -824,7 +849,9 @@ class HomeVoice:
     def _read(self, proc):
         for line in proc.stdout:
             word, _, rest = line.strip().partition(" ")
-            if word:
+            if word == "LINE":
+                self.line_arrived(rest)          # an answer to a handling line request, waited for by live_line()
+            elif word:
                 self.events.put(("home", (word, rest)))
         if proc is self.proc:
             self.events.put(("home", ("CLOSED", "the Home voice client stopped; the kit starts it again at the next wake. "
@@ -1576,7 +1603,17 @@ def main():
     subprocess.run(["pkill", "-f", "maipai-kit/wake_listener.py"], check=False)
     eyes = Eyes()
     comp = Companion()
-    comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: carry_line_must_wait(comp), loud=speaker.DEFAULT.busy)
+
+    def live_handling_line(event):
+        """Home's own recording for this moment of being handled, when the voice client is up; None when it is not."""
+        home = comp.home
+        if home is None or home.proc is None or home.proc.poll() is not None:
+            return None
+        return home.live_line(event)
+
+    comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: carry_line_must_wait(comp), loud=speaker.DEFAULT.busy,
+                                        home_dir=os.path.join(KIT, "home-clips"), live=live_handling_line,
+                                        speaking=lambda: speaker.DEFAULT.holder_prio() is not None)
     preload_lines(os.path.join(KIT, "clips", clip) for clip in handling_watch.CLIPS["carry"] + handling_watch.CLIPS["help"])
     clips = None
     if CLIPS:

@@ -301,3 +301,9 @@ The incident (ten motor off/on cycles in 40 s, a carry line over Home's voice, P
   - **Offline tests only so far** (`spark/tests/test_antennas_steady.py`); the left antenna's own overload history (00:24 UTC the same day) may add to what the owner sees.
 
 - **One motion governor, at the motor write (owner, 2026-12-16).** Speed limits added one caller at a time missed antennas, Pollen's wake and sleep moves and Pollen's apps. Every one of them ends in `RobotBackend`'s writes to the motor controller, so `governed_daemon.py` sits there and `governor.sh` installs it (run.sh reapplies it at boot). The limits are declared in that file only: 60 deg/s and 300 deg/s2 for every motor, 60 deg/s for the head as a whole, no exceptions today. A motor limit alone does not bound the head: one degree of head motor travel turns the head up to about 3.5 degrees. Pollen's forward kinematics returns a matrix slightly off square, which reads small turns as zero unless it is squared up (`Rotation.from_matrix`). A goto returns only when the motors have arrived, because `goto_sleep` cuts torque right after it. Raw motor packets are refused. Speeds are logged every 5 s in the daemon journal (`governor: commanded peak deg/s ... measured peak deg/s ...`). **Not yet proven on a robot.**
+
+## Lines while handled (2026-12-16, not yet proven on a robot)
+
+- Home writes and records a pool (`move-<event>-NN.wav`, events carry, held, tipped, down) into the clip bundle; `home_clips.sync` keeps it. A live line comes over `POST /api/devices/me/handling`: kit asks the Home voice client (`handling <seq> <event>`), which answers `LINE <seq> <path>`. The kit waits 1 s, then uses the stored pool.
+- The pickup line never waits for Home. Limits: held after 8 s then every 25 s (3 per hold), tipped 2 per hold, put down once; help lines are unchanged.
+- To tune on hardware: `HardMove` (50 degrees off vertical, 4 m/s2 from gravity, 2.5 rad/s, five readings) may be too eager or too deaf.
