@@ -225,3 +225,122 @@ def test_the_sag_right_after_the_motors_go_off_is_still_the_robots_own():
     assert own.update({"control_mode": "disabled"}, (0.0, 0.5, 0.0), 0.1)
     assert own.update({"control_mode": "disabled"}, (0.0, 0.6, 0.0), 1.0)
     assert not own.update({"control_mode": "disabled"}, (0.0, 0.9, 0.0), 1.7)
+
+
+# --- a lift while the robot moves itself (2026-12-17, found on a robot: picked up several times awake, no line, it kept turning) ---
+
+import dataclasses
+
+
+@dataclasses.dataclass(frozen=True)
+class Reading:
+    accelerometer: tuple = (0.0, 0.0, 9.81)
+    gyroscope: tuple = (0.0, 0.0, 0.0)
+
+
+class Monitor:
+    """Stands in for the shared detector: remembers what it was fed and answers with a set report."""
+
+    def __init__(self):
+        self.fed = []
+        self.answer = report()
+
+    def update(self, reading, now, head_rpy=None):
+        self.fed.append(reading)
+        return self.answer
+
+
+def watch():
+    acts, events = actions()
+    monitor = Monitor()
+    return handling_watch.Watch(monitor, acts, to_body=lambda reading, rpy, before, dt: reading, log=lambda m: events.append(("log", m))), monitor, events
+
+
+def turning(i):
+    """The head turning 0.1 rad every reading: the robot's own move."""
+    return {"control_mode": "enabled"}, (0.0, 0.0, 0.1 * i), i * 0.1
+
+
+def test_the_sensor_is_still_read_while_the_robot_turns_but_its_gyro_is_not_believed():
+    w, monitor, _ = watch()
+    for i in range(10):
+        state, rpy, now = turning(i)
+        w.step(state, Reading(gyroscope=(0.0, 0.0, 1.0)), rpy, now)
+    assert len(monitor.fed) == 10                                   # before: every reading during a turn was thrown away
+    assert all(r.gyroscope == (0.0, 0.0, 0.0) for r in monitor.fed[1:])
+    assert not handling_watch.blocked()                             # a plain head move pauses nothing
+
+
+def test_a_lift_seen_while_turning_stops_the_motors_and_says_the_line():
+    w, monitor, events = watch()
+    for i in range(20):
+        state, rpy, now = turning(i)
+        if i == 10:
+            monitor.answer = report(motors_on=False, motion="lifted", holding=True)
+        w.step(state, Reading(accelerometer=(0.0, 0.0, 12.5 if i >= 6 else 9.81)), rpy, now)
+    assert set(posts(events)) == {"/api/motors/set_mode/disabled"}
+    assert len(plays(events)) == 1 and plays(events)[0] in handling_watch.CLIPS["carry"]
+    assert handling_watch.held()
+
+
+def test_a_jolt_while_turning_holds_the_body_still_to_feel_for_a_hand_and_lets_go_after():
+    w, _, events = watch()
+    for i in range(5):
+        w.step(*turning(i)[:1], Reading(), turning(i)[1], turning(i)[2])
+    assert not handling_watch.blocked()
+    w.step({"control_mode": "enabled"}, Reading(accelerometer=(0.0, 0.0, 11.2)), (0.0, 0.0, 0.6), 0.5)
+    assert handling_watch.blocked() and not handling_watch.held()   # no new move starts, and it is not counted as a carry
+    assert any(kind == "log" and "holding still" in value for kind, value in events)
+    w.step({"control_mode": "enabled"}, Reading(), (0.0, 0.0, 0.6), 0.5 + handling_watch.FEEL_S + 0.1)
+    assert not handling_watch.blocked()
+
+
+def test_a_shaky_table_cannot_keep_it_frozen():
+    w, _, events = watch()
+    w.step({"control_mode": "enabled"}, Reading(), (0.0, 0.0, 0.0), 0.0)
+    for i in range(1, 100):                                        # ten seconds of turning with a jolt in every reading
+        w.step({"control_mode": "enabled"}, Reading(accelerometer=(0.0, 0.0, 11.2)), (0.0, 0.0, 0.1 * i), i * 0.1)
+    assert sum(1 for kind, value in events if kind == "log" and "holding still" in value) == 1
+
+
+def test_a_carry_line_the_speaker_had_no_room_for_is_said_when_it_is_free_and_dropped_after_a_put_down():
+    taken = [True]
+    events = []
+    acts = handling_watch.HandlingActions(post=lambda *a, **k: None, play=events.append, log=lambda m: None, busy=lambda: taken[0])
+    acts.apply(report(motors_on=False, holding=True), "enabled")
+    assert events == []
+    taken[0] = False
+    acts.apply(report(motors_on=False, holding=True), "disabled")
+    acts.apply(report(motors_on=False, holding=True), "disabled")
+    assert len(events) == 1 and "carry" in events[0]
+    taken[0] = True
+    acts2 = handling_watch.HandlingActions(post=lambda *a, **k: None, play=events.append, log=lambda m: None, busy=lambda: taken[0])
+    acts2.apply(report(motors_on=False, holding=True), "enabled")
+    acts2.apply(report(), "disabled")
+    taken[0] = False
+    acts2.apply(report(), "enabled")
+    assert len(events) == 1
+
+
+def test_an_open_home_conversation_does_not_silence_the_carry_line():
+    """Found on a robot: awake with Home answering, a Home session counted as a voice, so the line was never said."""
+    free = types.SimpleNamespace(busy=lambda: False)
+    speaking = types.SimpleNamespace(busy=lambda: True)
+    home_awake = types.SimpleNamespace(home=types.SimpleNamespace(active=True), app_running=True)
+    stock_app = types.SimpleNamespace(home=None, app_running=True)
+    assert not kit_service.carry_line_must_wait(home_awake, free)
+    assert kit_service.carry_line_must_wait(home_awake, speaking)
+    assert kit_service.carry_line_must_wait(stock_app, free)
+
+
+def test_the_real_detector_sees_a_brisk_lift_while_the_head_turns():
+    handling = pytest.importorskip("maipai_bot_host.presence.handling")
+    acts, events = actions()
+    w = handling_watch.Watch(handling.HandlingMonitor(), acts, handling.to_body_frame)
+    for i in range(30):
+        accel = (0.0, 0.0, 12.5) if i >= 10 else (0.0, 0.0, 9.81)
+        w.step({"control_mode": "enabled"}, handling.ImuReading(accelerometer=accel, gyroscope=(0.0, 0.0, 1.0),
+                                                                quaternion=(1.0, 0.0, 0.0, 0.0), temperature_c=30.0),
+               (0.0, 0.0, 0.1 * i), i * 0.1)
+    assert "/api/motors/set_mode/disabled" in posts(events)
+    assert len(plays(events)) == 1

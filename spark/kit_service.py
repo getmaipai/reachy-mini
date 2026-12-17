@@ -810,6 +810,14 @@ class Stillness:
         return now - self.since
 
 
+def carry_line_must_wait(comp, spk=None):
+    """True while a carry line would talk over another voice: a sound holds the speaker, or Pollen's chat app (which takes no lease) is running.
+
+    An open Home conversation alone is not a voice. Home holds the speaker only while a reply plays, so an awake robot still says the line."""
+    spk = spk or speaker.DEFAULT
+    return bool(spk.busy() or (getattr(comp, "home", None) is None and comp.app_running))
+
+
 class Companion:
     """Boot to chat, auto-sleep after quiet, and wake on "Hey Reachy"."""
 
@@ -1206,7 +1214,7 @@ class Companion:
             self.app_running = False
         # The Trigger keeps its own monotonic clock: the robot's wall clock can jump when the network sets it.
         self.survey = self.survey or survey.Trigger()   # a Companion built without __init__ still gets one
-        self.survey.note_held(time.monotonic(), handling_watch.blocked())
+        self.survey.note_held(time.monotonic(), handling_watch.held())
         if self.survey_tick(time.monotonic(), asleep):
             return
         if self.home is not None and self.reconnecting() and not busy:
@@ -1481,7 +1489,7 @@ def main():
     subprocess.run(["pkill", "-f", "maipai-kit/wake_listener.py"], check=False)
     eyes = Eyes()
     comp = Companion()
-    comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: speaker.DEFAULT.busy() or bool(comp.app_running) or bool(getattr(comp, "home", None) is not None and comp.home.active))
+    comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: carry_line_must_wait(comp))
     clips = None
     if CLIPS:
         try:

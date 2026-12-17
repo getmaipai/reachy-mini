@@ -31,7 +31,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/default-volume.sh` (14): Set the speaker volume once the Reachy daemon is up after boot.
 - `spark/deploy-remote.sh` (161): the robot-side half of scripts/spark-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
 - `spark/discovery.py` (90): The robot finds the brain computer again after its address changes (Slice 25).
-- `spark/handling_watch.py` (215): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
+- `spark/handling_watch.py` (283): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `spark/home*` (7 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `spark/install.sh` (104): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `spark/kit*` (2 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `kit.env.example`)
