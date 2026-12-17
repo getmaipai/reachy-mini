@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" role="img" aria-labelledby="t d">
   <title id="t">How MaiPai for Reachy Mini fits together</title>
-  <desc id="d">Reachy Mini runs the MaiPai Agent and can have a Reachy Eyes board. You choose one AI for it. MaiPai Home and the stock AI from Pollen work today. MaiPai Mini AI and your own AI are not available yet.</desc>
+  <desc id="d">Reachy Mini has the MaiPai Agent and an optional Reachy Eyes board. The Agent connects to MaiPai Home, which works today, or to MaiPai Mini AI or your own AI, which are not available yet. Without the Agent, the stock robot uses cloud AI from Pollen.</desc>
   <style>
     .box{fill:#f4f6f8;stroke:#4a5560;stroke-width:2}
     .agent{fill:#fff;stroke:#1d2630;stroke-width:3}
@@ -22,20 +22,22 @@
   <rect class="opt" x="40" y="236" width="230" height="62" rx="10"/>
   <text class="h" x="155" y="263" text-anchor="middle">Reachy Eyes board</text>
   <text class="s" x="155" y="283" text-anchor="middle">optional, on USB</text>
-  <text class="s" x="380" y="182" text-anchor="middle">you choose</text>
-  <text class="s" x="380" y="200" text-anchor="middle">one AI</text>
+  <text class="s" x="385" y="145" text-anchor="middle">with the Agent,</text>
+  <text class="s" x="385" y="185" text-anchor="middle">choose one AI</text>
   <rect class="box" x="500" y="20" width="240" height="66" rx="10"/>
   <text class="h" x="620" y="48" text-anchor="middle">MaiPai Home</text>
   <text class="s" x="620" y="70" text-anchor="middle">local, works today</text>
-  <rect class="box" x="500" y="115" width="240" height="66" rx="10"/>
-  <text class="h" x="620" y="143" text-anchor="middle">Stock (Pollen)</text>
-  <text class="s" x="620" y="165" text-anchor="middle">cloud, works today</text>
+  <rect class="opt" x="500" y="115" width="240" height="66" rx="10"/>
+  <text class="h" x="620" y="143" text-anchor="middle">MaiPai Mini AI</text>
+  <text class="s" x="620" y="165" text-anchor="middle">not available yet</text>
   <rect class="opt" x="500" y="210" width="240" height="66" rx="10"/>
-  <text class="h" x="620" y="238" text-anchor="middle">MaiPai Mini AI</text>
+  <text class="h" x="620" y="238" text-anchor="middle">Your own AI</text>
   <text class="s" x="620" y="260" text-anchor="middle">not available yet</text>
-  <rect class="opt" x="500" y="305" width="240" height="66" rx="10"/>
-  <text class="h" x="620" y="333" text-anchor="middle">Your own AI</text>
-  <text class="s" x="620" y="355" text-anchor="middle">not available yet</text>
-  <path class="ln" d="M290 190 H330 M430 190 H465 M465 190 V53 H500 M465 148 H500"/>
-  <path class="ln dash" d="M465 190 V338 H500 M465 243 H500"/>
+  <rect class="box" x="500" y="305" width="240" height="66" rx="10"/>
+  <text class="h" x="620" y="333" text-anchor="middle">Stock (Pollen)</text>
+  <text class="s" x="620" y="355" text-anchor="middle">cloud, works today</text>
+  <text class="s" x="400" y="328" text-anchor="middle">without the Agent</text>
+  <path class="ln" d="M270 164 H465 V53 H500"/>
+  <path class="ln dash" d="M465 148 H500 M465 164 V243 H500"/>
+  <path class="ln" d="M290 308 H320 V338 H500"/>
 </svg>
