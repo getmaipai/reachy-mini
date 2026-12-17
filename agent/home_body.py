@@ -15,6 +15,7 @@ import urllib.request
 import home_pair
 import home_gestures
 import home_hold
+import head_control
 import motion_gate
 import speaker
 from motion_gate import YAW_LIMIT_DEG, MOVE_SETTLE_S   # the limits live in motion_gate.py, the one gate
@@ -990,8 +991,13 @@ def main():
         except Exception as exc:
             report("face count", exc)
 
+        live = head_control.LiveFace()    # an answer the finder keeps repeating is nobody: never say a face is in view
+
+        def live_face():
+            return live.reading(face_target(), time.monotonic())
+
         def count_faces():
-            return 0 if face_target() is None else 1     # the finder steers to one face; 0 means it sees nobody
+            return 0 if live_face() is None else 1     # the finder steers to one face; 0 means it sees nobody
 
         if detector is not None and manager is not None:
             searching.set()
@@ -1013,6 +1019,7 @@ def main():
         voice_yaw = scan_since = None
         cues = home_gestures.CueRunner()
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
+        head_owner = head_control.HeadController(hold, move_head, aim)    # every head move is asked of it
         heard_yaw = None          # where the last voice came from, until we have looked for its owner
         next_face_at = 0.0
         scan_from = time.monotonic() + SCAN_AFTER_WAKE_S
@@ -1054,7 +1061,7 @@ def main():
                         spoken.hold_still(now, item.get("seconds", 30.0))
                         if manager is not None:
                             manager.clear_move_queue()
-                            aim = move_head(robot, manager, here[0], here[1], 0.4, source="spoken hold")   # stay exactly here
+                            aim = head_owner.move(robot, manager, here[0], here[1], 0.4, source="spoken hold")   # stay exactly here
                             busy_until = now + move_seconds() + MOVE_SETTLE_S
                     print(f"{time.strftime('%H:%M:%S')} command: {name} {json.dumps({k: v for k, v in item.items() if k != 'command'})}",
                           file=sys.stderr, flush=True)
@@ -1094,7 +1101,7 @@ def main():
                         reason = "still turning"
                     elif abs(change) < TURN_MIN_DEG:
                         reason = "already there"
-                    elif hold.refuses(change, now, clear):
+                    elif head_owner.refusal("voice clear" if clear else "voice", now, change):
                         reason = "holding a face"
                         heard_yaw = None            # no look around toward that voice: the head stays on the person
                     if reason:
@@ -1108,7 +1115,7 @@ def main():
                         hold_was = hold.holding(now)      # a face in view keeps its own pitch
                         hold.clear()                # the head goes where the voice is: nothing is held until a face is found there
                         duration = max(0.6, abs(change) / 90)
-                        aim = move_head(robot, manager, yaw, aim[1] if hold_was else HOME_PITCH_DEG, duration, source="voice clear" if clear else "voice")    # no face: look up at where a seated adult's eyes are
+                        aim = head_owner.move(robot, manager, yaw, aim[1] if hold_was else HOME_PITCH_DEG, duration, source="voice clear" if clear else "voice")    # no face: look up at where a seated adult's eyes are
                         busy_until = now + 2 * move_seconds() + MOVE_SETTLE_S
                         turn_until = busy_until
                         face_steer = FaceSteer(chasing=True)
@@ -1134,7 +1141,7 @@ def main():
                     yaw = facing(robot.get_current_head_pose())[0]
                     cues.cancel()
                     print(f"{time.strftime('%H:%M:%S')} look_up: tilting at {yaw:.1f} deg", file=sys.stderr, flush=True)
-                    aim = move_head(robot, manager, yaw, -20.0, 1.0, source="look up")
+                    aim = head_owner.move(robot, manager, yaw, -20.0, 1.0, source="look up")
                     busy_until = time.monotonic() + 2 * move_seconds() + MOVE_SETTLE_S
                     face_steer = FaceSteer()
                 if name == "cue":
@@ -1144,7 +1151,7 @@ def main():
                 last_command = name
             if manager is not None:
                 for step in cues.due(time.monotonic()):
-                    aim = home_gestures.perform(step, robot, manager)
+                    aim = head_owner.aim = home_gestures.perform(step, robot, manager)
                     hold.clear()                    # Home sent this cue: it never waits on the hold
                     face_steer = FaceSteer(chasing=True)      # after the cue, settle on the face once
                 busy_until = max(busy_until, cues.busy_until)  # no face steering while a cue is under way
@@ -1163,7 +1170,7 @@ def main():
                         if not was:
                             print(f"{time.strftime('%H:%M:%S')} move: outside, another program is moving the head "
                                   f"(now {here[0]:.1f}, the kit asked {aim[0]:.1f}); following it", file=sys.stderr, flush=True)
-                        aim = move_head(robot, manager, here[0], here[1], 0.4, source="outside")
+                        aim = head_owner.move(robot, manager, here[0], here[1], 0.4, source="outside")
                         hold.clear()
                         face_steer = FaceSteer()
                         recenter.activity(now)
@@ -1183,7 +1190,7 @@ def main():
                     goal = (stop, SCAN_PITCH_DEG) if stop is not None else scan.target()
                     current = facing(robot.get_current_head_pose())[0]
                     duration = max(0.4, abs(goal[0] - current) / SCAN_DEG_PER_S)
-                    aim = move_head(robot, manager, goal[0], goal[1], duration, together=True, source="wake scan")
+                    aim = head_owner.move(robot, manager, goal[0], goal[1], duration, together=True, source="wake scan")
                     hold.clear()                    # looking around: what was held before says nothing now
                     busy_until = time.monotonic() + move_seconds() + SCAN_DWELL_S     # the head is there; the body follows
                     scan.looking = True
@@ -1204,7 +1211,7 @@ def main():
                     searching.clear()
             if manager is not None and scan is None and not spoken.holding(now) and not spoken.busy() and (now >= busy_until or search.expired(now)) and now >= next_face_at:
                 next_face_at = now + FACE_POLL_S
-                face = face_target()
+                face = live_face()
                 hold.see(face, now)
                 if scan_wanted:
                     scan_since = now if scan_since is None else scan_since
@@ -1229,7 +1236,7 @@ def main():
                             os.path.join(os.path.dirname(os.path.abspath(__file__)), "clips", CANT_SEE_CLIP), daemon_post)).start()
                     if goal is not None:
                         duration = max(0.4, abs(goal[0] - facing(robot.get_current_head_pose())[0]) / LOOK_DEG_PER_S)
-                        aim = move_head(robot, manager, goal[0], goal[1], duration, together=True, source="voice scan")    # head and body in one move
+                        aim = head_owner.move(robot, manager, goal[0], goal[1], duration, together=True, source="voice scan")    # head and body in one move
                         hold.clear()                # looking for the voice's owner: the old face is behind us
                         busy_until = now + move_seconds() + search.dwell()
                         face_steer = FaceSteer()
@@ -1239,14 +1246,14 @@ def main():
                 goal = face_aim(aim, step, facing(robot.get_current_head_pose())) if step is not None else None
                 if goal is not None:
                     duration = max(0.35, abs(step[0]) / 60)
-                    aim = move_head(robot, manager, goal[0], goal[1], duration, source="face lock")      # a face lock follows the person
+                    aim = head_owner.move(robot, manager, goal[0], goal[1], duration, source="face lock")      # a face lock follows the person
                     busy_until = now + move_seconds() + MOVE_SETTLE_S          # the head is there; the body follows
                 if step is not None:
                     face_steer.moved()
             if manager is not None and not spoken.holding(now) and spoken.busy() and now >= busy_until and last_command != "speak":
                 step = spoken.next(now)
                 if step is not None:
-                    aim = move_head(robot, manager, step[0], step[1], step[2], source="spoken")    # capped again: 60 degrees, the speed ceiling
+                    aim = head_owner.move(robot, manager, step[0], step[1], step[2], source="spoken")    # capped again: 60 degrees, the speed ceiling
                     hold.clear()
                     busy_until = now + move_seconds() + MOVE_SETTLE_S
                     face_steer = FaceSteer()
@@ -1254,7 +1261,7 @@ def main():
                     and not spoken.holding(now) and last_command != "speak" and now >= busy_until):
                 goal = recenter.update(now, None, aim, False)
                 if goal is not None:
-                    aim = move_head(robot, manager, goal[0], goal[1], recenter_seconds(max(abs(aim[0]), abs(aim[1]))), source="recenter")    # a slow eased move toward the front, 60 degrees at most
+                    aim = head_owner.move(robot, manager, goal[0], goal[1], recenter_seconds(max(abs(aim[0]), abs(aim[1]))), source="recenter")    # a slow eased move toward the front, 60 degrees at most
                     hold.clear()
                     busy_until = now + 2 * move_seconds() + MOVE_SETTLE_S
                     face_steer = FaceSteer()

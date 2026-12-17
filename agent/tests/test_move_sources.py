@@ -46,7 +46,7 @@ def test_the_log_line_names_the_source_and_both_angles():
 
 def test_every_move_in_the_loop_names_its_source():
     source = open(os.path.join(os.path.dirname(__file__), "..", "home_body.py")).read()
-    calls = re.findall(r"move_head\(robot, manager,[^\n]*", source)
+    calls = re.findall(r"head_owner\.move\(robot, manager,[^\n]*", source)
     assert len(calls) >= 8
     assert [call for call in calls if "source=" not in call] == []
     gestures = open(os.path.join(os.path.dirname(__file__), "..", "home_gestures.py")).read()

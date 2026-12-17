@@ -37,6 +37,7 @@ import urllib.request
 import numpy as np
 
 import home_clips
+import head_control
 import home_pair
 import motion_gate
 import owner_volume
@@ -494,6 +495,23 @@ class BodyFeatures:
         self.turn_samples = []          # the turn used these readings; start fresh next time
         self.turning_until = now + TURN_SETTLE_S
 
+    def turn_to_wake(self, doa, full, now):
+        """Face the voice that woke the robot. The daemon still holds that direction just after the wake word."""
+        target = head_target_deg(doa, full, mic_active=True)
+        if target is not None:
+            self.send_turn(target, now, clear=True)
+
+    async def face_wake_voice(self):
+        """One read of the direction at the start of a session; no answer means no turn."""
+        loop = asyncio.get_running_loop()
+        try:
+            doa, full = await asyncio.gather(loop.run_in_executor(None, _get_json, DOA_URL),
+                                             loop.run_in_executor(None, _get_json, FULL_STATE_URL))
+        except Exception:
+            print("turn: no direction for the wake word", file=sys.stderr, flush=True)
+            return
+        self.turn_to_wake(doa, full, time.monotonic())
+
     def look_now(self):
         """Ask the body helper for a frame right away, on the same path turn_to takes."""
         if not self.proc or self.proc.poll() is not None:
@@ -730,6 +748,7 @@ class SourceEvidence:
     def __init__(self):
         self.finder_works = False   # the daemon's face finder has reported a face this session, so an empty picture means something
         self.last_face = None       # (monotonic time, bearing in degrees) of the last face seen
+        self.live = head_control.LiveFace()
 
     def sample(self, doa, full, face, now, settled, t_ns=None):
         if not isinstance(doa, dict) or not isinstance(full, dict) or not doa.get("speech_detected"):
@@ -742,7 +761,7 @@ class SourceEvidence:
         wrap = lambda deg: (deg + 180) % 360 - 180
         head = wrap(math.degrees(yaw))
         voice = wrap(head + 90 - math.degrees(angle))
-        if isinstance(face, dict) and face.get("detected") is True:
+        if isinstance(face, dict) and face.get("detected") is True and self.live.reading((face.get("x"), face.get("y")), now) is not None:
             self.finder_works = True
             try:
                 bearing = wrap(head + math.degrees(math.atan(-float(face["x"]) * EVIDENCE_TAN_HALF_FOV)))
@@ -991,6 +1010,7 @@ class HomeVoice:
             socket = await self.connect()
             await socket.send(json.dumps({"type": "hello", "endpoint": ENDPOINT, "device": device_name()}))
             self.body.start(self.base, self.cookie)
+            await self.body.face_wake_voice()
             self.session_running = True
             self.check_in_soon()
             threading.Thread(target=self._play, args=(player, playback, stop, self.body), daemon=True).start()
