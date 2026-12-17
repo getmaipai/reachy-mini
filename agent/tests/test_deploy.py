@@ -108,3 +108,18 @@ def test_deploy_moves_an_old_install_first(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     assert old.is_symlink()
     assert "AGENT_VOLUME=70" in (home / "maipai-agent/agent.env").read_text()
+
+
+def test_deploy_installs_the_shared_package_into_the_daemon_only_when_missing_or_old(tmp_path, monkeypatch):
+    home = tmp_path / "home"; home.mkdir()
+    log, have = tmp_path / "pip.log", tmp_path / "have"
+    py = tmp_path / "daemon-python"
+    py.write_text(f'#!/bin/bash\nif [ "$3" = freeze ]; then cat {have} 2>/dev/null; else echo "$*" >> {log}; echo "${{@: -1}}" > {have}; fi\n')
+    py.chmod(0o755)
+    monkeypatch.setenv("AGENT_DAEMON_PYTHON", str(py))
+    have.write_text("maipai-bot-host @ https://example.com/old.tar.gz\n")
+    for _ in range(2):
+        result = deploy(home, make_src(tmp_path))
+        assert result.returncode == 0, result.stdout + result.stderr
+    pin = (ROOT / "agent/install.sh").read_text().split('BOT_HOST_COMMIT="')[1][:40]
+    assert len(log.read_text().splitlines()) == 1 and pin in log.read_text()

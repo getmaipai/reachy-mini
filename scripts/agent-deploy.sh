@@ -74,4 +74,12 @@ for k in MAIPAI_REACHY_HUB_ADDRESS MAIPAI_REACHY_ADMIN_ADDRESSES MAIPAI_REACHY_R
 done
 rcmd 'rm -rf ~/maipai-agent/.stage && mkdir -p ~/maipai-agent/.stage' || { echo "$UNREACHABLE"; exit 1; }
 tar -C "$WORK" -cf - files MANIFEST STAMP ENV deploy-remote.sh | rcmd 'tar -C ~/maipai-agent/.stage -xf -' || { echo "agent-deploy: the copy to the robot failed. Run it again."; exit 1; }
+# The motion governor runs inside Pollen's daemon, so the daemon's Python needs the shared package install.sh pins.
+PIN="$(sed -n 's/^BOT_HOST_COMMIT="\([0-9a-f]\{40\}\)".*/\1/p' agent/install.sh)"
+[ -n "$PIN" ] || { echo "agent-deploy: agent/install.sh has no BOT_HOST_COMMIT line. Restore it from git."; exit 1; }
+rcmd "PY=\"\${AGENT_DAEMON_PYTHON:-/venvs/mini_daemon/bin/python}\"; [ -x \"\$PY\" ] || exit 0
+  \"\$PY\" -m pip freeze 2>/dev/null | grep -q '$PIN' && exit 0
+  \"\$PY\" -m pip install -q --no-deps --force-reinstall 'https://github.com/getmaipai/commons/archive/$PIN.tar.gz#subdirectory=bot-host' || exit 1
+  echo 'deploy: updated the shared package in the daemon; it loads at the next daemon restart.'" ||
+  { echo "agent-deploy: could not install the shared package into the robot's daemon. Check the robot's internet connection, then deploy again."; exit 1; }
 run_remote deploy
