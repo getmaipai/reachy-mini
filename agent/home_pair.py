@@ -54,6 +54,15 @@ def ssl_context() -> ssl.SSLContext | None:
                            f'point {CA_ENV} at it') from exc
 
 
+# What a fault says when Home itself is gone (not a pairing or settings mistake): no connection, or a 5xx from a half-up Home.
+UNREACHABLE = ('could not reach MaiPai Home at', 'could not reach Home at', 'Home answered 5', 'Home refused the voice connection (5',
+               'Home refused the check-in (5')
+
+
+def unreachable(why: str) -> bool:
+    return why.startswith(UNREACHABLE)
+
+
 def home_url() -> str:
     """Where Home listens, from AGENT_HOME_URL (or the older HOME_URL), without a trailing slash."""
     value = (os.environ.get(URL_ENV, '').strip() or os.environ.get(OLD_URL_ENV, '').strip()

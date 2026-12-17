@@ -51,7 +51,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/prior-art/06-feature-builds.md` (219): Projects reviewed
 - `docs/design/reachy-experience/prior-art/07-security-and-reverse-engineering.md` (194): Projects reviewed
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
-- `docs/dev/agent/design-lessons.md` (315): the agent design lessons
+- `docs/dev/agent/design*` (3 files, .md): the agent design lessons (first: `design-lessons.md`)
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
 - `docs/dev/agent/index.md` (66): MaiPai Agent: developer notes
 - `docs/dev/agent/setup.md` (79): Set up a computer to manage the robot
@@ -102,7 +102,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/site/src/lib/source.ts` (30): See https://fumadocs.dev/docs/headless/source-api for more info
 - `docs/user/agent/commands.md` (18): Voice commands in Home mode
 - `docs/user/agent/dashboard.md` (38): Use the dashboard
-- `docs/user/agent/index.md` (59): What MaiPai does on Reachy Mini
+- `docs/user/agent/index.md` (61): What MaiPai does on Reachy Mini
 - `docs/user/agent/install.md` (66): Install the MaiPai Agent
 - `docs/user/agent/local.md` (14): MaiPai Local: not available yet
 - `docs/user/agent/settings.md` (61): Settings

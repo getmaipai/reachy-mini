@@ -18,6 +18,7 @@ Events, one per line on stdout:
   SLEEP                     sleep was asked for (Home's sleep command, or "sleep" on stdin)
   SLEEP quiet               the idle clock ended the session because no one talked
   CLOSED <reason>           the session ended; the reason says what to do when it is a fault
+  HOME away|back            the check-in found Home unreachable, or reachable again
 """
 import asyncio
 import json
@@ -558,6 +559,8 @@ class IdleClock:
 
 
 CHECK_IN_S = 60             # Home shows a robot offline after 150 s without one
+AWAY_CHECK_IN_S = 10        # while Home is gone, so it is noticed soon after it returns
+PING_S = 10.0               # a half-open link (no answer to a ping for this long) closes the session, within about 20 s
 PLAYOUT_DRAIN_S = 0.12
 DOA_POLL_S = 0.2
 DOA_URL = "http://127.0.0.1:8000/api/state/doa"
@@ -894,7 +897,7 @@ class HomeVoice:
             try:
                 trust = home_pair.ssl_context() if self.url.startswith("wss:") else None
                 return await connect(self.url, additional_headers={"Cookie": self.cookie, "Origin": self.base},
-                                     compression=None, open_timeout=6, **({"ssl": trust} if trust else {}))
+                                     compression=None, open_timeout=6, ping_interval=PING_S, ping_timeout=PING_S, **({"ssl": trust} if trust else {}))
             except InvalidStatus as exc:
                 status = exc.response.status_code
                 if status in (401, 403) and attempt == 1:
@@ -1227,10 +1230,14 @@ async def main():
     async def heartbeat():
         said = ""
         clips_said = ""
+        away = False
         while True:
             try:
                 await loop.run_in_executor(None, voice.check_in)
                 said = ""
+                if away:
+                    away = False
+                    emit("HOME back")
                 result = await loop.run_in_executor(None, voice.sync_clips)
                 if result == "updated" or (result != clips_said and result not in ("same", "none")):
                     print(f"recorded lines from Home: {result}", file=sys.stderr, flush=True)
@@ -1239,7 +1246,10 @@ async def main():
                 if str(fault) != said:      # once per fault, not once a minute
                     said = str(fault)
                     print(f"check-in failed: {fault}", file=sys.stderr, flush=True)
-            await asyncio.sleep(CHECK_IN_S)
+                if not away and home_pair.unreachable(str(fault)):
+                    away = True
+                    emit("HOME away")
+            await asyncio.sleep(AWAY_CHECK_IN_S if away else CHECK_IN_S)
 
     beat = asyncio.create_task(heartbeat()) if paired and voice.base else None  # noqa: F841 - kept so it is not collected
     lines = set()          # live line requests in flight, kept so they are not collected mid-flight

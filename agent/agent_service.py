@@ -63,6 +63,7 @@ ANTENNA_APPSTART_WINDOW = 30.0                          # seconds an antenna tou
 from motor_guard import MotorGuard, StockAppGuard
 import handling_watch
 import home_clips
+import home_pair
 import motion_gate
 import sound_out
 import owner_volume
@@ -877,6 +878,7 @@ class HomeVoice:
 
 RECONNECT_S = 120.0          # how long a dropped Home connection is retried before the robot lies down
 RECONNECT_FIRST_S, RECONNECT_EVERY_S = 5.0, 8.0
+LIFT_S = 10.0                # a wake's head lift takes this long to show in the pose
 DROPPED = ("the voice session stopped (Connection", "Home closed the voice connection")
 
 
@@ -924,6 +926,9 @@ class Companion:
     retry_at = 0.0                    # next reconnect attempt (monotonic)
     listener_retry_at = 0.0           # no listener restart before this wall-clock time
     sway = None                       # [yaw, pitch, side] of the gentle movement while reconnecting
+    reconnect_since = 0.0             # when the last failed wake or drop started the retries
+    told_away = False                 # we said Home is unreachable and have not yet said it is back
+    asked = False                     # a person woke the open session (a retry of ours did not)
     looking = False                   # True while a look-around runs: the wake listener keeps listening then
 
     def __init__(self):
@@ -996,6 +1001,7 @@ class Companion:
     def _wake_home(self, why):
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
         log(f"waking up ({why}), MaiPai Home answers")
+        self.asked = True
         move = not (GUARD.faulted or self.handled)   # stuck, held or fallen: it still hears and answers, without moving
         if move:
             try:
@@ -1118,9 +1124,32 @@ class Companion:
     def reconnecting(self):
         return self.reconnect_until is not None
 
+    def say_clip(self, clip_id):
+        """One recorded line (agent/clips, or Home's own recording of it), played on the robot with no help from Home."""
+        import clip_rules
+        try:
+            path = clip_rules.load_pack(os.path.join(KIT, "clips"))[clip_id]
+        except (OSError, KeyError, ValueError) as ex:
+            log(f"cannot say {clip_id}: {ex}. Run install.sh again to restore the clips.")
+            return
+        log(f"clip {clip_id}")
+        play_async(path)
+
+    def home_status(self, word):
+        """The voice client's check-in found Home gone or back. Gone is not announced on its own: nobody asked yet."""
+        log(f"Home check-in: {word}")
+        if word == "back" and self.told_away:
+            self.told_away = False
+            self.say_clip("brain.back")
+
     def reconnected(self):
         if self.reconnecting():
             log("Home is back")
+        if self.told_away:
+            self.told_away = False
+            if not self.asked:          # never over the person who just woke it
+                self.say_clip("brain.back")
+        self.asked = False
         self.reconnect_until = None
 
     def home_closed(self, why):
@@ -1130,16 +1159,25 @@ class Companion:
         self.app_running = False
         log(f"Home voice stopped: {why}")
         now = time.monotonic()
-        if not self.reconnecting() and why.startswith(DROPPED):
+        unreachable, asked, self.asked = home_pair.unreachable(why), self.asked, False
+        if unreachable and not self.told_away:
+            self.told_away = True
+            self.say_clip("brain.lost")        # plain words, once per outage
+        elif unreachable and asked:
+            self.say_clip("brain.retry")       # a wake is always answered
+        if (unreachable and asked) or (not self.reconnecting() and (unreachable or why.startswith(DROPPED))):
             log(f"lost Home: staying up and reconnecting for up to {RECONNECT_S:g} s")
             self.reconnect_until, self.retry_at, self.sway = now + RECONNECT_S, now + RECONNECT_FIRST_S, None
+            self.reconnect_since = now
         if not self.reconnecting():
             self._run(self._sleep_home, "the Home conversation ended", 4.0)
 
     def reconnect_tick(self, asleep):
         now = time.monotonic()
-        if asleep:
+        if asleep and now - self.reconnect_since >= LIFT_S:     # sooner than this the head is still on its way up
             self.reconnect_until = None
+        elif asleep:
+            return
         elif now >= self.reconnect_until:
             self._run(self._sleep_home, "Home did not come back")
         elif now >= self.retry_at:
@@ -1775,6 +1813,8 @@ def main():
                         eyes.raw("ACK")
                 elif word == "UP":
                     log(f"Home voice client is up ({rest})")
+                elif word == "HOME":
+                    comp.home_status(rest)
                 elif word == "CLOSED" and comp.home.active:
                     convo = None
                     comp.home_closed(rest)

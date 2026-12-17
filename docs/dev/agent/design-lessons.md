@@ -313,3 +313,11 @@ The incident (ten motor off/on cycles in 40 s, a carry line over Home's voice, P
 - `gather` without `return_exceptions=True` can turn a cancel into one child's own error when that child has just failed. A loop that ignores errors then never stops.
 - In `_direction` this left the voice session stuck after `sleep`, with no `CLOSED` line. It showed up in the offline tests under CPU load, where nothing listens on the daemon's port. Regression test: `agent/tests/test_home_client.py`.
 - Offline tests that start a kit process need their own speaker lease file (`agent/tests/conftest.py`); a shared `/tmp/maipai-speaker.json` lets one test run silence another.
+
+## MaiPai Home unreachable looked like a dead robot (2026-12-16, not yet proven on a robot)
+
+- **Symptom:** the hub was down for half an hour and a wake did nothing: the head lifted and lay down again in silence.
+- **Cause:** only a session that had already connected was retried. A wake that could not connect, or could not sign in, slept after 4 s.
+- **Kit:** `home_pair.unreachable` names the faults that mean Home is gone (no connection, or a 5xx). The first one says `brain.lost`, each later wake says `brain.retry`, and both keep the head up while it retries for two minutes. `brain.back` follows when the check-in (every 10 s while away) or a retry gets through. A drop mid-conversation stays silent until a retry fails. Nothing is said about an outage nobody ran into.
+- **Half-open link:** the voice socket pings every 10 s and gives up 10 s later.
+- **Still missing:** no local commands (time, timers, volume, stop) while Home is away. That needs a keyword spotter on the robot, whose CPU cost has not been measured.
