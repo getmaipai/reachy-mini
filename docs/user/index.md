@@ -14,9 +14,9 @@ MaiPai for Reachy Mini makes the robot good company: it wakes when you call, pay
 - [Settings](agent/settings.md)
 - [Fix a problem](agent/troubleshooting.md)
 
-## MaiPai Local: not available yet
+## MaiPai Mini AI and your own AI: not available yet
 
-- [About MaiPai Local](agent/local.md)
+- [About these two choices](agent/local.md)
 - [Get Reachy Mini talking](getting-started.md)
 - [Install the host and robot software](install-the-host.md)
 - [Choose an AI](choose-a-brain.md)

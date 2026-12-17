@@ -7,7 +7,7 @@ audience: user
 
 Check the host dashboard first. It shows whether the host and its managed parts are running.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](agent/index.md).
+> **Not available yet.** This page is about MaiPai Mini AI and your own AI, which work without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](agent/index.md).
 
 ## If Reachy Mini does not answer
 

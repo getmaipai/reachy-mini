@@ -8,7 +8,7 @@ audience: user
 
 Use a trusted network and keep dashboard access tokens private.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
+> **Not available yet.** This page is about MaiPai Mini AI and your own AI, which work without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
 
 The host dashboard is intended for use on the host computer. If your host release lets you open it to your local network, follow its setup steps and use the required access token. Anyone with that token may be able to change settings, so do not share it.
 

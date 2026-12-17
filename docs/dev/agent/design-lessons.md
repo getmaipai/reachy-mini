@@ -5,7 +5,7 @@ audience: developer
 ---
 # the agent design lessons
 
-Findings from building and testing MaiPai Agent on a real robot, written down because each one changes the final design. Each entry gives the symptom, the cause, what the kit does, and what MaiPai Local must do. Dated 2026-12-09.
+Findings from building and testing MaiPai Agent on a real robot, written down because each one changes the final design. Each entry gives the symptom, the cause, what the kit does, and what the `host/` code must do. Dated 2026-12-09.
 
 ## 1. The volume resets to 62 at unpredictable times
 
@@ -57,7 +57,7 @@ The camera returned frames every time the chat app was running (about 21 KB each
 - **Symptom:** a wake said "nama" once, and after a rewording said "stone-faced and silent".
 - **Cause:** the app always sends a startup greeting prompt and the model always answers it. With "stay silent" style wording the model calls the idle tool and then sometimes speaks a stray word or describes its own state. The wording matters.
 - **Kit:** the silent personality's greeting is now `Call the idle_do_nothing tool now. When it returns, output nothing at all.` It named a tool and described no mood. Five starts in a row stayed silent.
-- **Local:** the model is the only source of the stray word, so MaiPai Local should not send a greeting at all. Until then, retest the wording after any app or model update; the check is the `role=assistant` lines in the journal after a start.
+- **Local:** the model is the only source of the stray word, so the `host/` code should not send a greeting at all. Until then, retest the wording after any app or model update; the check is the `role=assistant` lines in the journal after a start.
 
 ## 10. The Wi-Fi chip sticks to one access point (open)
 

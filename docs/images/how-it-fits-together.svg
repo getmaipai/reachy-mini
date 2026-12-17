@@ -1,37 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260" role="img" aria-labelledby="t d">
-  <title id="t">Planned design of MaiPai Local for Reachy Mini</title>
-  <desc id="d">Planned design, not yet tested on a robot. Reachy Mini Wireless, with its optional Reachy Eyes board on USB, connects over your home network to the host on your computer. The host connects to a brain you choose: your own model and speech services, MaiPai Mini AI, or MaiPai Home.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-labelledby="t d">
+  <title id="t">How MaiPai for Reachy Mini fits together</title>
+  <desc id="d">The MaiPai Agent runs on Reachy Mini and you choose one AI for it. MaiPai Home works today. MaiPai Mini AI and your own AI are not available yet. The Reachy Eyes board is optional.</desc>
   <style>
-    .box{fill:#f4f6f8;stroke:#4a5560;stroke-width:2;rx:10}
-    .opt{fill:#fff;stroke:#4a5560;stroke-width:2;stroke-dasharray:6 4;rx:10}
+    .box{fill:#f4f6f8;stroke:#4a5560;stroke-width:2}
+    .agent{fill:#fff;stroke:#1d2630;stroke-width:3}
+    .opt{fill:#fff;stroke:#4a5560;stroke-width:2;stroke-dasharray:6 4}
     text{font:15px -apple-system,Helvetica,Arial,sans-serif;fill:#1d2630}
     .h{font-weight:700;font-size:16px}
     .s{font-size:13px;fill:#4a5560}
     .ln{stroke:#4a5560;stroke-width:2;fill:none}
+    .dash{stroke-dasharray:6 4}
   </style>
-  <rect class="box" x="20" y="60" width="200" height="110"/>
-  <text class="h" x="120" y="92" text-anchor="middle">Reachy Mini Wireless</text>
-  <text class="s" x="120" y="116" text-anchor="middle">MaiPai body app</text>
-  <text class="s" x="120" y="136" text-anchor="middle">Microphone, speaker, camera</text>
-  <rect class="opt" x="20" y="195" width="200" height="45"/>
-  <text class="h" x="120" y="215" text-anchor="middle">Reachy Eyes board</text>
-  <text class="s" x="120" y="232" text-anchor="middle">optional, on USB</text>
-  <line class="ln" x1="120" y1="170" x2="120" y2="195"/>
-  <rect class="box" x="290" y="60" width="180" height="110"/>
-  <text class="h" x="380" y="92" text-anchor="middle">Host</text>
-  <text class="s" x="380" y="116" text-anchor="middle">runs on your computer</text>
-  <text class="s" x="380" y="136" text-anchor="middle">settings, pairing, updates</text>
-  <line class="ln" x1="220" y1="115" x2="290" y2="115"/>
-  <text class="s" x="255" y="105" text-anchor="middle">SSH</text>
-  <rect class="box" x="540" y="20" width="200" height="60"/>
-  <text class="h" x="640" y="46" text-anchor="middle">Your own services</text>
-  <text class="s" x="640" y="66" text-anchor="middle">model and speech</text>
-  <rect class="box" x="540" y="100" width="200" height="60"/>
-  <text class="h" x="640" y="126" text-anchor="middle">MaiPai Mini AI</text>
-  <text class="s" x="640" y="146" text-anchor="middle">local, on the host computer</text>
-  <rect class="box" x="540" y="180" width="200" height="60"/>
-  <text class="h" x="640" y="206" text-anchor="middle">MaiPai Home</text>
-  <text class="s" x="640" y="226" text-anchor="middle">your household's hub</text>
-  <path class="ln" d="M470 115 H505 V50 H540 M505 115 V130 H540 M505 115 V210 H540"/>
-  <text class="s" x="380" y="195" text-anchor="middle">You choose one brain</text>
+  <rect x="0" y="0" width="760" height="300" rx="12" fill="#fff"/>
+  <rect class="box" x="20" y="40" width="270" height="170" rx="10"/>
+  <text class="h" x="155" y="68" text-anchor="middle">Reachy Mini Wireless</text>
+  <rect class="agent" x="40" y="86" width="230" height="104" rx="10"/>
+  <text class="h" x="155" y="114" text-anchor="middle">MaiPai Agent</text>
+  <text class="s" x="155" y="138" text-anchor="middle">wakes when you call</text>
+  <text class="s" x="155" y="156" text-anchor="middle">pays attention, moves gently</text>
+  <text class="s" x="155" y="174" text-anchor="middle">notices being picked up</text>
+  <line class="ln dash" x1="155" y1="210" x2="155" y2="232"/>
+  <rect class="opt" x="55" y="232" width="200" height="50" rx="10"/>
+  <text class="h" x="155" y="253" text-anchor="middle">Reachy Eyes board</text>
+  <text class="s" x="155" y="271" text-anchor="middle">optional, on USB</text>
+  <text class="s" x="380" y="130" text-anchor="middle">you choose</text>
+  <text class="s" x="380" y="148" text-anchor="middle">one AI</text>
+  <rect class="box" x="500" y="30" width="240" height="66" rx="10"/>
+  <text class="h" x="620" y="58" text-anchor="middle">MaiPai Home</text>
+  <text class="s" x="620" y="80" text-anchor="middle">works today</text>
+  <rect class="opt" x="500" y="120" width="240" height="66" rx="10"/>
+  <text class="h" x="620" y="148" text-anchor="middle">MaiPai Mini AI</text>
+  <text class="s" x="620" y="170" text-anchor="middle">not available yet</text>
+  <rect class="opt" x="500" y="210" width="240" height="66" rx="10"/>
+  <text class="h" x="620" y="238" text-anchor="middle">Your own AI</text>
+  <text class="s" x="620" y="260" text-anchor="middle">not available yet</text>
+  <path class="ln" d="M290 138 H330 M430 138 H465 V63 H500"/>
+  <path class="ln dash" d="M465 138 V243 H500 M465 153 H500"/>
 </svg>

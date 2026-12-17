@@ -30,7 +30,7 @@ You will see the robot's card with its mode and volume.
 | Robot | Choose Stock, MaiPai Agent or Home, and change MaiPai's settings |
 | Health | See temperature, power, space, memory and recent errors |
 
-Some other pages belong to MaiPai Local, which is not available yet.
+Some other pages are about MaiPai Mini AI and your own AI, which are not available yet.
 
 ## See also
 

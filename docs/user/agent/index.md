@@ -62,7 +62,7 @@ You can ask Home to look into what is on the TV. While it works on that, Reachy 
 
 ## Be clear about what it is
 
-- **Local AI comes from MaiPai Home.** When [MaiPai Home answers](settings.md#let-maipai-home-answer), the AI runs on your computer. Without it, the chat uses Pollen's cloud service, so your voice leaves your home. The wake word runs on the robot. A version that needs no Home, [MaiPai Local](local.md), is not available yet.
+- **Local AI comes from MaiPai Home.** When [MaiPai Home answers](settings.md#let-maipai-home-answer), the AI runs on your computer. Without it, the chat uses Pollen's cloud service, so your voice leaves your home. The wake word runs on the robot. A version that needs no Home, [the `host/` code](local.md), is not available yet.
 - **Privacy while asleep.** Stock keeps an outbound connection to Pollen's hosted service even while asleep. Usage telemetry is off and MaiPai does not contact PostHog; closed mode blocks outside connections when using Mini, Own or Home.
 - **The wake word model is for non-commercial use only.** It is licensed CC BY-NC-SA 4.0.
 - **MaiPai is an independent project.** Pollen Robotics did not make it and does not endorse it.

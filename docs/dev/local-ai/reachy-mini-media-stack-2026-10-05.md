@@ -2,7 +2,7 @@
 
 Source: [Pollen Robotics, Reachy Mini media stack](https://huggingface.co/blog/pollen-robotics/reachy-mini-media-stack). Every hardware and performance fact below is vendor-stated and **UNVERIFIED** until checked on the unit.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../agent/index.md).
+> **Not available yet.** This page is about running Reachy Mini on local AI without MaiPai Home. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../agent/index.md).
 
 | Area | Vendor-stated fact (UNVERIFIED) | What it means for MaiPai |
 |---|---|---|

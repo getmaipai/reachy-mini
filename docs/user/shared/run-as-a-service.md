@@ -8,7 +8,7 @@ audience: user
 
 Set up the host to start when your computer starts, so your robot can use it without you opening a terminal each time.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
+> **Not available yet.** This page is about MaiPai Mini AI and your own AI, which work without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
 
 Service support and its setup command depend on the host release used by your robot repo. Follow that repo's install guide for the supported method.
 

@@ -39,7 +39,7 @@ Use `status` to check it and `stop` to stop it. Set `MAIPAI_REACHY_DAEMON_HOST` 
 | `/control` | Live head, body and antenna positions, the move buttons and the usage analytics choice |
 | `/robot` | Spark status, the mode (Stock, Spark or Home) and six kit settings |
 | `/brain` | Stock or Local Mini. It also switches the robot's Spark mode to match |
-| `/settings` | Settings shared with other MaiPai bots. Several belong to MaiPai Local, which is not available yet |
+| `/settings` | Settings shared with other MaiPai bots. Several belong to the `host/` code, which is not available yet |
 
 ## Who can change the robot
 
@@ -51,11 +51,11 @@ The robot page edits `~/maipai-agent/agent.env` and leaves your other lines alon
 
 The AI, Listening engine and Speaking engine rows (and their search hits) show the kit's real mode: Stock, MaiPai Agent or MaiPai Home, from the `brain` field of `/api/home`. They never read the Local host's own brain config, so "MaiPai Mini AI" does not appear while Local is not available. The AI page marks a path "In use now" through the shared `BRAIN_NOW` seam (bot-host 0.32.3): Stock and Home are paths of that page; Spark is none, so nothing is marked and "Now running: MaiPai Agent" shows above the list. A robot that does not answer reads "Robot not reachable"; another computer sees no label, because only the local admin triggers the ssh trip. `AgentRobot.status()` reuses one ssh answer for 4 seconds, so several rows cost one trip.
 
-The Voice and AI pages are one plain card each, written for the kit's real mode (`MODE_CARDS` in `reachy_dashboard/__init__.py`, sent as `brain.card` by `/api/home`). Home: voice, listening and the AI are set in MaiPai Home, and the robot itself listens for "Hey Reachy". Spark and Stock: Pollen's app listens, speaks and thinks in the cloud; the kit adds the wake word (Spark). Items that need MaiPai Local (voice downloads, the wake word maker, the Mini AI panel, Interpreter, Language coach, Web search, Keep the host running) are not shown, because Local is not available yet. The Get started list names the Robot page, where the mode is chosen.
+The Voice and AI pages are one plain card each, written for the kit's real mode (`MODE_CARDS` in `reachy_dashboard/__init__.py`, sent as `brain.card` by `/api/home`). Home: voice, listening and the AI are set in MaiPai Home, and the robot itself listens for "Hey Reachy". Spark and Stock: Pollen's app listens, speaks and thinks in the cloud; the kit adds the wake word (Spark). Items that need the `host/` code (voice downloads, the wake word maker, the Mini AI panel, Interpreter, Language coach, Web search, Keep the host running) are not shown, because Local is not available yet. The Get started list names the Robot page, where the mode is chosen.
 
 Home mode is offered only when the robot's `brain-mode.sh` accepts it. Pair the robot with Home first.
 
 ## Related pages
 
 - [MaiPai Agent: developer notes](index.md)
-- [MaiPai Local: developer notes](../local-ai/index.md)
+- [Local AI without MaiPai Home: developer notes](../local-ai/index.md)

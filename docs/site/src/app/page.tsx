@@ -28,10 +28,10 @@ export default function Page() {
       <Section alt eyebrow="What it does" title={`What ${site.name} takes care of.`}>
         <InfoCards items={features.areas.map((a) => ({ title: a.name, text: a.card, tag: '' }))} />
       </Section>
-      <Section eyebrow="Planned design" title="How MaiPai Local fits together.">
+      <Section eyebrow="Choose its AI" title="How it fits together.">
         <img
           src={`${process.env.DOCS_BASE_PATH ?? ''}/images/how-it-fits-together.svg`}
-          alt="Planned design, not yet tested on a robot: Reachy Mini Wireless connects over SSH to the host on your computer, which connects to a brain you choose: your own services, MaiPai Mini AI or MaiPai Home. The optional Reachy Eyes board plugs into the robot over USB."
+          alt="The MaiPai Agent runs on Reachy Mini and you choose one AI: MaiPai Home, which works today, or MaiPai Mini AI or your own AI, which are not available yet."
           style={{ width: '100%', height: 'auto' }}
         />
       </Section>

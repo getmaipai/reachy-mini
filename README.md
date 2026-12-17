@@ -4,7 +4,7 @@
   <img src="docs/site/public/brand/logo-light.png" alt="MaiPai" width="160">
 </picture>
 
-<h3>Local AI that feels like company. Software for the Reachy Mini Wireless.</h3>
+<h3>Your own local AI robot buddy. Software for the Reachy Mini Wireless.</h3>
 
 [Documentation](docs/user/agent/index.md) · [Compare](docs/user/compare.md) · [Install](docs/user/agent/install.md) · [Releases](#not-available-yet-local-ai-without-maipai-home) · [Sponsor](https://github.com/sponsors/JesseWebDotCom)
 
@@ -23,11 +23,17 @@ MaiPai for Reachy Mini aims for a buddy on your desk, not a speaker with a face.
 
 The MaiPai Agent is the software that goes on the robot to do this. Without MaiPai Home you still get the wake word, the manners and the handling, and chat goes through Pollen's cloud service. [Install it](docs/user/agent/install.md), then [connect MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer).
 
-## Not available yet: local AI without MaiPai Home
+## Choose its AI
 
-We are also building MaiPai Local, for people who do not run Home: a Reachy Mini that runs on 100% local AI, with the same services as other MaiPai robots. It is a design and early code in `host/`. **None of it is tested on a robot and there is no release.** We will publish it only after the owner has seen it work. The plan is in the [MaiPai Local notes](docs/dev/local-ai/index.md).
+| AI | Status |
+|---|---|
+| [MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer) | Works today. Local AI on your own computer |
+| MaiPai Mini AI | Not available yet |
+| Your own AI | Not available yet |
 
-![Planned design, not yet tested on a robot: Reachy Mini Wireless connects over SSH to the host on your computer, which connects to a brain you choose: your own services, MaiPai Mini AI or MaiPai Home. The optional Reachy Eyes board plugs into the robot over USB.](docs/images/how-it-fits-together.svg)
+![The MaiPai Agent runs on Reachy Mini and you choose one AI: MaiPai Home, which works today, or MaiPai Mini AI or your own AI, which are not available yet.](docs/images/how-it-fits-together.svg)
+
+The last two are a design and early code in `host/`. None of it is tested on a robot and there is no release. See [the notes](docs/dev/local-ai/index.md).
 
 ## Documentation
 

@@ -8,7 +8,7 @@ audience: user
 
 The host runs on your computer and connects your robot to the AI and speech services you choose.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
+> **Not available yet.** This page is about MaiPai Mini AI and your own AI, which work without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
 
 The install command, supported computers, and first-run steps depend on the host release used by your robot repo. Follow that repo's install page for the exact command and requirements. Do not use a command from another robot's guide.
 

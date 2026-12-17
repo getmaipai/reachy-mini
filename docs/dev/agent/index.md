@@ -7,7 +7,7 @@ audience: developer
 
 MaiPai Agent is the interim kit that runs on a stock Reachy Mini Wireless today. It is the only part of this repo that is tested on a real robot. The code is in [`agent/`](https://github.com/getmaipai/reachy-mini/tree/main/spark); how to install and use it is in the [user guide](../../user/agent/index.md).
 
-**Status:** working, verified on one robot on 2026-12-09 (ReachyMiniOS 0.2.7, daemon 1.16.0, conversation app 1.3.1). It is not local AI: Pollen's conversation app sends the voice to a cloud service. The full local brain is [MaiPai Local](../local-ai/index.md), which is not available yet.
+**Status:** working, verified on one robot on 2026-12-09 (ReachyMiniOS 0.2.7, daemon 1.16.0, conversation app 1.3.1). It is not local AI: Pollen's conversation app sends the voice to a cloud service. The full local brain is [the `host/` code](../local-ai/index.md), which is not available yet.
 
 ## Pages
 
@@ -17,7 +17,7 @@ MaiPai Agent is the interim kit that runs on a stock Reachy Mini Wireless today.
 | [Eyes wire protocol](eyes-wire-protocol.md) | The serial commands the eyes board accepts |
 | [Set up a computer to manage the robot](setup.md) | Passwordless SSH, deploy, drift check, every file involved |
 | [Wi-Fi networks and roaming](wifi.md) | Saved networks, what we measured, the roaming attempt that failed, what other sources say |
-| [Design lessons](design-lessons.md) | What testing on a real robot taught us, and what MaiPai Local must do about it |
+| [Design lessons](design-lessons.md) | What testing on a real robot taught us, and what the `host/` code must do about it |
 | [Updating Pollen software and audio firmware](updating.md) | Reinstall, repair audio setup and check the robot after updates |
 
 ## Parts
@@ -61,6 +61,6 @@ Logs on the robot: `~/maipai-agent/agent.log` and `~/maipai-agent/wake.log`.
 
 ## Licenses and boundaries
 
-- Not clean-room: the eyes part imports [brainwavecollective/reachy-eyes](https://github.com/brainwavecollective/reachy-eyes). The host's own eyes client is in `host/` and is part of MaiPai Local.
+- Not clean-room: the eyes part imports [brainwavecollective/reachy-eyes](https://github.com/brainwavecollective/reachy-eyes). The host's own eyes client is in `host/` and is part of the `host/` code.
 - The wake word model, [YannisTevissen/hey-reachy-wakeword](https://huggingface.co/YannisTevissen/hey-reachy-wakeword), is CC BY-NC-SA 4.0: non-commercial use only.
 - Decision record: [0004 Ship an interim companion kit](../../decisions/0004-ship-an-interim-companion-kit.md) and [0005 Name the parts and hold the full release](../../decisions/0005-name-the-parts-and-hold-the-full-release.md).

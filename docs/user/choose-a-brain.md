@@ -7,7 +7,7 @@ audience: user
 
 Choose where Reachy Mini sends a request when you speak. You can run an AI on your computer, connect your own services, or use MaiPai Home.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](agent/index.md).
+> **Not available yet.** This page is about MaiPai Mini AI and your own AI, which work without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](agent/index.md).
 
 | Choice | Where it runs | What it needs |
 |---|---|---|

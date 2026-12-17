@@ -8,7 +8,7 @@ audience: user
 
 The host status page shows whether the host and its managed parts are working.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
+> **Not available yet.** This page is about MaiPai Mini AI and your own AI, which work without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
 
 Open the status or health page from the host dashboard. Its path and the details it shows depend on the host release used by your robot repo. If a part needs attention, follow the message shown beside it.
 

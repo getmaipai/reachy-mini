@@ -60,7 +60,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/contributing.md` (27): Contribute to MaiPai for Reachy Mini
 - `docs/dev/index.md` (42): MaiPai for Reachy Mini: developer guide
 - `docs/dev/local-ai/design-reachy-mini-2026-09-27.md` (704): Design record: Reachy Mini as a MaiPai Bot body (2026-09-27)
-- `docs/dev/local-ai/index.md` (32): MaiPai Local: developer notes
+- `docs/dev/local-ai/index.md` (32): Local AI without MaiPai Home: developer notes
 - `docs/dev/local-ai/reachy-mini-gap-audit-2026-09-27.md` (809): Reachy Mini gap audit (2026-09-27)
 - `docs/dev/local-ai/reachy-mini-media-stack-2026-10-05.md` (14): Reachy Mini media stack, 2026-10-05
 - `docs/dev/local-ai/research-minicpm5-reachy-mini-2026-09-27.md` (175): Research note: MiniCPM5-1B and Reachy Mini Wireless (2026-09-27)
@@ -104,7 +104,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/agent/dashboard.md` (38): Use the dashboard
 - `docs/user/agent/index.md` (77): What MaiPai does on Reachy Mini
 - `docs/user/agent/install.md` (66): Install the MaiPai Agent
-- `docs/user/agent/local.md` (14): MaiPai Local: not available yet
+- `docs/user/agent/local.md` (14): MaiPai Mini AI and your own AI: not available yet
 - `docs/user/agent/settings.md` (61): Settings
 - `docs/user/agent/troubleshooting.md` (66): Troubleshooting on the robot
 - `docs/user/agent/wifi.md` (50): Add a phone hotspot as a second network
