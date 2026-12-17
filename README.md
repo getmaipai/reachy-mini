@@ -29,6 +29,7 @@ The MaiPai Agent is the software that goes on the robot to do this. Without MaiP
 |---|---|
 | [MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer) | Works today. Local AI on your own computer |
 | Stock (Pollen) | Works today. Your voice goes to Pollen's cloud service |
+| Stock (Pollen) | Works today. Your voice goes to Pollen's cloud service |
 | MaiPai Mini AI | Not available yet |
 | Your own AI | Not available yet |
 
