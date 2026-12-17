@@ -5,13 +5,13 @@ audience: user
 ---
 # What MaiPai does on Reachy Mini
 
-MaiPai makes your Reachy Mini Wireless behave like good company. It comes when you call, pays attention to you, moves gently and notices what happens to it. It works today.
+MaiPai makes your Reachy Mini Wireless behave like good company. It wakes when you call, pays attention to you, moves gently and notices what happens to it. It works today.
 
 The MaiPai Agent is the software on the robot that does this.
 
 Choosing Stock on the brain page restores Pollen's behavior and turns off MaiPai extras. Choosing MaiPai Agent or MaiPai Home turns them on again. Pollen usage telemetry stays off either way. After a Pollen software or audio firmware update, follow [the update steps for developers](https://github.com/getmaipai/reachy-mini/blob/main/docs/dev/agent/updating.md) to refresh MaiPai and check the robot.
 
-## Comes when you call
+## Wakes when you call
 
 - **Wakes when you say "Hey Reachy".** You can also touch an antenna. With MaiPai Home it hears you well under a second later, so keep talking.
 - **Tells you when it is ready.** A faint pulse plays and the eyes breathe very dimly while the robot wakes up, and one soft chime plays when it can hear you, about 8 seconds after you say "Hey Reachy".

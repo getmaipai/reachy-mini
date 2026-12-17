@@ -12,7 +12,7 @@ MaiPai for Reachy Mini aims for a buddy on your desk, not a speaker with a face.
 
 ## What it does that the stock robot does not
 
-- **Comes when you call.** Say "Hey Reachy". With MaiPai Home it hears you well under a second later, so you can keep talking. A faint pulse and a soft chime replace guesswork when it needs longer.
+- **Wakes when you call.** Say "Hey Reachy". With MaiPai Home it hears you well under a second later, so you can keep talking. A faint pulse and a soft chime replace guesswork when it needs longer.
 - **Pays attention to you.** It turns toward your voice, head first and then body, and stays with the person talking. A TV does not pull its head away. (Needs MaiPai Home.)
 - **Knows when you mean it.** Talk about it to someone else and it only glances over. If it is not sure, it tilts its head and waits. (Needs MaiPai Home.)
 - **Moves like it is alive.** It breathes, looks about and sways its antennas, never faster than a calm turn of the head.

@@ -5,7 +5,7 @@ audience: user
 ---
 # MaiPai for Reachy Mini help
 
-MaiPai for Reachy Mini makes the robot good company: it comes when you call, pays attention to whoever is talking and reacts when you pick it up. With MaiPai Home its AI is completely local. [Compare it with the stock robot](compare.md).
+MaiPai for Reachy Mini makes the robot good company: it wakes when you call, pays attention to whoever is talking and reacts when you pick it up. With MaiPai Home its AI is completely local. [Compare it with the stock robot](compare.md).
 
 ## Available now
 

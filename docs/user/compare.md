@@ -5,7 +5,7 @@ audience: user
 ---
 # Compare MaiPai for Reachy Mini
 
-MaiPai for Reachy Mini aims to make the robot good company: it comes when you call, pays attention to you and reacts to what happens to it. This page compares it with the stock software, with and without MaiPai Home.
+MaiPai for Reachy Mini aims to make the robot good company: it wakes when you call, pays attention to you and reacts to what happens to it. This page compares it with the stock software, with and without MaiPai Home.
 
 The robot stays the same. MaiPai for Reachy Mini adds the MaiPai Agent to the robot. The hardware is the same: the same computer, motors, camera, microphones, speaker and battery.
 
@@ -14,7 +14,7 @@ The robot stays the same. MaiPai for Reachy Mini adds the MaiPai Agent to the ro
 | | Stock | MaiPai for Reachy Mini | With MaiPai Home | What you notice |
 |---|:---:|:---:|:---:|---|
 | **Like company** | | | | |
-| Comes when you call | ☆☆☆ | ★★☆ | ★★★ | Say "Hey Reachy". With Home it hears you in under a second, without Home in about 8 seconds. |
+| Wakes when you call | ☆☆☆ | ★★☆ | ★★★ | Say "Hey Reachy". With Home it hears you in under a second, without Home in about 8 seconds. |
 | Gentle wake | ☆☆☆ | ★★★ | ★★★ | A faint pulse and one soft chime tell you it can hear you. |
 | Stays with the person talking <span class="home-tag">Needs MaiPai Home</span> | ★☆☆ | ★☆☆ | ★★★ | It turns to your voice and a TV does not pull it away. |
 | Knows when you mean it <span class="home-tag">Needs MaiPai Home</span> | ☆☆☆ | ☆☆☆ | ★★★ | A quick glance or a head tilt instead of butting in. Turn on "Answer only when spoken to" in Home. |

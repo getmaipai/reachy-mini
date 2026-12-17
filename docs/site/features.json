@@ -7,7 +7,7 @@
       "hl": "company",
       "after": "."
     },
-    "lead": "Your Reachy Mini comes when you call, turns to whoever is talking, stays with them and notices when you pick it up. With MaiPai Home its AI is completely local: listening, thinking, talking and seeing run on your own computer.",
+    "lead": "Your Reachy Mini wakes when you call, turns to whoever is talking, stays with them and notices when you pick it up. With MaiPai Home its AI is completely local: listening, thinking, talking and seeing run on your own computer.",
     "small": "Open source, AGPL-3.0."
   },
   "cta": {
@@ -17,7 +17,7 @@
   "areas": [
     {
       "slug": "wake",
-      "name": "Comes when you call",
+      "name": "Wakes when you call",
       "card": "Say \"Hey Reachy\". With MaiPai Home it hears you in under a second.",
       "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>"
     },
