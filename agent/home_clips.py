@@ -6,6 +6,8 @@ import re
 import shutil
 import urllib.error
 
+import clip_rules
+
 BUNDLE_PATH = "/api/devices/me/assets/clip-bundle"
 CLIP_PATH = "/api/devices/me/assets/clip:"
 SHA_FILE = "bundle.sha"
@@ -56,9 +58,10 @@ def sync(get, bundled_dir, home_dir):
 
         with open(os.path.join(bundled_dir, "manifest.json")) as f:
             wanted = json.load(f)["clips"]
-        missing = [c["id"] for c in wanted if home_id(c["id"]) not in by_home_id]
+        missing = [c["id"] for c in wanted if home_id(c["id"]) not in by_home_id and not clip_rules.VARIANT.match(c["id"])]
         if missing:
             return f"incomplete: Home has not recorded {missing[0]} yet"
+        wanted = [c for c in wanted if home_id(c["id"]) in by_home_id]
         moves = [c for c in clips if c["id"].startswith("move-") and re.fullmatch(r"[a-z0-9-]+", c["id"])]
         taken = {c["file"] for c in wanted}
         moves = [c for c in moves if f"{c['id']}.wav" not in taken]

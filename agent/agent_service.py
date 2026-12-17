@@ -929,6 +929,7 @@ class Companion:
     reconnect_since = 0.0             # when the last failed wake or drop started the retries
     told_away = False                 # we said Home is unreachable and have not yet said it is back
     asked = False                     # a person woke the open session (a retry of ours did not)
+    last_line = {}                    # line id -> the recording said last, so it is not said twice running
     looking = False                   # True while a look-around runs: the wake listener keeps listening then
 
     def __init__(self):
@@ -1128,11 +1129,14 @@ class Companion:
         """One recorded line (agent/clips, or Home's own recording of it), played on the robot with no help from Home."""
         import clip_rules
         try:
-            path = clip_rules.load_pack(os.path.join(KIT, "clips"))[clip_id]
+            pack = clip_rules.load_pack(os.path.join(KIT, "clips"))
+            picked = clip_rules.pick_line(clip_id, pack, os.path.join(KIT, "home-clips"), self.last_line.get(clip_id))
+            path = pack[picked]
         except (OSError, KeyError, ValueError) as ex:
             log(f"cannot say {clip_id}: {ex}. Run install.sh again to restore the clips.")
             return
-        log(f"clip {clip_id}")
+        self.last_line = {**self.last_line, clip_id: picked}
+        log(f"clip {picked}")
         play_async(path)
 
     def home_status(self, word):

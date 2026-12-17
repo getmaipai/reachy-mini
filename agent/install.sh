@@ -32,8 +32,9 @@ fi
 echo "2/4 Copying the agent files"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" 'bash -s' < "$HERE/migrate.sh"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" "mkdir -p ~/maipai-agent/models"
-scp -q "${SSH_OPTS[@]}" "$HERE/agent_service.py" "$HERE/motor_guard.py" "$HERE/handling_watch.py" "$HERE/speaker.py" "$HERE/sound_out.py" "$HERE/motion_gate.py" "$HERE/sleep_sound.py" "$HERE/owner_volume.py" "$HERE/wake_listener.py" "$HERE/home_client.py" "$HERE/home_body.py" "$HERE/home_gestures.py" "$HERE/home_hold.py" "$HERE/home_pair.py" "$HERE/survey.py" "$HERE/home_survey.py" "$HERE/home_clips.py" "$HERE/run.sh" \
+scp -q "${SSH_OPTS[@]}" "$HERE/agent_service.py" "$HERE/motor_guard.py" "$HERE/handling_watch.py" "$HERE/speaker.py" "$HERE/sound_out.py" "$HERE/motion_gate.py" "$HERE/sleep_sound.py" "$HERE/owner_volume.py" "$HERE/wake_listener.py" "$HERE/home_client.py" "$HERE/home_body.py" "$HERE/home_gestures.py" "$HERE/home_hold.py" "$HERE/home_pair.py" "$HERE/survey.py" "$HERE/home_survey.py" "$HERE/home_clips.py" "$HERE/clip_rules.py" "$HERE/app_status.py" "$HERE/discovery.py" "$HERE/link_watchdog.py" "$HERE/agent_api.py" "$HERE/run.sh" \
   "$HERE/default-volume.sh" "$HERE/mic-firmware.sh" "$HERE/camera-color.sh" "$HERE/move-clock.sh" "$HERE/governor.sh" "$HERE/governed_daemon.py" "$HERE/check.sh" "$HERE/silent-start.sh" "$HERE/brain-mode.sh" "$HERE/agent.env.example" "$HERE/requirements.lock" "pollen@$HOST:maipai-agent/"
+scp -qr "${SSH_OPTS[@]}" "$HERE/clips" "pollen@$HOST:maipai-agent/"   # the recorded lines, said with no network
 
 echo "3/4 Setting up on the robot (eyes library, wake word models, boot jobs)"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" \

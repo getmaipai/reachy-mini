@@ -7,6 +7,8 @@ Lines are said once per 5 minutes, never within 30 s of speech (an active conver
 """
 import json
 import os
+import random
+import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOST, BACK, RETRY, NO_REPLY = "brain.lost", "brain.back", "brain.retry", "error.generic"
@@ -19,6 +21,23 @@ def load_pack(directory=None):
     with open(os.path.join(directory, "manifest.json")) as f:
         manifest = json.load(f)
     return {c["id"]: os.path.join(directory, c["file"]) for c in manifest["clips"]}
+
+# The extra recordings of the outage lines. A Home that has not recorded them yet is not an incomplete set.
+VARIANT = re.compile(r"^brain\.(lost|back|retry)\.\d+$")
+
+
+def variants(base, pack):
+    """The line itself and its extra recordings, by id."""
+    return [i for i in pack if i == base or (VARIANT.match(i) and i.startswith(base + "."))]
+
+
+def pick_line(base, pack, home_dir, last=None, rng=random):
+    """One recording of a line, never `last` when there is another. Once Home's set is installed only its recordings count, so the
+    robot never switches voice between two lines."""
+    found = variants(base, pack)
+    if home_dir and os.path.exists(os.path.join(home_dir, "bundle.sha")):
+        found = [i for i in found if os.path.exists(os.path.join(home_dir, os.path.basename(pack[i])))] or found[:1]
+    return rng.choice([i for i in found if i != last] or found) if found else base
 
 
 class ClipRules:

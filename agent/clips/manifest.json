@@ -16,6 +16,20 @@
       "duration_s": 4.291666666666667
     },
     {
+      "id": "brain.lost.2",
+      "text": "I can't connect right now. I'll keep trying.",
+      "file": "brain_lost_2.wav",
+      "sha256": "237121c478f402a6ebaf788024ec9ea2a4405a686fb46c9d79378f65257a0df9",
+      "duration_s": 3.5416666666666665
+    },
+    {
+      "id": "brain.lost.3",
+      "text": "I've lost my connection. Give me a moment.",
+      "file": "brain_lost_3.wav",
+      "sha256": "54e9e331f9ab40b59faf076fd55ee97e83c4bca01f4e77448cb7e26595d77119",
+      "duration_s": 3.2916666666666665
+    },
+    {
       "id": "brain.back",
       "text": "I'm back.",
       "file": "brain_back.wav",
@@ -23,11 +37,39 @@
       "duration_s": 1.5916666666666666
     },
     {
+      "id": "brain.back.2",
+      "text": "I'm connected again.",
+      "file": "brain_back_2.wav",
+      "sha256": "a6f36aff8f790b8185b1b9ce169b86a162ccf68eeb8694679356756743f50c7c",
+      "duration_s": 2.2416666666666667
+    },
+    {
+      "id": "brain.back.3",
+      "text": "Okay, I'm back with you.",
+      "file": "brain_back_3.wav",
+      "sha256": "e9c6065c6182e2f53717a47228e385557f32676c0ef583dc01bc2fe6c23d6943",
+      "duration_s": 2.466666666666667
+    },
+    {
       "id": "brain.retry",
       "text": "Still trying to reconnect.",
       "file": "brain_retry.wav",
       "sha256": "ab155a2bc54bc4bafb85df86b602e8cdf5034ae82bc35788dc0e00541893122a",
       "duration_s": 2.2666666666666666
+    },
+    {
+      "id": "brain.retry.2",
+      "text": "I'm still trying to get through.",
+      "file": "brain_retry_2.wav",
+      "sha256": "b63886a39f17f166e07378be53c1f608019fae2655729f4cf491398ce17cfb79",
+      "duration_s": 2.441666666666667
+    },
+    {
+      "id": "brain.retry.3",
+      "text": "No connection yet. I'm still trying.",
+      "file": "brain_retry_3.wav",
+      "sha256": "e2a8532eb5cae4583c60415a8aab491f47eab21d8ea96c7e6903c26e76837c10",
+      "duration_s": 3.1666666666666665
     },
     {
       "id": "battery.low",
