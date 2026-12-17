@@ -11,6 +11,12 @@ AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(AGENT_DIR))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+# The shared host package is installed on the robot by install.sh. Off the robot, take it from the host environment.
+try:
+    import maipai_bot_host  # noqa: F401
+except ImportError:
+    sys.path.extend(str(p) for p in (AGENT_DIR.parent / "host" / ".venv" / "lib").glob("python*/site-packages"))
+
 for name in ("serial", "reachy_eyes"):
     if name not in sys.modules:
         mod = types.ModuleType(name)

@@ -757,8 +757,8 @@ wheels = [
 
 [[package]]
 name = "maipai-bot-host"
-version = "0.34.2"
-source = { git = "https://github.com/getmaipai/commons?subdirectory=bot-host&rev=65f9be470ced078aba418f99807c9e36ead734ce#65f9be470ced078aba418f99807c9e36ead734ce" }
+version = "0.35.0"
+source = { git = "https://github.com/getmaipai/commons?subdirectory=bot-host&rev=bb33d8c08ceed21d919663ad96c4230845242622#bb33d8c08ceed21d919663ad96c4230845242622" }
 dependencies = [
     { name = "numpy" },
     { name = "pydantic" },
@@ -831,7 +831,7 @@ requires-dist = [
     { name = "ddgs", marker = "extra == 'web-search'", specifier = ">=9.16,<10" },
     { name = "esp-idf-nvs-partition-gen", specifier = "==0.3.0" },
     { name = "esptool", marker = "extra == 'flash'", specifier = ">=5,<6" },
-    { name = "maipai-bot-host", git = "https://github.com/getmaipai/commons?subdirectory=bot-host&rev=65f9be470ced078aba418f99807c9e36ead734ce" },
+    { name = "maipai-bot-host", git = "https://github.com/getmaipai/commons?subdirectory=bot-host&rev=bb33d8c08ceed21d919663ad96c4230845242622" },
     { name = "num2words", specifier = ">=0.5.13,<1" },
     { name = "num2words", marker = "extra == 'voice'", specifier = ">=0.5.13,<1" },
     { name = "numpy", specifier = ">=2.0,<3" },

@@ -6,6 +6,8 @@ import math
 import sys
 import time
 
+from maipai_bot_host.presence.interest import Candidate, InterestScorer   # the scorer every MaiPai bot shares
+
 from home_hold import HOLD_NEAR_DEG
 
 # Asked for aloud, following the face, already happening, or Home saying who is being talked to.
@@ -35,11 +37,18 @@ class HeadController:
         """Why source may not move the head now, or None when it may."""
         if source in ALWAYS or not self.hold.holding(now):
             return None
-        if source == "voice clear":
-            return None if abs(change_deg) >= SWITCH_MIN_DEG else "holding a face"
         if source == "voice" and abs(change_deg) <= HOLD_NEAR_DEG:
             return None                 # that is the person in view talking
+        if source in ("voice", "voice clear"):
+            return None if self._pick(now, source == "voice clear" and abs(change_deg) >= SWITCH_MIN_DEG) == "voice" else "holding a face"
         return "holding a face"
+
+    @staticmethod
+    def _pick(now, addressing):
+        """The shared scorer's choice between the face already being looked at and a voice from somewhere else."""
+        scorer, face = InterestScorer("company"), Candidate("face", "person")
+        scorer.step(now, [face])
+        return scorer.step(now, [face, Candidate("voice", "person", sound=True, addressing_me=addressing)])
 
     def move(self, robot, manager, yaw, pitch, duration, now=None, source="unnamed", **kwargs):
         """Move the head if source may; return the aim, which stays as it was when refused."""
