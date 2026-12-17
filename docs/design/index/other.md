@@ -56,16 +56,16 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/route-a/serve.sh` (80): run the interim front that lets Pollen's conversation app talk to Local Mini, on loopback, and reach the robot
 - `agent/system/10-telemetry-off.sh` (24): turn Pollen's usage telemetry (PostHog) off through the daemon's own API, and confirm it in daemon_config.json
 - `agent/system/15-user-audio-off.sh` (21): stop the pollen user's own PipeWire and WirePlumber, which reset the speaker volume when an SSH login starts t
-- `agent/system/20-ports.sh` (71): let only the hub and the owner's computers reach the robot's SSH (22), daemon API (8000) and app page (7860).
+- `agent/system/20-ports.sh` (74): let only the hub and the owner's computers reach the robot's SSH (22), daemon API (8000) and app page (7860).
 - `agent/system/30-journal.sh` (20): keep the robot's system journal across reboots, capped, so a power cut or a crash leaves logs to read (N07, CR
 - `agent/system/40-wifi-powersave.sh` (29): turn Wi-Fi power save off for the robot's wlan0 (brcmfmac logs "power save enabled" at boot; L-02-37 saw 3 to 
-- `agent/system/50-egress.sh` (89): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
+- `agent/system/50-egress.sh` (92): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
 - `agent/system/90-root-helper.sh` (49): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
 - `agent/system/lib-root.sh` (10): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
 - `agent/system/maipai*` (3 files, , .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
 - `agent/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
 - `agent/tests/conftest.py` (17): Offline tests for the MaiPai Agent: stub the two robot-only libraries so agent_service imports on any computer
 - `agent/tests/fake_daemon.py` (43): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
-- `agent/tests/test*` (67 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (68 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header
