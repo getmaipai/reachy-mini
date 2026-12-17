@@ -575,8 +575,8 @@ def say_line(path, post, spk=None, seconds=None):
             seconds = 3.0
 
     def go():
-        post("/api/media/play_sound", {"file": path}, timeout=5)
-        time.sleep(seconds)
+        import sound_out
+        sound_out.play(path, post, lambda message: print(f"say_line: {message}", file=sys.stderr, flush=True), seconds)
     try:
         return spk.play(speaker.OTHER, os.path.basename(path), go, ttl=seconds + 6)
     except Exception as exc:

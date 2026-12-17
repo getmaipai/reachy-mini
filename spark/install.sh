@@ -31,7 +31,7 @@ fi
 
 echo "2/4 Copying the kit files"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" "mkdir -p ~/maipai-kit/models"
-scp -q "${SSH_OPTS[@]}" "$HERE/kit_service.py" "$HERE/motor_guard.py" "$HERE/handling_watch.py" "$HERE/speaker.py" "$HERE/motion_gate.py" "$HERE/sleep_sound.py" "$HERE/owner_volume.py" "$HERE/wake_listener.py" "$HERE/home_client.py" "$HERE/home_body.py" "$HERE/home_gestures.py" "$HERE/home_hold.py" "$HERE/home_pair.py" "$HERE/survey.py" "$HERE/home_survey.py" "$HERE/home_clips.py" "$HERE/run.sh" \
+scp -q "${SSH_OPTS[@]}" "$HERE/kit_service.py" "$HERE/motor_guard.py" "$HERE/handling_watch.py" "$HERE/speaker.py" "$HERE/sound_out.py" "$HERE/motion_gate.py" "$HERE/sleep_sound.py" "$HERE/owner_volume.py" "$HERE/wake_listener.py" "$HERE/home_client.py" "$HERE/home_body.py" "$HERE/home_gestures.py" "$HERE/home_hold.py" "$HERE/home_pair.py" "$HERE/survey.py" "$HERE/home_survey.py" "$HERE/home_clips.py" "$HERE/run.sh" \
   "$HERE/default-volume.sh" "$HERE/mic-firmware.sh" "$HERE/camera-color.sh" "$HERE/move-clock.sh" "$HERE/check.sh" "$HERE/silent-start.sh" "$HERE/brain-mode.sh" "$HERE/kit.env.example" "$HERE/requirements.lock" "pollen@$HOST:maipai-kit/"
 
 echo "3/4 Setting up on the robot (eyes library, wake word models, boot jobs)"

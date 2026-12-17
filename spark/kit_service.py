@@ -64,6 +64,7 @@ from motor_guard import MotorGuard, StockAppGuard
 import handling_watch
 import home_clips
 import motion_gate
+import sound_out
 import owner_volume
 import sleep_sound
 import speaker
@@ -523,7 +524,7 @@ def restore_wake_sound(assets=None, keep=None, note=None):
 
 class ClipMonitor:
     """Says the canned clips (spark/clips) when the brain is down: asks the app every 2 s whether its brain is connected,
-    lets clip_rules decide, and plays through the daemon on a worker thread (play_sound can block for a second)."""
+    lets clip_rules decide, and plays on a worker thread (a sound blocks until it ends)."""
 
     def __init__(self):
         import app_status
@@ -683,7 +684,8 @@ def preload_lines(paths):
 
 
 def play(name):
-    """Play one sound through the daemon, but only when the speaker is free (speaker.py: help lines first, then Home, then the rest)."""
+    """Play one sound (sound_out.py: aplay on the robot's sink, the daemon only as the fallback), but only when the speaker is free
+    (speaker.py: help lines first, then the carry line, then Home, then the rest)."""
     path = home_clips.resolve(os.path.join(SOUNDS, name), os.path.join(KIT, "clips"), os.path.join(KIT, "home-clips"))   # Home's recording of a line, once synced
     safety = os.path.basename(path).startswith(("help", "line_help"))
     cut_in = os.path.basename(path).startswith("line_carry")      # an answer to a hand: it takes the speaker from Home or a cue
@@ -692,16 +694,8 @@ def play(name):
 
     def go():
         if over_cue:
-            try:
-                post("/api/media/stop_sound", timeout=2)      # the cue it cut off is the daemon's sound: end it first
-            except Exception:
-                pass
-        try:
-            post("/api/media/play_sound", {"file": path}, timeout=5)
-        except Exception as ex:
-            log(f"could not play {name}: {ex}")
-            return
-        time.sleep(seconds)      # hold the speaker until the sound has ended
+            sound_out.stop(post)         # the cue it cut off ends first
+        sound_out.play(path, post, log, seconds, sleep=time.sleep)      # returns when the sound has ended, so the speaker is held until then
 
     if not speaker.DEFAULT.play(speaker.SAFETY if safety else speaker.CUT_IN if cut_in else speaker.OTHER, name, go, ttl=seconds + 6):
         log(f"dropped {os.path.basename(path)}: the speaker is in use")

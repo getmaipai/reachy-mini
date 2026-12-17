@@ -423,9 +423,12 @@ def test_the_kit_plays_a_carry_line_as_a_cut_in_with_its_length_already_known(tm
     open(clip, "w").close()
     kit_service.preload_lines([clip])
     assert opened == [clip]
+    import sound_out
+    monkeypatch.setattr(sound_out, "stop", lambda post=None: calls.append("stop"))
+    monkeypatch.setattr(sound_out, "play", lambda path, post, log, seconds, sleep=None: calls.append("play"))
     spk.claim(speaker.OTHER, 5, "cue")
     kit_service.play(clip)
-    assert calls == ["/api/media/stop_sound", "/api/media/play_sound"]  # the cue is cut off, the line plays
+    assert calls == ["stop", "play"]                                    # the cue is cut off, the line plays
     assert opened == [clip]                                             # nothing was read from the card at the moment of the lift
 
 
