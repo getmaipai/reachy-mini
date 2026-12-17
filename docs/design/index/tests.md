@@ -59,7 +59,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_language*` (3 files): The language coach (docs/plan/language-coach-and-interpreter.md, part B): lesson, flash cards, quiz, progress  (test_language_coach_logic.py, test_language_coach_page.py, test_language_coach_seed.py)
 - `host/tests/test_link*` (11 files): G4's own acceptance: pair, redeem, refresh, refuse - against a real (test_link_client.py, test_link_client_https.py, test_link_client_refresh_address.py, and 8 more)
 - `host/tests/test_live*` (1 files): LIVE-VIEW-01 (bot half): the run loop refuses the camera while it is held or in an alarm. (test_live_view.py)
-- `host/tests/test_local*` (1 files): no header (test_local_tools.py)
+- `host/tests/test_local*` (2 files): LINK-STATE-01 rung 1 on Reachy: time, timer, volume and stop answered on the robot, behind a switch. (test_local_commands_wiring.py, test_local_tools.py)
 - `host/tests/test_measure*` (12 files): M-R4: battery. Runtime by the clock from full to the LED's red, whether any (test_measure_battery.py, test_measure_cue_motion.py, test_measure_kws.py, and 9 more)
 - `host/tests/test_memory*` (1 files): The memory notes package: plain per-person files, remember and forget on request, off by default. (test_memory_notes.py)
 - `host/tests/test_mini*` (5 files): First run of the built-in Mini AI in a temp folder with a mocked downloader: the suggested tier, the written c (test_mini_first_install.py, test_mini_home_routes.py, test_mini_personality.py, and 2 more)
