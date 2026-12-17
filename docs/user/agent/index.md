@@ -5,25 +5,39 @@ audience: user
 ---
 # What MaiPai does on Reachy Mini
 
-The MaiPai Agent goes on your Reachy Mini Wireless so MaiPai can control it, and adds everyday features. They work today. Every feature was tested on a real robot.
+MaiPai makes your Reachy Mini Wireless behave like good company. It comes when you call, pays attention to you, moves gently and notices what happens to it. It works today.
 
-Choosing Stock on the brain page restores Pollen's behavior and turns off MaiPai extras. Choosing Local Mini reapplies them. Pollen usage telemetry stays off either way. After a Pollen software or audio firmware update, follow [the update steps for developers](https://github.com/getmaipai/reachy-mini/blob/main/docs/dev/agent/updating.md) to refresh MaiPai and check the robot.
+The MaiPai Agent is the software on the robot that does this.
 
-## What it does
+Choosing Stock on the brain page restores Pollen's behavior and turns off MaiPai extras. Choosing MaiPai Agent or MaiPai Home turns them on again. Pollen usage telemetry stays off either way. After a Pollen software or audio firmware update, follow [the update steps for developers](https://github.com/getmaipai/reachy-mini/blob/main/docs/dev/agent/updating.md) to refresh MaiPai and check the robot.
 
-- **Turns on asleep and silent.** Configurable.
-- **Goes to sleep when it is quiet.** After 10 minutes with no one talking, it lowers its head.
-- **Wakes when you say "Hey Reachy".** You can also touch an antenna.
-- **Starts quietly.** It does not say its usual hello. It waits for you to speak.
-- **Turns toward your voice.** With MaiPai Home answering, the robot turns to you while you talk, head first and then its body, and stays there. Nothing on it moves faster than 60 degrees a second, the head, body and antennas included, so a quarter turn takes two to three seconds. After it finds your face it keeps looking at you, and a voice from somewhere else, such as a TV, does not pull its head away. If it loses your face for about four seconds, it turns to the next voice again. You can also say "turn to me" or "look over here". When you speak to it and it cannot see you, it looks for you: a glance toward your voice, then wider, then over its shoulder, and it stops on the first face. It gives up after ten seconds and faces the front again. `AGENT_SCAN=0` turns this off, and `AGENT_SCAN=1` also makes it look round when it wakes. Every other move it makes on its own is slow and short, and when someone speaks it turns to them in one slow move and keeps looking at them. It moves to another person only when that person is clearly the one talking. After 20 quiet seconds with no one in view it slowly faces the front again. It never says that it cannot see you, unless you turn on `AGENT_SAY_CANT_SEE`.
-- **Knows when you pick it up or it falls.** While you hold or carry it, it turns its motors off, then wakes again when you put it down upright. It stops moving and says a short line the moment you pick it up. With MaiPai Home it can also say something while you keep carrying it, when you tilt or shake it, and when you put it down. If it falls over it calls for help every minute until you stand it up. It waits between lines and does not repeat one until it has used the others. With MaiPai Home, these lines are in your companion's voice ([settings](settings.md#the-voice-of-the-recorded-lines)).
-- **Keeps the volume at 100%.** Pollen's own setting is 62%.
+## Comes when you call
+
+- **Wakes when you say "Hey Reachy".** You can also touch an antenna. With MaiPai Home it hears you well under a second later, so keep talking.
 - **Tells you when it is ready.** A faint pulse plays and the eyes breathe very dimly while the robot wakes up, and one soft chime plays when it can hear you, about 8 seconds after you say "Hey Reachy".
-- **Lights the Reachy Eyes.** White when idle, blue-green when listening, a color for each feeling. The eyes dim in a dark room.
+- **Starts quietly.** It does not say its usual hello. It waits for you to speak.
+
+## Pays attention to you
+
+- **Turns toward your voice and stays with you.** With MaiPai Home answering, the robot turns to you while you talk, head first and then its body, and stays there. Nothing on it moves faster than 60 degrees a second, the head, body and antennas included, so a quarter turn takes two to three seconds. After it finds your face it keeps looking at you, and a voice from somewhere else, such as a TV, does not pull its head away. If it loses your face for about four seconds, it turns to the next voice again. You can also say "turn to me" or "look over here". When you speak to it and it cannot see you, it looks for you: a glance toward your voice, then wider, then over its shoulder, and it stops on the first face. It gives up after ten seconds and faces the front again. `AGENT_SCAN=0` turns this off, and `AGENT_SCAN=1` also makes it look round when it wakes. Every other move it makes on its own is slow and short, and when someone speaks it turns to them in one slow move and keeps looking at them. It moves to another person only when that person is clearly the one talking. After 20 quiet seconds with no one in view it slowly faces the front again. It never says that it cannot see you, unless you turn on `AGENT_SAY_CANT_SEE`.
 
 When it wakes, it looks around and stays with the first person it finds nearby. It looks you in the eyes. If it hears you but cannot see you, it looks up once. It does not say it can see you when no face is in its picture.
 
+## Moves like it is alive
+
 While it is awake, it always keeps moving a little. If it stops for 10 seconds, it starts the conversation again by itself, or lies down to sleep if that does not work. If Home restarts while you are talking, it stays up and reconnects by itself. After 2 minutes without Home, it lies down.
+
+- **Lights the Reachy Eyes.** White when idle, blue-green when listening, a color for each feeling. The eyes dim in a dark room.
+
+## Notices what happens to it
+
+- **Knows when you pick it up or it falls.** While you hold or carry it, it turns its motors off, then wakes again when you put it down upright. It stops moving and says a short line the moment you pick it up. With MaiPai Home it can also say something while you keep carrying it, when you tilt or shake it, and when you put it down. If it falls over it calls for help every minute until you stand it up. It waits between lines and does not repeat one until it has used the others. With MaiPai Home, these lines are in your companion's voice ([settings](settings.md#the-voice-of-the-recorded-lines)).
+
+## Has manners
+
+- **Turns on asleep and silent.** Configurable.
+- **Goes to sleep when it is quiet.** After 10 minutes with no one talking, it lowers its head.
+- **Keeps the volume at 100%.** Pollen's own setting is 62%.
 
 ## When using MaiPai Home
 

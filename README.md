@@ -4,27 +4,24 @@
   <img src="docs/site/public/brand/logo-light.png" alt="MaiPai" width="160">
 </picture>
 
-<h3>A desk robot that keeps what you say at home. Software for the Reachy Mini Wireless.</h3>
+<h3>Local AI that feels like company. Software for the Reachy Mini Wireless.</h3>
 
 [Documentation](docs/user/agent/index.md) · [Compare](docs/user/compare.md) · [Install](docs/user/agent/install.md) · [Releases](#not-available-yet-local-ai-without-maipai-home) · [Sponsor](https://github.com/sponsors/JesseWebDotCom)
 
-Pair your Reachy Mini with [MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer) and its AI is completely local: listening, thinking, talking and seeing run on your own computer. [Compare it with the stock robot](docs/user/compare.md).
+MaiPai for Reachy Mini aims for a buddy on your desk, not a speaker with a face. It wakes when you call it, turns to whoever is talking, stays with them and notices when you pick it up. Pair it with [MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer) and the AI is completely local: listening, thinking, talking and seeing run on your own computer. [Compare it with the stock robot](docs/user/compare.md).
 
-## What you get
+## What it does that the stock robot does not
 
-The MaiPai Agent is the software that goes on the robot so MaiPai can control it.
+- **Comes when you call.** Say "Hey Reachy". With MaiPai Home it hears you well under a second later, so you can keep talking. A faint pulse and a soft chime replace guesswork when it needs longer.
+- **Pays attention to you.** It turns toward your voice, head first and then body, and stays with the person talking. A TV does not pull its head away. (Needs MaiPai Home.)
+- **Knows when you mean it.** Talk about it to someone else and it only glances over. If it is not sure, it tilts its head and waits. (Needs MaiPai Home.)
+- **Moves like it is alive.** It breathes, looks about and sways its antennas, never faster than a calm turn of the head.
+- **Notices what happens to it.** Pick it up and it says so, and with MaiPai Home it also reacts to being tilted or shaken. Its motors rest while you carry it, and after a fall it calls for help.
+- **Gets to know your home.** Set it down and it glances around to learn the room. It remembers who you are and what you told it. (Needs MaiPai Home.)
+- **Has manners.** It starts asleep and silent, and goes back to sleep when the room is quiet.
+- **Shows how it feels** with the optional Reachy Eyes board, takes [spoken commands](docs/user/agent/commands.md) and has a [dashboard](docs/user/agent/dashboard.md) for health, moves and settings.
 
-- **Completely local AI** with MaiPai Home.
-- **Wake word and gentle wake.** Say "Hey Reachy". A faint pulse and a soft chime tell you it can hear you.
-- **Looks at the right person.** It turns to your voice, finds your face and stays on you. It can also look around for you.
-- **Protects itself when moved.** Motors off while you carry it, and a call for help after a fall.
-- **Remembers people and places**, with MaiPai Home.
-- **Quiet by default.** Starts asleep and silent, and sleeps when no one talks. Configurable.
-- **A [dashboard](docs/user/agent/dashboard.md)** with robot health, moves and settings.
-- **Spoken commands**, such as "turn around" ([list](docs/user/agent/commands.md)).
-- **Eyes that show feelings**, with the optional Reachy Eyes board.
-
-Without MaiPai Home you still get the everyday features, and chat goes through Pollen's cloud service. [Install it](docs/user/agent/install.md), then [connect MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer).
+The MaiPai Agent is the software that goes on the robot to do this. Without MaiPai Home you still get the wake word, the manners and the handling, and chat goes through Pollen's cloud service. [Install it](docs/user/agent/install.md), then [connect MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer).
 
 ## Not available yet: local AI without MaiPai Home
 

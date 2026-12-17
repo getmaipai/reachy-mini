@@ -102,16 +102,16 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/site/src/lib/source.ts` (30): See https://fumadocs.dev/docs/headless/source-api for more info
 - `docs/user/agent/commands.md` (18): Voice commands in Home mode
 - `docs/user/agent/dashboard.md` (38): Use the dashboard
-- `docs/user/agent/index.md` (63): What MaiPai does on Reachy Mini
+- `docs/user/agent/index.md` (77): What MaiPai does on Reachy Mini
 - `docs/user/agent/install.md` (66): Install the MaiPai Agent
 - `docs/user/agent/local.md` (14): MaiPai Local: not available yet
 - `docs/user/agent/settings.md` (61): Settings
 - `docs/user/agent/troubleshooting.md` (66): Troubleshooting on the robot
 - `docs/user/agent/wifi.md` (50): Add a phone hotspot as a second network
 - `docs/user/choose-a-brain.md` (36): Choose an AI for Reachy Mini
-- `docs/user/compare.md` (41): Compare MaiPai for Reachy Mini
+- `docs/user/compare.md` (45): Compare MaiPai for Reachy Mini
 - `docs/user/getting-started.md` (31): Get Reachy Mini talking
-- `docs/user/index.md` (33): MaiPai for Reachy Mini help
+- `docs/user/index.md` (29): MaiPai for Reachy Mini help
 - `docs/user/install-the-host.md` (31): Install the host and robot software
 - `docs/user/reachy*` (2 files, .md): What leaves Reachy Mini (first: `reachy-mini-privacy.md`)
 - `docs/user/troubleshooting.md` (31): Troubleshooting

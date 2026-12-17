@@ -3,11 +3,11 @@
   "hero": {
     "eyebrow": "Software for the Reachy Mini Wireless robot",
     "title": {
-      "before": "A desk robot that keeps what you say ",
-      "hl": "at home",
+      "before": "Local AI that feels like ",
+      "hl": "company",
       "after": "."
     },
-    "lead": "Pair your Reachy Mini with MaiPai Home and its AI is completely local: listening, thinking, talking and seeing run on your own computer. MaiPai for Reachy Mini also adds the everyday things the stock robot is missing.",
+    "lead": "Your Reachy Mini comes when you call, turns to whoever is talking, stays with them and notices when you pick it up. With MaiPai Home its AI is completely local: listening, thinking, talking and seeing run on your own computer.",
     "small": "Open source, AGPL-3.0."
   },
   "cta": {
@@ -16,39 +16,39 @@
   },
   "areas": [
     {
-      "slug": "local",
-      "name": "Completely local AI",
-      "card": "With MaiPai Home, the AI, voice and vision run on your own computer.",
+      "slug": "wake",
+      "name": "Comes when you call",
+      "card": "Say \"Hey Reachy\". With MaiPai Home it hears you in under a second.",
       "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>"
     },
     {
-      "slug": "wake",
-      "name": "Wake word and gentle wake",
-      "card": "Say \"Hey Reachy\". A faint pulse and a soft chime tell you it can hear you.",
+      "slug": "looks",
+      "name": "Pays attention to you",
+      "card": "With MaiPai Home it turns to your voice and stays with you, not the TV.",
       "icon": "<path d=\"M5 19c0-4 3-6 3-6l3 3s-2 3-6 3zM9 13c0-5 5-9 11-9 0 6-4 11-9 11\"/>"
     },
     {
-      "slug": "looks",
-      "name": "Looks at the right person",
-      "card": "It turns to your voice, finds your face and stays on you. It can also look around for you.",
+      "slug": "meant",
+      "name": "Knows when you mean it",
+      "card": "With MaiPai Home it glances or tilts its head instead of butting in.",
       "icon": "<path d=\"M4 12h16M12 4v16\"/>"
     },
     {
       "slug": "care",
-      "name": "Protects itself when moved",
-      "card": "Motors off while you carry it, and a call for help after a fall.",
+      "name": "Notices what happens to it",
+      "card": "It speaks up when picked up, rests its motors and calls for help after a fall.",
       "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>"
     },
     {
       "slug": "memory",
-      "name": "Remembers people and places",
+      "name": "Gets to know your home",
       "card": "With MaiPai Home it knows who is talking, what you told it and which room it is in.",
       "icon": "<path d=\"M5 19c0-4 3-6 3-6l3 3s-2 3-6 3zM9 13c0-5 5-9 11-9 0 6-4 11-9 11\"/>"
     },
     {
-      "slug": "dashboard",
-      "name": "A dashboard with robot health",
-      "card": "See errors and health, move the robot and change its settings from your computer.",
+      "slug": "local",
+      "name": "Completely local AI",
+      "card": "With MaiPai Home, the AI, voice and vision run on your own computer.",
       "icon": "<path d=\"M4 12h16M12 4v16\"/>"
     }
   ]
