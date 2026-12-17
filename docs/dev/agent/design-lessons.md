@@ -307,3 +307,9 @@ The incident (ten motor off/on cycles in 40 s, a carry line over Home's voice, P
 - Home writes and records a pool (`move-<event>-NN.wav`, events carry, held, tipped, down) into the clip bundle; `home_clips.sync` keeps it. A live line comes over `POST /api/devices/me/handling`: kit asks the Home voice client (`handling <seq> <event>`), which answers `LINE <seq> <path>`. The kit waits 1 s, then uses the stored pool.
 - The pickup line never waits for Home. Limits: held after 8 s then every 25 s (3 per hold), tipped 2 per hold, put down once; help lines are unchanged.
 - To tune on hardware: `HardMove` (50 degrees off vertical, 4 m/s2 from gravity, 2.5 rad/s, five readings) may be too eager or too deaf.
+
+## A cancel can be lost in `asyncio.gather` (2026-12-16, not yet proven on a robot)
+
+- `gather` without `return_exceptions=True` can turn a cancel into one child's own error when that child has just failed. A loop that ignores errors then never stops.
+- In `_direction` this left the voice session stuck after `sleep`, with no `CLOSED` line. It showed up in the offline tests under CPU load, where nothing listens on the daemon's port. Regression test: `agent/tests/test_home_client.py`.
+- Offline tests that start a kit process need their own speaker lease file (`agent/tests/conftest.py`); a shared `/tmp/maipai-speaker.json` lets one test run silence another.

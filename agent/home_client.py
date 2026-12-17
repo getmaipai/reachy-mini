@@ -1106,9 +1106,15 @@ class HomeVoice:
         loop = asyncio.get_running_loop()
         while True:
             try:
-                doa, full = await asyncio.gather(
+                # return_exceptions: without it, a read that has just failed can replace a cancel with its own error,
+                # which is ignored below, and the session that cancelled this task then waits for it for ever
+                read = await asyncio.gather(
                     loop.run_in_executor(None, _get_json, DOA_URL),
-                    loop.run_in_executor(None, _get_json, FULL_STATE_URL))
+                    loop.run_in_executor(None, _get_json, FULL_STATE_URL), return_exceptions=True)
+                for result in read:
+                    if isinstance(result, BaseException):
+                        raise result
+                doa, full = read
                 if os.environ.get("AGENT_TURN_TRACE"):
                     await loop.run_in_executor(None, trace_turn, os.environ["AGENT_TURN_TRACE"], doa, full,
                                                player.ahead_s() > 0)

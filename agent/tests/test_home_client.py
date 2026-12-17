@@ -12,6 +12,7 @@ import time
 
 import numpy as np
 import pytest
+from playback_fake import FAIL_AFTER_S, playback_command, size_of, wait_until
 
 AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
 
@@ -157,7 +158,7 @@ class FakeHome:
         self.ready = threading.Event()
         self.loop = None
         threading.Thread(target=lambda: asyncio.run(self._main()), daemon=True).start()
-        assert self.ready.wait(5)
+        assert self.ready.wait(FAIL_AFTER_S)
 
     async def _main(self):
         from websockets.asyncio.server import serve
@@ -212,7 +213,7 @@ class Client:
         self.proc.stdin.write(word + "\n")
         self.proc.stdin.flush()
 
-    def expect(self, start, timeout=8.0):
+    def expect(self, start, timeout=FAIL_AFTER_S):
         deadline = time.monotonic() + timeout
         seen = []
         while time.monotonic() < deadline:
@@ -247,7 +248,7 @@ def paired_home(tmp_path):
         "AGENT_HOME_URL": f"http://127.0.0.1:{hub.server_address[1]}",
         "AGENT_HOME_WS_URL": f"ws://127.0.0.1:{home.port}/api/voice/duplex",
         "AGENT_HOME_CAPTURE": f"{sys.executable} -c \"import sys,time\nwhile True:\n sys.stdout.buffer.write(bytes(1280)); sys.stdout.buffer.flush(); time.sleep(0.02)\"",
-        "AGENT_HOME_PLAYBACK": f"{sys.executable} -c \"import sys; open(r'{played}','wb').write(sys.stdin.buffer.read())\"",
+        "AGENT_HOME_PLAYBACK": playback_command(played),
     }
     yield tmp_path, home, env, played
     hub.shutdown()
@@ -267,8 +268,9 @@ def test_a_wake_streams_the_microphone_and_plays_the_reply(paired_home):
         assert client.expect("STATE thinking")
         assert client.expect("USER") == "USER hello there"
         assert client.expect("STATE speaking")
-        time.sleep(0.6)
         session = home.sessions[0]
+        # the whole 200 ms reply has played (the robot reports how far it got) before the test says sleep
+        assert wait_until(lambda: any(p["generation"] == 1 and p["ms"] >= 199 for p in list(session["played"])))
         assert session["hello"]["type"] == "hello" and session["hello"]["endpoint"] == "reachy"
         assert session["headers"].get("cookie") == "session=hub-session"
         assert session["headers"].get("origin") == env["AGENT_HOME_URL"]
@@ -276,9 +278,9 @@ def test_a_wake_streams_the_microphone_and_plays_the_reply(paired_home):
         assert session["played"] and session["played"][-1]["generation"] == 1
         client.say("sleep")
         client.expect("CLOSED")
-        time.sleep(0.3)
-        assert session["closed"]
+        assert wait_until(lambda: session["closed"])
         assert client.proc.poll() is None                          # still resident after the session ends
+        assert wait_until(lambda: size_of(played) >= 3200 * 2 * 2), "the reply never reached the player"
         assert played.stat().st_size == 3200 * 2 * 2               # the reply, as two channels
         client.say("wake")                                         # and it wakes again without a restart
         client.expect("HEARING")
@@ -385,7 +387,8 @@ def test_home_sleep_command_drains_reply_and_reports_sleep(paired_home):
         client.expect("UP")
         client.say("wake")
         client.expect("HEARING")
-        assert client.expect("SLEEP", timeout=5) == "SLEEP"
+        assert client.expect("SLEEP") == "SLEEP"
+        assert wait_until(lambda: size_of(played) >= 3200 * 2 * 2), "the reply never reached the player"
         assert played.stat().st_size == 3200 * 2 * 2
     finally:
         client.close()
@@ -408,3 +411,25 @@ def test_direction_reads_the_field_the_robot_daemon_sends():
     full = {"head_pose": {"yaw": 0.0}}
     assert home_client.room_direction(doa, full) is not None
     assert home_client.head_target_deg(doa, full) is not None
+
+
+def test_cancelling_the_direction_poller_works_when_a_daemon_read_fails_at_the_same_moment():
+    """A failed read that is already finished must not turn the cancel into an ignored error: the session would never end."""
+    import home_client
+
+    async def check():
+        loop = asyncio.get_running_loop()
+        reads = []
+        loop.run_in_executor = lambda *args: reads.append(loop.create_future()) or reads[-1]
+        voice = home_client.HomeVoice()
+        task = asyncio.create_task(voice._direction(None, home_client.Player()))
+        while len(reads) < 2:
+            await asyncio.sleep(0)
+        reads[0].set_exception(OSError("the daemon did not answer"))
+        task.cancel()                                   # in the same step, before the failure has been delivered
+        done, _ = await asyncio.wait([task], timeout=1)
+        if not done:
+            task.cancel()
+        assert done and task.cancelled()
+
+    asyncio.run(check())

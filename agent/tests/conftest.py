@@ -2,7 +2,10 @@
 import os
 import pathlib
 import sys
+import tempfile
 import types
+
+import pytest
 
 AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(AGENT_DIR))
@@ -15,3 +18,17 @@ for name in ("serial", "reachy_eyes"):
         sys.modules[name] = mod
 
 os.environ.setdefault("HOME", str(AGENT_DIR))
+
+# The speaker lease, the handled flag and the player's pid file are shared /tmp paths on the robot. Tests get their own,
+# or two test runs on one computer silence each other. Set before any kit module is imported, because they read these once.
+_OWN = tempfile.mkdtemp(prefix="maipai-tests-")
+SHARED_PATHS = {"AGENT_SPEAKER_LEASE": "speaker.json", "AGENT_HANDLING_FLAG": "handled", "AGENT_SOUND_PID": "aplay.pid"}
+for _key, _name in SHARED_PATHS.items():
+    os.environ[_key] = os.path.join(_OWN, _name)
+
+
+@pytest.fixture(autouse=True)
+def own_shared_files(tmp_path, monkeypatch):
+    """And one set per test for the processes a test starts, so a client left by one test cannot hold the next one's speaker."""
+    for key, name in SHARED_PATHS.items():
+        monkeypatch.setenv(key, str(tmp_path / name))

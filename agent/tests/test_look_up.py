@@ -3,6 +3,7 @@ import json
 import queue
 import sys
 import threading
+import time
 import types
 
 
@@ -91,6 +92,12 @@ class FrameStopping(threading.Event):
         return self.posted > self.frames
 
 
+def own_clock(monkeypatch, home_body, stamps):
+    """Give only this thread the made-up times: helper threads left by other tests read the same clock."""
+    me, real = threading.current_thread(), time.monotonic
+    monkeypatch.setattr(home_body.time, "monotonic", lambda: next(stamps) if threading.current_thread() is me else real())
+
+
 def run_frames(home_body, monkeypatch, payloads, robot, commands):
     """Drive run_camera through one frame per payload; each call posts a single frame."""
     responses = list(payloads)
@@ -140,7 +147,7 @@ def test_look_up_is_throttled_to_once_per_twenty_seconds(monkeypatch):
     robot = FakeRobot(detected=False)
     commands = queue.Queue()
     stamps = iter([0.0, 5.0])
-    monkeypatch.setattr(home_body.time, "monotonic", lambda: next(stamps))
+    own_clock(monkeypatch, home_body, stamps)
     payload = json.dumps({"person": True}).encode()
     # Two frames five seconds apart: only the first may queue a look_up because of the gap rule.
     run_frames(home_body, monkeypatch, [payload, payload], robot, commands)
@@ -154,7 +161,7 @@ def test_at_most_three_in_a_row_until_a_face_is_seen(monkeypatch):
     commands = queue.Queue()
     payload = json.dumps({"person": True}).encode()
     stamps = iter([0.0, 21.0, 42.0, 63.0, 84.0])
-    monkeypatch.setattr(home_body.time, "monotonic", lambda: next(stamps))
+    own_clock(monkeypatch, home_body, stamps)
     run_frames(home_body, monkeypatch, [payload] * 5, robot, commands)
     assert commands.qsize() == 3
 
@@ -165,7 +172,7 @@ def test_the_run_counter_resets_when_a_face_returns(monkeypatch):
     robot = FakeRobot(detected=False)
     commands = queue.Queue()
     stamps = iter([float(index) * 21.0 for index in range(10)])
-    monkeypatch.setattr(home_body.time, "monotonic", lambda: next(stamps))
+    own_clock(monkeypatch, home_body, stamps)
     person = json.dumps({"person": True}).encode()
     seen = json.dumps({"person": True}).encode()
     # Three look_ups, then a face, then three more are allowed again.

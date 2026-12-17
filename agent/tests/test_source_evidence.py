@@ -88,6 +88,16 @@ class Socket:
         self.sent.append(json.loads(message))
 
 
+async def polled(socket, evidence):
+    """Wait for three sent directions, and for an evidence message when one is expected, however slow the computer is."""
+    deadline = asyncio.get_running_loop().time() + 30
+    while asyncio.get_running_loop().time() < deadline:
+        kinds = [item["type"] for item in socket.sent]
+        if kinds.count("direction") >= 3 and (not evidence or "evidence" in kinds):
+            return
+        await asyncio.sleep(0.001)
+
+
 def poll(monkeypatch, env, ask=False):
     """Run the direction poller briefly; return what it sent and which daemon addresses it read."""
     import home_client
@@ -113,7 +123,7 @@ def poll(monkeypatch, env, ask=False):
         if ask:
             voice.evidence_on = True          # what the listener does when Home sends the send_evidence command
         task = asyncio.create_task(voice._direction(socket, home_client.Player()))
-        await asyncio.sleep(0.02)
+        await polled(socket, evidence=ask or env == "1")
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         return socket.sent
@@ -183,7 +193,7 @@ def test_a_face_read_that_fails_never_stops_the_direction(monkeypatch):
     async def run():
         socket = Socket()
         task = asyncio.create_task(home_client.HomeVoice()._direction(socket, home_client.Player()))
-        await asyncio.sleep(0.02)
+        await polled(socket, evidence=True)
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         return socket.sent

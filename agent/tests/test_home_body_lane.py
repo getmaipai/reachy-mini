@@ -6,6 +6,7 @@ import threading
 import time
 
 import numpy as np
+from playback_fake import FAIL_AFTER_S, playback_command, size_of, wait_until
 
 
 class BlockingStdin:
@@ -419,10 +420,7 @@ class HomeClient:
 
         self.thread = threading.Thread(target=run_home, daemon=True)
         self.thread.start()
-        deadline = time.monotonic() + 5
-        while not hasattr(self, "port") and time.monotonic() < deadline:
-            time.sleep(0.02)
-        assert hasattr(self, "port"), "the duplex stand-in never opened its socket"
+        assert wait_until(lambda: hasattr(self, "port")), "the duplex stand-in never opened its socket"
 
         self.played = tmp_path / "played.raw"
         full = dict(os.environ, HOME=str(tmp_path), PYTHONUNBUFFERED="1",
@@ -430,7 +428,7 @@ class HomeClient:
                     AGENT_HOME_WS_URL=f"ws://127.0.0.1:{self.port}/api/voice/duplex",
                     AGENT_HOME_CAPTURE=(f"{sys.executable} -c \"import sys,time\nwhile True:\n"
                                       " sys.stdout.buffer.write(bytes(1280)); sys.stdout.buffer.flush(); time.sleep(0.02)\""),
-                    AGENT_HOME_PLAYBACK=f"{sys.executable} -c \"import sys; open(r'{self.played}','wb').write(sys.stdin.buffer.read())\"",
+                    AGENT_HOME_PLAYBACK=playback_command(self.played),
                     **env)
         self.proc = subprocess.Popen([sys.executable, "-u", str(self.agent.joinpath("home_client.py"))],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -442,7 +440,7 @@ class HomeClient:
         self.proc.stdin.write(word + "\n")
         self.proc.stdin.flush()
 
-    def expect(self, start, timeout=8.0):
+    def expect(self, start, timeout=FAIL_AFTER_S):
         deadline = time.monotonic() + timeout
         seen = []
         while time.monotonic() < deadline:
@@ -483,10 +481,8 @@ def test_home_sleep_command_drains_reply_and_reports_sleep(tmp_path):
         client.expect("UP")
         client.say("wake")
         client.expect("HEARING")
-        assert client.expect("SLEEP", timeout=5) == "SLEEP"
-        deadline = time.monotonic() + 5
-        while client.played.stat().st_size < 3200 * 2 * 2 and time.monotonic() < deadline:
-            time.sleep(0.05)
+        assert client.expect("SLEEP") == "SLEEP"
+        assert wait_until(lambda: size_of(client.played) >= 3200 * 2 * 2), "the reply never reached the player"
         assert client.played.stat().st_size == 3200 * 2 * 2          # the reply, as two channels
     finally:
         client.close()
@@ -505,7 +501,7 @@ def test_the_idle_clock_ends_a_session_and_reports_quiet_end_to_end(tmp_path):
         client.expect("UP")
         client.say("wake")
         client.expect("HEARING")
-        assert client.expect("SLEEP", timeout=5) == "SLEEP quiet"
+        assert client.expect("SLEEP") == "SLEEP quiet"
     finally:
         client.close()
 
@@ -562,7 +558,7 @@ def test_the_idle_clock_ends_a_session_and_reports_quiet(tmp_path):
         asyncio.run(main())
 
     threading.Thread(target=run_home, daemon=True).start()
-    assert ready.wait(5)
+    assert ready.wait(FAIL_AFTER_S)
     port = holder["port"]
     played = tmp_path / "played.raw"
     env = {
@@ -570,7 +566,7 @@ def test_the_idle_clock_ends_a_session_and_reports_quiet(tmp_path):
         "AGENT_HOME_WS_URL": f"ws://127.0.0.1:{port}/api/voice/duplex",
         "AGENT_HOME_CAPTURE": (f"{sys.executable} -c \"import sys,time\nwhile True:\n"
                              " sys.stdout.buffer.write(bytes(1280)); sys.stdout.buffer.flush(); time.sleep(0.02)\""),
-        "AGENT_HOME_PLAYBACK": f"{sys.executable} -c \"import sys; open(r'{played}','wb').write(sys.stdin.buffer.read())\"",
+        "AGENT_HOME_PLAYBACK": playback_command(played),
         "AGENT_HOME_IDLE_S": "1",
     }
     proc = subprocess.Popen([sys.executable, "-u", str(agent.joinpath("home_client.py"))], stdin=subprocess.PIPE,
@@ -579,7 +575,7 @@ def test_the_idle_clock_ends_a_session_and_reports_quiet(tmp_path):
     lines = queue.Queue()
     threading.Thread(target=lambda: [lines.put(line.strip()) for line in proc.stdout], daemon=True).start()
 
-    def expect(start, timeout=8.0):
+    def expect(start, timeout=FAIL_AFTER_S):
         deadline = time.monotonic() + timeout
         seen = []
         while time.monotonic() < deadline:
@@ -597,7 +593,7 @@ def test_the_idle_clock_ends_a_session_and_reports_quiet(tmp_path):
         proc.stdin.write("wake\n")
         proc.stdin.flush()
         expect("HEARING")
-        assert expect("SLEEP", timeout=5) == "SLEEP quiet"
+        assert expect("SLEEP") == "SLEEP quiet"
     finally:
         try:
             proc.stdin.close()

@@ -116,35 +116,36 @@ def test_direction_polling_keeps_samples_only_while_the_player_is_drained(monkey
         async def send(self, message):
             pass
 
+    async def until(check):
+        deadline = time.monotonic() + 30
+        while not check() and time.monotonic() < deadline:
+            await asyncio.sleep(0.001)
+        assert check()
+
     async def check():
         voice = home_client.HomeVoice.__new__(home_client.HomeVoice)
         voice.body = home_client.BodyFeatures(enabled=False)
         voice.body.turn_early = lambda now: None        # this test is about what gets collected
-        player = home_client.Player()
+        polls, on_poll = [], voice.body.on_poll
+        voice.body.on_poll = lambda *args: (on_poll(*args), polls.append(1))
+        now = [100.0]
+        player = home_client.Player(clock=lambda: now[0])
         task = asyncio.create_task(voice._direction(Socket(), player))
-        await asyncio.sleep(0.02)
-        drained_count = len(voice.body.turn_samples)
-        assert drained_count >= 3                       # samples pile up while nothing plays
+        await until(lambda: len(voice.body.turn_samples) >= 3)      # samples pile up while nothing plays
         chunk = np.zeros(home_client.FRAMES, dtype="<i2")
         player.start(1)
-        player.push(np.zeros(home_client.FRAMES * 200_000, dtype="<i2").tobytes())
+        player.push(np.zeros(home_client.FRAMES * 4, dtype="<i2").tobytes())
         assert player.take() is not None               # one block goes to the sound card
-        player.wrote(chunk)                            # audio is well ahead now
+        player.wrote(chunk)                            # audio is ahead, and stays so while the clock stands still
         assert player.ahead_s() > 0
-        frozen = len(voice.body.turn_samples)
-        time.sleep(0.05)                               # the poller runs, but stays quiet while audio leads
+        frozen, seen = len(voice.body.turn_samples), len(polls)
+        await until(lambda: len(polls) >= seen + 3)    # the poller runs, but stays quiet while audio leads
         assert len(voice.body.turn_samples) == frozen  # no new samples while playing
-        deadline = time.monotonic() + 2
-        while player.ahead_s() > 0 and time.monotonic() < deadline:
-            time.sleep(0.005)                          # wait out the lead until the player drains
+        now[0] += 1.0                                  # the player drains
         assert player.ahead_s() <= 0
-        baseline = len(voice.body.turn_samples)
-        deadline = time.monotonic() + 2
-        while time.monotonic() < deadline:
-            await asyncio.sleep(0.005)                 # keep the event loop turning so the poller runs
-            if len(voice.body.turn_samples) > baseline:
-                break
-        assert len(voice.body.turn_samples) > baseline  # drained again: polling records new samples
+        await until(lambda: len(voice.body.turn_samples) > frozen)  # and the samples come back
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
     asyncio.run(check())
 
@@ -361,7 +362,7 @@ def run_main(monkeypatch, stdin_lines, holder):
     monkeypatch.setattr(sys, "stdin", FakeStdin(stdin_lines))
     thread = threading.Thread(target=home_body.main, daemon=True)
     thread.start()
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 30
     while holder.get("manager") is None and time.monotonic() < deadline:
         time.sleep(0.01)
     return thread
@@ -382,8 +383,8 @@ def test_turn_to_moves_head_and_body_together_and_holds(monkeypatch):
     # Feed the turn now that the loop is running.
     stdin = sys.stdin
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 45.0}))
-    deadline = time.monotonic() + 5
-    while not manager.moves and time.monotonic() < deadline:
+    deadline = time.monotonic() + 30       # a failure limit, not a wait
+    while len(manager.moves) < 3 and time.monotonic() < deadline:
         time.sleep(0.01)
     assert len(manager.moves) == 3                     # head leads, body comes round, then the hold
     move, follow, hold = manager.moves
@@ -408,7 +409,7 @@ def test_turn_to_is_skipped_right_after_speak(monkeypatch):
     stdin = sys.stdin
     stdin.lines.append(json.dumps({"command": "speak"}))
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 45.0}))
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 30       # a failure limit, not a wait
     while manager.speaking is not True and time.monotonic() < deadline:
         time.sleep(0.01)
     deadline = time.monotonic() + 5
@@ -427,8 +428,8 @@ def test_two_turns_within_the_gap_keep_only_the_first(monkeypatch):
     stdin = sys.stdin
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 45.0}))
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": -45.0}))
-    deadline = time.monotonic() + 5
-    while not manager.moves and time.monotonic() < deadline:
+    deadline = time.monotonic() + 30       # a failure limit, not a wait
+    while len(manager.moves) < 3 and time.monotonic() < deadline:
         time.sleep(0.01)
     time.sleep(0.2)                                    # still inside the 1.5 s gap
     assert len(manager.moves) == 3
@@ -458,7 +459,7 @@ def test_turn_to_does_not_reach_apply_state_as_a_tuple(monkeypatch):
     manager = holder["manager"]
     stdin = sys.stdin
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 30.0}))
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 30       # a failure limit, not a wait
     while not manager.moves and time.monotonic() < deadline:
         time.sleep(0.01)
     # apply_state runs for every non look_up command, so thinking-like state stays consistent:
@@ -502,13 +503,13 @@ def test_body_logs_every_turn_outcome(monkeypatch, capsys):
         return "".join(seen)
 
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 45.0}))
-    deadline = time.monotonic() + 5
-    while not manager.moves and time.monotonic() < deadline:
+    deadline = time.monotonic() + 30       # a failure limit, not a wait
+    while "turn: head 0.0 -> 45.0 deg" not in drain() and time.monotonic() < deadline:     # printed just after the move is queued
         time.sleep(0.01)
     assert "turn: head 0.0 -> 45.0 deg" in drain()
 
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": -45.0}))   # still inside the gap
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 30       # a failure limit, not a wait
     while "too soon" not in drain() and time.monotonic() < deadline:
         time.sleep(0.01)
     assert "turn: skipped (too soon)" in drain()
@@ -516,7 +517,7 @@ def test_body_logs_every_turn_outcome(monkeypatch, capsys):
     time.sleep(home_body.TURN_GAP_S + 0.2)                     # let the gap pass
     manager.robot.yaw_deg = -44.0                              # already looking almost at -45
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": -45.0}))
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 30       # a failure limit, not a wait
     while "already there" not in drain() and time.monotonic() < deadline:
         time.sleep(0.01)
     assert "turn: skipped (already there)" in drain()
@@ -524,7 +525,7 @@ def test_body_logs_every_turn_outcome(monkeypatch, capsys):
     time.sleep(home_body.TURN_GAP_S + 0.2)
     stdin.lines.append(json.dumps({"command": "speak"}))
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 20.0}))
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 30       # a failure limit, not a wait
     while "speaking" not in drain() and time.monotonic() < deadline:
         time.sleep(0.01)
     assert "turn: skipped (speaking)" in drain()
@@ -567,7 +568,7 @@ def test_look_up_tilts_without_turning_away(monkeypatch):
     manager = holder["manager"]
     manager.robot.yaw_deg = -60.0
     sys.stdin.lines.append(json.dumps({"command": "look_up"}))
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 30       # a failure limit, not a wait
     while len(manager.moves) < 3 and time.monotonic() < deadline:
         time.sleep(0.01)
     assert [move.target_head_pose[-1] for move in manager.moves] == [pytest.approx(-60.0)] * 3
@@ -772,7 +773,7 @@ def test_a_turn_reports_its_real_duration_so_the_loop_waits_for_it(monkeypatch):
     run_main(monkeypatch, [json.dumps({"command": "listening"})], holder)
     manager = holder["manager"]
     sys.stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 45.0}))
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 30       # a failure limit, not a wait
     while not manager.moves and time.monotonic() < deadline:
         time.sleep(0.01)
     assert home_body.move_seconds() == pytest.approx(manager.moves[0].duration)

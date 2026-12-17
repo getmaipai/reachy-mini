@@ -12,6 +12,7 @@ import threading
 import time
 
 import numpy as np
+from playback_fake import FAIL_AFTER_S, playback_command, wait_until
 
 AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
 
@@ -130,7 +131,7 @@ class FakeHome:
         self.ready = threading.Event()
         self.loop = None
         threading.Thread(target=lambda: asyncio.run(self._main()), daemon=True).start()
-        assert self.ready.wait(5)
+        assert self.ready.wait(FAIL_AFTER_S)
 
     async def _main(self):
         from websockets.asyncio.server import serve
@@ -172,7 +173,7 @@ def test_a_session_reports_both_ends_without_waiting_for_the_beat(tmp_path):
         "AGENT_HOME_WS_URL": f"ws://127.0.0.1:{home.port}/api/voice/duplex",
         "AGENT_HOME_CAPTURE": (f"{sys.executable} -c \"import sys,time\nwhile True:\n"
                              " sys.stdout.buffer.write(bytes(1280)); sys.stdout.buffer.flush(); time.sleep(0.02)\""),
-        "AGENT_HOME_PLAYBACK": f"{sys.executable} -c \"import sys; open(r'{played}','wb').write(sys.stdin.buffer.read())\"",
+        "AGENT_HOME_PLAYBACK": playback_command(played),
     }
     CheckIn.bodies = []
     proc = subprocess.Popen([sys.executable, str(AGENT_DIR / "home_client.py")], stdin=subprocess.PIPE,
@@ -181,7 +182,7 @@ def test_a_session_reports_both_ends_without_waiting_for_the_beat(tmp_path):
     lines = queue.Queue()
     threading.Thread(target=lambda: [lines.put(line.strip()) for line in proc.stdout], daemon=True).start()
 
-    def expect(start, timeout=8.0):
+    def expect(start, timeout=FAIL_AFTER_S):
         deadline = time.monotonic() + timeout
         seen = []
         while time.monotonic() < deadline:
@@ -202,9 +203,8 @@ def test_a_session_reports_both_ends_without_waiting_for_the_beat(tmp_path):
         proc.stdin.write("sleep\n")
         proc.stdin.flush()
         expect("CLOSED")
-        deadline = time.monotonic() + 5
-        while len(CheckIn.bodies) < 2 and time.monotonic() < deadline:
-            time.sleep(0.05)
+        # the start-up beat can be one of the two, so wait for what is checked: a report from during and one from after
+        wait_until(lambda: any(body["activity"] == "awake" for body in CheckIn.bodies) and CheckIn.bodies[-1]["activity"] == "asleep")
         assert len(CheckIn.bodies) >= 2, f"stderr: {proc.stderr.read() if proc.poll() is not None else ''}; " \
             f"lines so far: {list(lines.queue)}"
         assert any(body["activity"] == "awake" for body in CheckIn.bodies)   # right after the session started
