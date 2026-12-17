@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# Say whether the kit files on the robot match spark/ in this repo.
-# Usage: scripts/robot-drift.sh [robot-host]     (it uses ~/.ssh/id_reachy_mini if present, else KIT_SSH_KEY)
+# Say whether the kit files on the robot match agent/ in this repo.
+# Usage: scripts/robot-drift.sh [robot-host]     (it uses ~/.ssh/id_reachy_mini if present, else AGENT_SSH_KEY)
 # Prints one line per file and exits 1 when any file differs. A change made on
 # the robot is not done until this prints "robot matches the repo".
 set -u
 HOST="${1:-reachy-mini.local}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 [ -f "$KEY" ] && SSH+=(-i "$KEY")
 bad=0
-for f in kit_service.py motor_guard.py handling_watch.py speaker.py sound_out.py motion_gate.py sleep_sound.py owner_volume.py wake_listener.py home_client.py home_body.py home_gestures.py home_hold.py home_pair.py survey.py home_survey.py home_clips.py brain-mode.sh silent-start.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh governor.sh governed_daemon.py check.sh run.sh requirements.lock; do
-  if "${SSH[@]}" "pollen@$HOST" "cat ~/maipai-kit/$f" 2>/dev/null | cmp -s - "$ROOT/spark/$f"; then
+for f in agent_service.py motor_guard.py handling_watch.py speaker.py sound_out.py motion_gate.py sleep_sound.py owner_volume.py wake_listener.py home_client.py home_body.py home_gestures.py home_hold.py home_pair.py survey.py home_survey.py home_clips.py brain-mode.sh silent-start.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh governor.sh governed_daemon.py check.sh run.sh requirements.lock; do
+  if "${SSH[@]}" "pollen@$HOST" "cat ~/maipai-agent/$f" 2>/dev/null | cmp -s - "$ROOT/agent/$f"; then
     echo "same  $f"
   else
-    echo "DIFF  $f (robot differs from spark/$f: copy the robot's change into the repo, or redeploy)"
+    echo "DIFF  $f (robot differs from agent/$f: copy the robot's change into the repo, or redeploy)"
     bad=1
   fi
 done
 # Settings the robot sets that the example file must also list.
-for k in $("${SSH[@]}" "pollen@$HOST" "grep -o '^KIT_[A-Z_]*' ~/maipai-kit/kit.env" 2>/dev/null); do
-  grep -q "^$k=" "$ROOT/spark/kit.env.example" || { echo "DIFF  $k is set on the robot but missing from spark/kit.env.example"; bad=1; }
+for k in $("${SSH[@]}" "pollen@$HOST" "grep -o '^AGENT_[A-Z_]*' ~/maipai-agent/agent.env" 2>/dev/null); do
+  grep -q "^$k=" "$ROOT/agent/agent.env.example" || { echo "DIFF  $k is set on the robot but missing from agent/agent.env.example"; bad=1; }
 done
 [ "$bad" = 0 ] && echo "robot matches the repo" || echo "robot and repo differ: fix before you finish"
 exit "$bad"

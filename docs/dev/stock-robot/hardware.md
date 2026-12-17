@@ -79,9 +79,9 @@ A Raspberry Pi Camera Module 3 wide (Sony IMX708) on the Pi's camera connector, 
 
 ## The eyes board (optional)
 
-A separate LED board by a third party, not Pollen. It carries an RP2350 chip and shows as a serial port (`/dev/ttyACM0`). It has no Pollen driver. The MaiPai wire protocol for it is in [the eyes wire protocol](../spark/eyes-wire-protocol.md) and the behavior map is in [the eye behavior map](../spark/eyes-behavior-map.md).
+A separate LED board by a third party, not Pollen. It carries an RP2350 chip and shows as a serial port (`/dev/ttyACM0`). It has no Pollen driver. The MaiPai wire protocol for it is in [the eyes wire protocol](../agent/eyes-wire-protocol.md) and the behavior map is in [the eye behavior map](../agent/eyes-behavior-map.md).
 
-Known weakness: its firmware has no watchdog, and it can stop answering. After a freeze only a power-off of at least 2 minutes recovers it. See the [interim kit README](https://github.com/getmaipai/reachy-mini/blob/main/spark/README.md#known-problem-the-eyes-freeze).
+Known weakness: its firmware has no watchdog, and it can stop answering. After a freeze only a power-off of at least 2 minutes recovers it. See the [interim kit README](https://github.com/getmaipai/reachy-mini/blob/main/agent/README.md#known-problem-the-eyes-freeze).
 
 ## Not determined
 

@@ -7,7 +7,7 @@ audience: user
 
 The host runs on your computer and talks to the MaiPai body app on Reachy Mini Wireless. Install the host and robot software, then choose an AI in the host dashboard.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](agent/index.md).
 
 You need the robot and power supply, a computer for the host, SSH access to the robot, and the complete release wheel files. The MaiPai installer requires the router, hub, and robot subnet values to set its firewall.
 

@@ -6,9 +6,9 @@
 
 <h3>A desk robot that keeps what you say at home. Software for the Reachy Mini Wireless.</h3>
 
-[Documentation](docs/user/spark/index.md) · [Compare](docs/user/compare.md) · [Install](docs/user/spark/install.md) · [Releases](#not-available-yet-local-ai-without-maipai-home) · [Sponsor](https://github.com/sponsors/JesseWebDotCom)
+[Documentation](docs/user/agent/index.md) · [Compare](docs/user/compare.md) · [Install](docs/user/agent/install.md) · [Releases](#not-available-yet-local-ai-without-maipai-home) · [Sponsor](https://github.com/sponsors/JesseWebDotCom)
 
-Pair your Reachy Mini with [MaiPai Home](docs/user/spark/settings.md#let-maipai-home-answer) and its AI is completely local: listening, thinking, talking and seeing run on your own computer. [Compare it with the stock robot](docs/user/compare.md).
+Pair your Reachy Mini with [MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer) and its AI is completely local: listening, thinking, talking and seeing run on your own computer. [Compare it with the stock robot](docs/user/compare.md).
 
 ## What you get
 
@@ -20,11 +20,11 @@ The MaiPai Agent is the software that goes on the robot so MaiPai can control it
 - **Protects itself when moved.** Motors off while you carry it, and a call for help after a fall.
 - **Remembers people and places**, with MaiPai Home.
 - **Quiet by default.** Starts asleep and silent, and sleeps when no one talks. Configurable.
-- **A [dashboard](docs/user/spark/dashboard.md)** with robot health, moves and settings.
-- **Spoken commands**, such as "turn around" ([list](docs/user/spark/commands.md)).
+- **A [dashboard](docs/user/agent/dashboard.md)** with robot health, moves and settings.
+- **Spoken commands**, such as "turn around" ([list](docs/user/agent/commands.md)).
 - **Eyes that show feelings**, with the optional Reachy Eyes board.
 
-Without MaiPai Home you still get the everyday features, and chat goes through Pollen's cloud service. [Install it](docs/user/spark/install.md), then [connect MaiPai Home](docs/user/spark/settings.md#let-maipai-home-answer).
+Without MaiPai Home you still get the everyday features, and chat goes through Pollen's cloud service. [Install it](docs/user/agent/install.md), then [connect MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer).
 
 ## Not available yet: local AI without MaiPai Home
 
@@ -34,7 +34,7 @@ We are also building MaiPai Local, for people who do not run Home: a Reachy Mini
 
 ## Documentation
 
-- [User guide](docs/user/spark/index.md)
+- [User guide](docs/user/agent/index.md)
 - [Developer guide](docs/dev/index.md): the stock robot, today's software and the local AI, each in its own section
 - [Compare the choices](docs/user/compare.md)
 - [Design decisions](docs/decisions/index.md)

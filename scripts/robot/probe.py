@@ -1,7 +1,7 @@
 """Read the robot's health in one SSH session and print one result line.
 
 Usage: python3 scripts/robot/probe.py [ssh-target]   (default pollen@reachy-mini.local)
-Key: KIT_SSH_KEY, else ~/.ssh/id_reachy_mini. Exit 0 on PASS, 1 on FAIL, 2 when the robot cannot be reached.
+Key: AGENT_SSH_KEY, else ~/.ssh/id_reachy_mini. Exit 0 on PASS, 1 on FAIL, 2 when the robot cannot be reached.
 """
 import json
 import os
@@ -18,7 +18,7 @@ WANT = ["daemon=1.16.0", "loop_hz>=48"]
 
 
 def fetch(target):
-    key = os.environ.get("KIT_SSH_KEY") or os.path.expanduser("~/.ssh/id_reachy_mini")
+    key = os.environ.get("AGENT_SSH_KEY") or os.path.expanduser("~/.ssh/id_reachy_mini")
     cmd = ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes"]
     if os.path.exists(key):
         cmd += ["-i", key, "-o", "IdentitiesOnly=yes"]
@@ -73,10 +73,10 @@ def main():
     try:
         out, took = fetch(target)
     except (subprocess.TimeoutExpired, OSError) as exc:
-        print("FAIL robot unreachable (%s). Check power, Wi-Fi and the SSH key (KIT_SSH_KEY)." % exc)
+        print("FAIL robot unreachable (%s). Check power, Wi-Fi and the SSH key (AGENT_SSH_KEY)." % exc)
         return 2
     if out.returncode != 0:
-        print("FAIL robot unreachable: %s Check power, Wi-Fi and the SSH key (KIT_SSH_KEY)." % out.stderr.strip()[:120])
+        print("FAIL robot unreachable: %s Check power, Wi-Fi and the SSH key (AGENT_SSH_KEY)." % out.stderr.strip()[:120])
         return 2
     measured, failures = judge(parse(out.stdout))
     measured.append(("ssh_s", round(took, 1)))

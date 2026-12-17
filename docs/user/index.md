@@ -13,14 +13,14 @@ There are two parts. One works today. The other is not ready. To see what each c
 
 Make your Reachy Mini chat when it turns on, sleep when it is quiet, wake on "Hey Reachy", and light its eyes.
 
-- [What it does](spark/index.md)
-- [Install it](spark/install.md)
-- [Settings](spark/settings.md)
-- [Fix a problem](spark/troubleshooting.md)
+- [What it does](agent/index.md)
+- [Install it](agent/install.md)
+- [Settings](agent/settings.md)
+- [Fix a problem](agent/troubleshooting.md)
 
 ## MaiPai Local: not available yet
 
-- [About MaiPai Local](spark/local.md)
+- [About MaiPai Local](agent/local.md)
 - [Get Reachy Mini talking](getting-started.md)
 - [Install the host and robot software](install-the-host.md)
 - [Choose an AI](choose-a-brain.md)

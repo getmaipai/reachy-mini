@@ -5,7 +5,7 @@ audience: developer
 status: accepted
 date: 2026-12-09
 ---
-`spark/` runs Pollen's chat app, sleep and wake, the Reachy Eyes board and the speaker volume until the MaiPai brain runs on the robot. Delete it then.
+`agent/` runs Pollen's chat app, sleep and wake, the Reachy Eyes board and the speaker volume until the MaiPai brain runs on the robot. Delete it then.
 
 ## Context
 
@@ -17,7 +17,7 @@ Keep the kit outside `host/`. It is not clean-room: it imports the eyes creator'
 
 ## Consequences
 
-The kit changes none of Pollen's software. The host's eyes client should match the [eye behavior map](../dev/spark/eyes-behavior-map.md).
+The kit changes none of Pollen's software. The host's eyes client should match the [eye behavior map](../dev/agent/eyes-behavior-map.md).
 
 ## Where to read more
 

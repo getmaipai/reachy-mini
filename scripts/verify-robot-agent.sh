@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Intent: prove the body agent answers from the brain computer: health, a look, one short spoken clip and the wake-event list, each within its time.
-# Usage: bash scripts/verify.sh robot-agent   (about 1 minute; needs the robot with KIT_AGENT=1; the robot says "Hi there." once)
+# Usage: bash scripts/verify.sh robot-agent   (about 1 minute; needs the robot with AGENT_BODY_API=1; the robot says "Hi there." once)
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${MAIPAI_ROBOT_IP:-reachy-mini.local}"
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 python3 -I - "$HOST" "$KEY" <<'PY'
 import json
 import subprocess

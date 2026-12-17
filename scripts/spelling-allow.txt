@@ -36,4 +36,4 @@ host/tests/test_vu_tools_link.py :: cancelled
 host/tests/test_bargein_tts.py :: cancelled
 
 # Python standard library name.
-spark/home_client.py :: CancelledError
+agent/home_client.py :: CancelledError

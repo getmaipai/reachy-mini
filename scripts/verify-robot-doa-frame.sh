@@ -7,7 +7,7 @@
 # Evidence: .runs/robot-doa-frame.tsv (one row per reading). It ends with the head at the front, the robot asleep and the kit running again.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 HOST="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
 SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
 [ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
@@ -15,14 +15,14 @@ mkdir -p .runs
 RAW=".runs/robot-doa-frame-raw.json"
 command -v say >/dev/null || { echo "FAIL robot-doa-frame: this machine has no 'say' command to read the text aloud. Run it on a Mac next to the robot."; exit 1; }
 
-ASLEEP='! pgrep -f "maipai-kit/home_bod[y].py" >/dev/null && curl -s -m3 localhost:8000/api/state/full | grep -q "\"control_mode\":\"disabled\"" && ! grep -a "waking up\|going to sleep\|service start" ~/maipai-kit/kit.log | tail -1 | grep -q "waking up"'
+ASLEEP='! pgrep -f "maipai-agent/home_bod[y].py" >/dev/null && curl -s -m3 localhost:8000/api/state/full | grep -q "\"control_mode\":\"disabled\"" && ! grep -a "waking up\|going to sleep\|service start" ~/maipai-agent/agent.log | tail -1 | grep -q "waking up"'
 "${SSH[@]}" "pollen@$HOST" "$ASLEEP" || { echo "FAIL robot-doa-frame: the robot is awake, waking or cannot be reached. Run this while it sleeps, so nobody is cut off."; exit 1; }
 
 TEXT="This is a test of where the robot hears a voice. The speaker does not move. One, two, three, four, five, six, seven, eight, nine, ten. The quick brown fox jumps over the lazy dog."
 ( for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do say -r 170 "$TEXT"; done ) &
 SAY=$!
 
-"${SSH[@]}" "pollen@$HOST" "$ASLEEP"' || exit 42; for p in $(pgrep -f "^flock -w 30 /tmp/maipai-kit.lock") $(pgrep -f "^/home/pollen/maipai-kit/.venv/bin/python"); do kill $p; done; sleep 2; cat > /tmp/maipai-doa-driver.py; flock -w 20 /tmp/maipai-kit.lock python3 /tmp/maipai-doa-driver.py 2>/tmp/maipai-doa-driver.err; rc=$?; [ $rc = 0 ] || { echo "robot: driver exit $rc; with no traceback below, the kit lock was still held after 20 s" >&2; tail -5 /tmp/maipai-doa-driver.err >&2; }; rm -f /tmp/maipai-doa-driver.py; exit $rc' > "$RAW" <<'PY'
+"${SSH[@]}" "pollen@$HOST" "$ASLEEP"' || exit 42; for p in $(pgrep -f "^flock -w 30 /tmp/maipai-agent.lock") $(pgrep -f "^/home/pollen/maipai-agent/.venv/bin/python"); do kill $p; done; sleep 2; cat > /tmp/maipai-doa-driver.py; flock -w 20 /tmp/maipai-agent.lock python3 /tmp/maipai-doa-driver.py 2>/tmp/maipai-doa-driver.err; rc=$?; [ $rc = 0 ] || { echo "robot: driver exit $rc; with no traceback below, the kit lock was still held after 20 s" >&2; tail -5 /tmp/maipai-doa-driver.err >&2; }; rm -f /tmp/maipai-doa-driver.py; exit $rc' > "$RAW" <<'PY'
 import json
 import math
 import time
@@ -77,13 +77,13 @@ rc=$?
 pkill -P "$SAY" 2>/dev/null
 kill "$SAY" 2>/dev/null
 # Start the kit again whatever happened, and say so.
-[ "$rc" = 42 ] || "${SSH[@]}" -f "pollen@$HOST" 'cd ~/maipai-kit; nohup setsid bash run.sh >/tmp/run.out 2>&1 </dev/null &'
+[ "$rc" = 42 ] || "${SSH[@]}" -f "pollen@$HOST" 'cd ~/maipai-agent; nohup setsid bash run.sh >/tmp/run.out 2>&1 </dev/null &'
 sleep 6
-KIT_UP="$("${SSH[@]}" "pollen@$HOST" 'ps -eo args | grep -c "[k]it_service.py"' 2>/dev/null || echo 0)"
+AGENT_UP="$("${SSH[@]}" "pollen@$HOST" 'ps -eo args | grep -c "[k]it_service.py"' 2>/dev/null || echo 0)"
 [ "$rc" = 42 ] && { echo "FAIL robot-doa-frame: the robot woke just as the test began, so the kit was left alone. Run this again while it sleeps."; exit 1; }
-[ "$rc" = 0 ] || { echo "FAIL robot-doa-frame: the driver did not finish on the robot (exit $rc). kit processes now: $KIT_UP. The lines above marked robot: say why; run it again once the robot has been asleep for a minute."; exit 1; }
+[ "$rc" = 0 ] || { echo "FAIL robot-doa-frame: the driver did not finish on the robot (exit $rc). kit processes now: $AGENT_UP. The lines above marked robot: say why; run it again once the robot has been asleep for a minute."; exit 1; }
 
-python3 -I - "$RAW" "$KIT_UP" <<'PY'
+python3 -I - "$RAW" "$AGENT_UP" <<'PY'
 import json
 import statistics
 import sys

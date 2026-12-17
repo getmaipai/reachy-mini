@@ -8,7 +8,7 @@ audience: user
 
 The dashboard language and the language used by your robot are separate choices.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
 
 Use the language selector in the dashboard to change the words on the host pages. The available dashboard languages depend on the host release, and some translations may be machine drafts.
 

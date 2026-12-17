@@ -20,4 +20,4 @@ The server page, settings, pairing and updates come from the pinned `maipai-bot-
 
 ## The interim kit
 
-Until the local brain runs on the robot, `spark/` starts Pollen's chat app and drives the eyes. See [decision 0004](0004-ship-an-interim-companion-kit.md).
+Until the local brain runs on the robot, `agent/` starts Pollen's chat app and drives the eyes. See [decision 0004](0004-ship-an-interim-companion-kit.md).

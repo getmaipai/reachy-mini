@@ -1,0 +1,27 @@
+# Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
+# Lines marked (captured) were copied from the robot's journal on 2026-12-10. Lines marked (format) follow the
+# app's log format named in agent/agent_service.py and have not yet been captured from a live conversation;
+# replace them with captured lines when one is recorded (design-lessons.md, DL-8).
+# (captured)
+appstart	reachy_mini.apps.manager.runner - INFO - Starting app reachy_mini_conversation_app
+sleepmove	uvicorn.access - INFO - 127.0.0.1:39672 - "POST /api/move/play/goto_sleep HTTP/1.1" 200
+-	reachy_mini.media.media_server - INFO - Pipeline latency (live=True, min_latency=36123000, max_latency=1016123000)
+-	reachy_mini.apps.manager.runner - WARNING - 2026-12-09 20:55:11,122 INFO reachy_mini.media.camera_gstreamer:238 | Pipeline latency (live=True, min_latency=20000000, max_latency=1000000000)
+-	reachy_mini.daemon.backend.robot.backend - INFO - Setting PID gains for motor 'right_antenna' (ID: 17): P=200, I=0, D=0
+# (format)
+emotion	Tool call: play_emotion emotion=happy1
+dance	Tool call: dance move=groovy_sway_and_roll repeat=2
+tool	Tool call: go_to_sleep
+camera	Tool call: camera
+volume	Tool call: volume_control
+tracking	Tool call: head_tracking enabled=True
+user	role=user content=what time is it
+assistant	role=assistant content=It is half past two.
+audio	Turn latency: first audio delta 0.84 s
+ready	reachy_mini_conversation_app.audio_gstreamer:112 | Audio pipeline latency 40 ms
+pipeline	INFO reachy_mini.media.audio_gstreamer:645 | Head wobbler enabled
+session	INFO reachy_mini_conversation_app.huggingface_realtime:1262 | Realtime session updated successfully
+barge	User intervention: flushing playback
+appstop	Stopping app reachy_mini_conversation_app
+antenna	Waking up from antenna touch
+motor	reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overload Error']

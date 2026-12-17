@@ -112,7 +112,7 @@ The stock robot sends audio to the cloud and phones home in other ways. To make 
 6. Check the first-run download of the voice detector from GitHub. Cache the file so the robot never needs to fetch it.
 7. Put MaiPai Home pairing in front of the daemon's open local API.
 
-The interim kit in `spark/` is the stopgap until these are done. It adds boot-to-chat, auto-sleep, a local wake word and the eyes on top of the stock cloud chat.
+The interim kit in `agent/` is the stopgap until these are done. It adds boot-to-chat, auto-sleep, a local wake word and the eyes on top of the stock cloud chat.
 
 ## Safety work the stock robot does not do
 

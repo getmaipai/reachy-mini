@@ -55,7 +55,7 @@ def leaks(first, last):
 def main_acked(argv):
     secs = int(argv[1])
     target = argv[2] if len(argv) > 2 else "pollen@reachy-mini.local"
-    key = os.environ.get("KIT_SSH_KEY") or os.path.expanduser("~/.ssh/id_reachy_mini")
+    key = os.environ.get("AGENT_SSH_KEY") or os.path.expanduser("~/.ssh/id_reachy_mini")
     cmd = ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes"]
     if os.path.exists(key):
         cmd += ["-i", key, "-o", "IdentitiesOnly=yes"]
@@ -63,7 +63,7 @@ def main_acked(argv):
     try:
         out = subprocess.run(cmd + [target, remote], capture_output=True, text=True, timeout=secs + 60)
     except (subprocess.TimeoutExpired, OSError):
-        print("FAIL robot unreachable. Check power, Wi-Fi and the SSH key (KIT_SSH_KEY).")
+        print("FAIL robot unreachable. Check power, Wi-Fi and the SSH key (AGENT_SSH_KEY).")
         return 2
     if "====" not in out.stdout:
         print("FAIL robot unreachable: " + out.stderr.strip()[:120])
@@ -79,7 +79,7 @@ def main(argv):
         return main_acked(argv)
     secs = int(argv[1])
     target = argv[2] if len(argv) > 2 else "pollen@reachy-mini.local"
-    key = os.environ.get("KIT_SSH_KEY") or os.path.expanduser("~/.ssh/id_reachy_mini")
+    key = os.environ.get("AGENT_SSH_KEY") or os.path.expanduser("~/.ssh/id_reachy_mini")
     cmd = ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes"]
     if os.path.exists(key):
         cmd += ["-i", key, "-o", "IdentitiesOnly=yes"]
@@ -87,7 +87,7 @@ def main(argv):
     try:
         out = subprocess.run(cmd + [target, remote], capture_output=True, text=True, timeout=secs + 60)
     except (subprocess.TimeoutExpired, OSError):
-        print("FAIL robot unreachable. Check power, Wi-Fi and the SSH key (KIT_SSH_KEY).")
+        print("FAIL robot unreachable. Check power, Wi-Fi and the SSH key (AGENT_SSH_KEY).")
         return 2
     if out.returncode != 0 and not out.stdout:
         print("FAIL robot unreachable: " + out.stderr.strip()[:120])

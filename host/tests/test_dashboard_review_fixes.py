@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from maipai_body import reachy_dashboard as dash
 from maipai_body import settings_ui_p_ai, settings_ui_p_voice
-from maipai_body.reachy_dashboard import pages, robot_kit, wiring
+from maipai_body.reachy_dashboard import pages, robot_agent, wiring
 from maipai_body.settings_page import SettingsBackend
 
 STATIC = pages.STATIC_DIR
@@ -15,7 +15,7 @@ STATIC = pages.STATIC_DIR
 class Handler:
     def __init__(self, kit=None):
         self.sent = None
-        self.server = SimpleNamespace(extras={"robot_kit": kit or robot_kit.FakeKitRobot(), "brain_switch": None}, client=SimpleNamespace(connected=True))
+        self.server = SimpleNamespace(extras={"robot_agent": kit or robot_agent.FakeAgentRobot(), "brain_switch": None}, client=SimpleNamespace(connected=True))
 
     def _local_admin(self):
         return True
@@ -76,7 +76,7 @@ def test_r07_search_does_not_find_local_only_rows_or_words():
 
 
 def test_r08_a_refused_ssh_login_says_to_give_the_dashboard_the_key():
-    kit = robot_kit.KitRobot("192.0.2.10", runner=lambda c, s=None: (255, "", "pollen@192.0.2.10: Permission denied (publickey,password)."))
+    kit = robot_agent.AgentRobot("192.0.2.10", runner=lambda c, s=None: (255, "", "pollen@192.0.2.10: Permission denied (publickey,password)."))
     snapshot = kit.status()
     assert snapshot["reachable"] is False
-    assert "KIT_SSH_KEY" in snapshot["error"] and "is on the network and powered" not in snapshot["error"]
+    assert "AGENT_SSH_KEY" in snapshot["error"] and "is on the network and powered" not in snapshot["error"]

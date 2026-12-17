@@ -1,0 +1,262 @@
+import pytest
+"""Home brain option: the wake word starts the resident Home voice client, never Pollen's chat app."""
+import pathlib
+import subprocess
+
+import agent_service
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class FakeHome:
+    def __init__(self):
+        self.active = False
+        self.said = []
+
+    def wake(self, since=None):
+        self.active = True
+        self.said.append("wake")
+
+    def sleep(self):
+        self.active = False
+        self.said.append("sleep")
+
+
+def companion(monkeypatch, events):
+    service = agent_service.Companion.__new__(agent_service.Companion)
+    service.app = "conversation"
+    service.app_running = False
+    service.last_talk = 0
+    service.cooldown = 0
+    service.home = FakeHome()
+    monkeypatch.setattr(agent_service, "log", lambda message: events.append(("log", message)))
+    monkeypatch.setattr(service, "stop_listener", lambda: events.append(("stop_listener", None)))
+    monkeypatch.setattr(service, "return_mic", lambda: events.append(("return_mic", None)))
+    monkeypatch.setattr(service, "_app_state", lambda: None)
+    monkeypatch.setattr(agent_service, "post", lambda path, *a, **k: events.append(("post", path)))
+    monkeypatch.setattr(agent_service, "set_volume_now", lambda: events.append(("volume", None)))
+    monkeypatch.setattr(agent_service, "set_volume_later", lambda *a: events.append(("volume_later", None)))
+    monkeypatch.setattr(agent_service.CUE, "begin", lambda: events.append(("cue", None)))
+    monkeypatch.setattr(agent_service.time, "sleep", lambda s: None)
+    return service
+
+
+def test_home_wake_never_starts_the_chat_app(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    service._wake_and_chat("wake word")
+    posts = [path for kind, path in events if kind == "post"]
+    assert not any("start-app" in path for path in posts)
+    assert service.home.said == ["wake"]
+    assert "/api/move/play/wake_up" in posts and "/api/motors/set_mode/enabled" in posts
+
+
+def test_home_wake_frees_the_microphone_before_the_client_listens(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    service.home.wake = lambda since=None: events.append(("home", "wake"))
+    service._wake_and_chat("wake word")
+    assert events.index(("stop_listener", None)) < events.index(("home", "wake"))
+    assert events.index(("home", "wake")) < events.index(("post", "/api/move/play/wake_up"))   # hearing does not wait for the head
+
+
+def test_a_home_session_counts_as_awake_and_talking(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    service.home.active = True
+    assert service.talking() is True
+    service.home.active = False
+    assert service.talking() is False
+
+
+def test_home_sleep_ends_the_session_and_lowers_the_head(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    service.home.active = True
+    service._sleep()
+    posts = [path for kind, path in events if kind == "post"]
+    assert service.home.said == ["sleep"]
+    assert "/api/move/play/goto_sleep" in posts
+    assert "/api/apps/stop-current-app" not in posts
+
+
+def test_without_the_home_option_wake_still_starts_the_chat_app(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    service.home = None
+    service._wake_and_chat("wake word")
+    assert ("post", "/api/apps/start-app/conversation") in events
+
+
+def test_brain_mode_script_accepts_home(tmp_path):
+    kit = tmp_path / "maipai-agent"
+    kit.mkdir()
+    (kit / "agent.env").write_text("AGENT_BRAIN_MODE=stock\n")
+    fakebin = tmp_path / "bin"
+    fakebin.mkdir()
+    state = tmp_path / "active-crontab"
+    (fakebin / "crontab").write_text(
+        "#!/bin/bash\n"
+        f"state={str(state)!r}\n"
+        "if [ \"${1:-}\" = -l ]; then [ -f \"$state\" ] && cat \"$state\"; exit $?; fi\n"
+        "if [ \"${1:-}\" = - ]; then cat > \"$state\"; exit 0; fi\n"
+        "exit 0\n")
+    for cmd in ("pkill", "setsid", "curl"):
+        (fakebin / cmd).write_text("#!/bin/bash\nexit 0\n")
+    for path in fakebin.iterdir():
+        path.chmod(0o755)
+    env = {"HOME": str(tmp_path), "PATH": f"{fakebin}:/usr/bin:/bin", "SPARK_MODE_TEST": "1"}
+    done = subprocess.run(["bash", str(ROOT / "brain-mode.sh"), "home"], env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert "AGENT_BRAIN_MODE=home" in (kit / "agent.env").read_text()
+    assert "maipai-agent/run.sh" in state.read_text()
+
+
+def test_the_installer_sends_the_home_client_and_keeps_stock_the_default():
+    install = (ROOT / "install.sh").read_text()
+    assert "home_client.py" in install and "home_pair.py" in install
+    assert "AGENT_BRAIN_MODE=stock" in (ROOT / "agent.env.example").read_text()
+    assert "websockets==" in (ROOT / "requirements.lock").read_text()
+
+
+def test_a_robot_put_to_sleep_by_something_else_ends_the_home_session(monkeypatch):
+    """A sleep from the dashboard or the API leaves the session open; the wake word would never listen again."""
+    events = []
+    service = companion(monkeypatch, events)
+    service.home.active = True
+    service.app_running = True
+    service.next_app_poll = 1e12
+    service.booted = False
+    service.busy = None
+    service.listener = None
+    service.wake_q = agent_service.queue.Queue()
+    monkeypatch.setattr(service, "start_listener", lambda: events.append(("start_listener", None)))
+    service.tick(100.0, True, True, False)
+    assert service.home.said == ["sleep"]
+    assert service.app_running is False
+    assert ("start_listener", None) in events                      # and the wake word listens again at once
+
+
+def test_a_session_that_ends_by_itself_waits_for_the_head_lift_before_sleeping(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    waits = []
+    monkeypatch.setattr(agent_service.time, "sleep", waits.append)
+    service._sleep_home("the Home conversation ended", settle=4.0)
+    assert waits and waits[0] >= 4.0
+    assert ("post", "/api/move/play/goto_sleep") in events
+
+
+def test_an_awake_robot_with_no_home_session_still_listens(monkeypatch):
+    """After the service restarts, the robot can be sitting up with nothing talking to it. It must hear the wake word."""
+    events = []
+    service = companion(monkeypatch, events)
+    service.home.active = False
+    service.app_running = False
+    service.next_app_poll = 1e12
+    service.booted = False
+    service.busy = None
+    service.listener = None
+    service.wake_q = agent_service.queue.Queue()
+    service.wake_q.put("WAKE 0.9")
+    monkeypatch.setattr(service, "start_listener", lambda: events.append(("start_listener", None)))
+    monkeypatch.setattr(service, "_run", lambda fn, *a: events.append(("run", a)))
+    service.tick(100.0, False, True, False)
+    assert ("start_listener", None) in events
+    assert ("run", ("wake word",)) in events
+
+
+def reading(antenna=0.0, z=0.0, mode="enabled"):
+    return {"head_pose": {"roll": 0.0, "pitch": 0.0, "yaw": 0.0, "z": z},
+            "antennas_position": [antenna, -antenna], "control_mode": mode}
+
+
+def watched(monkeypatch, events, active):
+    service = companion(monkeypatch, events)
+    service.home.active = active
+    service.busy = None
+    service.cooldown = 0.0
+    service.stillness = agent_service.Stillness()
+    monkeypatch.setattr(service, "_run", lambda fn, *a: events.append(fn.__name__))
+    return service
+
+
+def run_for(service, seconds, start=0.0, state=lambda t: reading(), asleep=False):
+    for step in range(int(seconds)):
+        service.watch_motion(start + step, state(step), asleep)
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_a_robot_sitting_up_without_moving_is_revived(monkeypatch, active):
+    """Whatever stopped it, a session or none: frozen is never left alone."""
+    events = []
+    service = watched(monkeypatch, events, active)
+    run_for(service, agent_service.STILL_S - 1)
+    assert events == []
+    run_for(service, 4, start=agent_service.STILL_S - 1)
+    assert events == ["_revive"]
+
+
+def test_a_robot_that_stays_frozen_is_laid_down(monkeypatch):
+    events = []
+    service = watched(monkeypatch, events, False)
+    run_for(service, 120)
+    assert events[:3] == ["_revive", "_revive", "_sleep_home"]
+
+
+def test_a_moving_sleeping_or_limp_robot_is_left_alone(monkeypatch):
+    events = []
+    service = watched(monkeypatch, events, True)
+    run_for(service, 60, state=lambda t: reading(antenna=0.2 * (t % 3)))
+    run_for(service, 60, start=100, state=lambda t: reading(z=0.003 * (t % 2)))
+    run_for(service, 60, start=200, asleep=True)
+    run_for(service, 60, start=300, state=lambda t: reading(mode="disabled"))
+    assert events == []
+
+
+def test_waking_takes_the_camera_back_at_once(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    posted = []
+    monkeypatch.setattr(agent_service, "post", lambda path, *a, **k: posted.append(path))
+    service.mic_borrowed = True
+    service._camera_back()
+    assert posted == ["/api/media/acquire"] and service.mic_borrowed is False
+    service._camera_back()
+    assert posted == ["/api/media/acquire"]          # nothing to take back twice
+
+
+def test_a_hub_restart_keeps_the_robot_up_and_reconnects(monkeypatch):
+    events, clock = [], [1000.0]
+    service = companion(monkeypatch, events)
+    monkeypatch.setattr(agent_service.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(agent_service, "get_json", lambda path: {"head_pose": {"yaw": 0.3, "pitch": -0.2}})
+    service.home.active = True
+    service.home_closed("the voice session stopped (ConnectionClosedError: no close frame received or sent)")
+    assert service.reconnecting() and service.home.said == []             # not put to sleep
+    service.reconnect_tick(asleep=False)
+    assert service.home.said == []                                        # the hub needs a moment
+    clock[0] += 6
+    service.reconnect_tick(asleep=False)
+    assert service.home.said == ["wake"]
+    assert any(path == "/api/move/goto" for kind, path in events if kind == "post")    # alive, not frozen
+    service.home_closed("could not reach MaiPai Home at http://192.0.2.20 (refused); check that Home is on")
+    assert service.reconnecting()                                         # still restarting: try again
+    service.reconnected()
+    assert not service.reconnecting()
+
+
+def test_it_sleeps_when_the_hub_stays_away_and_for_other_endings(monkeypatch):
+    events, clock = [], [1000.0]
+    service = companion(monkeypatch, events)
+    monkeypatch.setattr(agent_service.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(service, "_run", lambda fn, *args: fn(*args))
+    service.home.active = True
+    service.home_closed("Home closed the voice connection; say Hey Reachy to start again")
+    clock[0] += 200
+    service.reconnect_tick(asleep=False)
+    assert service.home.said == ["sleep"] and not service.reconnecting()
+    service.home.said.clear()
+    service.home.active = True
+    service.home_closed("this robot is not paired with MaiPai Home; pair it")
+    assert service.home.said == ["sleep"]

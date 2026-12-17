@@ -6,13 +6,13 @@ from types import SimpleNamespace
 
 import pytest
 from maipai_body import reachy_dashboard as dash
-from maipai_body.reachy_dashboard import pages, robot_kit
+from maipai_body.reachy_dashboard import pages, robot_agent
 
 
 class Handler:
     def __init__(self, admin=True, kit=None, switch=None):
         self.admin, self.sent, self.status = admin, None, None
-        self.server = SimpleNamespace(extras={"robot_kit": kit or robot_kit.FakeKitRobot(), "brain_switch": switch})
+        self.server = SimpleNamespace(extras={"robot_agent": kit or robot_agent.FakeAgentRobot(), "brain_switch": switch})
 
     def _local_admin(self):
         return self.admin
@@ -40,20 +40,20 @@ def test_the_live_view_reaches_the_robot_page_and_not_the_local_brain_page():
 
 
 def test_status_save_and_mode_work_for_the_local_admin():
-    kit = robot_kit.FakeKitRobot()
+    kit = robot_agent.FakeAgentRobot()
     handler = Handler(kit=kit)
     assert dash._get_route(handler, "/api/robot") is True
     assert handler.sent["mode"] == "agent"
-    dash._post_route(handler, "/api/robot/settings", {"KIT_VOLUME": 70})
+    dash._post_route(handler, "/api/robot/settings", {"AGENT_VOLUME": 70})
     assert handler.sent["ok"] is True
-    assert kit.status()["settings"]["KIT_VOLUME"] == 70
+    assert kit.status()["settings"]["AGENT_VOLUME"] == 70
     dash._post_route(handler, "/api/robot/mode", {"mode": "stock"})
     assert handler.sent["ok"] is True
     assert kit.status()["mode"] == "stock"
 
 
 @pytest.mark.parametrize("path,body", [
-    ("/api/robot", None), ("/api/robot/settings", {"KIT_VOLUME": 1}), ("/api/robot/mode", {"mode": "stock"}),
+    ("/api/robot", None), ("/api/robot/settings", {"AGENT_VOLUME": 1}), ("/api/robot/mode", {"mode": "stock"}),
     ("/api/brain/switch", {"brain": "stock"}),
 ])
 def test_only_the_local_admin_may_read_or_change_the_robot(path, body):
@@ -63,7 +63,7 @@ def test_only_the_local_admin_may_read_or_change_the_robot(path, body):
 
 
 def test_the_brain_switch_changes_agent_mode_on_the_robot():
-    kit = robot_kit.FakeKitRobot()
+    kit = robot_agent.FakeAgentRobot()
     args = SimpleNamespace(daemon_host="reachy-mini.local", fake=True)
     switch = dash._brain_switch(args, kit)
     assert switch.switch("stock")["ok"] is True
@@ -73,7 +73,7 @@ def test_the_brain_switch_changes_agent_mode_on_the_robot():
 
 
 def test_a_failed_mode_change_is_reported_not_hidden():
-    class Broken(robot_kit.FakeKitRobot):
+    class Broken(robot_agent.FakeAgentRobot):
         def set_mode(self, mode):
             return {"ok": False, "message": "The robot did not answer."}
 

@@ -1,6 +1,6 @@
 """Reachy Eyes USB serial client (EYES-03), written clean-room.
 
-Source of every fact here is docs/dev/spark/eyes-wire-protocol.md: the public
+Source of every fact here is docs/dev/agent/eyes-wire-protocol.md: the public
 README as summarized to us and our own notes. No vendor source, firmware,
 default or tuned value was read, and no vendor module is imported. The wire
 lines are UNVERIFIED data in ``WireProtocol``; the owner's unit settles them

@@ -66,4 +66,4 @@ The robot is a thin client with a fast body.
 7. If you speak over it, the player queue is flushed and the reply is canceled.
 8. After 3 quiet minutes the robot may do a small idle action (a dance, an emotion, a look). After 24 hours of silence the app puts the robot to sleep.
 
-The interim kit in `spark/` adds boot-to-chat, sleep after 10 quiet minutes and a wake word on top of this. See its [README](https://github.com/getmaipai/reachy-mini/blob/main/spark/README.md).
+The interim kit in `agent/` adds boot-to-chat, sleep after 10 quiet minutes and a wake word on top of this. See its [README](https://github.com/getmaipai/reachy-mini/blob/main/agent/README.md).

@@ -4,7 +4,7 @@
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 SECS="${EGRESS_SECS:-180}"
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
 [ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
 python3 -I - "$SECS" <<'PY'
@@ -30,7 +30,7 @@ secs = sys.argv[1]
 watch = ""
 v = "FAIL"
 ssh = ["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes"]
-key = __import__("os").environ.get("KIT_SSH_KEY", __import__("os").path.expanduser("~/.ssh/id_reachy_mini"))
+key = __import__("os").environ.get("AGENT_SSH_KEY", __import__("os").path.expanduser("~/.ssh/id_reachy_mini"))
 if __import__("os").path.isfile(key): ssh += ["-i", key, "-o", "IdentitiesOnly=yes"]
 target = "pollen@" + robot
 def remote(command):
@@ -45,7 +45,7 @@ for name in names:
 mac_posthog = {ip for name in names for ip in __import__("socket").gethostbyname_ex(name)[2]}
 closed, stock = False, False
 try:
-    deploy = subprocess.run(["bash", "scripts/spark-deploy.sh", robot], env={**__import__("os").environ, "KIT_EGRESS_MODE":"closed","SPARK_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
+    deploy = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"closed","SPARK_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
     if deploy.returncode:
         watch = "closed_deploy_failed"
     else:
@@ -65,9 +65,9 @@ try:
             time.sleep(2)
         else: closed = False
 finally:
-    restore = subprocess.run(["bash", "scripts/spark-deploy.sh", robot], env={**__import__("os").environ, "KIT_EGRESS_MODE":"stock","SPARK_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
+    restore = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"stock","SPARK_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
     if restore.returncode == 0:
-        restored = remote("curl -s -m8 https://huggingface.co >/dev/null; echo $?; grep -E '^(volume|hf_connection_mode)=' ~/maipai-kit/kit.env 2>/dev/null")
+        restored = remote("curl -s -m8 https://huggingface.co >/dev/null; echo $?; grep -E '^(volume|hf_connection_mode)=' ~/maipai-agent/agent.env 2>/dev/null")
         stock = restored.returncode == 0 and "0" in restored.stdout.splitlines()[0:1] and "hf_connection_mode=deployed" in restored.stdout and "volume=100" in restored.stdout
     else:
         watch += " restore_failed:self_lift_180s"

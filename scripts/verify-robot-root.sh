@@ -2,11 +2,11 @@
 # Intent: prove the robot can be managed with the one root helper alone (slice 6): deploy, rollback and every system hook run while the broad password-free grant is moved aside.
 # Usage: bash scripts/verify.sh robot-root            phase 1: the grant is moved aside for the run and always put back (a root timer on the robot puts it back after 10 minutes if this script dies)
 #        bash scripts/verify-robot-root.sh final      after `90-root-helper.sh finalize` removed the grant: deploy once more and check sudo allows nothing but the helper
-# Needs KIT_SSH_KEY and MAIPAI_REACHY_ADMIN_ADDRESSES (the same as spark-deploy.sh). Placement: bot-owned verify mode. Upstream: none.
+# Needs AGENT_SSH_KEY and MAIPAI_REACHY_ADMIN_ADDRESSES (the same as agent-deploy.sh). Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 PHASE="${1:-}"
 HOST="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes -i "$KEY" -o IdentitiesOnly=yes "pollen@$HOST")
 H=/usr/local/sbin/maipai-system
 G=/etc/sudoers.d/pollen-nopasswd
@@ -17,7 +17,7 @@ SUDO_ANY="unknown"; HELPER_OK=0; REMOTE=fail
 if [ "$PHASE" = "final" ]; then
   if "${SSH[@]}" 'sudo -n true' >/dev/null 2>&1; then SUDO_ANY=allowed; else SUDO_ANY=denied; fi
   "${SSH[@]}" "sudo -n $H version" 2>/dev/null | grep -qx 1 && HELPER_OK=1
-  bash scripts/spark-deploy.sh >/dev/null 2>&1 && bash scripts/spark-deploy.sh --verify >/dev/null 2>&1 && REMOTE=ok
+  bash scripts/agent-deploy.sh >/dev/null 2>&1 && bash scripts/agent-deploy.sh --verify >/dev/null 2>&1 && REMOTE=ok
 else
   "${SSH[@]}" "sudo -n $H version" 2>/dev/null | grep -qx 1 && HELPER_OK=1 || fail helper
   "${SSH[@]}" "sudo -n -l" 2>/dev/null | grep -q "$H" || fail sudo-l
@@ -30,18 +30,18 @@ else
     if "${SSH[@]}" 'sudo -n true' >/dev/null 2>&1; then fail grant-still-works; else SUDO_ANY=denied-in-run; fi
   fi
   if [ -z "$FAILED" ]; then
-    bash scripts/spark-deploy.sh >.runs/robot-root-deploy1.log 2>&1 || fail deploy
-    bash scripts/spark-deploy.sh --rollback >.runs/robot-root-rollback.log 2>&1 || fail rollback
-    bash scripts/spark-deploy.sh >.runs/robot-root-deploy2.log 2>&1 || fail deploy-again
+    bash scripts/agent-deploy.sh >.runs/robot-root-deploy1.log 2>&1 || fail deploy
+    bash scripts/agent-deploy.sh --rollback >.runs/robot-root-rollback.log 2>&1 || fail rollback
+    bash scripts/agent-deploy.sh >.runs/robot-root-deploy2.log 2>&1 || fail deploy-again
     for hook in 15-user-audio-off 20-ports 30-journal 40-wifi-powersave; do
-      bash scripts/spark-deploy.sh --undo "$hook" >".runs/robot-root-undo-$hook.log" 2>&1 || fail "undo-$hook"
+      bash scripts/agent-deploy.sh --undo "$hook" >".runs/robot-root-undo-$hook.log" 2>&1 || fail "undo-$hook"
     done
-    bash scripts/spark-deploy.sh >.runs/robot-root-deploy3.log 2>&1 || fail deploy-after-undo   # every hook applies again
+    bash scripts/agent-deploy.sh >.runs/robot-root-deploy3.log 2>&1 || fail deploy-after-undo   # every hook applies again
   fi
   restore_now; trap - EXIT
   [ -z "$FAILED" ] && { bash scripts/verify.sh robot-ports >/dev/null 2>&1 || fail ports-reach; }
   "${SSH[@]}" "[ -f $G ] && echo back" 2>/dev/null | grep -q back || fail grant-not-restored
-  if [ -z "$FAILED" ]; then REMOTE=ok; "${SSH[@]}" 'touch ~/maipai-kit/.helper-proven' >/dev/null 2>&1; fi
+  if [ -z "$FAILED" ]; then REMOTE=ok; "${SSH[@]}" 'touch ~/maipai-agent/.helper-proven' >/dev/null 2>&1; fi
 fi
 python3 -I - "$PHASE" "$SUDO_ANY" "$HELPER_OK" "$REMOTE" "$FAILED" <<'PY'
 import sys

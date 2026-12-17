@@ -245,7 +245,7 @@ class BrainSwitch:
                     self.mode_changed("agent" if target == MINI_ID else "stock")
                 except Exception as exc:
                     return {"ok": False, "current": target, "seconds": 0.0,
-                            "message": f"The brain changed, but the robot could not change agent mode ({type(exc).__name__}). Run ~/maipai-kit/brain-mode.sh {'agent' if target == MINI_ID else 'stock'} on the robot, then reload this page.",
+                            "message": f"The brain changed, but the robot could not change agent mode ({type(exc).__name__}). Run ~/maipai-agent/brain-mode.sh {'agent' if target == MINI_ID else 'stock'} on the robot, then reload this page.",
                             "auto_switch": 0}
             started = self.clock()
             connected = self._connected()

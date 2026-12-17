@@ -1,0 +1,18 @@
+---
+title: "Voice commands in Home mode"
+type: reference
+audience: user
+---
+# Voice commands in Home mode
+
+When MaiPai Home is answering, you can say a few movement and volume phrases and the robot does them. Home says the confirmation; the robot adds no sound of its own.
+
+| Say (after the name, or as a follow-up) | The robot |
+|---|---|
+| "Turn up the volume", "turn it down", "set the volume to 60" | Changes the speaker in steps of 10 and never below 20. The new level is saved in `AGENT_VOLUME`, so it stays after a wake or a restart. |
+| "Turn around" | Turns about 180 degrees, slowly (60 degrees a second at most), the way that stays inside its limits. |
+| "Look left", "look right", "look up", "look down" | Moves the head a small way, slowly, holds the look about 10 seconds, then goes back. |
+| "Face front" | Returns the body and head to the front, slowly. |
+| "Hold still" | Stops idle moves, tracking and turning toward voices for up to 2 minutes, or until your next movement command. |
+
+Nothing here is faster than 60 degrees a second, and every move passes the robot's motion limits. A phrase the robot does not know is ignored. Sleep has its own phrase.

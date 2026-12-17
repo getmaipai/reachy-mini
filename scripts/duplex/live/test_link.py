@@ -70,10 +70,10 @@ class SshTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.key = Path(temp.name) / 'id_ed25519'
         self.key.write_text('not-a-real-key\n')
-        self.previous = os.environ.get('KIT_SSH_KEY')
-        os.environ['KIT_SSH_KEY'] = str(self.key)
-        self.addCleanup(lambda: os.environ.__setitem__('KIT_SSH_KEY', self.previous)
-                        if self.previous is not None else os.environ.pop('KIT_SSH_KEY', None))
+        self.previous = os.environ.get('AGENT_SSH_KEY')
+        os.environ['AGENT_SSH_KEY'] = str(self.key)
+        self.addCleanup(lambda: os.environ.__setitem__('AGENT_SSH_KEY', self.previous)
+                        if self.previous is not None else os.environ.pop('AGENT_SSH_KEY', None))
 
     def test_key_comes_from_the_environment(self):
         import link
@@ -85,10 +85,10 @@ class SshTests(unittest.TestCase):
     def test_missing_key_says_what_to_set(self):
         import os
         import link
-        os.environ.pop('KIT_SSH_KEY')
+        os.environ.pop('AGENT_SSH_KEY')
         with self.assertRaises(RuntimeError) as caught:
             link.ssh_key()
-        self.assertIn('KIT_SSH_KEY', str(caught.exception))
+        self.assertIn('AGENT_SSH_KEY', str(caught.exception))
 
     def test_capture_and_playback_commands_match_the_devices(self):
         import link
@@ -135,7 +135,7 @@ class LinkTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.key = Path(temp.name) / 'id_ed25519'
         self.key.write_text('key\n')
-        os.environ['KIT_SSH_KEY'] = str(self.key)
+        os.environ['AGENT_SSH_KEY'] = str(self.key)
 
     def test_read_frames_pads_a_short_read_and_names_the_device(self):
         import link
@@ -208,7 +208,7 @@ class SessionTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         key = Path(temp.name) / 'id_ed25519'
         key.write_text('key\n')
-        os.environ['KIT_SSH_KEY'] = str(key)
+        os.environ['AGENT_SSH_KEY'] = str(key)
         import link
         self.link = link
         self.factory = FakeProcessFactory()
@@ -233,9 +233,9 @@ class SessionTests(unittest.TestCase):
         session = self.link.setup()
         joined = ' '.join(self.commands())
         self.assertIn('/api/apps/stop-current-app', joined)
-        self.assertIn("pkill -f '^/home/pollen/maipai-kit/.venv/bin/python'", joined)
+        self.assertIn("pkill -f '^/home/pollen/maipai-agent/.venv/bin/python'", joined)
         self.assertIn('flock', joined)
-        self.assertIn('/tmp/maipai-kit.lock', joined)
+        self.assertIn('/tmp/maipai-agent.lock', joined)
         self.assertIn('/api/motors/set_mode/enabled', joined)
         self.assertIn('/api/move/play/wake_up', joined)
         self.assertIsNotNone(session.lock)
@@ -246,7 +246,7 @@ class SessionTests(unittest.TestCase):
         joined = ' '.join(self.commands())
         self.assertIn('/api/move/play/goto_sleep', joined)
         self.assertIn('/api/motors/set_mode/disabled', joined)
-        self.assertIn('cd ~/maipai-kit', joined)
+        self.assertIn('cd ~/maipai-agent', joined)
         self.assertIn('nohup setsid bash run.sh', joined)
         self.assertTrue(result['released'])
         self.assertTrue(any('flock' in c for c in self.commands()))
@@ -254,7 +254,7 @@ class SessionTests(unittest.TestCase):
     def test_hold_lock_runs_flock_with_cat_and_release_closes_stdin_first(self):
         session = self.link.setup()
         entry = next(item for item in self.factory.started if 'flock' in item[0][-1])
-        self.assertEqual(entry[0][-1], 'exec flock -w 30 /tmp/maipai-kit.lock cat')
+        self.assertEqual(entry[0][-1], 'exec flock -w 30 /tmp/maipai-agent.lock cat')
         self.assertEqual(entry[1]['stdin'], subprocess.PIPE)
         lock = session.lock
         self.assertIsNotNone(lock.process.stdin)

@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.." || exit 2
 BASE="${MAIPAI_REACHY_HOST_DIR:-$HOME/.local/share/maipai-reachy-host}/route-a"
 PY="$BASE/venv/bin/python"
-bash spark/route-a/serve.sh start >/dev/null 2>&1 || bash spark/route-a/serve.sh start 2>&1 | tail -3
+bash agent/route-a/serve.sh start >/dev/null 2>&1 || bash agent/route-a/serve.sh start 2>&1 | tail -3
 OUT="$("$PY" scripts/robot/mini_quality.py 2>&1 | tail -1)"
 RSS_KB=0
 for n in front shape llm; do

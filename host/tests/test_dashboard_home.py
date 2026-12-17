@@ -5,14 +5,14 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from maipai_body import reachy_dashboard as dash
-from maipai_body.reachy_dashboard import pages, robot_kit
+from maipai_body.reachy_dashboard import pages, robot_agent
 
 
 class Handler:
     def __init__(self, admin=True, kit=None, connected=True):
         self.admin, self.sent, self.status = admin, None, None
         self.server = SimpleNamespace(
-            extras={"robot_kit": kit or robot_kit.FakeKitRobot(), "brain_switch": None},
+            extras={"robot_agent": kit or robot_agent.FakeAgentRobot(), "brain_switch": None},
             client=SimpleNamespace(connected=connected),
         )
 
@@ -56,7 +56,7 @@ def test_home_data_for_the_local_admin():
 
 
 def test_stock_mode_leaves_choosing_an_ai_open():
-    kit = robot_kit.FakeKitRobot()
+    kit = robot_agent.FakeAgentRobot()
     kit.set_mode("stock")
     handler = Handler(kit=kit)
     dash._get_route(handler, "/api/home")
@@ -65,7 +65,7 @@ def test_stock_mode_leaves_choosing_an_ai_open():
 
 
 def test_an_unreachable_robot_is_offline_with_the_reason():
-    class Away(robot_kit.FakeKitRobot):
+    class Away(robot_agent.FakeAgentRobot):
         def status(self):
             return {"reachable": False, "mode": "", "running": False, "modes": [], "settings": {},
                     "error": "The robot did not answer. Turn it on, then reload."}
@@ -79,7 +79,7 @@ def test_an_unreachable_robot_is_offline_with_the_reason():
 
 
 def test_another_computer_sees_the_card_without_robot_settings():
-    class Untouched(robot_kit.FakeKitRobot):
+    class Untouched(robot_agent.FakeAgentRobot):
         def status(self):
             raise AssertionError("another computer must not reach the robot over SSH")
 
@@ -107,14 +107,14 @@ def _brain(kit):
 
 def test_the_home_data_names_the_kits_real_brain_for_each_mode():
     for mode, label in (("stock", "Stock"), ("agent", "MaiPai Agent"), ("home", "MaiPai Home")):
-        kit = robot_kit.FakeKitRobot()
+        kit = robot_agent.FakeAgentRobot()
         kit.set_mode(mode)
         brain = _brain(kit)
         assert (brain["mode"], brain["label"]) == (mode, label)
 
 
 def test_an_unreachable_robot_says_so_instead_of_guessing_a_brain():
-    class Away(robot_kit.FakeKitRobot):
+    class Away(robot_agent.FakeAgentRobot):
         def status(self):
             return {"reachable": False, "mode": "", "running": False, "modes": [], "settings": {}, "error": "x"}
 
@@ -136,9 +136,9 @@ def test_the_kit_status_is_read_once_in_a_few_seconds():
 
     def runner(command, stdin=None):
         calls.append(command)
-        return 0, "KIT_BRAIN_MODE=home\n", ""
+        return 0, "AGENT_BRAIN_MODE=home\n", ""
 
-    kit = robot_kit.KitRobot("192.0.2.10", runner=runner)
+    kit = robot_agent.AgentRobot("192.0.2.10", runner=runner)
     kit.status()
     first = len(calls)
     kit.status()

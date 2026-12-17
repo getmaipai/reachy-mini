@@ -6,7 +6,7 @@ timeout) and, by default, sends nothing: the README as summarized to us
 documents no status or ping command. It logs whatever the unit says for
 ``--listen`` seconds. ``--send NAME`` writes one line from the client's
 ``WireProtocol`` table and nothing else can be sent. Every wire string is
-UNVERIFIED (docs/dev/spark/eyes-wire-protocol.md); this prints what the real unit
+UNVERIFIED (docs/dev/agent/eyes-wire-protocol.md); this prints what the real unit
 answers so the owner can settle the table.
 """
 

@@ -17,7 +17,7 @@ Start at [How the Reachy Mini Wireless works](stock-robot/index.md). Read [the d
 
 The interim kit that makes a stock robot a companion: boot to chat, sleep, wake word, silent start, volume, and the Reachy Eyes. The only part of this repo tested on a real robot.
 
-Start at [Robot software: developer notes](spark/index.md), and see [Run the Reachy dashboard](spark/dashboard.md). Code: [`spark/`](https://github.com/getmaipai/reachy-mini/tree/main/spark).
+Start at [Robot software: developer notes](agent/index.md), and see [Run the Reachy dashboard](agent/dashboard.md). Code: [`agent/`](https://github.com/getmaipai/reachy-mini/tree/main/spark).
 
 ## 3. MaiPai Local (not available yet)
 
@@ -32,7 +32,7 @@ Start at [MaiPai Local: developer notes](local-ai/index.md).
 
 ## Source map
 
-- `spark/`: the robot software.
+- `agent/`: the robot software.
 - `host/maipai_body/bodies/reachy_mini/`: Reachy hardware adapter (MaiPai Local).
 - `host/maipai_body/`: host app, brain adapters, settings, and shared host integration (MaiPai Local).
 - `scripts/install-reachy.sh`: installs a MaiPai Local release to the robot over SSH.

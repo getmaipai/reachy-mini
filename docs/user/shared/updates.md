@@ -8,7 +8,7 @@ audience: user
 
 The host and its installed AI parts can be updated separately from software on your robot.
 
-> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, which runs AI without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
 
 Follow the install guide for your robot repo to update the shared host. The command and release source depend on that repo's release setup. Read [Keep the host running](run-as-a-service.md) if the host runs as a service.
 

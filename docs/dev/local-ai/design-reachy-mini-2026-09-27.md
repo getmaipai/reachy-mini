@@ -13,7 +13,7 @@ which said what the robot is; this says what we do with it. Facts come
 from Pollen's own docs and repos on the date above and are cited at the
 end; anything not verified is marked.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../agent/index.md).
 
 ## Why this design exists
 

@@ -25,4 +25,4 @@ Carried around the house, the robot stayed on a far access point. Its Wi-Fi chip
 
 ## Where to read more
 
-- [How the robot handles several Wi-Fi networks and access points](../dev/spark/wifi.md)
+- [How the robot handles several Wi-Fi networks and access points](../dev/agent/wifi.md)

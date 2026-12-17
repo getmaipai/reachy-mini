@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Intent: prove the dashboard's brain page switches Pollen's app between Stock and Local Mini in 30 seconds either way, shows the health of each, never falls back to Stock by itself, and hides a brain the body does not declare.
-# Usage: bash scripts/verify.sh brain-switch   (needs `bash scripts/host-deploy.sh host`, `bash scripts/dashboard-run.sh start`, Local Mini installed; KIT_SSH_KEY for the front's tunnel)
+# Usage: bash scripts/verify.sh brain-switch   (needs `bash scripts/host-deploy.sh host`, `bash scripts/dashboard-run.sh start`, Local Mini installed; AGENT_SSH_KEY for the front's tunnel)
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 ADDR="${MAIPAI_DASHBOARD_HOST:-$(ifconfig | awk '/inet (10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/{print $2; exit}')}"
 URL="http://$ADDR:${MAIPAI_DASHBOARD_PORT:-8650}"
 ROBOT="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
 PY=host/.venv/bin/python; [ -x "$PY" ] || PY=python3
-bash spark/route-a/serve.sh start >/dev/null 2>&1   # the front must be up before the first click; the page's own starter is proved below
+bash agent/route-a/serve.sh start >/dev/null 2>&1   # the front must be up before the first click; the page's own starter is proved below
 HIDDEN=0; (cd host && .venv/bin/python -m pytest tests/test_brain_switch.py -q -k "hidden" >/dev/null 2>&1) && HIDDEN=1
 LABEL=0; bash scripts/cloud-label-check.sh >/dev/null 2>&1 && LABEL=0 || LABEL=1
 "$PY" -I - "$URL" "$ROBOT" "$HIDDEN" "$LABEL" <<'PY'
@@ -38,7 +38,7 @@ def post(path, body):
 
 
 def serve(action):
-    subprocess.run(["bash", "spark/route-a/serve.sh", action], capture_output=True, timeout=200, check=False)
+    subprocess.run(["bash", "agent/route-a/serve.sh", action], capture_output=True, timeout=200, check=False)
 
 
 if et.quiet_window_active():

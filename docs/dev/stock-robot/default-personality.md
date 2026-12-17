@@ -126,7 +126,7 @@ Spark copies this personality into `user_personalities/silent_start/profile.md` 
 greeting = "Do not say anything yet. Stay completely silent until someone speaks to you first."
 ```
 
-It then writes `{"profile": "user_personalities/silent_start"}` to `startup_settings.json`. The model answers the greeting prompt by calling its `idle_do_nothing` tool, so nothing is spoken. Pollen's files are not touched. See [Spark](../spark/index.md).
+It then writes `{"profile": "user_personalities/silent_start"}` to `startup_settings.json`. The model answers the greeting prompt by calling its `idle_do_nothing` tool, so nothing is spoken. Pollen's files are not touched. See [Spark](../agent/index.md).
 
 ## Rebuilding it
 

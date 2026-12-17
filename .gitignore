@@ -12,4 +12,4 @@ docs/site/.next/
 docs/site/.kit/
 .DS_Store
 *.actual.png
-spark/home-clips*/
+agent/home-clips*/

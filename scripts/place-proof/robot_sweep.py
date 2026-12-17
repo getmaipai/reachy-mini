@@ -20,7 +20,7 @@ def start_guard(start, blocked=None):
     """
     if start() is None:
         raise SystemExit("The carry and fall watch did not start, so the sweep will not move the head. "
-                         "Run spark/install.sh on the robot to put the watch back, then record again.")
+                         "Run agent/install.sh on the robot to put the watch back, then record again.")
     if blocked is None:
         import handling_watch
         blocked = handling_watch.blocked
@@ -28,7 +28,7 @@ def start_guard(start, blocked=None):
 
 
 def main(name, out_dir):
-    kit = Path.home() / "maipai-kit"
+    kit = Path.home() / "maipai-agent"
     sys.path.insert(0, str(kit))                            # the kit's own modules: its motion limits and its carry watch
     # The watch's package is in the kit's Python 3.13 environment and the camera library in the apps' 3.12 one. The package is
     # plain Python, so it is added last: nothing here can shadow what the apps' environment already has.

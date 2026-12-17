@@ -1,4 +1,4 @@
-"""The Reachy Eyes serial client, clean-room (docs/dev/spark/eyes-wire-protocol.md).
+"""The Reachy Eyes serial client, clean-room (docs/dev/agent/eyes-wire-protocol.md).
 
 Every wire string is UNVERIFIED; these tests pin the client's behavior and
 the byte-level ban on anything not in the documented table.

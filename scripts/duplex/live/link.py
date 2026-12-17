@@ -18,8 +18,8 @@ CAPTURE_BYTES = FRAMES * CAPTURE_CHANNELS * 2
 PLAYBACK_BYTES = FRAMES * 2 * 2
 BUFFER_MS = 100
 DEFAULT_HOST = 'pollen@reachy-mini.local'
-LOCK_PATH = '/tmp/maipai-kit.lock'
-KIT_PYTHON = '^/home/pollen/maipai-kit/.venv/bin/python'
+LOCK_PATH = '/tmp/maipai-agent.lock'
+AGENT_PYTHON = '^/home/pollen/maipai-agent/.venv/bin/python'
 API_BASE = 'http://localhost:8000'
 CAPTURE_COMMAND = f'arecord -q -D reachymini_audio_src -f S16_LE -r {RATE} -c {CAPTURE_CHANNELS} -t raw'
 PLAYBACK_COMMAND = (f'aplay -q -D reachymini_audio_sink -f S16_LE -r {RATE} -c 2 -t raw '
@@ -27,15 +27,15 @@ PLAYBACK_COMMAND = (f'aplay -q -D reachymini_audio_sink -f S16_LE -r {RATE} -c 2
 
 
 def ssh_key() -> str:
-    """The identity file for the robot, named by KIT_SSH_KEY."""
-    value = os.environ.get('KIT_SSH_KEY', '').strip()
+    """The identity file for the robot, named by AGENT_SSH_KEY."""
+    value = os.environ.get('AGENT_SSH_KEY', '').strip()
     if not value:
         raise RuntimeError(
-            'KIT_SSH_KEY is not set; point it at the robot key with '
-            'export KIT_SSH_KEY=$HOME/.ssh/id_ed25519 and retry')
+            'AGENT_SSH_KEY is not set; point it at the robot key with '
+            'export AGENT_SSH_KEY=$HOME/.ssh/id_ed25519 and retry')
     path = Path(value).expanduser()
     if not path.is_file():
-        raise RuntimeError(f'{path} is not a readable key file; check KIT_SSH_KEY and retry')
+        raise RuntimeError(f'{path} is not a readable key file; check AGENT_SSH_KEY and retry')
     return str(path)
 
 
@@ -173,7 +173,7 @@ def setup(host: str | None = None) -> Session:
     """Stop the running app and kit, take the lock, then wake the robot."""
     session = Session(host or DEFAULT_HOST)
     session.results['app'] = post(session.host, '/api/apps/stop-current-app')
-    stop = run(session.host, f"pkill -f '{KIT_PYTHON}' || true")
+    stop = run(session.host, f"pkill -f '{AGENT_PYTHON}' || true")
     session.results['kit'] = stop.stdout.strip() or stop.stderr.strip()
     session.lock = hold_lock(session.host)
     session.results['motors'] = post(session.host, '/api/motors/set_mode/enabled')
@@ -194,7 +194,7 @@ def restore(session: Session | None = None, host: str | None = None) -> dict:
     if session and session.lock is not None:
         result['released'] = session.lock.release()
         session.lock = None
-    restart = run(target, 'cd ~/maipai-kit; nohup setsid bash run.sh > /tmp/maipai-kit-restart.log '
+    restart = run(target, 'cd ~/maipai-agent; nohup setsid bash run.sh > /tmp/maipai-agent-restart.log '
                           '2>&1 < /dev/null &')
     result['restart'] = restart.returncode
     return result

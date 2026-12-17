@@ -4,4 +4,4 @@
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 PY=python3; [ -x host/.venv/bin/python ] && PY=host/.venv/bin/python
-exec "$PY" -m pytest -q spark/tests
+exec "$PY" -m pytest -q agent/tests

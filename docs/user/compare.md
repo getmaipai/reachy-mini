@@ -30,12 +30,12 @@ The robot stays the same. MaiPai for Reachy Mini adds the MaiPai Agent to the ro
 | Dances and emotions | ★★★ | ★★★ | ☆☆☆ | The stock dances and emotion moves. |
 | Eyes that show feelings (optional board) | ☆☆☆ | ★★★ | ★★☆ | A color for each feeling. |
 | Dashboard with robot health | ★☆☆ | ★★★ | ★★★ | See temperature, errors and settings from your computer. |
-| Away from home | ★☆☆ | ★★☆ | ★★☆ | Guided steps to [add a phone hotspot](spark/wifi.md). |
+| Away from home | ★☆☆ | ★★☆ | ★★☆ | Guided steps to [add a phone hotspot](agent/wifi.md). |
 
 ## Switch at any time
 
-Choose Stock, MaiPai Agent or MaiPai Home on the dashboard. You can also [remove the MaiPai Agent](spark/install.md#remove-it). The agent fixes the camera's color and focus in one of Pollen's files, and going back to Stock puts Pollen's own copy back.
+Choose Stock, MaiPai Agent or MaiPai Home on the dashboard. You can also [remove the MaiPai Agent](agent/install.md#remove-it). The agent fixes the camera's color and focus in one of Pollen's files, and going back to Stock puts Pollen's own copy back.
 
 ## Still need help?
 
-See [troubleshooting](spark/troubleshooting.md).
+See [troubleshooting](agent/troubleshooting.md).

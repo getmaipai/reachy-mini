@@ -5,10 +5,10 @@
 cd "$(dirname "$0")/.." || exit 2
 BASE="${MAIPAI_REACHY_HOST_DIR:-$HOME/.local/share/maipai-reachy-host}/route-a"
 PY="$BASE/venv/bin/python"
-bash spark/route-a/serve.sh start >/dev/null 2>&1 || bash spark/route-a/serve.sh start 2>&1 | tail -3
+bash agent/route-a/serve.sh start >/dev/null 2>&1 || bash agent/route-a/serve.sh start 2>&1 | tail -3
 if [ ! -f "$BASE/warm" ]; then   # first run: models are cached now, so go offline from here on
   "$PY" scripts/robot/realtime_probe.py >/dev/null 2>&1 && touch "$BASE/warm"
-  bash spark/route-a/serve.sh stop >/dev/null 2>&1; bash spark/route-a/serve.sh start >/dev/null 2>&1
+  bash agent/route-a/serve.sh stop >/dev/null 2>&1; bash agent/route-a/serve.sh start >/dev/null 2>&1
 fi
 PID="$(cat "$BASE/run/front.pid" 2>/dev/null)"
 OUT="$("$PY" scripts/robot/realtime_probe.py 2>&1 | tail -1)"

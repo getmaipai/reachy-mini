@@ -31,12 +31,12 @@ label.field input[type="checkbox"] { min-height: 0; width: 20px; height: 20px; v
 <h2>Kit settings</h2>
 <p class="notice">In Stock mode the kit is stopped, so these settings take effect after you choose MaiPai Agent or MaiPai Home.</p>
 <form id="robot-form">
-<label class="field">Start chatting when the robot turns on<input id="KIT_BOOT_TO_CHAT" name="KIT_BOOT_TO_CHAT" type="checkbox"></label>
-<label class="field">Quiet minutes before it sleeps, 0 turns sleep off<input id="KIT_AUTO_SLEEP_MIN" name="KIT_AUTO_SLEEP_MIN" type="number" min="0" max="240" step="1"></label>
-<label class="field">Listen for "Hey Reachy"<input id="KIT_WAKE_WORD" name="KIT_WAKE_WORD" type="checkbox"></label>
-<label class="field">Wake word strictness 0.2 to 0.95, lower hears you more easily<input id="KIT_WAKE_THRESHOLD" name="KIT_WAKE_THRESHOLD" type="number" min="0.2" max="0.95" step="0.05"></label>
-<label class="field">Start without a greeting<input id="KIT_SILENT_START" name="KIT_SILENT_START" type="checkbox"></label>
-<label class="field">Speaker volume<input id="KIT_VOLUME" name="KIT_VOLUME" type="number" min="0" max="100" step="1"></label>
+<label class="field">Start chatting when the robot turns on<input id="AGENT_BOOT_TO_CHAT" name="AGENT_BOOT_TO_CHAT" type="checkbox"></label>
+<label class="field">Quiet minutes before it sleeps, 0 turns sleep off<input id="AGENT_AUTO_SLEEP_MIN" name="AGENT_AUTO_SLEEP_MIN" type="number" min="0" max="240" step="1"></label>
+<label class="field">Listen for "Hey Reachy"<input id="AGENT_WAKE_WORD" name="AGENT_WAKE_WORD" type="checkbox"></label>
+<label class="field">Wake word strictness 0.2 to 0.95, lower hears you more easily<input id="AGENT_WAKE_THRESHOLD" name="AGENT_WAKE_THRESHOLD" type="number" min="0.2" max="0.95" step="0.05"></label>
+<label class="field">Start without a greeting<input id="AGENT_SILENT_START" name="AGENT_SILENT_START" type="checkbox"></label>
+<label class="field">Speaker volume<input id="AGENT_VOLUME" name="AGENT_VOLUME" type="number" min="0" max="100" step="1"></label>
 <button id="robot-save" type="submit">Save</button>
 </form>
 </section>
@@ -45,7 +45,7 @@ label.field input[type="checkbox"] { min-height: 0; width: 20px; height: 20px; v
 <script>
 "use strict";
 var MODE_LABELS = { stock: "Pollen as it ships", agent: "MaiPai Agent with Pollen's chat", home: "MaiPai Home answers" };
-var FIELDS = ["KIT_BOOT_TO_CHAT", "KIT_AUTO_SLEEP_MIN", "KIT_WAKE_WORD", "KIT_WAKE_THRESHOLD", "KIT_SILENT_START", "KIT_VOLUME"];
+var FIELDS = ["AGENT_BOOT_TO_CHAT", "AGENT_AUTO_SLEEP_MIN", "AGENT_WAKE_WORD", "AGENT_WAKE_THRESHOLD", "AGENT_SILENT_START", "AGENT_VOLUME"];
 var busy = false;
 var loaded = {};
 

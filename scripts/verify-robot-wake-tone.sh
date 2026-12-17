@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Intent: prove Pollen's own wake tone is back (the file matches the package record), the robot boots asleep and silent, and a wake lifts the head within 3 seconds.
 # Usage: bash scripts/verify.sh robot-wake-tone [--reboot]   (without --reboot the boot part reads the setting only and the verdict is PARTIAL; --reboot power-cycles the robot, tell the owner first; the wake plays Pollen's 0.4 s tone once)
-# Method: hash both wake_up.wav copies against the package RECORD, read KIT_BOOT_TO_CHAT, sleep then wake the robot through the daemon and time the head lift; with --reboot, reboot and check the head stays down for 90 s.
+# Method: hash both wake_up.wav copies against the package RECORD, read AGENT_BOOT_TO_CHAT, sleep then wake the robot through the daemon and time the head lift; with --reboot, reboot and check the head stays down for 90 s.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="reachy-mini.local"
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes -i "$KEY" -o IdentitiesOnly=yes)
 r() { "${SSH[@]}" "pollen@$HOST" "$1"; }
 REBOOT=0; [ "${1:-}" = "--reboot" ] && REBOOT=1
@@ -26,7 +26,7 @@ for p in ("/venvs/mini_daemon", "/venvs/apps_venv"):
     ok = ok and got == want
 print(int(bool(ok and want)))
 E')"
-BOOTSET="$(r '. ~/maipai-kit/kit.env 2>/dev/null; echo ${KIT_BOOT_TO_CHAT:-0}')"
+BOOTSET="$(r '. ~/maipai-agent/agent.env 2>/dev/null; echo ${AGENT_BOOT_TO_CHAT:-0}')"
 pose() { r 'curl -s -m5 localhost:8000/api/state/full' | python3 -c 'import json,sys; h=json.load(sys.stdin)["head_pose"]; print("1" if h["pitch"]>0.3 and h["z"]<-0.03 else "0")'; }
 stamp() { python3 -c 'import datetime; print(datetime.datetime.now().astimezone().isoformat(timespec="milliseconds"))'; }
 gosleep() {

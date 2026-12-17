@@ -7,7 +7,7 @@
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${1:-reachy-mini.local}"
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 SSH=(ssh -o ConnectTimeout=5 -o BatchMode=yes)
 [ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
 r() { "${SSH[@]}" "pollen@$HOST" "$1"; }
@@ -16,8 +16,8 @@ r true >/dev/null 2>&1 || { echo "FAIL robot-journal: the robot is not reachable
 CONF="$(r 'systemd-analyze cat-config systemd/journald.conf 2>/dev/null | grep -E "^(Storage|SystemMaxUse)=" | tr "\n" " "')"
 JS="$(r 'sudo -n /usr/local/sbin/maipai-system journal-status 2>/dev/null')"; DIR="$(echo "$JS" | sed -n 's/.*dirs=\([0-9]*\).*/\1/p')"
 USED="$(echo "$JS" | sed -n 's/.*mb=\([0-9]*\).*/\1/p')"
-KITLOG="$(r 'stat -c %s ~/maipai-kit/kit.log')"
-WAKELOG="$(r 'stat -c %s ~/maipai-kit/wake.log')"
+KITLOG="$(r 'stat -c %s ~/maipai-agent/agent.log')"
+WAKELOG="$(r 'stat -c %s ~/maipai-agent/wake.log')"
 CONFIG=bad; case "$CONF" in *"Storage=persistent"*"SystemMaxUse=200M"*) CONFIG=ok ;; esac
 REBOOT=pending; BOOTS=""; FOUND=""
 if [ "${ROBOT_JOURNAL_REBOOT:-}" = 1 ]; then

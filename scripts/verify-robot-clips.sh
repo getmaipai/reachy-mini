@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Intent: prove the robot says its canned "I can't reach my brain" clip within 5 seconds of losing Local Mini, says "I'm back" when it returns, never repeats a line inside the 5 minute cooldown (the second 20 s block must stay silent), and never talks over speech.
-# Usage: bash scripts/verify.sh robot-clips   (about 4 minutes; needs Local Mini installed, `bash scripts/spark-deploy.sh` done; the robot's volume is held at 0 and restored, so the proof is silent)
+# Usage: bash scripts/verify.sh robot-clips   (about 4 minutes; needs Local Mini installed, `bash scripts/agent-deploy.sh` done; the robot's volume is held at 0 and restored, so the proof is silent)
 # Method: point the app at Local Mini, stop the front twice for 20 s (65 s apart), read the kit log for the clip lines and the daemon journal for the play_sound requests; the talked-over rule is its unit test.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
-export KIT_SSH_KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-[ -f "$KIT_SSH_KEY" ] || export KIT_SSH_KEY="$HOME/.ssh/id_reachy_mini"
+export AGENT_SSH_KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+[ -f "$AGENT_SSH_KEY" ] || export AGENT_SSH_KEY="$HOME/.ssh/id_reachy_mini"
 ROBOT="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
 PY=host/.venv/bin/python; [ -x "$PY" ] || PY=python3
-TALK=0; (cd host && .venv/bin/python -m pytest ../spark/tests/test_clip_rules.py -q -p no:cacheprovider -k "speech" >/dev/null 2>&1) || TALK=1
-bash spark/route-a/serve.sh start >/dev/null 2>&1
+TALK=0; (cd host && .venv/bin/python -m pytest ../agent/tests/test_clip_rules.py -q -p no:cacheprovider -k "speech" >/dev/null 2>&1) || TALK=1
+bash agent/route-a/serve.sh start >/dev/null 2>&1
 "$PY" -I - "$ROBOT" "$TALK" <<'PY'
 import datetime
 import urllib.error
@@ -24,7 +24,7 @@ import result
 from maipai_bot_host.speech.offline_clips import load_manifest
 
 robot, talked = sys.argv[1], int(sys.argv[2])
-KEY = __import__("os").environ["KIT_SSH_KEY"]
+KEY = __import__("os").environ["AGENT_SSH_KEY"]
 
 
 def sh(cmd):
@@ -32,7 +32,7 @@ def sh(cmd):
 
 
 def serve(action):
-    subprocess.run(["bash", "spark/route-a/serve.sh", action], capture_output=True, timeout=200, check=False)
+    subprocess.run(["bash", "agent/route-a/serve.sh", action], capture_output=True, timeout=200, check=False)
 
 
 def stamp(text):
@@ -41,7 +41,7 @@ def stamp(text):
 
 def clip_lines(since):
     out = []
-    for line in sh("grep -a ' clip ' ~/maipai-kit/kit.log | tail -40").splitlines():
+    for line in sh("grep -a ' clip ' ~/maipai-agent/agent.log | tail -40").splitlines():
         parts = line.split(" ", 3)
         if len(parts) == 4 and parts[2] == "clip" and stamp(parts[0] + " " + parts[1]) >= since:
             out.append((stamp(parts[0] + " " + parts[1]), parts[3].strip()))
@@ -53,12 +53,12 @@ if et.quiet_window_active():
     sys.exit(3)
 ok, why, measured = True, "", {}
 def kit_clips(value):
-    sh(f"sed -i '/^KIT_CLIPS=/d' ~/maipai-kit/kit.env; echo KIT_CLIPS={value} >> ~/maipai-kit/kit.env; pkill -f maipai-kit/kit_service.py; true")
-    subprocess.run(["ssh", "-f", "-i", KEY, "-o", "IdentitiesOnly=yes", f"pollen@{robot}", "cd ~/maipai-kit && nohup setsid bash run.sh >/dev/null 2>&1 < /dev/null &"], timeout=60, check=False)
+    sh(f"sed -i '/^AGENT_CLIPS=/d' ~/maipai-agent/agent.env; echo AGENT_CLIPS={value} >> ~/maipai-agent/agent.env; pkill -f maipai-agent/agent_service.py; true")
+    subprocess.run(["ssh", "-f", "-i", KEY, "-o", "IdentitiesOnly=yes", f"pollen@{robot}", "cd ~/maipai-agent && nohup setsid bash run.sh >/dev/null 2>&1 < /dev/null &"], timeout=60, check=False)
     time.sleep(12)
 
 
-was = sh(". ~/maipai-kit/kit.env; echo ${KIT_CLIPS:-0}").strip() or "0"
+was = sh(". ~/maipai-agent/agent.env; echo ${AGENT_CLIPS:-0}").strip() or "0"
 quiet = et.quiet(robot)
 quiet.__enter__()
 step = "start"
@@ -95,7 +95,7 @@ try:
     step = "daemon_journal_plays"
     plays = int(sh("journalctl -u reachy-mini-daemon --since '-6 min' --no-pager -o cat | grep -c 'media/play_sound'").strip() or 0)
     step = "clip_pack_check"
-    pack = all(__import__("pathlib").Path("spark/clips", c.file).exists() for c in load_manifest(__import__("pathlib").Path("spark/clips/manifest.json")).clips)
+    pack = all(__import__("pathlib").Path("agent/clips", c.file).exists() for c in load_manifest(__import__("pathlib").Path("agent/clips/manifest.json")).clips)
     measured = {"clip_s": max(clip_s) if clip_s else 99, "repeats_in_cooldown": repeats, "back_clip": int(backs[0] >= 1 if backs else 0), "talked_over": talked, "plays": plays, "lost_clips": sum(losts)}
     checks = {"lost_first_block_only": losts == [1, 0], "clip_s": measured["clip_s"] <= 5, "repeats": repeats == 0, "back": measured["back_clip"] == 1, "talked": talked == 0, "played": plays >= 2, "pack": pack}
     ok = all(checks.values())

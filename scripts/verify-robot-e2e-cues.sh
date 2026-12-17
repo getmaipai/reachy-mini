@@ -6,7 +6,7 @@
 # from Home arrived and the head moved with it. Pose rows: .runs/robot-e2e-pose.tsv. Robot log lines: .runs/robot-e2e-log.txt.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 HOST="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
 SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
 [ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
@@ -18,10 +18,10 @@ SAY=(say); [ -n "${E2E_VOICE:-}" ] && SAY=(say -v "$E2E_VOICE")     # a better i
 [ -n "${E2E_SAY_DEVICE:-}" ] && SAY+=(-a "$E2E_SAY_DEVICE")     # for example "Mac Studio Speakers" when the default output is a silent monitor (list: say -a '?')
 command -v say >/dev/null || { echo "FAIL robot-e2e-cues: this needs the macOS say command for the voice. Run it on a Mac beside the robot."; exit 1; }
 
-"${SSH[@]}" "pollen@$HOST" 'grep -q "\"cue\"" ~/maipai-kit/home_client.py && test -f ~/maipai-kit/home_gestures.py' || { echo "FAIL robot-e2e-cues: the robot's kit has no cue code (or the robot cannot be reached). Deploy first: bash scripts/spark-deploy.sh"; exit 1; }
-ASLEEP='! pgrep -f "maipai-kit/home_bod[y].py" >/dev/null && curl -s -m3 localhost:8000/api/state/full | grep -q "\"control_mode\":\"disabled\"" && ! grep -a "waking up\|going to sleep\|service start" ~/maipai-kit/kit.log | tail -1 | grep -q "waking up"'
+"${SSH[@]}" "pollen@$HOST" 'grep -q "\"cue\"" ~/maipai-agent/home_client.py && test -f ~/maipai-agent/home_gestures.py' || { echo "FAIL robot-e2e-cues: the robot's kit has no cue code (or the robot cannot be reached). Deploy first: bash scripts/agent-deploy.sh"; exit 1; }
+ASLEEP='! pgrep -f "maipai-agent/home_bod[y].py" >/dev/null && curl -s -m3 localhost:8000/api/state/full | grep -q "\"control_mode\":\"disabled\"" && ! grep -a "waking up\|going to sleep\|service start" ~/maipai-agent/agent.log | tail -1 | grep -q "waking up"'
 "${SSH[@]}" "pollen@$HOST" "$ASLEEP" || { echo "FAIL robot-e2e-cues: the robot is awake, waking, or another test is using it. Run this while it sleeps."; exit 1; }
-START="$("${SSH[@]}" "pollen@$HOST" 'date "+%Y-%m-%d %H:%M:%S"; wc -l < ~/maipai-kit/home.log')"
+START="$("${SSH[@]}" "pollen@$HOST" 'date "+%Y-%m-%d %H:%M:%S"; wc -l < ~/maipai-agent/home.log')"
 STAMP="$(echo "$START" | head -1)"; HOMELINES="$(echo "$START" | tail -1)"
 
 # Wake it by voice, up to four tries.
@@ -29,7 +29,7 @@ WOKE=0
 for _ in 1 2 3 4; do
   "${SAY[@]}" "Hey Reechy"
   sleep 4
-  if "${SSH[@]}" "pollen@$HOST" "awk -v s='$STAMP' '\$0 >= s' ~/maipai-kit/kit.log | grep -aq 'waking up'"; then WOKE=1; break; fi
+  if "${SSH[@]}" "pollen@$HOST" "awk -v s='$STAMP' '\$0 >= s' ~/maipai-agent/agent.log | grep -aq 'waking up'"; then WOKE=1; break; fi
 done
 [ "$WOKE" = 1 ] || { echo "FAIL robot-e2e-cues: the robot did not wake to \"Hey Reachy\" from this Mac's speaker in four tries. Turn the Mac's volume up or move it closer."; exit 1; }
 
@@ -57,7 +57,7 @@ sleep 6
 sleep 14
 wait "$SAMPLER"
 "${SSH[@]}" "pollen@$HOST" "cat /tmp/maipai-e2e-pose.tsv; rm -f /tmp/maipai-e2e-pose.tsv" > .runs/robot-e2e-pose.tsv
-"${SSH[@]}" "pollen@$HOST" "tail -n +$((HOMELINES + 1)) ~/maipai-kit/home.log | grep -a 'cue:\|turn: head\|turn: skipped\|wake look\|search:'; date +%s" > .runs/robot-e2e-log.txt
+"${SSH[@]}" "pollen@$HOST" "tail -n +$((HOMELINES + 1)) ~/maipai-agent/home.log | grep -a 'cue:\|turn: head\|turn: skipped\|wake look\|search:'; date +%s" > .runs/robot-e2e-log.txt
 
 python3 -I - "$T_ABOUT" "$T_MAYBE" <<'PY'
 import sys

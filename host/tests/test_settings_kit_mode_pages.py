@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from maipai_body import reachy_dashboard as dash
 from maipai_body import settings_table, settings_ui_p_ai, settings_ui_p_voice
-from maipai_body.reachy_dashboard import robot_kit
+from maipai_body.reachy_dashboard import robot_agent
 
 AI, VOICE = settings_ui_p_ai.JS, settings_ui_p_voice.JS
 
@@ -14,7 +14,7 @@ AI, VOICE = settings_ui_p_ai.JS, settings_ui_p_voice.JS
 class Handler:
     def __init__(self, kit):
         self.sent = None
-        self.server = SimpleNamespace(extras={"robot_kit": kit, "brain_switch": None}, client=SimpleNamespace(connected=True))
+        self.server = SimpleNamespace(extras={"robot_agent": kit, "brain_switch": None}, client=SimpleNamespace(connected=True))
 
     def _local_admin(self):
         return True
@@ -27,7 +27,7 @@ class Handler:
 
 
 def _card(mode):
-    kit = robot_kit.FakeKitRobot()
+    kit = robot_agent.FakeAgentRobot()
     kit.set_mode(mode)
     handler = Handler(kit)
     dash._get_route(handler, "/api/home")
@@ -44,7 +44,7 @@ def test_every_mode_has_one_plain_card_saying_where_voice_and_wake_word_come_fro
 
 
 def test_an_unreachable_robot_has_no_card():
-    class Away(robot_kit.FakeKitRobot):
+    class Away(robot_agent.FakeAgentRobot):
         def status(self):
             return {"reachable": False, "mode": "", "running": False, "modes": [], "settings": {}, "error": "x"}
 
@@ -75,6 +75,6 @@ def test_local_only_rows_are_gone_from_the_front_pages():
 
 
 def test_the_home_steps_name_the_robot_page():
-    handler = Handler(robot_kit.FakeKitRobot())
+    handler = Handler(robot_agent.FakeAgentRobot())
     dash._get_route(handler, "/api/home")
     assert handler.sent["steps"][-1]["label"] == "Choose how it answers (Robot page)"

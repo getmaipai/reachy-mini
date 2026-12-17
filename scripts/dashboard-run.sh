@@ -17,7 +17,7 @@ case "${1:-status}" in
     [ -x "$PY" ] || { echo "dashboard: the host is not deployed. Run: bash scripts/host-deploy.sh host"; exit 1; }
     running && { echo "dashboard: already running at http://$ADDR:$PORT/"; exit 0; }
     [ -n "$ADDR" ] || { echo "dashboard: no private network address found. Set MAIPAI_DASHBOARD_HOST."; exit 1; }
-    export MAIPAI_REACHY_FRONT_START="${MAIPAI_REACHY_FRONT_START:-bash $(cd "$(dirname "$0")/.." && pwd)/spark/route-a/serve.sh start}"   # the brain page starts Local Mini on a click when it is not running
+    export MAIPAI_REACHY_FRONT_START="${MAIPAI_REACHY_FRONT_START:-bash $(cd "$(dirname "$0")/.." && pwd)/agent/route-a/serve.sh start}"   # the brain page starts Local Mini on a click when it is not running
     MAIPAI_REACHY_DAEMON_HOST="${MAIPAI_REACHY_DAEMON_HOST:-reachy-mini.local}" nohup caffeinate -i "$PY" -m maipai_body.reachy_dashboard --daemon-host "${MAIPAI_REACHY_DAEMON_HOST:-reachy-mini.local}" --host "$ADDR" --port "$PORT" > "$LOG" 2>&1 &
     echo $! > "$PID"
     bash scripts/timeout.sh 60 bash -c "until curl -s -m3 -o /dev/null http://$ADDR:$PORT/; do :; done"

@@ -1,6 +1,6 @@
 """Ask the interim front (OpenAI Realtime subset) one recorded question and report what came back as JSON.
 
-Usage: python realtime_probe.py [ws-url] [wav]   (default ws://127.0.0.1:8791/v1/realtime and spark/route-a/fixtures/hello-16k.wav)
+Usage: python realtime_probe.py [ws-url] [wav]   (default ws://127.0.0.1:8791/v1/realtime and agent/route-a/fixtures/hello-16k.wav)
 Run it with the front's own Python (it has websockets): ~/.local/share/maipai-reachy-host/route-a/venv/bin/python.
 Prints one JSON line: tools_sent, tools_echoed, reply_audio_chunks, reply_audio_bytes, events_missing, first_audio_s, transcript.
 """

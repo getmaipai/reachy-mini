@@ -25,4 +25,4 @@ Every feature has a body half on the robot and a brain half on the computer. The
 
 ## Where to read more
 
-See the design log `docs/design/reachy-experience/daily-plan.md`, the [decision index](index.md) and [Spark deploys](../dev/spark/setup.md).
+See the design log `docs/design/reachy-experience/daily-plan.md`, the [decision index](index.md) and [Spark deploys](../dev/agent/setup.md).

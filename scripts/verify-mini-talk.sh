@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Intent: prove Local Mini talks through Pollen's app with the egress guard closed: 5 typed turns answered, the answer wait timed, and the app reconnects after the front is stopped for 20 s.
-# Usage: bash scripts/verify.sh mini-talk   (about 3 minutes; needs spark/system/50-egress.sh applied in closed mode and Local Mini installed)
+# Usage: bash scripts/verify.sh mini-talk   (about 3 minutes; needs agent/system/50-egress.sh applied in closed mode and Local Mini installed)
 # The volume is held at 3 for the run (silent) and put back; the app ends on Stock. Not covered here: 10 idle replies (self-cuts) and the emotion table; those stay open.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 ROBOT="${MAIPAI_ROBOT_IP:-reachy-mini.local}"
 PY=host/.venv/bin/python; [ -x "$PY" ] || PY=python3
-bash spark/route-a/serve.sh start >/dev/null 2>&1
+bash agent/route-a/serve.sh start >/dev/null 2>&1
 "$PY" -I - "$ROBOT" <<'PY'
 import statistics
 import subprocess
@@ -55,7 +55,7 @@ try:
         time.sleep(4)
     m["turns"] = f"{good}/5"
     m["wait_p50_s"] = round(statistics.median(waits), 1) if waits else None
-    subprocess.run(["bash", "spark/route-a/serve.sh", "stop"], capture_output=True, timeout=120, check=False)
+    subprocess.run(["bash", "agent/route-a/serve.sh", "stop"], capture_output=True, timeout=120, check=False)
     down = False
     for _ in range(30):   # the app notices the stopped front within a few seconds; it must report it, or this proof measures nothing
         time.sleep(1)
@@ -64,7 +64,7 @@ try:
             break
     m["saw_down"] = int(down)
     time.sleep(20)
-    subprocess.run(["bash", "spark/route-a/serve.sh", "start"], capture_output=True, timeout=120, check=False)
+    subprocess.run(["bash", "agent/route-a/serve.sh", "start"], capture_output=True, timeout=120, check=False)
     rec = et.connected(robot, 60) if down else None
     m["reconnect_s"] = rec
     still_local = ae.get_endpoint(robot)["endpoint"] == "local"

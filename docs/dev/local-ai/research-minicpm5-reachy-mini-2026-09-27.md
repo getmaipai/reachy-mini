@@ -7,7 +7,7 @@ where it would fit, what blocks it, and the one cheap check that
 settles it. Facts come from the vendors' own pages on the date above;
 anything not verified is marked so.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../agent/index.md).
 
 ## MiniCPM5-1B (OpenBMB)
 

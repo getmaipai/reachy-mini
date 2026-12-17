@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Intent: prove Wi-Fi power save is off on the robot's saved profiles and the link to the gateway is clean for 60 s.
-# Usage: bash scripts/verify.sh robot-wifi   (about 70 s; read-only on the robot; needs spark/system/40-wifi-powersave.sh applied)
+# Usage: bash scripts/verify.sh robot-wifi   (about 70 s; read-only on the robot; needs agent/system/40-wifi-powersave.sh applied)
 # Thresholds (assumption, written down): loss 0 of 60, p95 <= 50 ms, max <= 150 ms. Lessons: L-02-37 (3 and 10 percent loss with power save on),
 # the hotspot fallback measured about 110 ms (WF), NW1 (Wi-Fi stalls). The live setting is read back from NetworkManager, not assumed.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${1:-reachy-mini.local}"
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
 [ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
 RAW="$("${SSH[@]}" "pollen@$HOST" 'gw=$(ip route | awk "/default/{print \$3; exit}"); echo "GW $gw"; for n in $(nmcli -t -f NAME,TYPE connection show | awk -F: "\$2==\"802-11-wireless\"{gsub(/ /,\"_\"); print \$1}"); do echo "PROFILE $n $(nmcli -g 802-11-wireless.powersave connection show "${n//_/ }")"; done; ls /etc/NetworkManager/conf.d/zz-maipai-wifi-powersave.conf 2>&1 | sed "s/^/DROPIN /"; ping -c 60 -i 1 "$gw" 2>&1' 2>&1)"

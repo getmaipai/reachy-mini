@@ -3,7 +3,7 @@
 import importlib.util
 import pathlib
 
-SPEC = importlib.util.spec_from_file_location("mini_shape", pathlib.Path(__file__).resolve().parents[2] / "spark/route-a/mini_shape.py")
+SPEC = importlib.util.spec_from_file_location("mini_shape", pathlib.Path(__file__).resolve().parents[2] / "agent/route-a/mini_shape.py")
 mini_shape = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mini_shape)
 

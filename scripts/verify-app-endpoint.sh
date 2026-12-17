@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Intent: prove Pollen's app can be pointed at the hosted service (Stock) and answers 3 typed turns, and that nothing switches on its own.
-# Usage: bash scripts/verify.sh app-endpoint   (needs the robot awake; KIT_SSH_KEY is not used: the app's port 7860 answers this computer)
+# Usage: bash scripts/verify.sh app-endpoint   (needs the robot awake; AGENT_SSH_KEY is not used: the app's port 7860 answers this computer)
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 ROBOT="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"

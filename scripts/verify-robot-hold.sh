@@ -3,12 +3,12 @@
 # Usage: bash scripts/verify.sh robot-hold   (needs the robot asleep and a face in front of it: a person, a printed face or a face on a screen)
 #   HOLD_NO_FACE=1  for a dark or empty room: passes when a voice turns the head with no face in view, and says the hold part was not run.
 #   HOLD_FACE_IMAGE=/abs/face.png  shows that picture on this Mac's screen for the first part and closes it for the second, so the "face gone" half runs too.
-# It stops the kit for the run (holding its lock), wakes the robot, runs ~/maipai-kit/home_body.py with Home replaced by a local sink that keeps the camera
+# It stops the kit for the run (holding its lock), wakes the robot, runs ~/maipai-agent/home_body.py with Home replaced by a local sink that keeps the camera
 # frames, and sends the same turn_to command the Home client sends for a voice 70 degrees away. Evidence: the daemon's face finder, the head pose ten times a
 # second (.runs/robot-hold-pose.tsv) and one camera frame (.runs/robot-hold-frame.jpg). The voice is the command, not a sound: the microphone is not involved.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 HOST="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
 SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
 [ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
@@ -17,10 +17,10 @@ RAW=".runs/robot-hold-raw.json"
 IMAGE="${HOLD_FACE_IMAGE:-}"
 [ -z "$IMAGE" ] || [ -f "$IMAGE" ] || { echo "FAIL robot-hold: HOLD_FACE_IMAGE is not a file: $IMAGE. Give the full path of a picture of a face."; exit 1; }
 
-"${SSH[@]}" "pollen@$HOST" 'test -f ~/maipai-kit/home_hold.py' || { echo "FAIL robot-hold: home_hold.py is not on the robot (or the robot cannot be reached). Deploy first: bash scripts/spark-deploy.sh"; exit 1; }
+"${SSH[@]}" "pollen@$HOST" 'test -f ~/maipai-agent/home_hold.py' || { echo "FAIL robot-hold: home_hold.py is not on the robot (or the robot cannot be reached). Deploy first: bash scripts/agent-deploy.sh"; exit 1; }
 # Asleep means all three: no body helper, motors off, and the kit's last wake or sleep line is a sleep. A wake in progress has the motors on
 # before the body helper starts, so the helper alone is not enough.
-ASLEEP='! pgrep -f "maipai-kit/home_bod[y].py" >/dev/null && curl -s -m3 localhost:8000/api/state/full | grep -q "\"control_mode\":\"disabled\"" && ! grep -a "waking up\|going to sleep\|service start" ~/maipai-kit/kit.log | tail -1 | grep -q "waking up"'
+ASLEEP='! pgrep -f "maipai-agent/home_bod[y].py" >/dev/null && curl -s -m3 localhost:8000/api/state/full | grep -q "\"control_mode\":\"disabled\"" && ! grep -a "waking up\|going to sleep\|service start" ~/maipai-agent/agent.log | tail -1 | grep -q "waking up"'
 "${SSH[@]}" "pollen@$HOST" "$ASLEEP" || { echo "FAIL robot-hold: the robot is awake or waking. Run this while it sleeps, so nobody is cut off."; exit 1; }
 QL=""
 if [ -n "$IMAGE" ]; then
@@ -29,7 +29,7 @@ if [ -n "$IMAGE" ]; then
   QL=$!
   ( sleep 52; kill "$QL" 2>/dev/null ) &        # the driver has checked the hold by then; it waits for the face to go before the second turn
 fi
-"${SSH[@]}" "pollen@$HOST" "$ASLEEP"' || exit 42; for p in $(pgrep -f "^flock -w 30 /tmp/maipai-kit.lock") $(pgrep -f "^/home/pollen/maipai-kit/.venv/bin/python"); do kill $p; done; sleep 2; cat > /tmp/maipai-hold-driver.py; flock -w 20 /tmp/maipai-kit.lock python3 /tmp/maipai-hold-driver.py 2>/tmp/maipai-hold-driver.err; rc=$?; [ $rc = 0 ] || { echo "robot: driver exit $rc; with no traceback below, the kit lock was still held after 20 s" >&2; tail -5 /tmp/maipai-hold-driver.err >&2; }; rm -f /tmp/maipai-hold-driver.py; exit $rc' > "$RAW" <<'PY'
+"${SSH[@]}" "pollen@$HOST" "$ASLEEP"' || exit 42; for p in $(pgrep -f "^flock -w 30 /tmp/maipai-agent.lock") $(pgrep -f "^/home/pollen/maipai-agent/.venv/bin/python"); do kill $p; done; sleep 2; cat > /tmp/maipai-hold-driver.py; flock -w 20 /tmp/maipai-agent.lock python3 /tmp/maipai-hold-driver.py 2>/tmp/maipai-hold-driver.err; rc=$?; [ $rc = 0 ] || { echo "robot: driver exit $rc; with no traceback below, the kit lock was still held after 20 s" >&2; tail -5 /tmp/maipai-hold-driver.err >&2; }; rm -f /tmp/maipai-hold-driver.py; exit $rc' > "$RAW" <<'PY'
 import base64
 import http.server
 import json
@@ -41,7 +41,7 @@ import time
 import urllib.request
 
 API = "http://127.0.0.1:8000"
-KIT = os.path.expanduser("~/maipai-kit")
+KIT = os.path.expanduser("~/maipai-agent")
 SINK_PORT = 8799
 frames = []                 # (seconds since start, jpeg bytes): what the body helper would have sent to Home
 
@@ -100,7 +100,7 @@ post("/api/apps/stop-current-app")         # the daemon starts the stock app whe
 time.sleep(2.0)
 err = open("/tmp/maipai-hold-body.log", "w")
 body = subprocess.Popen(["/venvs/apps_venv/bin/python", "-u", os.path.join(KIT, "home_body.py")], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                        stderr=err, text=True, bufsize=1, cwd=KIT, env=dict(os.environ, KIT_HOME_URL=f"http://127.0.0.1:{SINK_PORT}", KIT_HOME_COOKIE="none"))
+                        stderr=err, text=True, bufsize=1, cwd=KIT, env=dict(os.environ, AGENT_HOME_URL=f"http://127.0.0.1:{SINK_PORT}", AGENT_HOME_COOKIE="none"))
 t0 = time.monotonic()
 
 
@@ -191,13 +191,13 @@ PY
 rc=$?
 [ -n "$QL" ] && kill "$QL" 2>/dev/null
 # Start the kit again whatever happened, and say so.
-[ "$rc" = 42 ] || "${SSH[@]}" -f "pollen@$HOST" 'cd ~/maipai-kit; nohup setsid bash run.sh >/tmp/run.out 2>&1 </dev/null &'
+[ "$rc" = 42 ] || "${SSH[@]}" -f "pollen@$HOST" 'cd ~/maipai-agent; nohup setsid bash run.sh >/tmp/run.out 2>&1 </dev/null &'
 sleep 6
-KIT_UP="$("${SSH[@]}" "pollen@$HOST" 'ps -eo args | grep -c "[k]it_service.py"' 2>/dev/null || echo 0)"
+AGENT_UP="$("${SSH[@]}" "pollen@$HOST" 'ps -eo args | grep -c "[k]it_service.py"' 2>/dev/null || echo 0)"
 [ "$rc" = 42 ] && { echo "FAIL robot-hold: the robot woke just as the test began, so the kit was left alone. Run this again while it sleeps."; exit 1; }
-[ "$rc" = 0 ] || { echo "FAIL robot-hold: the driver did not finish on the robot (exit $rc). kit processes now: $KIT_UP. The lines above marked robot: say why; run it again once the robot has been asleep for a minute."; exit 1; }
+[ "$rc" = 0 ] || { echo "FAIL robot-hold: the driver did not finish on the robot (exit $rc). kit processes now: $AGENT_UP. The lines above marked robot: say why; run it again once the robot has been asleep for a minute."; exit 1; }
 
-python3 -I - "$RAW" "$KIT_UP" "${IMAGE:-none}" "${HOLD_NO_FACE:+noface}" <<'PY'
+python3 -I - "$RAW" "$AGENT_UP" "${IMAGE:-none}" "${HOLD_NO_FACE:+noface}" <<'PY'
 import base64
 import json
 import sys

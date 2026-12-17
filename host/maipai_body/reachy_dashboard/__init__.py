@@ -55,13 +55,13 @@ def _body_factory(args: argparse.Namespace) -> DashboardBody:
     from maipai_body.reachy_dashboard import usage_settings
 
     if args.fake:
-        from maipai_body.reachy_dashboard.robot_kit import FakeKitRobot
+        from maipai_body.reachy_dashboard.robot_agent import FakeAgentRobot
 
-        kit = FakeKitRobot()
+        kit = FakeAgentRobot()
     else:
-        from maipai_body.reachy_dashboard.robot_kit import KitRobot
+        from maipai_body.reachy_dashboard.robot_agent import AgentRobot
 
-        kit = KitRobot(args.daemon_host)
+        kit = AgentRobot(args.daemon_host)
         from maipai_bot_host import seams
 
         seams.set_robot_health(kit.health)
@@ -75,7 +75,7 @@ def _body_factory(args: argparse.Namespace) -> DashboardBody:
         client,
         profile,
         settings=_make_settings(args, config.home.language, client),
-        extras={"robot_kit": kit, "brain_switch": _brain_switch(args, kit)},
+        extras={"robot_agent": kit, "brain_switch": _brain_switch(args, kit)},
     )
 
 
@@ -128,7 +128,7 @@ def _brain_switch(args: argparse.Namespace, kit):
 
 def _kit(handler):
     """The kit link for this robot, or a clear error when the body registered none."""
-    kit = handler.server.extras.get("robot_kit")
+    kit = handler.server.extras.get("robot_agent")
     if kit is None:
         handler._error(500, "The robot kit link is not registered. Restart the dashboard, then reload the Robot page.")
         return None
@@ -197,8 +197,8 @@ def _home_data(handler, kit) -> dict:
     }
     if reachable:
         lines = [f"Mode: {MODE_LABELS.get(mode, mode)}", "Kit running" if running else "Kit stopped"]
-        if "KIT_VOLUME" in settings:
-            lines.append(f"Volume setting {int(settings['KIT_VOLUME'])}%")
+        if "AGENT_VOLUME" in settings:
+            lines.append(f"Volume setting {int(settings['AGENT_VOLUME'])}%")
         data["status"] = lines
     else:
         data["help"] = snapshot.get("error") or ""

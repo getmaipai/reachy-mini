@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Intent: read-only checks to run first when the robot comes back after dropping off the network. It changes nothing on the robot.
-# Usage: bash scripts/robot-postmortem.sh [robot-host-or-ip]      (key: KIT_SSH_KEY, else ~/.ssh/id_reachy_mini)
+# Usage: bash scripts/robot-postmortem.sh [robot-host-or-ip]      (key: AGENT_SSH_KEY, else ~/.ssh/id_reachy_mini)
 # Prints sections: reachability, uptime and reboots, the last boot's end, power and thermal clues, network state, our firewall table and
 # whether it matches the confirmation file, our kit's last changes. Output goes to the screen and .runs/postmortem-<time>.txt.
 # Placement: bot-owned diagnostic. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${1:-reachy-mini.local}"
-KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
 [ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
 mkdir -p .runs
@@ -29,8 +29,8 @@ section "addresses and routes"; ip -br addr; ip route
 section "NetworkManager"; nmcli -t -f DEVICE,STATE,CONNECTION device 2>&1; nmcli -t -f NAME,TYPE,AUTOCONNECT connection show 2>&1 | head -10; journalctl -u NetworkManager -b 0 -n 20 --no-pager 2>/dev/null | tail -20
 section "wifi signal"; iw dev wlan0 link 2>&1 | head -6
 section "our firewall table (tcp 22, 7860, 8000 only)"; sudo -n /usr/local/sbin/maipai-system nft-list 2>&1 | head -50
-section "firewall confirmation file and cron"; ls -l ~/maipai-kit/.ports-confirmed 2>&1; crontab -l 2>&1 | grep -E "maipai|nft"
-section "kit deploy stamp and last kit log lines"; cat ~/maipai-kit/DEPLOYED 2>&1; tail -15 ~/maipai-kit/kit.log 2>&1
+section "firewall confirmation file and cron"; ls -l ~/maipai-agent/.ports-confirmed 2>&1; crontab -l 2>&1 | grep -E "maipai|nft"
+section "kit deploy stamp and last kit log lines"; cat ~/maipai-agent/DEPLOYED 2>&1; tail -15 ~/maipai-agent/agent.log 2>&1
 section "daemon"; curl -s -m5 localhost:8000/api/daemon/status 2>&1 | head -c 400; echo
 REMOTE
 } 2>&1 | tee "$OUT"
