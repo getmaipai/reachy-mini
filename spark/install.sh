@@ -32,7 +32,7 @@ fi
 echo "2/4 Copying the kit files"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" "mkdir -p ~/maipai-kit/models"
 scp -q "${SSH_OPTS[@]}" "$HERE/kit_service.py" "$HERE/motor_guard.py" "$HERE/handling_watch.py" "$HERE/speaker.py" "$HERE/sound_out.py" "$HERE/motion_gate.py" "$HERE/sleep_sound.py" "$HERE/owner_volume.py" "$HERE/wake_listener.py" "$HERE/home_client.py" "$HERE/home_body.py" "$HERE/home_gestures.py" "$HERE/home_hold.py" "$HERE/home_pair.py" "$HERE/survey.py" "$HERE/home_survey.py" "$HERE/home_clips.py" "$HERE/run.sh" \
-  "$HERE/default-volume.sh" "$HERE/mic-firmware.sh" "$HERE/camera-color.sh" "$HERE/move-clock.sh" "$HERE/check.sh" "$HERE/silent-start.sh" "$HERE/brain-mode.sh" "$HERE/kit.env.example" "$HERE/requirements.lock" "pollen@$HOST:maipai-kit/"
+  "$HERE/default-volume.sh" "$HERE/mic-firmware.sh" "$HERE/camera-color.sh" "$HERE/move-clock.sh" "$HERE/governor.sh" "$HERE/governed_daemon.py" "$HERE/check.sh" "$HERE/silent-start.sh" "$HERE/brain-mode.sh" "$HERE/kit.env.example" "$HERE/requirements.lock" "pollen@$HOST:maipai-kit/"
 
 echo "3/4 Setting up on the robot (eyes library, wake word models, boot jobs)"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" \
@@ -40,7 +40,7 @@ ssh "${SSH_OPTS[@]}" "pollen@$HOST" \
 set -euo pipefail
 KIT="$HOME/maipai-kit"
 cd "$KIT"
-chmod +x run.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh check.sh silent-start.sh brain-mode.sh
+chmod +x run.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh governor.sh check.sh silent-start.sh brain-mode.sh
 [ -f kit.env ] || cp kit.env.example kit.env
 mkdir -p originals
 [ -e originals/startup_settings.json ] || { [ ! -e "$HOME/.config/reachy_mini/conversation_app/startup_settings.json" ] || cp -p "$HOME/.config/reachy_mini/conversation_app/startup_settings.json" originals/startup_settings.json; }
@@ -57,6 +57,8 @@ git -C eyes-lib checkout -q "$EYES_COMMIT"
 .venv/bin/pip install -q -r requirements.lock
 .venv/bin/pip install -q --no-deps ./eyes-lib
 .venv/bin/pip install -q --no-deps "https://github.com/getmaipai/commons/archive/$BOT_HOST_COMMIT.tar.gz#subdirectory=bot-host"
+# The motion governor runs inside Pollen's daemon, so the shared package goes into the daemon's Python too.
+/venvs/mini_daemon/bin/python -m pip install -q --no-deps --force-reinstall "https://github.com/getmaipai/commons/archive/$BOT_HOST_COMMIT.tar.gz#subdirectory=bot-host"
 
 echo "$MODELS" | while IFS=: read -r name sum; do
   if [ -f "models/$name" ] && echo "$sum  models/$name" | sha256sum -c --quiet 2>/dev/null; then

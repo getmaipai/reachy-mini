@@ -5,6 +5,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import math
 import motion_gate  # noqa: E402
 
 
@@ -62,3 +63,28 @@ def test_other_paths_pass_through_untouched():
     gate, clock, sent, _ = make(blocked=True)
     gate.call("/api/volume/set", {"volume": 5})
     assert sent == [("/api/volume/set", {"volume": 5})]
+
+
+def test_a_goto_of_the_antennas_and_body_is_stretched_too():
+    sent = []
+    gate = motion_gate.Gate(lambda path, body, timeout: sent.append(body))
+    gate.call(motion_gate.GOTO, {"antennas": [math.radians(175), math.radians(-175)], "duration": 0.3})
+    gate.call(motion_gate.GOTO, {"body_yaw": math.radians(90), "duration": 0.3})
+    assert sent[0]["duration"] >= 175 / 60 and sent[1]["duration"] >= 90 / 60
+
+
+def test_nothing_moves_on_a_robot_without_the_governor():
+    gate = motion_gate.Gate(lambda *a: None, governed=lambda: False)
+    for path in (motion_gate.GOTO, motion_gate.WAKE_UP, motion_gate.SLEEP, motion_gate.ENABLE):
+        with pytest.raises(motion_gate.MoveRefused, match="governor"):
+            gate.call(path, {})
+    gate.call(motion_gate.DISABLE)
+
+
+def test_the_governor_is_looked_for_in_pollens_backend(tmp_path):
+    backend = tmp_path / "backend.py"
+    assert motion_gate.governed(str(backend))          # not a robot: no daemon file, nothing to check
+    backend.write_text("class RobotBackend: pass\n")
+    assert not motion_gate.governed(str(backend))
+    backend.write_text("# maipai-kit motion governor\n")
+    assert motion_gate.governed(str(backend))

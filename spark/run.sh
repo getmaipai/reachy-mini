@@ -11,4 +11,6 @@ done
 set -a
 [ -f "$KIT/kit.env" ] && . "$KIT/kit.env"
 set +a
+# The motion governor goes in first: a daemon update removes it, and the kit moves nothing without it.
+bash "$KIT/governor.sh" apply >> "$KIT/kit.log" 2>&1 || true
 exec flock -w 30 /tmp/maipai-kit.lock "$KIT/.venv/bin/python" "$KIT/kit_service.py" >> "$KIT/kit.log" 2>&1

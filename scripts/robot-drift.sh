@@ -10,7 +10,7 @@ SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
 KEY="${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 [ -f "$KEY" ] && SSH+=(-i "$KEY")
 bad=0
-for f in kit_service.py motor_guard.py handling_watch.py speaker.py sound_out.py motion_gate.py sleep_sound.py owner_volume.py wake_listener.py home_client.py home_body.py home_gestures.py home_hold.py home_pair.py survey.py home_survey.py home_clips.py brain-mode.sh silent-start.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh check.sh run.sh requirements.lock; do
+for f in kit_service.py motor_guard.py handling_watch.py speaker.py sound_out.py motion_gate.py sleep_sound.py owner_volume.py wake_listener.py home_client.py home_body.py home_gestures.py home_hold.py home_pair.py survey.py home_survey.py home_clips.py brain-mode.sh silent-start.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh governor.sh governed_daemon.py check.sh run.sh requirements.lock; do
   if "${SSH[@]}" "pollen@$HOST" "cat ~/maipai-kit/$f" 2>/dev/null | cmp -s - "$ROOT/spark/$f"; then
     echo "same  $f"
   else

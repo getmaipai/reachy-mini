@@ -4,8 +4,12 @@ Limits are the ones home_body.py already uses: the head limits (YAW_LIMIT_DEG, p
 (SCAN_DEG_PER_S). Acceleration is derived from them: reach that speed in MOVE_SETTLE_S. A move that would exceed a limit is
 stretched in time, never refused for being fast. A move while the robot is held or lying down (the handling flag) is refused with
 MoveRefused. Motors off is always allowed (it is the safe direction). Motors on and wake_up each keep MOTOR_GAP_S between them.
+
+The hard limit on every actuator is not here: it is governed_daemon.py inside Pollen's daemon, which every program's motor write
+passes (governor.sh installs it). This gate times the kit's own moves to fit it, and refuses to move when it is missing.
 """
 import math
+import os
 import subprocess
 import time
 
@@ -27,6 +31,8 @@ CEILING_REBASE_DEG = 30.0       # further apart than this, something else moved 
 MAX_DEG_PER_S = CEILING_DEG_PER_S  # planned moves (goto, queued moves) average at most two thirds of this: their soft start peaks at 1.5 times the average
 MAX_ACCEL_DEG_S2 = TURN_DEG_PER_S / (MIN_TURN_S / 2)    # full speed within half the shortest turn: 45 degrees in about 0.95 s
 MOTOR_GAP_S = 10.0              # between two motors-on or wake_up calls, so a bad sensor cannot make the robot flap
+BACKEND = "/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/backend/robot/backend.py"
+GOVERNOR_MARK = "# maipai-kit motion governor"
 
 GOTO, WAKE_UP, SLEEP, ENABLE, DISABLE = ("/api/move/goto", "/api/move/play/wake_up", "/api/move/play/goto_sleep",
                                         "/api/motors/set_mode/enabled", "/api/motors/set_mode/disabled")
@@ -44,6 +50,14 @@ def plan_duration(start_deg, end_deg, duration):
     if dist == 0:
         return duration
     return max(duration, 1.5 * dist / MAX_DEG_PER_S, (6 * dist / MAX_ACCEL_DEG_S2) ** 0.5)
+
+
+def governed(path=BACKEND):
+    """True when the daemon carries the motion governor. A computer with no daemon installed has nothing to check."""
+    if not os.path.exists(path):
+        return True
+    with open(path, encoding="utf-8") as f:
+        return GOVERNOR_MARK in f.read()
 
 
 def clamp(yaw, pitch):
@@ -136,8 +150,9 @@ class SpeedCeiling:
 
 
 class Gate:
-    def __init__(self, send, blocked=lambda: False, clock=time.monotonic, pose=lambda: (0.0, 0.0)):
+    def __init__(self, send, blocked=lambda: False, clock=time.monotonic, pose=lambda: (0.0, 0.0), governed=governed):
         self.send, self.blocked, self.clock, self.pose = send, blocked, clock, pose
+        self.governed = governed
         self._last = {}
 
     def _spaced(self, kind):
@@ -150,18 +165,27 @@ class Gate:
     def call(self, path, body=None, timeout=30):
         if path == DISABLE:
             return self.send(path, body, timeout)
+        if path in (GOTO, WAKE_UP, SLEEP, ENABLE) and not self.governed():
+            raise MoveRefused(f"{path} refused: the motion governor is not in the daemon, so its speed is not limited. Run install.sh again.")
         if path in (GOTO, WAKE_UP, SLEEP, ENABLE) and self.blocked():
             raise MoveRefused(f"{path} refused: the robot is held or lying down. It moves again when it is set down.")
         if path == ENABLE:
             self._spaced("enable")
         elif path == WAKE_UP:
             self._spaced("wake_up")
-        elif path == GOTO and body and body.get("head_pose") is not None:
+        elif path == GOTO and body:
             body = dict(body)
-            pose = dict(body["head_pose"])
-            cur_yaw, cur_pitch = self.pose()          # degrees; the daemon's goto body is in radians
-            yaw, pitch = clamp(math.degrees(pose.get("yaw", 0.0)), math.degrees(pose.get("pitch", 0.0)))
-            pose["yaw"], pose["pitch"] = math.radians(yaw), math.radians(pitch)
-            body["head_pose"] = pose
-            body["duration"] = max(plan_duration(cur_yaw, yaw, body.get("duration", 1.0)), plan_duration(cur_pitch, pitch, body.get("duration", 1.0)))
+            duration = body.get("duration", 1.0)
+            if body.get("head_pose") is not None:
+                pose = dict(body["head_pose"])
+                cur_yaw, cur_pitch = self.pose()          # degrees; the daemon's goto body is in radians
+                yaw, pitch = clamp(math.degrees(pose.get("yaw", 0.0)), math.degrees(pose.get("pitch", 0.0)))
+                pose["yaw"], pose["pitch"] = math.radians(yaw), math.radians(pitch)
+                body["head_pose"] = pose
+                duration = max(plan_duration(cur_yaw, yaw, duration), plan_duration(cur_pitch, pitch, duration))
+            # Where the body and antennas are is not known here, so each is timed as if it starts from the middle.
+            far = list(body.get("antennas") or []) + ([body["body_yaw"]] if body.get("body_yaw") is not None else [])
+            for angle in far:
+                duration = max(duration, plan_duration(0.0, math.degrees(angle), duration))
+            body["duration"] = duration
         return self.send(path, body, timeout)
