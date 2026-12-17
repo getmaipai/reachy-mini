@@ -44,6 +44,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/run.sh` (14): Start the kit service on the robot. cron calls this at boot and every
 - `spark/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `spark/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
+- `spark/sound_out.py` (99): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
 - `spark/speaker.py` (140): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
 - `spark/survey.py` (175): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
 - `spark/wake_listener.py` (111): Listen for "Hey Reachy" and print WAKE when heard.
@@ -63,6 +64,6 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
 - `spark/tests/conftest.py` (17): Offline tests for the Spark kit: stub the two robot-only libraries so kit_service imports on any computer.
 - `spark/tests/fake_daemon.py` (43): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
-- `spark/tests/test*` (60 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `spark/tests/test*` (61 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `spark/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `spark/tests/fixtures/person_phase_traces.json` (1): no header
