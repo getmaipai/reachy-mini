@@ -1,4 +1,5 @@
 """The kit starts a survey only when it is safe, and always lies down afterwards."""
+import queue
 import time
 
 import kit_service
@@ -21,13 +22,15 @@ class FakeHandling:
 def companion(monkeypatch, result=None, asleep_posts=None):
     posts, runs = asleep_posts if asleep_posts is not None else [], []
     monkeypatch.setattr(kit_service, "post", lambda path, body=None, timeout=30: posts.append(path))
-    monkeypatch.setattr(kit_service, "run_home_survey", lambda: runs.append(True) or (result or {"stopped": None, "sent": 7, "verdict": "new", "name": "A new room"}))
+    monkeypatch.setattr(kit_service, "run_home_survey", lambda stop=None: runs.append(True) or (result or {"stopped": None, "sent": 7, "verdict": "new", "name": "A new room"}))
     monkeypatch.setattr(kit_service.time, "sleep", lambda s: None)
     monkeypatch.setattr(kit_service, "SURVEY", 1)
     comp = object.__new__(kit_service.Companion)
     comp.home, comp.handling, comp.busy, comp.listener = FakeHome(), FakeHandling(), None, None
     comp.mic_borrowed, comp.app_running, comp.cooldown = False, False, 0.0
     comp.last_talk = time.monotonic() - 600
+    comp.wake_q = queue.Queue()
+    monkeypatch.setattr(comp, "start_listener", lambda borrow=True: None)    # no real microphone in a test
     comp.survey = survey.Trigger(settle_s=0.0, quiet_s=20.0)
     return comp, posts, runs
 

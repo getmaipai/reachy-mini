@@ -294,20 +294,59 @@ def post(path, body=None, timeout=30):
     return GATE.call(path, body, timeout)
 
 
-def run_home_survey():
-    """One look-around in its own process: what home_survey.py reported, or what to do when it said nothing."""
+SURVEY_POLL_S = 0.2          # how often the look-around child is checked while it runs
+SURVEY_TIMEOUT_S = 180.0     # a look-around longer than this is stopped and read as it stands
+
+
+def _as_text(data):
+    """Bytes coming out of a pipe read as text, so a timed-out read can be kept like any other."""
+    if data is None:
+        return ""
+    return data.decode(errors="replace") if isinstance(data, bytes) else data
+
+
+def run_home_survey(stop=None):
+    """One look-around in its own process: what home_survey.py reported, or what to do when it said nothing.
+
+    stop() is asked about every 0.2 s while the child runs; when it says True the child is terminated and the result
+    reports why. The pipes are read in the same loop, so a full buffer never blocks the child."""
     python = os.environ.get("KIT_REACHY_PYTHON", "").strip() or "/venvs/apps_venv/bin/python"
     here = os.path.dirname(os.path.abspath(__file__))
     try:
-        done = subprocess.run([python, "-u", os.path.join(here, "home_survey.py")], capture_output=True, text=True,
-                              timeout=180)
+        proc = subprocess.Popen([python, "-u", os.path.join(here, "home_survey.py")], stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True)
     except Exception as ex:
         log(f"the look-around did not start ({ex}). Check that {python} exists on this robot, then set KIT_REACHY_PYTHON.")
         return {"stopped": "home", "sent": 0}
-    _append(os.path.join(KIT, "home.log"), (done.stderr or "").rstrip() + "\n")
-    line = next((row for row in (done.stdout or "").splitlines() if row.startswith("SURVEY ")), None)
+    out = err = ""
+    finished = False
+    woke = False
+    deadline = time.monotonic() + SURVEY_TIMEOUT_S
+    while True:
+        try:
+            out, err = proc.communicate(timeout=SURVEY_POLL_S)
+            finished = True
+        except subprocess.TimeoutExpired as ex:
+            out, err = _as_text(ex.output), _as_text(ex.stderr)
+        if stop is not None and stop():
+            woke = True
+            break
+        if finished or time.monotonic() >= deadline:
+            break
+    if not finished:
+        try:
+            proc.terminate()
+            out, err = proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            out, err = proc.communicate()
+    _append(os.path.join(KIT, "home.log"), (err or "").rstrip() + "\n")
+    if woke:
+        log("the look-around stopped where she stood: she heard her name")
+        return {"stopped": "wake word", "sent": 0}
+    line = next((row for row in (out or "").splitlines() if row.startswith("SURVEY ")), None)
     if line is None:
-        log(f"the look-around printed no result (exit {done.returncode}); read ~/maipai-kit/home.log for why")
+        log(f"the look-around printed no result (exit {proc.returncode}); read ~/maipai-kit/home.log for why")
         return {"stopped": "home", "sent": 0}
     try:
         return json.loads(line[len("SURVEY "):])
@@ -855,9 +894,10 @@ class Companion:
     heard_at = None                   # monotonic time the last wake word was read from the listener
     antenna_at = 0.0                  # monotonic time of the last antenna touch, for the appstart follow-up
     reconnect_until = None            # monotonic deadline while a dropped Home connection is retried
-    retry_at = 0.0
+    retry_at = 0.0                    # next reconnect attempt (monotonic)
+    listener_retry_at = 0.0           # no listener restart before this wall-clock time
     sway = None                       # [yaw, pitch, side] of the gentle movement while reconnecting
-    SURVEY_COOLDOWN_S = 20.0          # the wake listener waits this long after a look-around before it listens again
+    looking = False                   # True while a look-around runs: the wake listener keeps listening then
 
     def __init__(self):
         self.app = startup_app()
@@ -875,7 +915,7 @@ class Companion:
         # A crash may have left the microphone released: count it as ours so
         # the first tick hands it back unless the robot is asleep.
         self.mic_borrowed = True
-        self.retry_at = 0.0           # no listener restart before this time
+        self.retry_at = 0.0
         self.return_at = 0.0          # no microphone hand-back retry before this time
         self.survey = survey.Trigger()
 
@@ -962,7 +1002,16 @@ class Companion:
 
     def _survey(self, why, asleep):
         log(f"{why}: looking around the room")
-        self.stop_listener()
+        self.looking = True
+        try:
+            self._look(why, asleep)
+        finally:
+            self.looking = False
+
+    def _look(self, why, asleep):
+        # The head is up from here on: she listens all the way through. The sound card is shared (dsnoop), so the
+        # listener runs beside Home's client and the camera, and the microphone is not borrowed from the daemon.
+        self.start_listener(borrow=False)
         if self.home.active:
             self.home.sleep()
             self.app_running = False
@@ -977,17 +1026,28 @@ class Companion:
             except Exception as ex:
                 log(f"could not lift the head: {ex}. The pictures come from wherever the head already is.")
         self._camera_back()
-        result = run_home_survey()
+        result = run_home_survey(self._heard_name)
         log(survey.describe(result))
         self.survey.done(time.monotonic(), result)
+        heard = None
+        while not self.wake_q.empty():
+            heard = self.wake_q.get()
         if result.get("stopped") == "spoken" and not self.handled:
             self._wake_home("speech during the look-around")     # she listens; Home decides whether it was meant for her
+        elif heard:
+            self.heard_at = time.monotonic()
+            self._wake_home("wake word")
         elif not self.handled:
             try:
                 post("/api/move/play/goto_sleep")
             except Exception as ex:
                 log(f"could not lower the head after the look-around: {ex}. It lies down at the next auto-sleep.")
-        self.cooldown = time.time() + self.SURVEY_COOLDOWN_S
+        self.cooldown = time.time()          # no gap: the listener keeps listening right after a look-around
+
+    def _heard_name(self):
+        """Asked while the look-around runs: restart a listener that died (listener_retry_at applies); True when a WAKE line waits."""
+        self.start_listener(borrow=False)
+        return not self.wake_q.empty()
 
     def _camera_back(self):
         """Lending the microphone to the wake listener also closes the camera. Take both back the moment we wake."""
@@ -1136,17 +1196,17 @@ class Companion:
             log(f"could not stop the current app: {ex}. Waking Home anyway.")
         self._wake_home("antenna touch")
 
-    def start_listener(self):
+    def start_listener(self, borrow=True):
         if self.listener and self.listener.poll() is None:
             return
-        if time.time() < self.retry_at:
+        if time.time() < self.listener_retry_at:
             return
         if self.listener:             # it exited by itself: wait before trying again
-            self.retry_at = time.time() + 30
+            self.listener_retry_at = time.time() + 30
             self.listener = None
             log("the wake word listener stopped by itself; retrying in 30 s")
             return
-        if not self.borrow_mic():     # idempotent: safe if already released
+        if borrow and not self.borrow_mic():     # idempotent: safe if already released
             return
         here = os.path.dirname(os.path.abspath(__file__))
         self.listener = subprocess.Popen(
@@ -1244,22 +1304,24 @@ class Companion:
             return
         if self.home is not None and self.reconnecting() and not busy:
             self.reconnect_tick(asleep)
-        # Listen while asleep, and in Home mode also while sitting up with no conversation open (after a restart).
+        # Listen while asleep, and in Home mode also while sitting up with no conversation open (after a restart)
+        # and while a dropped connection is retried: the head is up all that time.
         waiting = asleep or (self.home is not None and not self.home.active)
-        if WAKE_WORD and waiting and not self.reconnecting() and not self.app_running and not busy and now >= self.cooldown:
+        if WAKE_WORD and waiting and not self.app_running and not busy and now >= self.cooldown:
             self.start_listener()
-        else:
+        elif not self.looking:
             if self.listener:
                 self.stop_listener()
             if not busy:
                 self.return_mic()
-        while not self.wake_q.empty():
-            heard = self.wake_q.get()
-            if waiting and not self.app_running:
-                log(f"heard the wake word ({heard})")
-                self.heard_at = time.monotonic()
-                self.cooldown = now + 15
-                self._run(self._wake_and_chat, "wake word")
+        if not self.looking:
+            while not self.wake_q.empty():
+                heard = self.wake_q.get()
+                if waiting and not self.app_running:
+                    log(f"heard the wake word ({heard})")
+                    self.heard_at = time.monotonic()
+                    self.cooldown = now + 15
+                    self._run(self._wake_and_chat, "wake word")
         # Auto-sleep: chat app running, awake, and no one has spoken for a while.
         if (AUTO_SLEEP_MIN > 0 and self.app_running and not asleep
                 and time.monotonic() - self.last_talk > AUTO_SLEEP_MIN * 60):
