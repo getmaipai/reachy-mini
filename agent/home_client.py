@@ -772,6 +772,50 @@ def idle_seconds():
     return float(value)
 
 
+CLIP_MAX_S = 8              # one clip Home asked for, at most
+CLIPS_PER_SESSION = 6       # and at most this many in one conversation
+
+
+class ClipCapture:
+    """A few seconds of what the robot hears, for something the person asked Home to look into. Nothing is recorded
+    unless Home asks during a conversation; the clip is posted once and dropped. It is never written to disk."""
+
+    def __init__(self, post):
+        self.post = post            # post(request_id, pcm) sends it to Home
+        self.reset()
+
+    def reset(self):
+        self.request_id = None
+        self.blocks = []
+        self.wanted = 0
+        self.taken = 0
+
+    def ask(self, payload):
+        """Home's send_clip command. False when it is not one to act on."""
+        request_id, seconds = payload.get("request_id"), payload.get("seconds", CLIP_MAX_S)
+        if not isinstance(request_id, str) or not (0 < len(request_id) <= 64 and request_id.isascii() and request_id.isalnum()):
+            return False
+        if self.request_id is not None or self.taken >= CLIPS_PER_SESSION:
+            return False
+        if not isinstance(seconds, (int, float)) or not 0 < seconds:
+            return False
+        self.request_id, self.blocks = request_id, []
+        self.wanted = int(min(seconds, CLIP_MAX_S) * 1000) // BLOCK_MS
+        self.taken += 1
+        return True
+
+    def block(self, mono):
+        """One microphone block. Sends the clip when it is long enough."""
+        if self.request_id is None:
+            return
+        self.blocks.append(mono)
+        if len(self.blocks) < self.wanted:
+            return
+        request_id, pcm = self.request_id, b"".join(self.blocks)
+        self.request_id, self.blocks = None, []
+        self.post(request_id, pcm)
+
+
 class HomeVoice:
     evidence_on = False     # set per conversation: AGENT_HOME_EVIDENCE=1, or Home's send_evidence command
     evidence = None
@@ -788,6 +832,8 @@ class HomeVoice:
         self.sleep_reason = ""          # empty when sleep was asked for, "quiet" when the idle clock ended it
         self.sleep_requested = asyncio.Event()
         self.session_running = False      # awake while a conversation runs, asleep between them
+        self.clip = ClipCapture(lambda request_id, pcm: threading.Thread(
+            target=self._post_clip, args=(request_id, pcm), daemon=True).start())
         self.evidence_on = os.environ.get("AGENT_HOME_EVIDENCE", "0").strip() == "1"
         self.evidence = SourceEvidence()
 
@@ -856,6 +902,16 @@ class HomeVoice:
         with urllib.request.urlopen(request, timeout=20, context=home_pair.ssl_context()) as response:
             return response.read()
 
+    def _post_clip(self, request_id, pcm):
+        """Send one asked-for clip to Home (blocking). A failure is said in the log and the clip is gone."""
+        url = f"{self.base}/api/music/identify?kind=pcm16&rate={RATE}&request={request_id}"
+        try:
+            request = urllib.request.Request(url, data=pcm, method="POST", headers={
+                "Content-Type": "application/octet-stream", "Origin": self.base, "Cookie": self.cookie or self.sign_in()})
+            urllib.request.urlopen(request, timeout=20, context=home_pair.ssl_context()).close()
+        except Exception as exc:          # the ask times out in Home; the next one tries again
+            print(f"could not send Home the clip it asked for ({type(exc).__name__}); check that Home is on", file=sys.stderr, flush=True)
+
     def sync_clips(self):
         """Fetch the lines Home recorded in the companion's voice when they changed (blocking). Never raises."""
         try:
@@ -917,6 +973,7 @@ class HomeVoice:
         tasks = []
         self.evidence_on = os.environ.get("AGENT_HOME_EVIDENCE", "0").strip() == "1"
         self.evidence = SourceEvidence()
+        self.clip.reset()
         player = Player()
         stop = threading.Event()
         idle = IdleClock(self.idle_seconds)
@@ -955,6 +1012,7 @@ class HomeVoice:
                 await asyncio.gather(*tasks, return_exceptions=True)
         finally:
             stop.set()
+            self.clip.reset()
             self.body.sleep()
             self.session_running = False
             self.check_in_soon()
@@ -995,6 +1053,7 @@ class HomeVoice:
                 held.get_nowait()           # Home is slow to answer: keep the newest 5 s
             block = mic_channel(raw)
             self.body.mic.update(np.frombuffer(block, "<i2"), time.monotonic())
+            self.clip.block(block)
             held.put_nowait(block)
 
     async def _send(self, held, socket, woke_at):
@@ -1082,6 +1141,9 @@ class HomeVoice:
                 idle.touch()
             elif kind == "command" and payload.get("name") == "look_at_speaker":
                 self.body.turn_to_speaker(time.monotonic())
+            elif kind == "command" and payload.get("name") == "send_clip":
+                if self.clip.ask(payload):
+                    idle.touch()            # the person is waiting for this answer
             elif kind == "command" and payload.get("name") == "send_evidence":
                 self.evidence_on = True
             elif kind == "look":

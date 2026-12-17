@@ -38,6 +38,8 @@ It tilts its head at most three times in ten minutes. After two tilts in a row t
 
 If the robot cannot reach MaiPai Home, it says it cannot reach its brain and keeps its head up while it tries again for two minutes. Say “Hey Reachy” at any time and it answers. It says “I’m back” when MaiPai Home returns. Until then it cannot tell the time or set a timer, unless you turn on `AGENT_LOCAL_COMMANDS` (tested on a robot with recorded audio only): then say “Hey Reachy”, and after that “what time is it”, “timer”, “louder”, “quieter” or “stop”. Set `AGENT_TIMEZONE` (for example `America/New_York`) so it tells your local time.
 
+You can ask Home to look into what is on the TV. While it works on that, Reachy sends Home a few seconds of what it hears, up to six times. Home turns the sound into words to find names and clues, then drops it. Reachy does this only when an adult asks. It needs MaiPai Home.
+
 ## What you need
 
 - A Reachy Mini Wireless that is set up and on your Wi-Fi.
