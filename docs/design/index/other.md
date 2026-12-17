@@ -38,7 +38,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/install.sh` (106): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/mic-firmware.sh` (181): no header
-- `agent/migrate.sh` (28): Move a robot installed as ~/maipai-kit to ~/maipai-agent. Runs on the robot; safe to run again.
+- `agent/migrate.sh` (32): Move a robot installed as ~/maipai-kit to ~/maipai-agent. Runs on the robot; safe to run again.
 - `agent/motion_gate.py` (191): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
 - `agent/motor_guard.py` (102): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
 - `agent/move-clock.sh` (52): Pollen's play_move reads the clock twice, so a goto's last step (or a clock step) can ask for a time outside t

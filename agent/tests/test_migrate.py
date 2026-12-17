@@ -39,7 +39,10 @@ def test_an_old_install_moves_over_and_a_second_run_changes_nothing(tmp_path):
     assert (tmp_path / "cron").read_text() == "@reboot /h/maipai-agent/run.sh\n5 * * * * other\n"
 
 
-def test_a_robot_with_nothing_installed_is_left_alone(tmp_path):
+def test_a_new_robot_only_gets_the_old_name_link_the_root_helper_reads(tmp_path):
     (tmp_path / "cron").write_text("")
-    assert run(tmp_path).returncode == 0
+    for _ in range(2):
+        assert run(tmp_path).returncode == 0
     assert not (tmp_path / "maipai-agent").exists()
+    (tmp_path / "maipai-agent").mkdir()
+    assert (tmp_path / "maipai-kit").resolve() == (tmp_path / "maipai-agent").resolve()

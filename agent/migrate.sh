@@ -4,7 +4,11 @@
 set -euo pipefail
 OLD="$HOME/maipai-kit"
 NEW="$HOME/maipai-agent"
-[ -d "$OLD" ] && [ ! -L "$OLD" ] || exit 0
+if [ ! -d "$OLD" ] || [ -L "$OLD" ]; then
+  # A new robot needs the link too: the installed root helper reads rule files only by the old folder name.
+  [ -e "$OLD" ] || [ -L "$OLD" ] || ln -s maipai-agent "$OLD"
+  exit 0
+fi
 if [ -e "$NEW" ]; then
   echo "Both $OLD and $NEW exist, so nothing was moved. Keep the folder with your settings, remove the other, then install again." >&2
   exit 1
