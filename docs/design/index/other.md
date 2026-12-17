@@ -37,7 +37,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/home*` (7 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/install.sh` (110): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
-- `agent/local_commands.py` (117): Time, timer, volume and stop on the robot itself, for when MaiPai Home is away. Off unless AGENT_LOCAL_COMMAND
+- `agent/local*` (2 files, .py, .sh): what offline commands (time, timer, volume, stop) need on the robot: packages and the keyword model. (first: `local-commands-setup.sh`)
 - `agent/mic-firmware.sh` (181): no header
 - `agent/migrate.sh` (32): Move a robot installed as ~/maipai-kit to ~/maipai-agent. Runs on the robot; safe to run again.
 - `agent/motion_gate.py` (191): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
@@ -61,6 +61,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/30-journal.sh` (20): keep the robot's system journal across reboots, capped, so a power cut or a crash leaves logs to read (N07, CR
 - `agent/system/40-wifi-powersave.sh` (29): turn Wi-Fi power save off for the robot's wlan0 (brcmfmac logs "power save enabled" at boot; L-02-37 saw 3 to 
 - `agent/system/50-egress.sh` (92): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
+- `agent/system/60-local-commands.sh` (8): after a deploy, install what offline commands need when they are switched on.
 - `agent/system/90-root-helper.sh` (49): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
 - `agent/system/lib-root.sh` (10): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
 - `agent/system/maipai*` (3 files, , .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
