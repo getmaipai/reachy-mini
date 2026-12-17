@@ -61,7 +61,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/30-journal.sh` (20): keep the robot's system journal across reboots, capped, so a power cut or a crash leaves logs to read (N07, CR
 - `agent/system/40-wifi-powersave.sh` (29): turn Wi-Fi power save off for the robot's wlan0 (brcmfmac logs "power save enabled" at boot; L-02-37 saw 3 to 
 - `agent/system/50-egress.sh` (92): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
-- `agent/system/60-local-commands.sh` (8): after a deploy, install what offline commands need when they are switched on.
+- `agent/system/60-local-commands.sh` (8): a deploy installs what offline commands need before the kit restarts, when they are switched on.
 - `agent/system/90-root-helper.sh` (49): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
 - `agent/system/lib-root.sh` (10): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
 - `agent/system/maipai*` (3 files, , .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
