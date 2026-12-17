@@ -1,5 +1,6 @@
 """Every motor write of Pollen's daemon passes the one governor: head, body, both antennas, whoever asked."""
 import asyncio
+import importlib.util
 import math
 import random
 import sys
@@ -10,10 +11,20 @@ import pytest
 
 import governed_daemon as gd
 
-_stub = sys.modules.pop("serial", None)          # conftest's stand-in is too thin for Pollen's library to import
-pytest.importorskip("reachy_mini.kinematics")
-if _stub is not None:
-    sys.modules["serial"] = _stub
+if importlib.util.find_spec("reachy_mini") is None:
+    pytest.skip("Pollen's library is not installed here", allow_module_level=True)
+
+
+@pytest.fixture(autouse=True)
+def pollens_library():
+    """The real library, for these tests only: the rest of the kit's tests run on stand-ins and must not inherit it."""
+    before = dict(sys.modules)
+    sys.modules.pop("serial", None)             # conftest's stand-in is too thin for it to import
+    yield
+    for name in [n for n in sys.modules if n.split(".")[0] in ("reachy_mini", "serial") and n not in before]:
+        del sys.modules[name]
+    if "serial" in before:
+        sys.modules["serial"] = before["serial"]
 
 
 class Clock:

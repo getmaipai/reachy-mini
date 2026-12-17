@@ -35,6 +35,12 @@ Check `KIT_SILENT_START` in `~/maipai-kit/kit.env`. It should be 1. Run `~/maipa
 
 It sleeps after 10 quiet minutes. Any speech or a loud room restarts the clock. Check `KIT_AUTO_SLEEP_MIN`.
 
+## It moves more slowly than it used to
+
+That is on purpose. Every motor is held to 60 degrees a second, whichever app is moving it, so wake, sleep and dance moves take longer. Pollen's own apps are slowed too.
+
+If it will not move at all and `~/maipai-kit/kit.log` says the motion governor is not in the daemon, run the MaiPai install again.
+
 ## It plays three falling notes and stops moving
 
 A motor is stuck, often an antenna. The robot turns that motor off and asks for help. It still hears and answers you.

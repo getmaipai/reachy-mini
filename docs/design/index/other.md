@@ -31,17 +31,19 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/default-volume.sh` (14): Set the speaker volume once the Reachy daemon is up after boot.
 - `spark/deploy-remote.sh` (161): the robot-side half of scripts/spark-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
 - `spark/discovery.py` (90): The robot finds the brain computer again after its address changes (Slice 25).
+- `spark/governed_daemon.py` (188): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
+- `spark/governor.sh` (53): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
 - `spark/handling_watch.py` (358): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `spark/home*` (7 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
-- `spark/install.sh` (104): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
+- `spark/install.sh` (106): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `spark/kit*` (2 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `kit.env.example`)
 - `spark/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `spark/mic-firmware.sh` (181): no header
-- `spark/motion_gate.py` (167): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
+- `spark/motion_gate.py` (191): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
 - `spark/motor_guard.py` (102): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
 - `spark/move-clock.sh` (52): Pollen's play_move reads the clock twice, so a goto's last step (or a clock step) can ask for a time outside t
 - `spark/owner_volume.py` (34): The owner's speaker volume, set by a spoken command: validated here and stored in the kit settings (kit.env, K
-- `spark/run.sh` (14): Start the kit service on the robot. cron calls this at boot and every
+- `spark/run.sh` (16): Start the kit service on the robot. cron calls this at boot and every
 - `spark/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `spark/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
 - `spark/sound_out.py` (99): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
@@ -64,6 +66,6 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
 - `spark/tests/conftest.py` (17): Offline tests for the Spark kit: stub the two robot-only libraries so kit_service imports on any computer.
 - `spark/tests/fake_daemon.py` (43): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
-- `spark/tests/test*` (61 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `spark/tests/test*` (63 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `spark/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `spark/tests/fixtures/person_phase_traces.json` (1): no header
