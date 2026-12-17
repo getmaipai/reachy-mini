@@ -102,7 +102,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/site/src/lib/source.ts` (30): See https://fumadocs.dev/docs/headless/source-api for more info
 - `docs/user/agent/commands.md` (18): Voice commands in Home mode
 - `docs/user/agent/dashboard.md` (38): Use the dashboard
-- `docs/user/agent/index.md` (61): What MaiPai does on Reachy Mini
+- `docs/user/agent/index.md` (63): What MaiPai does on Reachy Mini
 - `docs/user/agent/install.md` (66): Install the MaiPai Agent
 - `docs/user/agent/local.md` (14): MaiPai Local: not available yet
 - `docs/user/agent/settings.md` (61): Settings
