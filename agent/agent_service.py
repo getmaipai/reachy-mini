@@ -878,6 +878,7 @@ class HomeVoice:
 
 RECONNECT_S = 120.0          # how long a dropped Home connection is retried before the robot lies down
 RECONNECT_FIRST_S, RECONNECT_EVERY_S = 5.0, 8.0
+SWAY_S = 3.0                 # one slow look to the side while retrying
 LIFT_S = 10.0                # a wake's head lift takes this long to show in the pose
 DROPPED = ("the voice session stopped (Connection", "Home closed the voice connection")
 
@@ -932,6 +933,8 @@ class Companion:
     last_line = {}                    # line id -> the recording said last, so it is not said twice running
     local = None                      # LocalCommands when AGENT_LOCAL_COMMANDS=1: time, timer, volume, stop with no Home
     home_gone = False                 # the last thing known about Home: not answering
+    check_away = False                # the check-in itself found Home gone, so it will also say when it is back
+    swayed_until = 0.0                # monotonic time the last sway move ends
     looking = False                   # True while a look-around runs: the wake listener keeps listening then
 
     def __init__(self):
@@ -1140,7 +1143,7 @@ class Companion:
         self.reconnect_until = None
         self.home.sleep()
         try:
-            time.sleep(settle)
+            time.sleep(max(settle, self.swayed_until - time.monotonic()))   # the daemon rejects a move during another
             sleep_sound.go_to_sleep(post, VOLUME, SLEEP_SOUND_VOLUME)     # Pollen's sleep sound is in the daemon: softer through the volume
         except Exception as ex:
             log(f"could not lower the head: {ex}")
@@ -1177,7 +1180,7 @@ class Companion:
     def home_status(self, word):
         """The voice client's check-in found Home gone or back. Gone is not announced on its own: nobody asked yet."""
         log(f"Home check-in: {word}")
-        self.home_gone = word == "away"
+        self.home_gone = self.check_away = word == "away"
         if self.local is not None:
             self.local.warm() if self.home_gone else self.local.close()
         if word == "back" and self.told_away:
@@ -1231,7 +1234,9 @@ class Companion:
         elif now >= self.retry_at:
             self.retry_at = now + RECONNECT_EVERY_S
             self._sway()
-            if not self.home.active:
+            # An open attempt on a dead link holds the microphone for 30 s. With local commands the robot
+            # must keep hearing its name, and the check-in says when Home is back.
+            if not self.home.active and not (self.local is not None and self.check_away):
                 self.stop_listener()
                 self.home.wake()
                 self.app_running = True
@@ -1249,7 +1254,8 @@ class Companion:
             self.sway[2] = -side
             post("/api/move/goto", {"head_pose": {"x": 0, "y": 0, "z": 0, "roll": 0, "pitch": pitch,
                                                   "yaw": yaw + side * 0.08},
-                                    "duration": 3.0, "interpolation": "minjerk"})
+                                    "duration": SWAY_S, "interpolation": "minjerk"})
+            self.swayed_until = time.monotonic() + SWAY_S + 0.2
         except Exception as ex:
             log(f"could not move while reconnecting: {ex}")
 

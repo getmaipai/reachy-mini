@@ -127,3 +127,33 @@ def test_the_outage_lines_are_in_the_installed_pack():
     pack = clip_rules.load_pack()
     for clip_id in ("brain.lost", "brain.retry", "brain.back"):
         assert clip_id in pack
+
+
+def test_with_home_known_away_a_retry_does_not_take_the_microphone_from_local_commands(monkeypatch):
+    """An open retry can hang for 30 s on a dead link, and the robot does not hear its name meanwhile."""
+    service, clock = rig(monkeypatch)
+    service.local = type("Local", (), {"warm": lambda s: None, "close": lambda s: None,
+                                       "listen": lambda s: "", "handle": lambda s, heard: None})()
+    service.home_status("away")
+    service._wake_and_chat("wake word")
+    before = list(service.home.said)
+    clock[0] += 9
+    service.reconnect_tick(asleep=False)
+    assert service.home.said == before and not service.home.active
+    service.home_status("back")
+    clock[0] += 9
+    service.reconnect_tick(asleep=False)
+    assert service.home.said == before + ["wake"]
+
+
+def test_giving_up_waits_for_the_sway_to_finish_before_lying_down(monkeypatch):
+    """The daemon rejects a move while another runs: the robot stayed sitting up and was woken again."""
+    service, clock = rig(monkeypatch)
+    wake_and_fail(service)
+    waited = []
+    monkeypatch.setattr(agent_service.time, "sleep", waited.append)
+    clock[0] += 9
+    service.reconnect_tick(asleep=False)                  # sways for 3 s
+    clock[0] += 1
+    service._sleep_home("Home did not come back")
+    assert waited and waited[-1] >= 2.0
