@@ -28,10 +28,11 @@ The MaiPai Agent is the software that goes on the robot to do this. Without MaiP
 | AI | Status |
 |---|---|
 | [MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer) | Works today. Local AI on your own computer |
+| Stock (Pollen) | Works today. Your voice goes to Pollen's cloud service |
 | MaiPai Mini AI | Not available yet |
 | Your own AI | Not available yet |
 
-![The MaiPai Agent runs on Reachy Mini and you choose one AI: MaiPai Home, which works today, or MaiPai Mini AI or your own AI, which are not available yet.](docs/images/how-it-fits-together.svg)
+![Reachy Mini runs the MaiPai Agent, with an optional Reachy Eyes board. You choose one AI: MaiPai Home or the stock cloud AI from Pollen work today. MaiPai Mini AI and your own AI are not available yet.](docs/images/how-it-fits-together.svg)
 
 The last two are a design and early code in `host/`. None of it is tested on a robot and there is no release. See [the notes](docs/dev/local-ai/index.md).
 

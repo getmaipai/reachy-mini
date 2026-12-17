@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" role="img" aria-labelledby="t d">
   <title id="t">How MaiPai for Reachy Mini fits together</title>
-  <desc id="d">The MaiPai Agent runs on Reachy Mini and you choose one AI for it. MaiPai Home works today. MaiPai Mini AI and your own AI are not available yet. The Reachy Eyes board is optional.</desc>
+  <desc id="d">Reachy Mini runs the MaiPai Agent and can have a Reachy Eyes board. You choose one AI for it. MaiPai Home and the stock AI from Pollen work today. MaiPai Mini AI and your own AI are not available yet.</desc>
   <style>
     .box{fill:#f4f6f8;stroke:#4a5560;stroke-width:2}
     .agent{fill:#fff;stroke:#1d2630;stroke-width:3}
@@ -11,29 +11,31 @@
     .ln{stroke:#4a5560;stroke-width:2;fill:none}
     .dash{stroke-dasharray:6 4}
   </style>
-  <rect x="0" y="0" width="760" height="300" rx="12" fill="#fff"/>
-  <rect class="box" x="20" y="40" width="270" height="170" rx="10"/>
-  <text class="h" x="155" y="68" text-anchor="middle">Reachy Mini Wireless</text>
-  <rect class="agent" x="40" y="86" width="230" height="104" rx="10"/>
-  <text class="h" x="155" y="114" text-anchor="middle">MaiPai Agent</text>
-  <text class="s" x="155" y="138" text-anchor="middle">wakes when you call</text>
-  <text class="s" x="155" y="156" text-anchor="middle">pays attention, moves gently</text>
-  <text class="s" x="155" y="174" text-anchor="middle">notices being picked up</text>
-  <line class="ln dash" x1="155" y1="210" x2="155" y2="232"/>
-  <rect class="opt" x="55" y="232" width="200" height="50" rx="10"/>
-  <text class="h" x="155" y="253" text-anchor="middle">Reachy Eyes board</text>
-  <text class="s" x="155" y="271" text-anchor="middle">optional, on USB</text>
-  <text class="s" x="380" y="130" text-anchor="middle">you choose</text>
-  <text class="s" x="380" y="148" text-anchor="middle">one AI</text>
-  <rect class="box" x="500" y="30" width="240" height="66" rx="10"/>
-  <text class="h" x="620" y="58" text-anchor="middle">MaiPai Home</text>
-  <text class="s" x="620" y="80" text-anchor="middle">works today</text>
-  <rect class="opt" x="500" y="120" width="240" height="66" rx="10"/>
-  <text class="h" x="620" y="148" text-anchor="middle">MaiPai Mini AI</text>
-  <text class="s" x="620" y="170" text-anchor="middle">not available yet</text>
+  <rect x="0" y="0" width="760" height="390" rx="12" fill="#fff"/>
+  <rect class="box" x="20" y="60" width="270" height="260" rx="10"/>
+  <text class="h" x="155" y="90" text-anchor="middle">Reachy Mini Wireless</text>
+  <rect class="agent" x="40" y="108" width="230" height="112" rx="10"/>
+  <text class="h" x="155" y="138" text-anchor="middle">MaiPai Agent</text>
+  <text class="s" x="155" y="162" text-anchor="middle">wakes when you call</text>
+  <text class="s" x="155" y="180" text-anchor="middle">pays attention, moves gently</text>
+  <text class="s" x="155" y="198" text-anchor="middle">notices being picked up</text>
+  <rect class="opt" x="40" y="236" width="230" height="62" rx="10"/>
+  <text class="h" x="155" y="263" text-anchor="middle">Reachy Eyes board</text>
+  <text class="s" x="155" y="283" text-anchor="middle">optional, on USB</text>
+  <text class="s" x="380" y="182" text-anchor="middle">you choose</text>
+  <text class="s" x="380" y="200" text-anchor="middle">one AI</text>
+  <rect class="box" x="500" y="20" width="240" height="66" rx="10"/>
+  <text class="h" x="620" y="48" text-anchor="middle">MaiPai Home</text>
+  <text class="s" x="620" y="70" text-anchor="middle">local, works today</text>
+  <rect class="box" x="500" y="115" width="240" height="66" rx="10"/>
+  <text class="h" x="620" y="143" text-anchor="middle">Stock (Pollen)</text>
+  <text class="s" x="620" y="165" text-anchor="middle">cloud, works today</text>
   <rect class="opt" x="500" y="210" width="240" height="66" rx="10"/>
-  <text class="h" x="620" y="238" text-anchor="middle">Your own AI</text>
+  <text class="h" x="620" y="238" text-anchor="middle">MaiPai Mini AI</text>
   <text class="s" x="620" y="260" text-anchor="middle">not available yet</text>
-  <path class="ln" d="M290 138 H330 M430 138 H465 V63 H500"/>
-  <path class="ln dash" d="M465 138 V243 H500 M465 153 H500"/>
+  <rect class="opt" x="500" y="305" width="240" height="66" rx="10"/>
+  <text class="h" x="620" y="333" text-anchor="middle">Your own AI</text>
+  <text class="s" x="620" y="355" text-anchor="middle">not available yet</text>
+  <path class="ln" d="M290 190 H330 M430 190 H465 M465 190 V53 H500 M465 148 H500"/>
+  <path class="ln dash" d="M465 190 V338 H500 M465 243 H500"/>
 </svg>

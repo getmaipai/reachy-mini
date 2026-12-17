@@ -31,7 +31,7 @@ export default function Page() {
       <Section eyebrow="Choose its AI" title="How it fits together.">
         <img
           src={`${process.env.DOCS_BASE_PATH ?? ''}/images/how-it-fits-together.svg`}
-          alt="The MaiPai Agent runs on Reachy Mini and you choose one AI: MaiPai Home, which works today, or MaiPai Mini AI or your own AI, which are not available yet."
+          alt="Reachy Mini runs the MaiPai Agent, with an optional Reachy Eyes board. You choose one AI: MaiPai Home or the stock cloud AI from Pollen work today. MaiPai Mini AI and your own AI are not available yet."
           style={{ width: '100%', height: 'auto' }}
         />
       </Section>
