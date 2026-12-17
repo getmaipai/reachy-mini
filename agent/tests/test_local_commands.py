@@ -114,3 +114,9 @@ def test_a_finished_timer_rings_even_while_asleep(monkeypatch):
     service, clock = away(monkeypatch, FakeLocal(due=True))
     service.tick(1000.0, True, False, False)
     assert "cmd.timer_done" in service.said_lines
+
+
+def test_the_keyword_list_leaves_out_the_lines_the_model_cannot_tokenize(tmp_path):
+    shared = tmp_path / "shared.txt"
+    shared.write_text("A @stop\nB @listen_again\nC @stop_listening\nD @timer\n", encoding="utf-8")
+    assert local_commands.keywords_file(shared, tmp_path).read_text(encoding="utf-8") == "A @stop\nD @timer\n"

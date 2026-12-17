@@ -36,6 +36,16 @@ def _shared():
     return commands, kws
 
 
+def keywords_file(shared_file, models):
+    """The shared phrase list without the two commands this robot skips, written beside the model. The pinned model
+    cannot tokenize them, and one bad line stops the whole spotter from loading (seen on the robot, 2026-12-17)."""
+    skipped = tuple("@" + name for name in LocalCommands.SKIPPED)
+    lines = [line for line in Path(shared_file).read_text(encoding="utf-8").splitlines() if not line.strip().endswith(skipped)]
+    path = Path(models) / "agent_keywords.txt"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
 class LocalCommands:
     """The closed list of commands. `handle` returns (name, clip ids), or None for anything not on it."""
 
@@ -104,7 +114,7 @@ def main():
     _, kws = _shared()
     recorder = subprocess.Popen(ARECORD, stdout=subprocess.PIPE)     # first, so words said while the model loads are kept
     try:
-        engine = kws.SherpaKeywordEngine(Path(args.models))
+        engine = kws.SherpaKeywordEngine(Path(args.models), keywords_file=keywords_file(kws.KEYWORDS_FILE, args.models))
         print("READY", flush=True)
         heard = kws.KeywordSpotterRecognizer(engine, window_s=WINDOW_S).listen(_Microphone(recorder.stdout), threading.Event())
     finally:
