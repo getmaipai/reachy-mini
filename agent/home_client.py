@@ -1107,7 +1107,7 @@ class HomeVoice:
         while True:
             try:
                 # return_exceptions: without it, a read that has just failed can replace a cancel with its own error,
-                # which is ignored below, and the session that cancelled this task then waits for it for ever
+                # which is ignored below, and the session that canceled this task then waits for it for ever
                 read = await asyncio.gather(
                     loop.run_in_executor(None, _get_json, DOA_URL),
                     loop.run_in_executor(None, _get_json, FULL_STATE_URL), return_exceptions=True)

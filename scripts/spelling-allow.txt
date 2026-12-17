@@ -37,3 +37,6 @@ host/tests/test_bargein_tts.py :: cancelled
 
 # Python standard library name.
 agent/home_client.py :: CancelledError
+
+# asyncio's own method name, spelled that way by Python.
+agent/tests/test_home_client.py :: task\.cancelled\(\)

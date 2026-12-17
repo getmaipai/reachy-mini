@@ -413,7 +413,7 @@ def test_direction_reads_the_field_the_robot_daemon_sends():
     assert home_client.head_target_deg(doa, full) is not None
 
 
-def test_cancelling_the_direction_poller_works_when_a_daemon_read_fails_at_the_same_moment():
+def test_canceling_the_direction_poller_works_when_a_daemon_read_fails_at_the_same_moment():
     """A failed read that is already finished must not turn the cancel into an ignored error: the session would never end."""
     import home_client
 
