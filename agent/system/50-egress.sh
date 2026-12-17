@@ -6,10 +6,13 @@
 # Safety: until ~/maipai-agent/.egress-confirmed exists, apply arms a timer that removes the rules after 180 s. scripts/verify-robot-egress.sh creates that file. Rules reload at boot from cron.
 # The root helper's nft-drop only knows the input table, so undo loads a two-line file that deletes this table. Placement: Reachy-only body hook. Upstream: none.
 KIT="${KIT:-$HOME/maipai-agent}"
+# The root helper only reads rule files named in ~/maipai-kit; after the folder move that is a link to this folder.
+HKIT="$KIT"
+[ -L "$HOME/maipai-kit" ] && [ "$HOME/maipai-kit" -ef "$KIT" ] && HKIT="$HOME/maipai-kit"
 . "$(dirname "${BASH_SOURCE[0]}")/lib-root.sh"
 TEMPLATE="$KIT/system/maipai-egress.nft"
-RULES="$KIT/maipai-egress.rules"
-OFF="$KIT/maipai-egress-off.rules"
+RULES="$HKIT/maipai-egress.rules"
+OFF="$HKIT/maipai-egress-off.rules"
 [ -f "$KIT/agent.env" ] && . "$KIT/agent.env"
 HUB="${MAIPAI_REACHY_HUB_ADDRESS:-}"
 ROUTER="${MAIPAI_REACHY_ROUTER_ADDRESS:-}"

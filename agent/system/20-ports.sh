@@ -7,9 +7,12 @@
 # scripts/verify-robot-ports.sh creates that file after proving SSH still works from the computer. Rules reload at boot from cron.
 # undo removes the rules, the cron line and the confirmation. Placement: Reachy-only body hook. Upstream: none.
 KIT="${KIT:-$HOME/maipai-agent}"
+# The root helper only reads rule files named in ~/maipai-kit; after the folder move that is a link to this folder.
+HKIT="$KIT"
+[ -L "$HOME/maipai-kit" ] && [ "$HOME/maipai-kit" -ef "$KIT" ] && HKIT="$HOME/maipai-kit"
 . "$(dirname "${BASH_SOURCE[0]}")/lib-root.sh"
 TEMPLATE="$KIT/system/maipai-input.nft"
-RULES="$KIT/maipai-input.rules"
+RULES="$HKIT/maipai-input.rules"
 [ -f "$KIT/agent.env" ] && . "$KIT/agent.env"
 HUB="${MAIPAI_REACHY_HUB_ADDRESS:-}"
 ADMIN="${MAIPAI_REACHY_ADMIN_ADDRESSES:-}"
