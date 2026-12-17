@@ -2,7 +2,7 @@
 # Intent: the one root program the kit needs on the robot, with a short fixed list of subcommands and checked arguments.
 # Installed as /usr/local/sbin/maipai-system by 05-root-helper.sh; /etc/sudoers.d/maipai lets the pollen user run only this path with no password.
 # Usage (through sudo): maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | units-reload | reboot | detach-grant | restore-aside | restore-grant
-#   nft-load FILE   load nft rules from FILE, which must be a regular file (no symlink) directly in /home/pollen/maipai-agent
+#   nft-load FILE   load nft rules from FILE, which must be a regular file (no symlink) directly in /home/pollen/maipai-kit
 #   nft-drop        delete the table inet maipai_input
 #   journal         make the system journal persistent and capped (apply) or put Pollen's setting back (undo)
 #   audio           mask (apply) or unmask (undo) the user PipeWire units for every user
@@ -17,7 +17,7 @@
 # MAIPAI_SYSTEM_DRY=1 prints the commands instead of running them (offline tests).
 # Placement: Reachy-only root helper. Upstream: none. Every new version needs the owner's approval.
 VERSION=1
-KITDIR=/home/pollen/maipai-agent
+KITDIR=/home/pollen/maipai-kit
 run() { if [ -n "${MAIPAI_SYSTEM_DRY:-}" ]; then echo "would run: $*"; else "$@"; fi; }
 die() { echo "maipai-system: $*" >&2; exit 2; }
 UNITS="pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service"
