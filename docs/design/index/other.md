@@ -35,7 +35,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/governor.sh` (53): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
 - `agent/handling_watch.py` (500): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `agent/home*` (7 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
-- `agent/install.sh` (118): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
+- `agent/install.sh` (110): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/local_commands.py` (117): Time, timer, volume and stop on the robot itself, for when MaiPai Home is away. Off unless AGENT_LOCAL_COMMAND
 - `agent/mic-firmware.sh` (181): no header
