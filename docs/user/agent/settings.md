@@ -24,7 +24,7 @@ The settings are in one file on the robot: `~/maipai-agent/agent.env`. Edit it o
 | `AGENT_SOFT_WAKE` | 1 plays the faint pulse and the ready chime. Pollen's wake tone always plays as shipped. | 1 |
 | `AGENT_CLIPS` | 1 says a short recorded line when the robot loses Local Mini, and again when it is back (at most once every 5 minutes, never during a conversation). The lines come with the kit in one fixed voice until MaiPai Home sends its own (see below). | 0 |
 | `AGENT_SAY_CANT_SEE` | 1 makes the robot say "I can't see you. Step in front of me." after it looks all the way round and finds no one (at most once a minute). Off by default: the robot stays quiet and faces the front. | 0 |
-| `AGENT_SCAN` | When you speak to it and it cannot see you, it looks for you: a glance toward your voice, then wider and behind, for at most ten seconds, at most twice a minute. 0 turns this off. Set it to 1 to also look round each time it wakes. | 0 (off for now: the search turns too fast) |
+| `AGENT_SCAN` | When you speak to it and it cannot see you, it looks for you: a glance toward your voice, then wider, for at most ten seconds. Empty does this. 0 turns it off. 1 also makes it look round each time it wakes. | empty |
 | `AGENT_SLEEP_SOUND_VOLUME` | How loud the robot's going-to-sleep sound is while MaiPai Home is answering, as a share of the speaker volume. 0.5 is half. 1 leaves it as it is. Stock mode and every other sound are unchanged. | 0.5 |
 
 ## The voice of the recorded lines
