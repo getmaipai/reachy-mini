@@ -7,35 +7,26 @@ import home_body  # noqa: E402
 import motion_gate  # noqa: E402
 
 
-def test_scanning_is_off_unless_the_setting_is_on(monkeypatch):
+def test_the_wake_look_needs_asking_for_and_off_means_off(monkeypatch):
     monkeypatch.delenv("KIT_SCAN", raising=False)
-    assert home_body.scan_enabled() is False
+    assert home_body.scan_enabled() is True                            # looking for who spoke is on by default
     assert home_body.make_wake_scan(detector=object()) is None        # no wake scan
     monkeypatch.setenv("KIT_SCAN", "0")
     assert home_body.scan_enabled() is False
     monkeypatch.setenv("KIT_SCAN", "1")
-    assert home_body.scan_enabled() is True
     assert home_body.make_wake_scan(detector=object()) is not None
     assert home_body.make_wake_scan(detector=None) is None             # no face detector, no scan
 
 
 def test_the_voice_scan_is_refused_when_scanning_is_off(monkeypatch):
-    monkeypatch.delenv("KIT_SCAN", raising=False)
+    monkeypatch.setenv("KIT_SCAN", "0")
     search = home_body.Search()
-    assert search.begin(0.0, 100.0, None, "readings weak", scan_on=home_body.scan_enabled()) is None
+    assert search.begin(0.0, 100.0, None, "spoken to", scan_on=home_body.scan_enabled()) is None
     assert search.steps == []
 
 
-def test_a_scan_is_slow_and_narrow():
+def test_a_wake_scan_is_slow():
     assert home_body.SCAN_DEG_PER_S == 25.0
-    search = home_body.Search()
-    search.begin(10.0, 100.0, None, "x")
-    yaws = [s[0] for s in search.steps]
-    assert max(abs(y) for y in yaws) <= 90.0                           # no wider unless a confirmed voice points further
-    assert all(abs(b - a) <= 60.0 for a, b in zip(yaws[:-1], yaws[1:-1]))
-    far = home_body.Search()
-    far.begin(140.0, 100.0, None, "x")
-    assert max(abs(s[0]) for s in far.steps) >= 140.0                  # a confirmed voice direction further out is reached
     assert home_body.step_seconds(0.0, 170.0) >= 6.5                   # one way across 170 degrees takes about 7 s
 
 

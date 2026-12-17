@@ -328,6 +328,7 @@ class BodyFeatures:
             if value == "listening":
                 self._why = None            # only a stretch of silence re-arms the early turn, not every listening
             if value == "thinking":
+                heard = None
                 now = time.monotonic() if now is None else now
                 target = stable_target(self.turn_samples, now)
                 fresh = [reading for when, reading in self.turn_samples if now - when <= TURN_WINDOW_S]
@@ -337,6 +338,7 @@ class BodyFeatures:
                     print("turn: thinking turn skipped, the head turned a moment ago", file=sys.stderr, flush=True)
                 elif target is not None:
                     clear = self.is_clear(target, now)
+                    heard = target
                     vetted = self.vet_voice_turn(target, now, clear)
                     if vetted is not None:
                         print(f"turn: samples={len(fresh)} spread=[{min(fresh):.1f},{max(fresh):.1f}] "
@@ -344,9 +346,10 @@ class BodyFeatures:
                         self.send_turn(vetted, now, clear)
                 else:
                     print(f"turn: no target (samples={len(fresh)})", file=sys.stderr, flush=True)
-                    if self.last_scan is None or now - self.last_scan >= SCAN_GAP_S:
-                        self.last_scan = now        # a voice it cannot place: look round for the person, if no face is in view
-                        self._command("scan")
+                # She was spoken to (Home thinks only about words meant for her, never a TV): look for them if no face is in view.
+                if getattr(self, "last_scan", None) is None or now - self.last_scan >= SCAN_GAP_S:
+                    self.last_scan = now
+                    self._enqueue(json.dumps({"command": "scan"} if heard is None else {"command": "scan", "yaw": round(heard, 1)}) + "\n")
             self._command(value)
 
     def _enqueue(self, line):
@@ -622,7 +625,7 @@ TURN_TOLERANCE_DEG = 20       # readings this far from the median still agree ab
 LAST_TARGET_S = 20.0          # "turn to me" may reuse a direction this old
 EARLY_TURN_SAMPLES = 3        # this many fresh agreeing readings (0.2 s apart) before turning mid-sentence
 TURN_REARM_S = 8.0            # a stretch of speech that runs on this long after a turn may turn the head again
-SCAN_GAP_S = 60.0             # at most one scan request per this long (Home's "thinking" means the speech was addressed to the robot)
+SCAN_GAP_S = 30.0             # at most one look-for-the-speaker request per this long (Home's "thinking" means the speech was addressed to the robot)
 FREE_SPEED_DEG_S = 30.0         # no spoken move is faster than this
 LOOK_YAW_MAX_DEG, LOOK_PITCH_MAX_DEG = 60.0, 30.0     # a spoken look is small
 IN_FRONT_DEG = 20.0            # a voice this close to the heading is in front enough: no turn

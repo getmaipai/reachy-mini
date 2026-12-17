@@ -179,7 +179,7 @@ def test_thinking_state_sends_turn_to_before_the_state_command(monkeypatch):
     for offset, target in ((0.1, 10.0), (0.2, 12.0), (0.3, 11.0)):
         body.note_direction(now - offset, target)
     body.state("thinking")
-    lines = [json.loads(line) for line in body.lines.queue]
+    lines = [json.loads(line) for line in body.lines.queue if '"scan"' not in line]
     assert lines[0] == {"command": "turn_to", "yaw": pytest.approx(11.0)}
     assert lines[1] == {"command": "thinking"}
     assert body.turn_samples == []                      # the turn consumed the readings
@@ -640,7 +640,7 @@ def test_hearing_someone_with_no_face_looks_up_first_and_not_again_at_once():
 
     search = home_body.Search()
     search.start(-45.0, 100.0)
-    assert search.next(None)[0] == -45.0                                         # toward the heard side first
+    assert search.next(None)[0] < -45.0                                          # toward the heard side first
     search.steps = []
     search.start(-45.0, 101.0)
     assert search.steps == []                                                    # not again straight away
@@ -664,6 +664,7 @@ def test_one_direction_reading_is_enough_at_the_end_of_a_sentence(monkeypatch):
     features.turn_samples = [(100.0, -64.0)]
     features.turning_until = 0.0
     features.last_target = None
+    features.last_scan = 100.0          # a look for the speaker was just asked for
     monkeypatch.setattr(features, "send_turn", lambda target, now, clear=False: sent.append(target), raising=False)
     monkeypatch.setattr(features, "_command", lambda *a: None, raising=False)
     monkeypatch.setattr(home_client.time, "monotonic", lambda: 100.5)

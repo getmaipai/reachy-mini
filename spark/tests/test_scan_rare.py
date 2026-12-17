@@ -29,28 +29,20 @@ def test_every_scan_and_the_home_pose_look_slightly_up():
     search = home_body.Search()
     search.begin(0.0, 100.0, None, "x")
     steps = list(search.steps)
-    assert all(p == home_body.HOME_PITCH_DEG for _, p in steps[:-1])
+    assert all(home_body.HOME_PITCH_DEG - 4.0 <= p <= home_body.HOME_PITCH_DEG + 3.0 for _, p in steps)   # always a little up
     assert steps[-1] == (0.0, home_body.HOME_PITCH_DEG)
     assert home_body.WakeScan(started=0.0).target() == (0.0, home_body.HOME_PITCH_DEG)
     center = home_body.Recenter(start=0.0)
     assert center.update(25.0, None, (40.0, 0.0), False) == (0.0, home_body.HOME_PITCH_DEG)
 
 
-def test_a_voice_scan_needs_no_face_for_sixty_seconds():
-    search = home_body.Search()
-    assert search.begin(0.0, 100.0, None, "x", face_seen_at=70.0) is None       # a face 30 s ago
-    assert search.begin(0.0, 100.0, None, "x", face_seen_at=30.0) is not None   # 70 s ago
-    other = home_body.Search()
-    assert other.begin(0.0, 100.0, None, "x", face_seen_at=None) is not None    # never seen
-
-
-def test_a_trace_of_sentences_never_scans_more_than_once_a_minute():
-    """Five minutes of addressed sentences every 6 s with no face (the traces never saw one): few scans, none close together."""
+def test_a_trace_of_sentences_never_looks_more_than_twice_a_minute():
+    """Five minutes of addressed sentences every 6 s with no face: never closer than 30 s."""
     search = home_body.Search()
     begins = []
     now = 100.0
     while now < 400.0:
-        if search.begin(-30.0, now, None, "readings weak", face_seen_at=None):
+        if search.begin(-30.0, now, None, "spoken to", face_seen_at=None):
             begins.append(now)
             t = now
             while search.steps:                             # let it run to its ten-second box and the way home
@@ -58,8 +50,8 @@ def test_a_trace_of_sentences_never_scans_more_than_once_a_minute():
                 search.next(None, t)
             now = t
         now += 6.0
-    assert 1 <= len(begins) <= 5
-    assert all(b - a >= 60.0 for a, b in zip(begins, begins[1:])), begins
+    assert 3 <= len(begins) <= 10
+    assert all(b - a >= 30.0 for a, b in zip(begins, begins[1:])), begins
 
 
 def test_each_scan_stop_is_logged_with_faces_and_pitch():

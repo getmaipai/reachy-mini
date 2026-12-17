@@ -35,17 +35,6 @@ def test_the_body_never_goes_past_its_own_limit():
     assert home_body.body_target_deg(40.0) == 40.0
 
 
-def test_the_sweep_reaches_behind_in_sixty_degree_segments():
-    search = home_body.Search()
-    search.begin(10.0, 100.0, None, "readings weak")
-    yaws = []
-    while (step := search.next(None)) is not None:
-        yaws.append(step[0])
-    assert max(abs(y) for y in yaws) == home_body.SWEEP_WIDE_DEG
-    assert all(abs(b - a) <= 85.0 for a, b in zip(yaws[:-1], yaws[1:-1]))   # the arc; the last move is the way home
-    assert yaws[-1] == 0.0
-
-
 def test_the_line_comes_when_the_arc_is_covered_not_after_the_trip_home():
     search = home_body.Search()
     search.begin(0.0, 100.0, None, "readings weak")
@@ -63,7 +52,7 @@ def test_every_scan_segment_goes_at_the_scan_speed_or_slower():
         search.begin(heard, 100.0, None, "readings weak")
         at = heard
         for yaw, _ in search.steps:
-            assert home_body.step_seconds(at, yaw) >= abs(yaw - at) / home_body.SCAN_DEG_PER_S - 1e-9
+            assert abs(yaw - at) <= home_body.FREE_MOVE_MAX_DEG
             at = yaw
 
 

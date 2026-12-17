@@ -5,6 +5,7 @@ import time
 import numpy as np
 import os
 import queue
+import random
 import signal
 import sys
 import threading
@@ -43,8 +44,10 @@ FACE_POLL_S = 0.15
 FACE_GAIN_DEG = 17.0             # degrees of yaw for a face at the edge of the picture; the loop closes the rest
 FACE_PITCH_DEG = 16.0            # measured: 18 to 20 degrees per unit of picture; this lands most of it in one step
 NOSE_Y = 0.12                    # the detector reports the nose; holding it a little low in the picture puts the eyes in the middle
-SEARCH_GAP_S = 60.0              # one voice scan per this long, and none after a failed scan until it passes
-NO_FACE_SCAN_S = 60.0            # a voice scan only when no face was seen for this long
+SEARCH_GAP_S = 30.0              # she looks for a speaker at most once per this long
+NO_FACE_SCAN_S = 2.0             # ... and only when no face has been in view for this long
+LOOK_CONFIRM_S = 1.0             # no face for this long after being spoken to before she looks away
+LOOK_DEG_PER_S = 40.0            # looking for a speaker: the soft start peaks at 1.5 times this, the 60 a second ceiling
 # Pitch is positive nose down, so looking up is negative. A seated adult's eyes (about 1.2 m) are 7 to 14 degrees above a camera
 # about 0.95 m up at 1 to 2 m, so scans, voice turns and the home pose look 8 degrees up (the head also sags about 9 degrees
 # below what is asked, which the face steering already allows for).
@@ -59,7 +62,8 @@ VOICE_SOURCES = ("voice", "spoken")    # sources whose name starts with one of t
 RECENTER_DEG_PER_S = 20.0
 BIG_TURN_DEG = 45.0              # a turn bigger than this is one slow move, not retargeted while it runs
 SWEEP_MAX_S = 10.0                # every scan, wake or voice, ends by this long after it starts, then goes back to the front
-SWEEP_DWELL_S = 0.4              # look at the picture this long at each stop, no longer
+SWEEP_DWELL_S = 0.4              # look at the picture this long at each stop (a look for a speaker lingers unevenly, from this up)
+LOOK_STOPS_DEG = ((18, 30), (62, 72), (110, 122), (148, 165))    # toward the voice side: a glance, wider, over the shoulder, behind
 SWEEP_LIMIT_DEG = SWEEP_WIDE_DEG
 CANT_SEE_GAP_S = 60.0            # the "I can't see you" line at most this often
 CANT_SEE_CLIP = "line_cant_see_1.wav"
@@ -147,12 +151,14 @@ class FaceSteer:
 
 
 def scan_enabled():
-    """The robot.scan setting (KIT_SCAN), off unless set: no wake scan, no voice scan."""
-    return os.environ.get("KIT_SCAN", "0").strip().lower() in ("1", "true", "yes", "on")
+    """The robot.scan setting (KIT_SCAN), on unless switched off: she looks for someone who spoke to her."""
+    return os.environ.get("KIT_SCAN", "1").strip().lower() not in ("0", "false", "no", "off")
 
 
 def make_wake_scan(detector):
-    return WakeScan() if (detector is not None and scan_enabled()) else None
+    """The look round on waking stays something a person asks for: only KIT_SCAN set to on, never the default."""
+    asked = os.environ.get("KIT_SCAN", "").strip().lower() in ("1", "true", "yes", "on")
+    return WakeScan() if (detector is not None and asked) else None
 
 
 def step_seconds(a, b):
@@ -326,57 +332,75 @@ def say_cant_see_enabled():
     return os.environ.get("KIT_SAY_CANT_SEE", "0").strip().lower() in ("1", "true", "yes", "on")
 
 
+def steps_toward(start, end):
+    """The yaws from start to end in moves no longer than one free move, ending exactly on end."""
+    moves = max(1, math.ceil(abs(end - start) / FREE_MOVE_MAX_DEG))
+    return [round(start + (end - start) * n / moves, 1) for n in range(1, moves)] + [end]
+
+
 class Search:
-    """Heard someone and no face in view: look up toward the voice, then sweep slowly round to find them, once per SEARCH_GAP_S.
+    """Spoken to and no face in view: look for them the way a person would, once per SEARCH_GAP_S.
 
-    The sweep goes toward the heard side first, one eased move per segment to SWEEP_LIMIT_DEG and back through the
-    middle to the other side; the next face poll stops it the moment a face is seen (next() drops what is left)."""
+    A glance toward the voice's side, then wider, then over that shoulder and behind (the microphones can hear behind as front).
+    No two looks are the same. The next face poll ends it the moment a face is seen (next() drops what is left)."""
 
-    def __init__(self):
+    def __init__(self, rng=random):
+        self.rng = rng
         self.steps = []
+        self.at = 0.0               # the yaw of the last step handed out
         self.last = None
-        self.running = False        # kept for the loop's check; a sweep is just its steps
-        self.started = None         # when the sweep in progress began (SWEEP_MAX_S counts from here)
-        self.homing = False         # the way back to the front has begun
-        self.finished = False       # a whole sweep ended with no face
+        self.running = False        # kept for the loop's check; a search is just its steps
+        self.started = None         # when the search in progress began (SWEEP_MAX_S counts from here)
+        self.homing = False         # the way back to rest has begun
+        self.finished = False       # a whole search ended with no face
         self.said = None            # when the "I can't see you" line was last said
 
-    def start(self, yaw, now):
+    def start(self, yaw, now, voice_yaw=None):
         if self.steps or (self.last is not None and now - self.last < SEARCH_GAP_S):
             return False
         self.last = now
-        self.started, self.homing = now, False
-        side = -1.0 if yaw < -SWEEP_SEGMENT_DEG / 2 else 1.0
-        # The heard side first, then the other; the last step is the way back to the front, level.
-        self.steps = [(stop, SCAN_PITCH_DEG) for stop in arc_stops(side, yaw)] + [(0.0, HOME_PITCH_DEG)]
+        self.started, self.homing, self.at = now, False, yaw
+        heard = voice_yaw if voice_yaw is not None and abs(voice_yaw) >= TURN_MIN_DEG else yaw
+        side = -1.0 if heard < -TURN_MIN_DEG else 1.0 if heard > TURN_MIN_DEG else self.rng.choice((-1.0, 1.0))
+        stops = []
+        for low, high in LOOK_STOPS_DEG:
+            stop = round(motion_gate.clamp(yaw + side * self.rng.uniform(low, high), 0.0)[0], 1)
+            if not stops or abs(stop - stops[-1]) > TURN_MIN_DEG:
+                stops.append(stop)
+        steps = [(stop, round(SCAN_PITCH_DEG + self.rng.uniform(-4.0, 3.0), 1)) for stop in stops]
+        self.steps = steps + [(back, HOME_PITCH_DEG) for back in steps_toward(stops[-1], 0.0)]     # then back to rest
         return True
 
+    def dwell(self):
+        """How long to look at this stop: uneven, as a person does."""
+        return SWEEP_DWELL_S + self.rng.uniform(0.0, 0.5)
+
     def expired(self, now):
-        """True when the sweep has used its SWEEP_MAX_S and has not yet started home: stop at once."""
+        """True when the search has used its SWEEP_MAX_S and has not yet started home: stop at once."""
         return bool(self.steps and not self.homing and self.started is not None and now - self.started >= SWEEP_MAX_S)
 
-    def begin(self, yaw, now, face, why, face_seen_at=None, scan_on=True):
-        """Start the one search unless a face is in view or was seen in the last NO_FACE_SCAN_S, or one ran lately;
-        the log line to print, or None."""
-        if not scan_on or face is not None or (face_seen_at is not None and now - face_seen_at < NO_FACE_SCAN_S) or not self.start(yaw, now):
+    def begin(self, yaw, now, face, why, face_seen_at=None, scan_on=True, voice_yaw=None):
+        """Start the one search unless a face is in view or was seen just now, or one ran lately; the log line, or None."""
+        if not scan_on or face is not None or (face_seen_at is not None and now - face_seen_at < NO_FACE_SCAN_S) or not self.start(yaw, now, voice_yaw):
             return None
         return f"turn: scanning, no face, {why}"
 
     def next(self, face, now=None):
         """The next (yaw, pitch) to try, or None when there is a face or nowhere left.
 
-        Past SWEEP_MAX_S (when now is given) everything left is dropped for one move back to the front, and the next
-        scan waits SEARCH_GAP_S from here."""
+        Past SWEEP_MAX_S (when now is given) everything left is dropped for the way back to rest, and the next
+        search waits SEARCH_GAP_S from here."""
         if face is not None:
             self.steps = []
             self.running = False
         elif now is not None and self.expired(now):
-            self.steps = [(0.0, HOME_PITCH_DEG)]
+            self.steps = [(back, HOME_PITCH_DEG) for back in steps_toward(self.at, 0.0)]
             self.homing = True
             self.last = now
         if self.steps:
             step = self.steps.pop(0)
-            self.finished = not self.steps          # the whole arc was seen and nobody came into view: the way home starts now
+            self.at = step[0]
+            self.finished = not self.steps          # every look was taken and nobody came into view
             return step
         return None
 
@@ -888,6 +912,8 @@ def main():
                     look_now.set()
                 elif item.get("command") == "cue":
                     commands.put(("cue", item.get("cue"), item.get("bearing_rad")))
+                elif item.get("command") == "scan":
+                    commands.put(("scan", item.get("yaw")))
                 elif item.get("command") in COMMANDS:
                     commands.put(item["command"])
                 elif item.get("command") == "audio":
@@ -973,7 +999,8 @@ def main():
         outside = OutsideMove()      # another program moving the head: follow it instead of fighting it
         spoken = CommandPlan()    # moves Home asked for by voice
         last_face_seen = None     # monotonic time of the last face the camera found, for the voice scan's 60 s rule
-        scan_wanted = False       # Home heard a voice it could not place
+        scan_wanted = False       # someone spoke to her: look for them if no face is in view
+        voice_yaw = scan_since = None
         cues = home_gestures.CueRunner()
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
         heard_yaw = None          # where the last voice came from, until we have looked for its owner
@@ -996,6 +1023,9 @@ def main():
                 recenter.activity(time.monotonic())
                 if name == "scan":
                     scan_wanted = True
+                    asked = command[1] if isinstance(command, tuple) else None
+                    voice_yaw = float(asked) if isinstance(asked, (int, float)) else None
+                    scan_since = None
                     continue
                 if name in MOVE_COMMANDS:
                     now = time.monotonic()
@@ -1167,11 +1197,13 @@ def main():
                 face = face_target()
                 hold.see(face, now)
                 if scan_wanted:
-                    scan_wanted = False
-                    message = search.begin(facing(robot.get_current_head_pose())[0], now, face, "readings weak", last_face_seen,
-                                           scan_on=scan_enabled())
-                    print(f"{time.strftime('%H:%M:%S')} {message or 'turn: not scanning (a face was seen lately, or one scan ran lately)'}"
-                          f" faces={0 if face is None else 1} pitch={HOME_PITCH_DEG:.0f}", file=sys.stderr, flush=True)
+                    scan_since = now if scan_since is None else scan_since
+                    if face is not None or now - scan_since >= LOOK_CONFIRM_S:
+                        scan_wanted = False
+                        message = search.begin(facing(robot.get_current_head_pose())[0], now, face, "spoken to", last_face_seen,
+                                               scan_on=scan_enabled(), voice_yaw=voice_yaw)
+                        print(f"{time.strftime('%H:%M:%S')} {message or 'turn: not scanning (a face is in view, or one scan ran lately)'}"
+                              f" faces={0 if face is None else 1} pitch={HOME_PITCH_DEG:.0f}", file=sys.stderr, flush=True)
                 heard_yaw = None                # a voice scan is asked for by Home's "thinking" only: an addressed turn, never any noise
                 if face is not None:
                     recenter.activity(now)
@@ -1186,10 +1218,10 @@ def main():
                         threading.Thread(target=say_line, daemon=True, args=(
                             os.path.join(os.path.dirname(os.path.abspath(__file__)), "clips", CANT_SEE_CLIP), daemon_post)).start()
                     if goal is not None:
-                        duration = max(0.4, abs(goal[0] - facing(robot.get_current_head_pose())[0]) / SCAN_DEG_PER_S)
+                        duration = max(0.4, abs(goal[0] - facing(robot.get_current_head_pose())[0]) / LOOK_DEG_PER_S)
                         aim = move_head(robot, manager, goal[0], goal[1], duration, together=True, source="voice scan")    # head and body in one move
                         hold.clear()                # looking for the voice's owner: the old face is behind us
-                        busy_until = now + move_seconds() + SWEEP_DWELL_S
+                        busy_until = now + move_seconds() + search.dwell()
                         face_steer = FaceSteer()
                         print(f"{time.strftime('%H:%M:%S')} {scan_log('voice', goal[0], goal[1], 0 if face is None else 1)}", file=sys.stderr, flush=True)
                         face = None
