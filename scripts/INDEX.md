@@ -3,6 +3,7 @@
 One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). Regenerate: `python3 scripts/make-script-index.py`.
 
 - `scripts/agent-deploy.sh`: put the MaiPai Agent on the robot with a stamp, a kept copy of what it replaces, hooks and a one-command rollback.
+- `scripts/bench/`: folder; robot_attention_story.py: PERCEPT-42: does the head go to what is interesting? Run ON the robot with a person doing each step; `--ch
 - `scripts/boundary-check.sh`: keep this repo inside its boundary (AGENTS.md hard rules). Zero model tokens.
 - `scripts/build-wheelhouse.sh`: Resolve Reachy Mini's pinned runtime for a Reachy Mini CM4 and stage only wheels.
 - `scripts/check-extra.sh`: this robot's own gates, run last by check.sh (bot-owned, never overwritten by sync-bot.sh).
@@ -65,8 +66,10 @@ One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). R
 - `scripts/verify-mini-talk.sh`: prove Local Mini talks through Pollen's app with the egress guard closed: 5 typed turns answered, the answer wait timed, and the app reconne
 - `scripts/verify-people-gate.sh`: prove HP1 (people gate v0): the host replays recorded scenes into a Home test hub, which answers a person with a face in the voice's directi
 - `scripts/verify-robot-agent.sh`: prove the body agent answers from the brain computer: health, a look, one short spoken clip and the wake-event list, each within its time.
+- `scripts/verify-robot-attention-story.sh`: PERCEPT-42. Judge the saved attention story; with MAIPAI_ROBOT_STORY=1 record it first (needs the robot awake, a television, a person).
 - `scripts/verify-robot-clips.sh`: prove the robot says its canned "I can't reach my brain" clip within 5 seconds of losing Local Mini, says "I'm back" when it returns, never 
 - `scripts/verify-robot-cues.sh`: prove on the real robot that the Notice glance and the Offer tilt move the head as planned, by running the deployed body helper, sending it 
+- `scripts/verify-robot-detect-bench.sh`: PERCEPT-03. Judge the saved robot headroom measurement; with MAIPAI_ROBOT_BENCH=1 take it first (needs the owner's word to use the robot).
 - `scripts/verify-robot-doa-frame.sh`: measure on the real robot which frame the daemon's voice direction (/api/state/doa) is in: relative to the head or relative to the body.
 - `scripts/verify-robot-e2e-cues.sh`: prove the whole path for Home's cues on the real robot: this Mac's speaker says the wake word and two lines, the hub decides, and the robot'
 - `scripts/verify-robot-egress.sh`: prove Stock has telemetry off and no PostHog peers, then prove closed egress blocks WAN while preserving LAN and restores Stock.
