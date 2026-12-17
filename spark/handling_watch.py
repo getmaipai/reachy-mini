@@ -16,13 +16,16 @@ import time
 
 STATE_PATH = ("/api/state/full?with_imu=true&with_head_pose=true&with_control_mode=true"
               "&with_target_head_pose=true&with_target_head_joints=true&with_target_body_yaw=true")
-RATE_S = 0.1                # ten readings a second
+RATE_S = 0.05               # twenty readings a second: the first sign of a lift needs three of them
 FLAG = os.environ.get("KIT_HANDLING_FLAG", "/tmp/maipai-handled")   # exists while the robot is held or lying down
 OWN_MOTION_RAD_S = 0.05     # the head turning faster than this against the body is the robot's own move, not a hand
 OWN_MOTION_HOLD_S = 1.5     # and the sensor is not believed for this long after it
-FEEL_ACCEL_M_S2 = 1.0       # while it moves itself, one reading this far from 1 g is more than a head move makes: maybe a hand
-FEEL_S = 4.0                # it then starts no new move for this long, so the head stops and the sensor can be believed
-FEEL_GAP_S = 8.0            # and waits this long after such a pause before the next one, so a shaky table cannot freeze it
+SIGN_ACCEL_M_S2 = 1.0       # the first sign of a lift: the acceleration this far from 1 g, the same way each time...
+SIGN_GYRO_RAD_S = 0.4       # ...or, with the head still, the body turning this fast...
+SIGN_READINGS = 3           # ...on this many readings in a row (0.1 s). One bump or a shaking speaker never makes three one way
+LOUD_FACTOR = 1.5           # while a sound plays the acceleration must be this much larger, and the gyroscope is not asked
+WAKE_QUIET_S = 4.0          # a wake or sleep move throws the head up or down: no first sign for this long after one starts
+FEEL_S = 4.0                # after a first sign nothing moves for this long, unless the full detector says held before then
 GRAVITY_M_S2 = 9.81
 CYCLE_WINDOW_S = 120.0      # more than MAX_CYCLES motor-off events inside this window means the detector is wrong...
 MAX_CYCLES = 3
@@ -50,6 +53,40 @@ def feeling():
 def blocked():
     """True while the body must not move (held, lying down, or holding still to feel for a hand): every code path that moves it checks this first."""
     return held() or feeling()
+
+
+_quiet_until = 0.0
+
+
+def quiet(seconds, now=None):
+    """No first sign for this long: the kit calls it when it starts a wake or sleep move, which lifts or drops the head hard."""
+    global _quiet_until
+    _quiet_until = (time.monotonic() if now is None else now) + seconds
+
+
+class FirstSign:
+    """The first sign of a hand, long before the 0.4 s the full detector takes: SIGN_READINGS readings in a row that a head move
+    cannot make. While the robot moves itself only the acceleration counts, and it must pull the same way each time."""
+
+    def __init__(self):
+        self.n = 0
+        self.side = 0
+
+    def update(self, reading, own, loud=False):
+        if reading is None:
+            self.n, self.side = 0, 0
+            return False
+        scale = LOUD_FACTOR if loud else 1.0
+        off = math.sqrt(sum(a * a for a in reading.accelerometer)) - GRAVITY_M_S2
+        side = (off > 0) - (off < 0) if abs(off) > SIGN_ACCEL_M_S2 * scale else 0
+        turning = not own and not loud and math.sqrt(sum(g * g for g in reading.gyroscope)) > SIGN_GYRO_RAD_S
+        if side and self.side and side != self.side and not turning:
+            self.n, self.side = 1, side          # it swung the other way: a shake, start counting again
+        elif side or turning:
+            self.n, self.side = self.n + 1, side or self.side
+        else:
+            self.n, self.side = 0, 0
+        return self.n >= SIGN_READINGS
 
 
 def _set_file(path, on):
@@ -121,13 +158,15 @@ def parse_state(state):
 class HandlingActions:
     """Turns the motors off and on around a hold, asks for help after a fall, and logs each change once."""
 
-    def __init__(self, post, play, log, clips_dir="", pick=random.choice, clock=time.monotonic, busy=lambda: False):
+    def __init__(self, post, play, log, clips_dir="", pick=random.choice, clock=time.monotonic, busy=lambda: False, get=None, run=None):
         self.post = post            # post(path): one call to the daemon API
         self.play = play            # play(name): a cue sound from the kit's sounds directory
         self.log = log              # log(message): one line in the kit log
         self.clips_dir = clips_dir  # where the line clips are; play gets the full path
         self.pick = pick            # pick(list): which line to say, random by default
         self.clock = clock
+        self.get = get              # get(path): one read from the daemon API, for the moves it is playing
+        self.run = run or (lambda fn: threading.Thread(target=fn, name="handling-stop", daemon=True).start())
         self.busy = busy            # busy(): True while Home or the chat app may be speaking; no line then, one voice at a time
         self._prev_on = True
         self._offs = []             # when the motors went off, for the cycle limit
@@ -184,6 +223,25 @@ class HandlingActions:
             self._seen = seen
             self.log(f"handling: motion {motion}, posture {posture}")
 
+    def first_sign(self):
+        """A hand, most likely: cancel what the daemon is playing and say the carry line now. The motors stay on, so the head is held
+        where it is and not dropped; the full detector takes them off if it is a lift."""
+        self.run(self._stop_moves)
+        now = self.clock()
+        if (self._carry_at is None or now - self._carry_at >= CARRY_GAP_S) and self._say("carry"):
+            self._carry_at = now
+
+    def _stop_moves(self):
+        if self.get is None:
+            return
+        try:
+            for move in self.get("/api/move/running") or []:
+                self.post("/api/move/stop", {"uuid": move["uuid"]})
+        except Exception as ex:
+            if not self._said_failure == ("stop", str(ex)):
+                self._said_failure = ("stop", str(ex))
+                self.log(f"handling: could not stop the running move: {ex}. New moves are still refused while it is held.")
+
     def _say(self, pool):
         """Say one line from the pool, different from the last one said from it. False when the speaker is taken."""
         choices = [c for c in CLIPS[pool] if c != self._last_line.get(pool)] or list(CLIPS[pool])
@@ -215,30 +273,45 @@ class Watch:
     """One daemon state sample in, one report acted on. It never stops reading while the robot moves itself.
 
     Its own head move spoils the gyroscope (the sensor is in the head), so during one only the size of the acceleration counts:
-    a head move makes well under 1 m/s2 of it, a hand lifting the body makes more. One such reading starts a short pause in which
-    no new move starts, the head comes to rest, and the full detector decides. A brisk lift is caught without the pause."""
+    a head move makes well under 1 m/s2 of it, a hand lifting the body makes more. The first sign of a hand (FirstSign) acts at once:
+    nothing new moves, what is moving is held where it is, and the carry line is said. The full detector then decides about the motors."""
 
-    def __init__(self, monitor, actions, to_body, log=lambda message: None, own=None):
-        self.monitor, self.actions, self.to_body, self.log = monitor, actions, to_body, log
+    def __init__(self, monitor, actions, to_body, log=lambda message: None, own=None, loud=lambda: False):
+        self.monitor, self.actions, self.to_body, self.log, self.loud = monitor, actions, to_body, log, loud
         self.own = own or OwnMotion()
+        self.first = FirstSign()
         self._rpy = None
         self._t = None
+        self._mode = None
         self._feel_until = 0.0
-        self._next_feel = 0.0
+        self._signed = False
+        self.poll_s = 0.0           # how long the last read of the daemon took, for the latency in the log
 
     def step(self, state, reading, rpy, now):
         own = self.own.update(state, rpy, now)
+        mode, was = state.get("control_mode"), self._mode
+        self._mode = mode
+        if mode == "enabled" and was == "disabled":
+            quiet(WAKE_QUIET_S, now)             # the motors came on: a wake move follows
         if reading is not None and rpy is not None and None not in rpy:
             reading = self.to_body(reading, rpy, self._rpy, now - self._t if self._t is not None else 0.0)
             self._rpy, self._t = rpy, now
         else:
             self._rpy, self._t = None, None
+        sign = self.first.update(None if now < _quiet_until else reading, own, self.loud())
+        if sign and not held():
+            self._feel_until = now + FEEL_S
+            _set_file(FLAG + "-feel", True)      # read by every mover, in this process and the body helper's
+            if not self._signed:
+                self._signed = True
+                self.log(f"handling: first sign of a lift after {SIGN_READINGS} readings {RATE_S * 1000:g} ms apart (the last read took "
+                         f"{self.poll_s * 1000:.0f} ms); holding still for {FEEL_S:g} s")
+                self.actions.first_sign()
+        elif not sign:
+            self._signed = False
+        if own and now < _quiet_until:
+            return None                          # a wake or sleep move: as before, nothing read during it reaches the detector
         if own and reading is not None:
-            off_gravity = abs(math.sqrt(sum(a * a for a in reading.accelerometer)) - GRAVITY_M_S2)
-            if off_gravity > FEEL_ACCEL_M_S2 and now >= self._next_feel and not held():
-                self._feel_until, self._next_feel = now + FEEL_S, now + FEEL_S + FEEL_GAP_S
-                _set_file(FLAG + "-feel", True)
-                self.log(f"handling: a jolt of {off_gravity:.1f} m/s2 while moving; holding still for {FEEL_S:g} s to feel for a hand")
             reading = _without_gyro(reading)
         if self._feel_until and now >= self._feel_until:
             self._feel_until = 0.0
@@ -248,7 +321,7 @@ class Watch:
         return report
 
 
-def start(get_json, post, play, log, clips_dir="", busy=lambda: False):
+def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lambda: False):
     """Start the watch in a daemon thread and return its HandlingActions, or None when it is off or unusable."""
     if os.environ.get("KIT_HANDLING", "").strip() == "0":
         return None
@@ -260,24 +333,26 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False):
 
     _set_flag(False)
     _set_file(FLAG + "-feel", False)
-    actions = HandlingActions(post=post, play=play, log=log, clips_dir=clips_dir, busy=busy)
-    watch = Watch(HandlingMonitor(), actions, to_body_frame, log)
+    actions = HandlingActions(post=post, play=play, log=log, clips_dir=clips_dir, busy=busy, get=get_json)
+    watch = Watch(HandlingMonitor(), actions, to_body_frame, log, loud=loud)
     stop = threading.Event()
     failed = False
 
     def loop():
         nonlocal failed
         while not stop.is_set():
+            began = time.monotonic()
             try:
                 state = get_json(STATE_PATH)
                 rpy, imu = parse_state(state)
+                watch.poll_s = time.monotonic() - began
                 watch.step(state, ImuReading(**imu) if imu else None, rpy, time.monotonic())
                 failed = False
             except Exception as ex:
                 if not failed:
                     failed = True
                     log(f"handling watch error: {ex}. It keeps retrying every {RATE_S:g} s.")
-            stop.wait(RATE_S)
+            stop.wait(max(0.0, RATE_S - (time.monotonic() - began)))      # one reading every RATE_S, whatever the read took
 
     threading.Thread(target=loop, name="handling-watch", daemon=True).start()
     return actions

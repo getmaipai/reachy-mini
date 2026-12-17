@@ -10,6 +10,7 @@ import kit_service
 def _own_flag(tmp_path, monkeypatch):
     """The block flag is a file: keep every test off the real /tmp one."""
     monkeypatch.setattr(handling_watch, "FLAG", str(tmp_path / "handled-flag"))
+    handling_watch.quiet(0.0, now=0.0)
 
 
 def report(motors_on=True, ask=False, motion="resting", posture="upright", fast=False, holding=False, fallen=False):
@@ -283,24 +284,149 @@ def test_a_lift_seen_while_turning_stops_the_motors_and_says_the_line():
     assert handling_watch.held()
 
 
-def test_a_jolt_while_turning_holds_the_body_still_to_feel_for_a_hand_and_lets_go_after():
-    w, _, events = watch()
-    for i in range(5):
-        w.step(*turning(i)[:1], Reading(), turning(i)[1], turning(i)[2])
-    assert not handling_watch.blocked()
-    w.step({"control_mode": "enabled"}, Reading(accelerometer=(0.0, 0.0, 11.2)), (0.0, 0.0, 0.6), 0.5)
-    assert handling_watch.blocked() and not handling_watch.held()   # no new move starts, and it is not counted as a carry
-    assert any(kind == "log" and "holding still" in value for kind, value in events)
-    w.step({"control_mode": "enabled"}, Reading(), (0.0, 0.0, 0.6), 0.5 + handling_watch.FEEL_S + 0.1)
-    assert not handling_watch.blocked()
+def lifted(z=11.5, gyro=(0.0, 0.0, 0.0)):
+    return Reading(accelerometer=(0.0, 0.0, z), gyroscope=gyro)
 
 
-def test_a_shaky_table_cannot_keep_it_frozen():
-    w, _, events = watch()
+def fast_watch(running=("a1",)):
+    """A watch whose detector never confirms anything: only the first sign can act."""
+    events = []
+    acts = handling_watch.HandlingActions(
+        post=lambda path, body=None, **k: events.append(("post", path, body)), play=lambda name: events.append(("play", name)),
+        log=lambda m: events.append(("log", m)), get=lambda path: [{"uuid": u} for u in running], run=lambda fn: fn())
+    return handling_watch.Watch(Monitor(), acts, to_body=lambda reading, rpy, before, dt: reading, log=lambda m: events.append(("log", m))), events
+
+
+def said(events):
+    return [e[1] for e in events if e[0] == "play"]
+
+
+def test_the_first_sign_of_a_lift_stops_the_move_and_says_the_line_within_three_readings():
+    """Owner, 2026-12-17: the stop and the reply are instant. They do not wait for the move in flight or the 0.4 s detector."""
+    w, events = fast_watch()
+    rate = handling_watch.RATE_S
+    for i in range(10):
+        w.step({"control_mode": "enabled"}, Reading(), (0.0, 0.0, 0.1 * i), i * rate)      # turning, on the table
+    assert not handling_watch.blocked() and said(events) == []
+    lift_at = 10 * rate
+    for i in range(10, 10 + handling_watch.SIGN_READINGS):
+        assert said(events) == []
+        w.step({"control_mode": "enabled"}, lifted(), (0.0, 0.0, 0.1 * i), i * rate)
+        acted_at = i * rate
+    assert handling_watch.blocked() and not handling_watch.held()          # no new move starts, a running one is held where it is
+    assert ("post", "/api/move/stop", {"uuid": "a1"}) in events            # a move the daemon is playing is canceled
+    assert len(said(events)) == 1 and said(events)[0] in handling_watch.CLIPS["carry"]
+    assert acted_at - lift_at + rate <= 0.2                                  # worst case: the lift began right after a reading
+    assert not any(e[1] == "/api/motors/set_mode/disabled" for e in events if e[0] == "post")   # the head is held, not dropped
+
+
+def test_a_still_robot_is_caught_by_its_gyroscope_too():
+    w, events = fast_watch()
+    for i in range(4):
+        w.step({"control_mode": "enabled"}, Reading(), (0.0, 0.0, 0.0), i * 0.05)
+    for i in range(4, 4 + handling_watch.SIGN_READINGS):
+        w.step({"control_mode": "enabled"}, lifted(z=9.81, gyro=(0.6, 0.0, 0.0)), (0.0, 0.0, 0.0), i * 0.05)
+    assert len(said(events)) == 1 and handling_watch.blocked()
+
+
+def test_its_own_turn_a_single_bump_and_a_shaking_speaker_are_not_a_lift():
+    w, events = fast_watch()
+    for i in range(40):                                   # turning hard: the gyro reads the turn, the acceleration barely moves
+        w.step({"control_mode": "enabled"}, lifted(z=9.81 + 0.4, gyro=(0.0, 0.0, 2.0)), (0.0, 0.0, 0.1 * i), i * 0.05)
+    w.step({"control_mode": "enabled"}, lifted(z=13.0), (0.0, 0.0, 4.0), 2.0)               # one bump
+    w.step({"control_mode": "enabled"}, Reading(), (0.0, 0.0, 4.0), 2.05)
+    for i in range(40):                                   # a loudspeaker shakes the sensor both ways, never one way for long
+        w.step({"control_mode": "enabled"}, lifted(z=9.81 + (2.0 if i % 2 else -2.0)), (0.0, 0.0, 4.0), 2.1 + i * 0.05)
+    assert said(events) == [] and not handling_watch.blocked()
+
+
+def test_a_wake_move_is_not_a_lift():
+    """The wake and sleep moves throw the head up and down: the journal of 2026-12-15 shows each wake read as another lift."""
+    w, events = fast_watch()
+    w.step({"control_mode": "disabled"}, Reading(), (0.0, 0.5, 0.0), 0.0)
+    for i in range(1, 40):                                # motors on, then two seconds of the head rising
+        w.step({"control_mode": "enabled"}, lifted(), (0.0, 0.5 - 0.01 * i, 0.0), i * 0.05)
+    assert said(events) == [] and not handling_watch.blocked()
+    assert len(w.monitor.fed) <= 2                        # and the full detector saw next to none of the wake move either
+    w, events = fast_watch()
     w.step({"control_mode": "enabled"}, Reading(), (0.0, 0.0, 0.0), 0.0)
-    for i in range(1, 100):                                        # ten seconds of turning with a jolt in every reading
-        w.step({"control_mode": "enabled"}, Reading(accelerometer=(0.0, 0.0, 11.2)), (0.0, 0.0, 0.1 * i), i * 0.1)
-    assert sum(1 for kind, value in events if kind == "log" and "holding still" in value) == 1
+    handling_watch.quiet(handling_watch.WAKE_QUIET_S, now=0.0)         # the kit says so when it starts a wake or sleep move
+    for i in range(1, 40):
+        w.step({"control_mode": "enabled"}, lifted(), (0.0, 0.0, 0.0), i * 0.05)
+    assert said(events) == []
+    handling_watch.quiet(0.0, now=0.0)
+    for i in range(40, 44):                               # and after it, a lift counts again
+        w.step({"control_mode": "enabled"}, lifted(), (0.0, 0.0, 0.0), 100.0 + i * 0.05)
+    assert len(said(events)) == 1
+
+
+def test_a_false_sign_lets_go_after_a_few_seconds_and_a_second_one_says_no_second_line():
+    w, events = fast_watch()
+    for i in range(handling_watch.SIGN_READINGS):
+        w.step({"control_mode": "enabled"}, lifted(), (0.0, 0.0, 0.0), i * 0.05)
+    assert handling_watch.blocked()
+    w.step({"control_mode": "enabled"}, Reading(), (0.0, 0.0, 0.0), 0.2 + handling_watch.FEEL_S)
+    assert not handling_watch.blocked()
+    for i in range(handling_watch.SIGN_READINGS):
+        w.step({"control_mode": "enabled"}, lifted(), (0.0, 0.0, 0.0), 10.0 + i * 0.05)
+    assert handling_watch.blocked() and len(said(events)) == 1          # stopped again at once; one line every 30 s
+
+
+def test_a_frozen_body_helper_holds_its_last_target_while_blocked():
+    import math
+    import home_body
+    from test_speed_ceiling import FakeRobot, turned, TICK
+    clock, stopped = [0.0], [False]
+    robot = FakeRobot(yaw=0.0, body=0.0)
+    home_body.cap_set_target(robot, clock=lambda: clock[0], stopped=lambda: stopped[0])
+    for _ in range(20):
+        clock[0] += TICK
+        robot.set_target(head=turned(60.0, -8.0), antennas=[0.0, 0.0], body_yaw=math.radians(60.0))
+    moving = home_body.facing(robot.get_current_head_pose())[0]
+    assert 5.0 < moving < 60.0                                          # part way through the turn
+    stopped[0] = True
+    for _ in range(60):
+        clock[0] += TICK
+        robot.set_target(head=turned(60.0, -8.0), antennas=[0.0, 0.0], body_yaw=math.radians(60.0))
+    assert abs(home_body.facing(robot.get_current_head_pose())[0] - moving) <= 0.5      # held where it was: no finish, no snap
+    stopped[0] = False
+    for _ in range(120):
+        clock[0] += TICK
+        robot.set_target(head=turned(60.0, -8.0), antennas=[0.0, 0.0], body_yaw=math.radians(60.0))
+    assert abs(home_body.facing(robot.get_current_head_pose())[0] - 60.0) <= 1.5        # set down again, it goes on
+
+
+def test_the_carry_line_cuts_in_on_home_and_on_a_cue_but_not_on_a_help_line(tmp_path):
+    import speaker
+    spk = speaker.Speaker(str(tmp_path / "lease.json"), pid_alive=lambda pid: True)
+    home = spk.claim(speaker.HOME, 5, "home")
+    played = []
+    assert spk.play(speaker.CUT_IN, "carry", lambda: played.append(spk.holder_prio()), sleep=lambda s: None)
+    assert played == [speaker.CUT_IN] and not home.valid()             # Home's turn was told to stop and the line has the speaker
+    cue = spk.claim(speaker.OTHER, 5, "cue")
+    assert cue and spk.play(speaker.CUT_IN, "carry", lambda: played.append("over cue"), sleep=lambda s: None)
+    spk.claim(speaker.SAFETY, 5, "help")
+    assert not spk.play(speaker.CUT_IN, "carry", lambda: played.append("over help"), sleep=lambda s: None)
+    assert played == [speaker.CUT_IN, "over cue"]
+
+
+def test_the_kit_plays_a_carry_line_as_a_cut_in_with_its_length_already_known(tmp_path, monkeypatch):
+    import speaker
+    spk = speaker.Speaker(str(tmp_path / "lease.json"), pid_alive=lambda pid: True)
+    monkeypatch.setattr(speaker, "DEFAULT", spk)
+    monkeypatch.setattr(kit_service.time, "sleep", lambda s: None)
+    calls = []
+    monkeypatch.setattr(kit_service, "post", lambda path, body=None, timeout=30: calls.append(path))
+    opened = []
+    monkeypatch.setattr(kit_service, "_wav_seconds_read", lambda path: opened.append(path) or 1.0)
+    clip = str(tmp_path / handling_watch.CLIPS["carry"][0])
+    open(clip, "w").close()
+    kit_service.preload_lines([clip])
+    assert opened == [clip]
+    spk.claim(speaker.OTHER, 5, "cue")
+    kit_service.play(clip)
+    assert calls == ["/api/media/stop_sound", "/api/media/play_sound"]  # the cue is cut off, the line plays
+    assert opened == [clip]                                             # nothing was read from the card at the moment of the lift
 
 
 def test_a_carry_line_the_speaker_had_no_room_for_is_said_when_it_is_free_and_dropped_after_a_put_down():
@@ -324,12 +450,15 @@ def test_a_carry_line_the_speaker_had_no_room_for_is_said_when_it_is_free_and_dr
 
 def test_an_open_home_conversation_does_not_silence_the_carry_line():
     """Found on a robot: awake with Home answering, a Home session counted as a voice, so the line was never said."""
-    free = types.SimpleNamespace(busy=lambda: False)
-    speaking = types.SimpleNamespace(busy=lambda: True)
+    import speaker
+    free = types.SimpleNamespace(holder_prio=lambda: None)
+    speaking = types.SimpleNamespace(holder_prio=lambda: speaker.HOME)
+    helping = types.SimpleNamespace(holder_prio=lambda: speaker.SAFETY)
     home_awake = types.SimpleNamespace(home=types.SimpleNamespace(active=True), app_running=True)
     stock_app = types.SimpleNamespace(home=None, app_running=True)
     assert not kit_service.carry_line_must_wait(home_awake, free)
-    assert kit_service.carry_line_must_wait(home_awake, speaking)
+    assert not kit_service.carry_line_must_wait(home_awake, speaking)   # it cuts in on Home's turn (owner, 2026-12-17)
+    assert kit_service.carry_line_must_wait(home_awake, helping)
     assert kit_service.carry_line_must_wait(stock_app, free)
 
 

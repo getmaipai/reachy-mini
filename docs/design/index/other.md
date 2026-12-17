@@ -31,7 +31,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/default-volume.sh` (14): Set the speaker volume once the Reachy daemon is up after boot.
 - `spark/deploy-remote.sh` (161): the robot-side half of scripts/spark-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
 - `spark/discovery.py` (90): The robot finds the brain computer again after its address changes (Slice 25).
-- `spark/handling_watch.py` (283): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
+- `spark/handling_watch.py` (358): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `spark/home*` (7 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `spark/install.sh` (104): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `spark/kit*` (2 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `kit.env.example`)
@@ -44,7 +44,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/run.sh` (14): Start the kit service on the robot. cron calls this at boot and every
 - `spark/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `spark/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
-- `spark/speaker.py` (129): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
+- `spark/speaker.py` (140): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
 - `spark/survey.py` (175): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
 - `spark/wake_listener.py` (111): Listen for "Hey Reachy" and print WAKE when heard.
 - `spark/clips/manifest.json` (131): no header

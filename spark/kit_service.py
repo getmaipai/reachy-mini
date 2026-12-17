@@ -288,6 +288,8 @@ GATE = motion_gate.Gate(_post_raw, blocked=handling_watch.blocked, pose=_head_no
 
 def post(path, body=None, timeout=30):
     """Every call to the daemon goes through the motion gate (limits, spacing, nothing while held); a refusal raises MoveRefused."""
+    if path in (motion_gate.WAKE_UP, motion_gate.SLEEP):
+        handling_watch.quiet(handling_watch.WAKE_QUIET_S)      # this move throws the head up or down: it is not a hand
     return GATE.call(path, body, timeout)
 
 
@@ -649,7 +651,7 @@ def start_discovery():
     return thread
 
 
-def _wav_seconds(path):
+def _wav_seconds_read(path):
     try:
         import wave
         with wave.open(path) as w:
@@ -658,13 +660,42 @@ def _wav_seconds(path):
         return 2.0
 
 
+_WAV_SECONDS = {}        # path -> (mtime, seconds): a line said the moment the robot is lifted reads nothing from the card
+
+
+def _wav_seconds(path):
+    try:
+        stamp = os.path.getmtime(path)
+    except OSError:
+        stamp = None
+    known = _WAV_SECONDS.get(path)
+    if known is None or known[0] != stamp:
+        known = _WAV_SECONDS[path] = (stamp, _wav_seconds_read(path))
+    return known[1]
+
+
+def preload_lines(paths):
+    """Learn the length of each line now, in both places it can live, so saying one later costs one call to the daemon."""
+    for path in paths:
+        for where in {path, home_clips.resolve(path, os.path.join(KIT, "clips"), os.path.join(KIT, "home-clips"))}:
+            if os.path.exists(where):
+                _wav_seconds(where)
+
+
 def play(name):
     """Play one sound through the daemon, but only when the speaker is free (speaker.py: help lines first, then Home, then the rest)."""
     path = home_clips.resolve(os.path.join(SOUNDS, name), os.path.join(KIT, "clips"), os.path.join(KIT, "home-clips"))   # Home's recording of a line, once synced
     safety = os.path.basename(path).startswith(("help", "line_help"))
+    cut_in = os.path.basename(path).startswith("line_carry")      # an answer to a hand: it takes the speaker from Home or a cue
     seconds = min(15.0, _wav_seconds(path) + 0.3)
+    over_cue = cut_in and speaker.DEFAULT.holder_prio() == speaker.OTHER
 
     def go():
+        if over_cue:
+            try:
+                post("/api/media/stop_sound", timeout=2)      # the cue it cut off is the daemon's sound: end it first
+            except Exception:
+                pass
         try:
             post("/api/media/play_sound", {"file": path}, timeout=5)
         except Exception as ex:
@@ -672,7 +703,7 @@ def play(name):
             return
         time.sleep(seconds)      # hold the speaker until the sound has ended
 
-    if not speaker.DEFAULT.play(speaker.SAFETY if safety else speaker.OTHER, name, go, ttl=seconds + 6):
+    if not speaker.DEFAULT.play(speaker.SAFETY if safety else speaker.CUT_IN if cut_in else speaker.OTHER, name, go, ttl=seconds + 6):
         log(f"dropped {os.path.basename(path)}: the speaker is in use")
 
 
@@ -811,11 +842,11 @@ class Stillness:
 
 
 def carry_line_must_wait(comp, spk=None):
-    """True while a carry line would talk over another voice: a sound holds the speaker, or Pollen's chat app (which takes no lease) is running.
+    """True while a carry line cannot be said: a help line has the speaker, or Pollen's chat app (which takes no lease) is running.
 
-    An open Home conversation alone is not a voice. Home holds the speaker only while a reply plays, so an awake robot still says the line."""
+    It cuts in on Home's turn and on a cue (speaker.CUT_IN), so neither of those makes it wait."""
     spk = spk or speaker.DEFAULT
-    return bool(spk.busy() or (getattr(comp, "home", None) is None and comp.app_running))
+    return bool((spk.holder_prio() or 0) >= speaker.SAFETY or (getattr(comp, "home", None) is None and comp.app_running))
 
 
 class Companion:
@@ -1489,7 +1520,8 @@ def main():
     subprocess.run(["pkill", "-f", "maipai-kit/wake_listener.py"], check=False)
     eyes = Eyes()
     comp = Companion()
-    comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: carry_line_must_wait(comp))
+    comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: carry_line_must_wait(comp), loud=speaker.DEFAULT.busy)
+    preload_lines(os.path.join(KIT, "clips", clip) for clip in handling_watch.CLIPS["carry"] + handling_watch.CLIPS["help"])
     clips = None
     if CLIPS:
         try:

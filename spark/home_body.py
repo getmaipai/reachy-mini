@@ -503,11 +503,17 @@ def turned_to(pose, yaw, pitch):
     return out
 
 
-def cap_set_target(robot, clock=time.monotonic):
+def cap_set_target(robot, clock=time.monotonic, stopped=None):
     """Put the speed ceiling on robot.set_target, the one call every head and body target of this helper passes.
 
     The movement manager sends its target 60 times a second through it; so do a face lock, a turn, a scan, a cue and the
-    idle pose. Each is held to motion_gate.CEILING_DEG_PER_S from the measured pose. Antennas pass untouched."""
+    idle pose. Each is held to motion_gate.CEILING_DEG_PER_S from the measured pose. Antennas pass untouched.
+
+    While stopped() is true (handling_watch.blocked: a hand on the robot) the target is the one sent last, so a move in flight
+    stops within one tick where it is: it neither finishes nor snaps. The movement manager goes on asking and is not answered."""
+    if stopped is None:
+        import handling_watch
+        stopped = handling_watch.blocked
     ceiling = motion_gate.SpeedCeiling(clock=clock, leads=CEILING_LEADS)
     send = getattr(robot, "set_target", None)
     if send is None:
@@ -520,8 +526,12 @@ def cap_set_target(robot, clock=time.monotonic):
         except Exception:
             return None                 # no measured pose yet: send nothing rather than an unchecked target
         want = facing(head) if head is not None else (None, None)
-        yaw, pitch, body = ceiling.step([want[0], want[1], None if body_yaw is None else math.degrees(body_yaw)],
-                                        [now_yaw, now_pitch, now_body])
+        asked = [want[0], want[1], None if body_yaw is None else math.degrees(body_yaw)]
+        measured = [now_yaw, now_pitch, now_body]
+        if stopped():
+            last = ceiling.last or [None, None, None]
+            asked = [None if a is None else (m if h is None else h) for a, h, m in zip(asked, last, measured)]
+        yaw, pitch, body = ceiling.step(asked, measured)
         return send(head=None if head is None else turned_to(head, yaw, pitch), antennas=antennas,
                     body_yaw=None if body_yaw is None else math.radians(body))
 

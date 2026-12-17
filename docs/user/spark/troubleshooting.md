@@ -57,4 +57,4 @@ On the robot: `~/maipai-kit/kit.log` and `~/maipai-kit/wake.log`.
 
 ## The robot never speaks over itself
 
-Only one sound plays at a time. If Home is talking, a cue or a line about being carried waits or is dropped. A call for help (a fall, a stuck motor) is the one sound that may cut in. When the robot is held or lying down it does not move its head or body, and it will not switch its motors on or start the wake move more than once every 10 seconds. Fast head turns are slowed to a gentle speed on purpose.
+Only one sound plays at a time. If Home is talking, a cue waits or is dropped. The line it says when you pick it up cuts in on Home and on a cue. A call for help (a fall, a stuck motor) is the one sound that may cut in. When the robot is held or lying down it does not move its head or body, and it will not switch its motors on or start the wake move more than once every 10 seconds. Fast head turns are slowed to a gentle speed on purpose.
