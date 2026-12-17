@@ -52,7 +52,13 @@ case "$ACTION" in
 esac
 
 if [ -z "$LOCAL" ] && [ "${AGENT_SKIP_TESTS:-}" != 1 ]; then
-  bash scripts/verify.sh agent >/dev/null || { echo "agent-deploy: the offline tests failed. Run: bash scripts/verify.sh agent"; exit 1; }
+  if ! bash scripts/verify.sh agent >/dev/null; then
+    echo "agent-deploy: the offline tests failed:"
+    named="$(grep -E '^(FAILED|ERROR) ' .runs/verify-agent.log | cut -c1-240)"
+    if [ -n "$named" ]; then echo "$named"; else tail -n 12 .runs/verify-agent.log | cut -c1-240; fi   # the last lines when pytest never got as far as naming a test
+    echo "agent-deploy: nothing was sent to the robot. Full log: .runs/verify-agent.log. Fix the test, then run the deploy again."
+    exit 1
+  fi
 fi
 WORK="$(mktemp -d)"; trap 'rm -rf "${WORK:?}"' EXIT
 mkdir -p "$WORK/files"
