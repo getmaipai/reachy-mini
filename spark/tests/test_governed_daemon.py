@@ -2,6 +2,7 @@
 import asyncio
 import math
 import random
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -9,7 +10,10 @@ import pytest
 
 import governed_daemon as gd
 
-pytest.importorskip("reachy_mini")
+_stub = sys.modules.pop("serial", None)          # conftest's stand-in is too thin for Pollen's library to import
+pytest.importorskip("reachy_mini.kinematics")
+if _stub is not None:
+    sys.modules["serial"] = _stub
 
 
 class Clock:
@@ -97,14 +101,15 @@ def make():
 
 
 def speeds(backend, before, dt):
-    now = [backend.c.body, *backend.c.stewart, *backend.c.antennas]
+    now = [backend.c._real.body, *backend.c._real.stewart, *backend.c._real.antennas]
     return [abs(math.degrees(a - b)) / dt for a, b in zip(now, before)], now
 
 
 def test_the_declaration_covers_every_joint_and_nothing_else():
     assert [a.name for a in gd.ACTUATORS] == ["body_yaw", "stewart_1", "stewart_2", "stewart_3", "stewart_4", "stewart_5",
                                               "stewart_6", "right_antenna", "left_antenna"]
-    assert all(a.max_speed <= 60.0 for a in gd.ACTUATORS)
+    assert all(a.max_speed is None and a.max_accel is None for a in gd.ACTUATORS)     # all get the one maximum
+    assert gd.MAX_DEG_PER_S == 60.0 and gd.PROFILES == ()                               # and no exception exists today
 
 
 @pytest.mark.parametrize("seed", range(5))
@@ -130,7 +135,7 @@ def test_antennas_take_time_to_cross():
     for _ in range(100):                     # 2 s
         clock.now += 0.02
         backend._update()
-    assert abs(math.degrees(backend.c.antennas[0])) <= 120.0 + 1e-6
+    assert abs(math.degrees(backend.c._real.antennas[0])) <= 120.0 + 1e-6
 
 
 def test_the_head_turns_no_faster_than_the_ceiling():
@@ -143,15 +148,15 @@ def test_the_head_turns_no_faster_than_the_ceiling():
     level = np.array(kin.ik(np.eye(4), body_yaw=0.0))
     turned = np.array(kin.ik(pose, body_yaw=0.0))
     backend, clock = make()
-    backend.c.stewart = list(level[1:])
+    backend.c._real.stewart = list(level[1:])
     backend.want = list(level)
     backend._update()
     backend.want = list(turned)
-    last = reader.fk(np.array([backend.c.body, *backend.c.stewart]), no_iterations=20)
+    last = reader.fk(np.array([backend.c._real.body, *backend.c._real.stewart]), no_iterations=20)
     for _ in range(100):
         clock.now += 0.02
         backend._update()
-        now = reader.fk(np.array([backend.c.body, *backend.c.stewart]), no_iterations=20)
+        now = reader.fk(np.array([backend.c._real.body, *backend.c._real.stewart]), no_iterations=20)
         angle = math.degrees(np.linalg.norm(R.from_matrix(now[:3, :3] @ last[:3, :3].T).as_rotvec()))
         assert angle <= 60.0 * 0.02 * 1.1
         last = now
@@ -162,10 +167,10 @@ def test_enabling_after_someone_moved_the_limp_robot_does_not_snap_it_back():
     backend, clock = make()
     backend._update()
     backend.disable_motors()
-    backend.c.antennas = [2.0, -2.0]         # moved by hand
+    backend.c._real.antennas = [2.0, -2.0]         # moved by hand
     clock.now += 0.05
     backend.enable_motors()
-    assert backend.c.antennas == pytest.approx([2.0, -2.0])
+    assert backend.c._real.antennas == pytest.approx([2.0, -2.0])
 
 
 def test_a_raw_packet_or_an_undeclared_actuator_is_refused():
@@ -193,7 +198,7 @@ def test_a_pollen_goto_waits_until_the_governed_move_has_arrived():
         ticking.cancel()
 
     asyncio.run(run())
-    assert math.degrees(backend.c.antennas[0]) == pytest.approx(175, abs=1.0)
+    assert math.degrees(backend.c._real.antennas[0]) == pytest.approx(175, abs=1.0)
 
 
 def test_a_daemon_it_does_not_recognize_is_refused():
