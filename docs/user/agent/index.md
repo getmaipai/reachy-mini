@@ -36,7 +36,7 @@ Reachy does not answer everything it hears. When it is not sure you are talking 
 
 It tilts its head at most three times in ten minutes. After two tilts in a row that nobody answers from the same place, it stops tilting toward that place for five minutes. These moves need MaiPai Home.
 
-If the robot cannot reach MaiPai Home, it says it cannot reach its brain and keeps its head up while it tries again for two minutes. Say “Hey Reachy” at any time and it answers. It says “I’m back” when MaiPai Home returns. Until then it cannot tell the time or set a timer, unless you turn on `AGENT_LOCAL_COMMANDS` (still untested on a robot): then say “Hey Reachy”, and after that “what time is it”, “timer”, “louder”, “quieter” or “stop”.
+If the robot cannot reach MaiPai Home, it says it cannot reach its brain and keeps its head up while it tries again for two minutes. Say “Hey Reachy” at any time and it answers. It says “I’m back” when MaiPai Home returns. Until then it cannot tell the time or set a timer, unless you turn on `AGENT_LOCAL_COMMANDS` (still untested on a robot): then say “Hey Reachy”, and after that “what time is it”, “timer”, “louder”, “quieter” or “stop”. Set `AGENT_TIMEZONE` (for example `America/New_York`) so it tells your local time.
 
 ## What you need
 

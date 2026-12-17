@@ -8,10 +8,12 @@ Not measured on the robot: the spotter's CPU time beside the wake word model, it
 """
 import argparse
 import os
+import queue
 import subprocess
 import sys
 import threading
 import time
+import zoneinfo
 from pathlib import Path
 
 RATE = 16000
@@ -46,18 +48,33 @@ def keywords_file(shared_file, models):
     return path
 
 
+def _zone(name):
+    """The zone to tell the time in, or None for the robot's own clock (its image ships set to London)."""
+    if not name:
+        return None
+    try:
+        return zoneinfo.ZoneInfo(name)
+    except (ValueError, zoneinfo.ZoneInfoNotFoundError):
+        print(f"local commands: AGENT_TIMEZONE {name!r} is not a timezone; use a name such as America/New_York",
+              file=sys.stderr, flush=True)
+        return None
+
+
 class LocalCommands:
     """The closed list of commands. `handle` returns (name, clip ids), or None for anything not on it."""
 
     # Muting is left to the robot's own controls here: the agent has no local unmute.
     SKIPPED = ("listen_again", "stop_listening")
 
-    def __init__(self, *, get_volume, set_volume, clock=time.monotonic, wall_clock=time.time, models=None):
+    def __init__(self, *, get_volume, set_volume, clock=time.monotonic, wall_clock=time.time, models=None, timezone=None):
         commands, _ = _shared()
         from maipai_bot_host.link.state_machine import LinkStateMachine
         self.commands = commands
         self.models = models or os.path.join(HERE, "models", "kws")
         self.timers = commands.LocalTimers(clock)
+        self.argv = [sys.executable, os.path.abspath(__file__), "--models", self.models]
+        self._listener = None
+        self._lines = None
 
         class Volume:
             def get_level(self):
@@ -67,21 +84,49 @@ class LocalCommands:
                 set_volume(level)
 
         self.router = commands.CommandRouter(volume=Volume(), timers=self.timers, machine=LinkStateMachine(clock=clock),
-                                             wall_clock=wall_clock)
+                                             wall_clock=wall_clock, tz=_zone(timezone))
+
+    def warm(self):
+        """Start the listener ahead of a wake. Loading takes about 8 s on the robot, so it stays up while Home is away."""
+        if self._listener is not None and self._listener.poll() is None:
+            return
+        try:
+            self._listener = subprocess.Popen(self.argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=HERE)
+        except OSError as ex:
+            print(f"local commands: the listener did not start ({ex}); run install.sh again", file=sys.stderr, flush=True)
+            self._listener = None
+            return
+        self._lines = queue.Queue()
+        threading.Thread(target=_pump, args=(self._listener.stdout, self._lines), daemon=True).start()
+
+    def close(self):
+        """Home is back: give the memory back."""
+        process, self._listener = self._listener, None
+        if process is None:
+            return
+        process.kill()
+        process.wait()
 
     def listen(self):
         """What was said in the next few seconds, or None."""
+        self.warm()
+        if self._listener is None:
+            return None
         try:
-            out = subprocess.run([sys.executable, os.path.abspath(__file__), "--models", self.models],
-                                 capture_output=True, text=True, timeout=LISTEN_TIMEOUT_S, cwd=HERE)
-        except (OSError, subprocess.TimeoutExpired) as ex:
-            print(f"local commands: the listener did not answer ({ex}); try again", file=sys.stderr, flush=True)
+            self._listener.stdin.write("listen\n")
+            self._listener.stdin.flush()
+            while True:
+                line = self._lines.get(timeout=LISTEN_TIMEOUT_S)
+                if line is None:
+                    raise OSError("it stopped; see the error above in agent.log")
+                if line == "NONE":
+                    return None
+                if line.startswith("HEARD "):
+                    return line[6:]
+        except (OSError, queue.Empty) as ex:
+            print(f"local commands: the listener did not answer ({ex or 'timed out'}); try again", file=sys.stderr, flush=True)
+            self.close()
             return None
-        if out.returncode:
-            print(f"local commands: {out.stderr.strip().splitlines()[-1:]}; run install.sh again", file=sys.stderr, flush=True)
-            return None
-        heard = [line[6:] for line in out.stdout.splitlines() if line.startswith("HEARD ")]
-        return heard[0] if heard else None
 
     def handle(self, heard):
         command = self.commands.route_phrase(heard) if heard else None
@@ -93,6 +138,12 @@ class LocalCommands:
 
     def timer_due(self):
         return self.timers.pop_due()
+
+
+def _pump(stream, lines):
+    for line in stream:
+        lines.put(line.strip())
+    lines.put(None)
 
 
 class _Microphone:
@@ -112,15 +163,16 @@ def main():
     ap.add_argument("--models", required=True)
     args = ap.parse_args()
     _, kws = _shared()
-    recorder = subprocess.Popen(ARECORD, stdout=subprocess.PIPE)     # first, so words said while the model loads are kept
-    try:
-        engine = kws.SherpaKeywordEngine(Path(args.models), keywords_file=keywords_file(kws.KEYWORDS_FILE, args.models))
-        print("READY", flush=True)
-        heard = kws.KeywordSpotterRecognizer(engine, window_s=WINDOW_S).listen(_Microphone(recorder.stdout), threading.Event())
-    finally:
-        recorder.terminate()
-    if heard:
-        print(f"HEARD {heard}", flush=True)
+    engine = kws.SherpaKeywordEngine(Path(args.models), keywords_file=keywords_file(kws.KEYWORDS_FILE, args.models))
+    print("READY", flush=True)
+    for _request in sys.stdin:          # one line per wake; ends when the agent goes away
+        recorder = subprocess.Popen(ARECORD, stdout=subprocess.PIPE)
+        try:
+            heard = kws.KeywordSpotterRecognizer(engine, window_s=WINDOW_S).listen(_Microphone(recorder.stdout), threading.Event())
+        finally:
+            recorder.terminate()
+            recorder.wait()
+        print(f"HEARD {heard}" if heard else "NONE", flush=True)
 
 
 if __name__ == "__main__":

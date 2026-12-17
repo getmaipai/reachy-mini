@@ -2,6 +2,8 @@
 import datetime
 
 import clip_rules
+import sys
+
 import local_commands
 from test_home_outage import DOWN, rig
 from test_line_variants import BUNDLED
@@ -54,6 +56,13 @@ def test_every_line_a_command_can_say_is_recorded():
 class FakeLocal:
     def __init__(self, heard=None, due=False):
         self.heard, self.due, self.handled = heard, due, []
+        self.loaded = False
+
+    def warm(self):
+        self.loaded = True
+
+    def close(self):
+        self.loaded = False
 
     def listen(self):
         return self.heard
@@ -120,3 +129,46 @@ def test_the_keyword_list_leaves_out_the_lines_the_model_cannot_tokenize(tmp_pat
     shared = tmp_path / "shared.txt"
     shared.write_text("A @stop\nB @listen_again\nC @stop_listening\nD @timer\n", encoding="utf-8")
     assert local_commands.keywords_file(shared, tmp_path).read_text(encoding="utf-8") == "A @stop\nD @timer\n"
+
+
+FAKE_LISTENER = 'import sys\nprint("READY", flush=True)\nfor _ in sys.stdin:\n    print("HEARD stop", flush=True)\n'
+
+
+def listener(tmp_path, source=FAKE_LISTENER):
+    script = tmp_path / "listener.py"
+    script.write_text(source)
+    commands = local_commands.LocalCommands(get_volume=lambda: 50, set_volume=lambda v: None)
+    commands.argv = [sys.executable, str(script)]
+    return commands
+
+
+def test_one_loaded_listener_answers_every_wake_and_is_closed_when_home_is_back(tmp_path):
+    commands = listener(tmp_path)
+    commands.warm()
+    first = commands._listener
+    assert commands.listen() == "stop" and commands.listen() == "stop"
+    assert commands._listener is first
+    commands.close()
+    assert first.poll() is not None and commands._listener is None
+
+
+def test_a_listener_that_died_says_nothing_and_is_started_again(tmp_path):
+    commands = listener(tmp_path, "raise SystemExit(1)\n")
+    commands.warm()
+    commands._listener.wait()
+    assert commands.listen() is None
+
+
+def test_the_listener_is_loaded_while_home_is_away_only(monkeypatch):
+    local = FakeLocal()
+    service, clock = away(monkeypatch, local)
+    assert local.loaded
+    service.home_status("back")
+    assert not local.loaded
+
+
+def test_the_time_is_told_in_the_set_timezone():
+    moment = datetime.datetime(2026, 5, 1, 18, 5, tzinfo=datetime.timezone.utc).timestamp()
+    commands = local_commands.LocalCommands(get_volume=lambda: 50, set_volume=lambda v: None, wall_clock=lambda: moment,
+                                            timezone="America/New_York")
+    assert commands.handle("what time is it")[1] == ["cmd.time_prefix", "char.1", "char.4", "char.0", "char.5"]

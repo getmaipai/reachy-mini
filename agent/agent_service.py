@@ -1178,6 +1178,8 @@ class Companion:
         """The voice client's check-in found Home gone or back. Gone is not announced on its own: nobody asked yet."""
         log(f"Home check-in: {word}")
         self.home_gone = word == "away"
+        if self.local is not None:
+            self.local.warm() if self.home_gone else self.local.close()
         if word == "back" and self.told_away:
             self.told_away = False
             self.say_clip("brain.back")
@@ -1191,6 +1193,8 @@ class Companion:
                 self.say_clip("brain.back")
         self.asked = False
         self.home_gone = False
+        if self.local is not None:
+            self.local.close()
         self.reconnect_until = None
 
     def home_closed(self, why):
@@ -1202,6 +1206,8 @@ class Companion:
         now = time.monotonic()
         unreachable, asked, self.asked = home_pair.unreachable(why), self.asked, False
         self.home_gone = self.home_gone or unreachable
+        if unreachable and self.local is not None:
+            self.local.warm()                  # loaded now, so the next wake is heard at once
         if unreachable and not self.told_away:
             self.told_away = True
             self.say_clip("brain.lost")        # plain words, once per outage
@@ -1719,7 +1725,8 @@ def main():
         if setting("AGENT_LOCAL_COMMANDS", 0):
             try:
                 import local_commands
-                comp.local = local_commands.LocalCommands(get_volume=lambda: VOLUME, set_volume=lambda v: set_owner_volume(str(v)))
+                comp.local = local_commands.LocalCommands(get_volume=lambda: VOLUME, set_volume=lambda v: set_owner_volume(str(v)),
+                                                          timezone=setting("AGENT_TIMEZONE", ""))
                 log("local commands are on: time, timer, volume and stop work without MaiPai Home")
             except Exception as ex:      # a missing package or model never stops the robot
                 log(f"local commands are off: {ex}. Run install.sh again to add what they need.")
