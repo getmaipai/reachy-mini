@@ -21,51 +21,51 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `.github/ISSUE_TEMPLATE/bug_report.yml` (53): no header
 - `.github/ISSUE_TEMPLATE/config.yml` (5): no header
 - `.github/ISSUE_TEMPLATE/feature_request.yml` (38): no header
-- `spark/README.md` (61): MaiPai Agent for Reachy Mini
-- `spark/agent_api.py` (105): The body agent: a small HTTP API on the robot that the host on the brain computer can call (Slice 14).
-- `spark/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
-- `spark/brain-mode.sh` (128): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
-- `spark/camera-color.sh` (138): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and 
-- `spark/check.sh` (77): Read-only status checks for a Reachy Mini robot. Every check prints one verdict line.
-- `spark/clip_rules.py` (77): Canned clips for the moments the brain is down: pure rules, no audio and no network.
-- `spark/default-volume.sh` (14): Set the speaker volume once the Reachy daemon is up after boot.
-- `spark/deploy-remote.sh` (161): the robot-side half of scripts/spark-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
-- `spark/discovery.py` (90): The robot finds the brain computer again after its address changes (Slice 25).
-- `spark/governed_daemon.py` (188): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
-- `spark/governor.sh` (53): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
-- `spark/handling_watch.py` (500): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
-- `spark/home*` (7 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
-- `spark/install.sh` (106): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
-- `spark/kit*` (2 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `kit.env.example`)
-- `spark/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
-- `spark/mic-firmware.sh` (181): no header
-- `spark/motion_gate.py` (191): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
-- `spark/motor_guard.py` (102): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
-- `spark/move-clock.sh` (52): Pollen's play_move reads the clock twice, so a goto's last step (or a clock step) can ask for a time outside t
-- `spark/owner_volume.py` (34): The owner's speaker volume, set by a spoken command: validated here and stored in the kit settings (kit.env, K
-- `spark/run.sh` (16): Start the kit service on the robot. cron calls this at boot and every
-- `spark/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
-- `spark/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
-- `spark/sound_out.py` (99): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
-- `spark/speaker.py` (140): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
-- `spark/survey.py` (175): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
-- `spark/wake_listener.py` (111): Listen for "Hey Reachy" and print WAKE when heard.
-- `spark/clips/manifest.json` (131): no header
-- `spark/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske
-- `spark/route-a/pins.env` (17): Interim front for Pollen's conversation app (slice 10). Labeled exception: it is retired when Local Mini moves
-- `spark/route-a/serve.sh` (80): run the interim front that lets Pollen's conversation app talk to Local Mini, on loopback, and reach the robot
-- `spark/system/10-telemetry-off.sh` (24): turn Pollen's usage telemetry (PostHog) off through the daemon's own API, and confirm it in daemon_config.json
-- `spark/system/15-user-audio-off.sh` (21): stop the pollen user's own PipeWire and WirePlumber, which reset the speaker volume when an SSH login starts t
-- `spark/system/20-ports.sh` (71): let only the hub and the owner's computers reach the robot's SSH (22), daemon API (8000) and app page (7860).
-- `spark/system/30-journal.sh` (20): keep the robot's system journal across reboots, capped, so a power cut or a crash leaves logs to read (N07, CR
-- `spark/system/40-wifi-powersave.sh` (29): turn Wi-Fi power save off for the robot's wlan0 (brcmfmac logs "power save enabled" at boot; L-02-37 saw 3 to 
-- `spark/system/50-egress.sh` (89): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
-- `spark/system/90-root-helper.sh` (49): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
-- `spark/system/lib-root.sh` (10): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
-- `spark/system/maipai*` (3 files, , .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
-- `spark/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
-- `spark/tests/conftest.py` (17): Offline tests for the Spark kit: stub the two robot-only libraries so kit_service imports on any computer.
-- `spark/tests/fake_daemon.py` (43): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
-- `spark/tests/test*` (66 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
-- `spark/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
-- `spark/tests/fixtures/person_phase_traces.json` (1): no header
+- `agent/README.md` (61): MaiPai Agent for Reachy Mini
+- `agent/agent*` (3 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
+- `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
+- `agent/brain-mode.sh` (128): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
+- `agent/camera-color.sh` (138): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and 
+- `agent/check.sh` (77): Read-only status checks for a Reachy Mini robot. Every check prints one verdict line.
+- `agent/clip_rules.py` (77): Canned clips for the moments the brain is down: pure rules, no audio and no network.
+- `agent/default-volume.sh` (14): Set the speaker volume once the Reachy daemon is up after boot.
+- `agent/deploy-remote.sh` (161): the robot-side half of scripts/agent-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
+- `agent/discovery.py` (90): The robot finds the brain computer again after its address changes (Slice 25).
+- `agent/governed_daemon.py` (188): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
+- `agent/governor.sh` (53): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
+- `agent/handling_watch.py` (500): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
+- `agent/home*` (7 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
+- `agent/install.sh` (106): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
+- `agent/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
+- `agent/mic-firmware.sh` (181): no header
+- `agent/migrate.sh` (28): Move a robot installed as ~/maipai-kit to ~/maipai-agent. Runs on the robot; safe to run again.
+- `agent/motion_gate.py` (191): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
+- `agent/motor_guard.py` (102): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
+- `agent/move-clock.sh` (52): Pollen's play_move reads the clock twice, so a goto's last step (or a clock step) can ask for a time outside t
+- `agent/owner_volume.py` (34): The owner's speaker volume, set by a spoken command: validated here and stored in the kit settings (agent.env,
+- `agent/run.sh` (16): Start the kit service on the robot. cron calls this at boot and every
+- `agent/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
+- `agent/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
+- `agent/sound_out.py` (99): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
+- `agent/speaker.py` (140): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
+- `agent/survey.py` (175): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
+- `agent/wake_listener.py` (111): Listen for "Hey Reachy" and print WAKE when heard.
+- `agent/clips/manifest.json` (131): no header
+- `agent/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske
+- `agent/route-a/pins.env` (17): Interim front for Pollen's conversation app (slice 10). Labeled exception: it is retired when Local Mini moves
+- `agent/route-a/serve.sh` (80): run the interim front that lets Pollen's conversation app talk to Local Mini, on loopback, and reach the robot
+- `agent/system/10-telemetry-off.sh` (24): turn Pollen's usage telemetry (PostHog) off through the daemon's own API, and confirm it in daemon_config.json
+- `agent/system/15-user-audio-off.sh` (21): stop the pollen user's own PipeWire and WirePlumber, which reset the speaker volume when an SSH login starts t
+- `agent/system/20-ports.sh` (71): let only the hub and the owner's computers reach the robot's SSH (22), daemon API (8000) and app page (7860).
+- `agent/system/30-journal.sh` (20): keep the robot's system journal across reboots, capped, so a power cut or a crash leaves logs to read (N07, CR
+- `agent/system/40-wifi-powersave.sh` (29): turn Wi-Fi power save off for the robot's wlan0 (brcmfmac logs "power save enabled" at boot; L-02-37 saw 3 to 
+- `agent/system/50-egress.sh` (89): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
+- `agent/system/90-root-helper.sh` (49): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
+- `agent/system/lib-root.sh` (10): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
+- `agent/system/maipai*` (3 files, , .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
+- `agent/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
+- `agent/tests/conftest.py` (17): Offline tests for the MaiPai Agent: stub the two robot-only libraries so agent_service imports on any computer
+- `agent/tests/fake_daemon.py` (43): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
+- `agent/tests/test*` (67 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
+- `agent/tests/fixtures/person_phase_traces.json` (1): no header

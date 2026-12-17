@@ -42,7 +42,7 @@ fi
 if pgrep -f 'maipai-agent/agent_service\.py' >/dev/null 2>&1; then pass 'kit running' 'agent_service.py is running'
 else fail 'kit running' 'agent_service.py is not running; run ~/maipai-agent/run.sh and inspect agent.log'; fi
 mode=$(sed -n 's/^AGENT_BRAIN_MODE=//p' "$KIT/agent.env" 2>/dev/null | tail -n1 | tr -d '"')
-case "$mode" in stock|spark|home) pass 'brain mode' "$mode" ;; *) fail 'brain mode' 'AGENT_BRAIN_MODE is missing or invalid; set it in ~/maipai-agent/agent.env and run brain-mode.sh spark or home' ;; esac
+case "$mode" in stock|agent|home) pass 'brain mode' "$mode" ;; *) fail 'brain mode' 'AGENT_BRAIN_MODE is missing or invalid; set it in ~/maipai-agent/agent.env and run brain-mode.sh spark or home' ;; esac
 state=$(curl -fsS -m2 "$API/api/state/full" 2>/dev/null || true)
 asleep=0
 if [ -n "$state" ]; then

@@ -8,7 +8,7 @@ Command words like stop and sleep also occur in ordinary talk, songs and TV. Thi
 
 # Spoken command arbitration
 
-> **Not available yet.** This page is a design for MaiPai Local. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** This page is a design for MaiPai Local. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
 
 Prefixes: `BH/` is the installed `maipai_bot_host` package (the pin in `host/pyproject.toml`), read under `host/.venv`. `HOME/` is `backend/src/lib/` in the Home repository, read on 2026-12-11. Map IDs (C04, C05) point at the [experience map](experience-map.md). Every threshold and weight below is a starting value, unverified until its slice in section 9 measures it. The [quiet mode design](quiet-mode-design.md) was read on 2026-12-11 and this page follows it where the two overlap (section 6 maps its phrase classes and slices onto the registry). The commons proposal in section 6 has not been sent.
 

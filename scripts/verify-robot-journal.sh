@@ -43,7 +43,7 @@ import sys
 sys.path.insert(0, "scripts/robot")
 import result
 v, config, d, used, kitlog, wakelog, reboot = sys.argv[1:8]
-result.record(result.line(v, "robot-journal", 8, "none", "spark",
+result.record(result.line(v, "robot-journal", 8, "none", "agent",
     [("config", config), ("journal_dirs", d), ("used_mb", used), ("kit_log_bytes", kitlog), ("wake_log_bytes", wakelog), ("reboot_proof", reboot)],
     ["config=ok", "journal_dirs>=1", "used_mb<=200", "kit_log_bytes<=6291456", "reboot_proof=ok|pending"]), "robot-journal")
 PY

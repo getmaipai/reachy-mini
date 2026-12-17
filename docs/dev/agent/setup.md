@@ -38,7 +38,7 @@ Copy `~/.ssh/id_reachy_mini` over a trusted channel, or make a second key on tha
 ## Deploy and check
 
 1. Edit `agent/` in the repo first.
-2. Deploy: `bash scripts/agent-deploy.sh` runs the offline tests (`bash scripts/verify.sh spark`), sends `agent/` with SHA-256 hashes, keeps the files it replaces, restarts the kit and stamps `~/maipai-agent/DEPLOYED` with the commit. Undo it with `bash scripts/agent-deploy.sh --rollback`; check the hashes with `--verify`. `agent/install.sh` is only for a first install or a rebuilt venv (it installs the exact pins in `agent/requirements.lock`). Files named `agent/system/NN-name.sh` are hooks (`apply`, `undo`, `pre-deploy`, `post-deploy`); `--undo NN-name` runs one hook's undo. Prove the deploy path itself with `bash scripts/verify.sh agent-deploy` (about 15 seconds, restarts the kit three times).
+2. Deploy: `bash scripts/agent-deploy.sh` runs the offline tests (`bash scripts/verify.sh agent`), sends `agent/` with SHA-256 hashes, keeps the files it replaces, restarts the kit and stamps `~/maipai-agent/DEPLOYED` with the commit. Undo it with `bash scripts/agent-deploy.sh --rollback`; check the hashes with `--verify`. `agent/install.sh` is only for a first install or a rebuilt venv (it installs the exact pins in `agent/requirements.lock`). Files named `agent/system/NN-name.sh` are hooks (`apply`, `undo`, `pre-deploy`, `post-deploy`); `--undo NN-name` runs one hook's undo. Prove the deploy path itself with `bash scripts/verify.sh agent-deploy` (about 15 seconds, restarts the kit three times).
 3. Prove it on the robot, then run `bash scripts/robot-drift.sh`. It must print `robot matches the repo`.
 4. Update the docs and land with `bash scripts/land.sh`.
 

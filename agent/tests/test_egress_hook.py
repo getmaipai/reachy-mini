@@ -4,8 +4,8 @@ import pathlib
 import re
 import subprocess
 
-SPARK = pathlib.Path(__file__).resolve().parents[1]
-SYSTEM = SPARK / "system"
+AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
+SYSTEM = AGENT_DIR / "system"
 
 
 def hook(tmp_path, action, **env):

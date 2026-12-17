@@ -50,6 +50,13 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/prior-art/05-jetson-and-gpu-builds.md` (710): Projects reviewed
 - `docs/design/reachy-experience/prior-art/06-feature-builds.md` (219): Projects reviewed
 - `docs/design/reachy-experience/prior-art/07-security-and-reverse-engineering.md` (194): Projects reviewed
+- `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
+- `docs/dev/agent/design-lessons.md` (309): the agent design lessons
+- `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
+- `docs/dev/agent/index.md` (66): MaiPai Agent: developer notes
+- `docs/dev/agent/setup.md` (79): Set up a computer to manage the robot
+- `docs/dev/agent/updating.md` (23): Updating Pollen software and audio firmware with Spark
+- `docs/dev/agent/wifi.md` (59): How the robot handles several Wi-Fi networks and access points
 - `docs/dev/contributing.md` (27): Contribute to MaiPai for Reachy Mini
 - `docs/dev/index.md` (42): MaiPai for Reachy Mini: developer guide
 - `docs/dev/local-ai/design-reachy-mini-2026-09-27.md` (704): Design record: Reachy Mini as a MaiPai Bot body (2026-09-27)
@@ -57,13 +64,6 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/local-ai/reachy-mini-gap-audit-2026-09-27.md` (809): Reachy Mini gap audit (2026-09-27)
 - `docs/dev/local-ai/reachy-mini-media-stack-2026-10-05.md` (14): Reachy Mini media stack, 2026-10-05
 - `docs/dev/local-ai/research-minicpm5-reachy-mini-2026-09-27.md` (175): Research note: MiniCPM5-1B and Reachy Mini Wireless (2026-09-27)
-- `docs/dev/spark/dashboard.md` (61): Run the Reachy dashboard
-- `docs/dev/spark/design-lessons.md` (309): Spark design lessons
-- `docs/dev/spark/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
-- `docs/dev/spark/index.md` (66): MaiPai Agent: developer notes
-- `docs/dev/spark/setup.md` (79): Set up a computer to manage the robot
-- `docs/dev/spark/updating.md` (23): Updating Pollen software and audio firmware with Spark
-- `docs/dev/spark/wifi.md` (59): How the robot handles several Wi-Fi networks and access points
 - `docs/dev/stock-robot/conversation.md` (208): Conversation
 - `docs/dev/stock-robot/default-personality.md` (133): The default personality, in full
 - `docs/dev/stock-robot/hardware.md` (91): Hardware
@@ -100,6 +100,14 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/site/src/lib/shared.ts` (10): no header
 - `docs/site/src/lib/site.ts` (19): no header
 - `docs/site/src/lib/source.ts` (30): See https://fumadocs.dev/docs/headless/source-api for more info
+- `docs/user/agent/commands.md` (18): Voice commands in Home mode
+- `docs/user/agent/dashboard.md` (38): Use the dashboard
+- `docs/user/agent/index.md` (59): What MaiPai does on Reachy Mini
+- `docs/user/agent/install.md` (66): Install the MaiPai Agent
+- `docs/user/agent/local.md` (14): MaiPai Local: not available yet
+- `docs/user/agent/settings.md` (61): Settings
+- `docs/user/agent/troubleshooting.md` (66): Troubleshooting on the robot
+- `docs/user/agent/wifi.md` (50): Add a phone hotspot as a second network
 - `docs/user/choose-a-brain.md` (36): Choose an AI for Reachy Mini
 - `docs/user/compare.md` (41): Compare MaiPai for Reachy Mini
 - `docs/user/getting-started.md` (31): Get Reachy Mini talking
@@ -124,14 +132,6 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/shared/updates.md` (20): Update software
 - `docs/user/shared/use-your-own-stack.md` (26): Use your own stack
 - `docs/user/shared/with-maipai-home.md` (20): Use MaiPai Home as the AI
-- `docs/user/spark/commands.md` (18): Voice commands in Home mode
-- `docs/user/spark/dashboard.md` (38): Use the dashboard
-- `docs/user/spark/index.md` (59): What MaiPai does on Reachy Mini
-- `docs/user/spark/install.md` (66): Install the MaiPai Agent
-- `docs/user/spark/local.md` (14): MaiPai Local: not available yet
-- `docs/user/spark/settings.md` (61): Settings
-- `docs/user/spark/troubleshooting.md` (66): Troubleshooting on the robot
-- `docs/user/spark/wifi.md` (50): Add a phone hotspot as a second network
 
 ## History (dated notes, kept for the record)
 

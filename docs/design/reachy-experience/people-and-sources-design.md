@@ -7,7 +7,7 @@ audience: developer
 
 A MaiPai Home feature. Reachy answers a voice only when the hub can tie it to a person, in the room or on a live call. A screen is a source with modes, playback or call. People it meets get recognition in tiers that age out, never access. Other brains get none of it. Nothing is built yet.
 
-> **Not available yet.** This page is a design for MaiPai Local with the MaiPai Home brain. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** This page is a design for MaiPai Local with the MaiPai Home brain. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
 
 Code references use prefixes. `BH/` is commons `bot-host/src/maipai_bot_host/` at `origin/main` `532d35ed8`, and `SPEC/` is commons `spec/schemas/` at the same commit. `HOME/` is the Home repository at `30b1214ce`, `BOT/` the bot repository and `STACK/` the Stack repository. Bare paths are this repository. Every threshold below is a starting value and is unverified until its slice in section 9 measures it. Voice scores quoted from bot-host are for CAM++; Home's TitaNet-small needs its own (slice HP10).
 

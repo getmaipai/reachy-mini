@@ -2,7 +2,7 @@
 
 **MaiPai Agent is the part of this project that works today.** It makes a stock Reachy Mini Wireless feel like a companion: it stays asleep and silent at boot, goes to sleep when it is quiet, wakes on "Hey Reachy", and lights the Reachy Eyes. Every feature here was run on a real robot.
 
-Our long-term goal is a robot that runs on 100% local AI. That is [MaiPai Local](../docs/dev/local-ai/index.md), and it is **not available yet**. Until it is, the agent is the script we use. When the local brain is ready, Spark goes away.
+Our long-term goal is a robot that runs on 100% local AI. That is [MaiPai Local](../docs/dev/local-ai/index.md), and it is **not available yet**. Until it is, the agent is the script we use. When the local brain is ready, the agent goes away.
 
 User guide: [docs/user/agent/index.md](../docs/user/agent/index.md). Developer notes: [docs/dev/agent/index.md](../docs/dev/agent/index.md).
 

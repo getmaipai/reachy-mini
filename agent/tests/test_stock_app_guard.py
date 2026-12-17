@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import motor_guard  # noqa: E402
 
-SPARK = pathlib.Path(__file__).resolve().parents[1]
+AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
 
 
 class Clock:
@@ -55,7 +55,7 @@ def test_a_starting_app_counts_as_running():
 
 
 def test_the_kit_stops_the_chat_app_on_any_start_in_home_mode_and_checks_it_while_awake():
-    source = (SPARK / "agent_service.py").read_text()
+    source = (AGENT_DIR / "agent_service.py").read_text()
     assert "STOCK_GUARD = StockAppGuard(" in source
     assert "STOCK_GUARD.due()" in source
     assert 'kind == "appstart"' in source and "stop_stock_app" in source

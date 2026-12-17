@@ -23,7 +23,7 @@ after = log.split("standing down")[-1] if recovered else ""
 extra = len(re.findall(r"link action:", after))
 cleaned = dev.rstrip().endswith("0")
 ok = down >= 3 and actions == 1 and recovered == 1 and extra == 0 and cleaned
-text = result.line("PASS" if ok else "FAIL", "robot-link", "C", "none", "spark",
+text = result.line("PASS" if ok else "FAIL", "robot-link", "C", "none", "agent",
                    [("down_checks", down), ("recovery_action", actions), ("stood_down", recovered), ("actions_after_recovery", extra), ("test_table_removed", int(cleaned))],
                    ["down_checks>=3", "recovery_action=1", "stood_down=1", "actions_after_recovery=0"])
 result.record(text + ("" if ok else " first_fail=" + log[-120:].replace("\n", "|").replace(" ", "_")), "robot-link")

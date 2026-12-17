@@ -24,7 +24,7 @@ lost = int(sent.group(1)) - int(sent.group(2)) if sent else 60
 p95 = times[int(len(times) * 0.95) - 1] if times else 9999
 worst = times[-1] if times else 9999
 ok = bool(profiles) and len(off) == len(profiles) and "DROPIN /etc" in raw and lost == 0 and p95 <= 50 and worst <= 150
-text = result.line("PASS" if ok else "FAIL", "robot-wifi", "B", "none", "spark",
+text = result.line("PASS" if ok else "FAIL", "robot-wifi", "B", "none", "agent",
                    [("powersave_off", "%d/%d" % (len(off), len(profiles))), ("loss", "%d/60" % lost), ("p95_ms", p95), ("max_ms", worst)],
                    ["powersave_off=all", "loss=0/60", "p95_ms<=50", "max_ms<=150"])
 result.record(text, "robot-wifi")

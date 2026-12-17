@@ -54,9 +54,9 @@ def test_volume_is_clamped_stored_and_reported_to_the_kit(capsys):
 
 def test_the_owner_volume_is_stored_in_the_kit_settings(tmp_path):
     env = tmp_path / "agent.env"
-    env.write_text("AGENT_BRAIN_MODE=home\nKIT_VOLUME=100\nKIT_SCAN=0\n")
+    env.write_text("AGENT_BRAIN_MODE=home\nAGENT_VOLUME=100\nAGENT_SCAN=0\n")
     owner_volume.store(str(env), 60)
-    assert env.read_text() == "AGENT_BRAIN_MODE=home\nKIT_VOLUME=60\nKIT_SCAN=0\n"
+    assert env.read_text() == "AGENT_BRAIN_MODE=home\nAGENT_VOLUME=60\nAGENT_SCAN=0\n"
     other = tmp_path / "new.env"
     owner_volume.store(str(other), 40)
     assert other.read_text() == "AGENT_VOLUME=40\n"

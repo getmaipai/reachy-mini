@@ -7,7 +7,7 @@ The Reachy plan implies 32 MaiPai Home features: voice, people, memory, language
 
 # MaiPai Home platform features that the Reachy plan implies
 
-> **Not available yet.** This page plans work for MaiPai Home and for MaiPai Local on Reachy Mini. None of it is built, and none of it has run on a robot. What works today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** This page plans work for MaiPai Home and for MaiPai Local on Reachy Mini. None of it is built, and none of it has run on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
 
 ## How to read this page
 

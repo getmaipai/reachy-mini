@@ -17,7 +17,7 @@ def make_src(tmp, marker="one", hook=False):
     src = tmp / ("src-%s-%s" % (marker, "hook" if hook else "plain"))
     if src.exists():
         shutil.rmtree(src)
-    shutil.copytree(ROOT / "spark", src, ignore=shutil.ignore_patterns("tests", "__pycache__", "system"))
+    shutil.copytree(ROOT / "agent", src, ignore=shutil.ignore_patterns("tests", "__pycache__", "system"))
     (src / "agent.env.example").write_text("# marker " + marker + "\n")
     if hook:
         (src / "system").mkdir(exist_ok=True)
@@ -26,7 +26,13 @@ def make_src(tmp, marker="one", hook=False):
 
 
 def deploy(home, src, *args):
-    env = dict(os.environ, SPARK_SRC=str(src))
+    # fake crontab and pkill, so a test never touches this computer's own jobs or programs
+    fakebin = home.parent / "fakebin"
+    fakebin.mkdir(exist_ok=True)
+    for name in ("crontab", "pkill"):
+        (fakebin / name).write_text("#!/bin/bash\nexit 0\n")
+        (fakebin / name).chmod(0o755)
+    env = dict(os.environ, AGENT_SRC=str(src), PATH=f"{fakebin}:{os.environ['PATH']}")
     return subprocess.run(["bash", str(ROOT / "scripts/agent-deploy.sh"), "--local", str(home), *args],
                           capture_output=True, text=True, cwd=ROOT, env=env)
 
@@ -91,3 +97,14 @@ def test_rollback_only_undoes_numbered_hooks_not_other_files_in_system(tmp_path)
     r = deploy(home, make_src(tmp_path, "two", hook=True), "--rollback")
     assert r.returncode == 0 and "undo of system/helper-file failed" not in r.stdout + r.stderr
     assert not (home / "maipai-agent" / "system" / "helper-file").exists()
+
+
+def test_deploy_moves_an_old_install_first(tmp_path):
+    home = tmp_path / "home"
+    old = home / "maipai-kit"
+    old.mkdir(parents=True)
+    (old / "kit.env").write_text("KIT_VOLUME=70\n")
+    result = deploy(home, make_src(tmp_path, "one"))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert old.is_symlink()
+    assert "AGENT_VOLUME=70" in (home / "maipai-agent/agent.env").read_text()

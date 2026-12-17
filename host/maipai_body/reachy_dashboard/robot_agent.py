@@ -93,7 +93,7 @@ def _resolve_key(key: str | None) -> str | None:
     """The ssh key to use: the argument, then ``AGENT_SSH_KEY``, then the usual Reachy Mini key."""
     if key:
         return key
-    return os.environ.get("AGENT_SSH_KEY") or "~/.ssh/id_reachy_mini"
+    return os.environ.get("AGENT_SSH_KEY") or os.environ.get("KIT_SSH_KEY") or "~/.ssh/id_reachy_mini"
 
 
 def _parse_env(text: str) -> dict[str, str]:

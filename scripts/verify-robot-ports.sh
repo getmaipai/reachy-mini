@@ -27,7 +27,7 @@ import sys
 sys.path.insert(0, "scripts/robot")
 import result
 v, allowed, denied, back, ssh, conf = sys.argv[1:7]
-result.record(result.line(v, "robot-ports", 4, "none", "spark", [
+result.record(result.line(v, "robot-ports", 4, "none", "agent", [
     ("allowed", allowed), ("denied", "timeout" if denied == "000" else denied), ("back", back),
     ("ssh_ok", 1 if ssh == "11" else 0), ("confirmed", conf)], ["allowed=200", "denied=timeout", "ssh_ok=1"]), "robot-ports")
 PY

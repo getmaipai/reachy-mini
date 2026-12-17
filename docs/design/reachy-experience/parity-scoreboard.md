@@ -7,7 +7,7 @@ audience: developer
 
 One row per first-pass stock behavior in the experience map (138 rows), with its status on Stock, Local Mini, Own and Home, the closing slices and where the brain half is built. Home carries full parity: 48 of 118 rows today, 118 planned by day 13. Local Mini covers the basics: 48 of 81 today.
 
-> **Not available yet.** MaiPai Local, the full local AI for Reachy Mini, is not ready and has not been tested on a robot. What runs on the robot today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** MaiPai Local, the full local AI for Reachy Mini, is not ready and has not been tested on a robot. What runs on the robot today is [MaiPai Spark](../../dev/agent/index.md).
 
 ## Counts
 

@@ -48,7 +48,7 @@ if first_ok is not None:
         longest = max(longest, run)
 at130 = samples.get(130)
 ok = at130 == setting and first_ok is not None and longest <= 6 and logins == 0
-text = result.line("PASS" if ok else "FAIL", "robot-volume", 5, "stock", "spark",
+text = result.line("PASS" if ok else "FAIL", "robot-volume", 5, "stock", "agent",
                    [("at_130s", "setting" if at130 == setting else at130), ("max_off_s", longest), ("login_changes", logins), ("first_ok_s", first_ok), ("samples", len(samples))],
                    ["at_130s=setting", "max_off_s<=6", "login_changes=0"])
 result.record(text, "robot-volume")

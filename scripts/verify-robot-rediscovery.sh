@@ -45,7 +45,7 @@ import result
 ok, found_s, lost_clip, back_clip = (int(a) for a in sys.argv[1:5])
 verdict = "PASS" if ok else "FAIL"
 measured = [("lost_clip", lost_clip), ("found_s", found_s), ("back_clip", back_clip)]
-text = result.line(verdict, "robot-rediscovery", 25, "none", "spark", measured,
+text = result.line(verdict, "robot-rediscovery", 25, "none", "agent", measured,
                    ["lost_clip=1", "found_s<=60", "back_clip=1"])
 result.record(text, "robot-rediscovery")
 PY

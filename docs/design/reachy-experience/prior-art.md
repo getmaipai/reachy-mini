@@ -8,7 +8,7 @@ audience: developer
 
 Nobody has built a fully local Reachy Mini with the stock experience on the robot itself. The best result keeps Pollen's app unchanged and points it at a local voice server on a second computer (0.86 s measured). Nothing runs the voice loop on the Compute Module 4 (CM4), and every project skipped wake handling, conduct rules or quiet start.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
 
 Evidence labels: **measured** (the author names hardware and method), **claimed** (stated, no log), **code** (read in source), **unknown**. Nothing here was run by us. Reviewed 2026-12-09.
 

@@ -90,7 +90,7 @@ if [ "$MODE" = stock ]; then
     curl -s -m5 -X POST http://127.0.0.1:8000/api/volume/set -H "Content-Type: application/json" -d '{"volume": 62}' >/dev/null || echo "brain-mode: could not set volume 62; set it in the robot's settings page" >&2
   fi
   restore_file startup_settings.json "$CONF/startup_settings.json"
-  if [ -f "$ORIG/wake_up.wav.original" ] && [ "${SPARK_MODE_TEST:-}" != 1 ]; then
+  if [ -f "$ORIG/wake_up.wav.original" ] && [ "${AGENT_MODE_TEST:-}" != 1 ]; then
     cp -p "$ORIG/wake_up.wav.original" "$KIT/wake_up.wav.original"
     "$KIT/.venv/bin/python" -c 'import agent_service; agent_service.restore_wake_sound()'
   fi
@@ -116,7 +116,7 @@ else
   { crontab -l 2>/dev/null | grep -v 'maipai-agent' || true; echo "@reboot $KIT/run.sh"; echo "*/5 * * * * $KIT/run.sh"; echo "@reboot $KIT/default-volume.sh >> $KIT/volume.log 2>&1"; } | crontab -
   [ ! -x "$KIT/silent-start.sh" ] || bash "$KIT/silent-start.sh"
   for hook in "$KIT"/system/[0-9][0-9]-*.sh; do [ ! -f "$hook" ] || KIT="$KIT" bash "$hook" apply; done
-  if [ "${SPARK_MODE_TEST:-}" != 1 ]; then
+  if [ "${AGENT_MODE_TEST:-}" != 1 ]; then
     # A running kit keeps the mode it started with: stop it and wait for its lock (the wake listener inherits the lock), then start it.
     if pgrep -f 'maipai-agent/agent_service\.py' >/dev/null 2>&1; then
       pkill -f 'maipai-agent/(agent_service|wake_listener|home_client)\.py' 2>/dev/null || true

@@ -9,7 +9,7 @@ The settings are in one file on the robot: `~/maipai-agent/agent.env`. Edit it o
 
 | Setting | What it does | Default |
 |---|---|---|
-| `AGENT_BRAIN_MODE` | Who answers: `stock` (Pollen as shipped), `spark` (MaiPai with Pollen's chat) or `home` (MaiPai Home answers, see below). Change it with `~/maipai-agent/brain-mode.sh stock`, `spark` or `home`. | stock |
+| `AGENT_BRAIN_MODE` | Who answers: `stock` (Pollen as shipped), `agent` (MaiPai with Pollen's chat) or `home` (MaiPai Home answers, see below). Change it with `~/maipai-agent/brain-mode.sh stock`, `agent` or `home`. | stock |
 | `AGENT_HOME_URL` | The address of MaiPai Home on your network, for the `home` choice. Example: `http://192.0.2.20:8787`. | empty |
 | `AGENT_HOME_CA` | Home's certificate file, when the address starts with `https`. Download it from `/api/setup/ca` on your Home. | empty |
 | `AGENT_HOME_EVIDENCE` | 1 always tells MaiPai Home what the robot sees while someone speaks: where the voice is, where the head points and where a face is. No picture is sent. Empty sends it only when Home asks. | empty |
@@ -58,4 +58,4 @@ What is different in this mode:
 - After you set the robot down, it waits for quiet, glances around the room the way a person does, and lies down. It stops early once it knows the room. If someone speaks, it stops looking and listens. It also listens for "Hey Reachy" the whole time, and stops looking as soon as it hears it. Home uses the pictures to remember the room, then drops them. It does not move while you hold it. It can also look around before it goes to sleep, at most once every six hours. It says nothing about the room, the way a person would not. Ask it which room it is in, or tell it the name, after you wake it. Turning off robot vision in Home stops this.
 - Feelings and dances are not available.
 
-Say goodbye, or use Home's sleep command, and the robot finishes its answer and goes to sleep. To go back, run `~/maipai-agent/brain-mode.sh spark` or `stock`.
+Say goodbye, or use Home's sleep command, and the robot finishes its answer and goes to sleep. To go back, run `~/maipai-agent/brain-mode.sh agent` or `stock`.

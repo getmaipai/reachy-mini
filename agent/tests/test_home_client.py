@@ -13,7 +13,7 @@ import time
 import numpy as np
 import pytest
 
-SPARK = pathlib.Path(__file__).resolve().parents[1]
+AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
 
 
 def test_the_socket_address_comes_from_the_home_address():
@@ -199,7 +199,7 @@ class FakeHome:
 class Client:
     def __init__(self, tmp_path, env):
         full = dict(os.environ, HOME=str(tmp_path), PYTHONUNBUFFERED="1", **env)
-        self.proc = subprocess.Popen([sys.executable, str(SPARK / "home_client.py")], stdin=subprocess.PIPE,
+        self.proc = subprocess.Popen([sys.executable, str(AGENT_DIR / "home_client.py")], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=full)
         self.lines = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
@@ -344,9 +344,9 @@ def test_a_check_in_tells_home_the_robot_is_on(monkeypatch):
 
 
 def test_body_helper_is_installed_and_uses_daemon_python():
-    install = (SPARK / "install.sh").read_text()
-    body = (SPARK / "home_body.py").read_text()
-    client = (SPARK / "home_client.py").read_text()
+    install = (AGENT_DIR / "install.sh").read_text()
+    body = (AGENT_DIR / "home_body.py").read_text()
+    client = (AGENT_DIR / "home_client.py").read_text()
     assert "home_body.py" in install
     assert "AGENT_REACHY_PYTHON" in client
     assert "start_head_tracking" in body and "SetWobblingCmd(enabled=True)" in body

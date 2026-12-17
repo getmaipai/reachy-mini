@@ -4,8 +4,8 @@ import pathlib
 import runpy
 import subprocess
 
-SPARK = pathlib.Path(__file__).resolve().parents[1]
-SCRIPT = SPARK / "move-clock.sh"
+AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
+SCRIPT = AGENT_DIR / "move-clock.sh"
 
 # the lines of reachy_mini/utils/interpolation.py 1.16.0 that matter
 FAKE = '''def time_trajectory(t: float, method=None) -> float:
@@ -52,5 +52,5 @@ def test_a_changed_pollen_file_is_left_alone(tmp_path):
 
 def test_the_kit_installs_runs_and_undoes_it():
     for name in ("install.sh", "agent_service.py", "brain-mode.sh"):
-        assert "move-clock.sh" in (SPARK / name).read_text(), name
-    assert "move-clock.sh" in (SPARK.parent / "scripts" / "robot-drift.sh").read_text()
+        assert "move-clock.sh" in (AGENT_DIR / name).read_text(), name
+    assert "move-clock.sh" in (AGENT_DIR.parent / "scripts" / "robot-drift.sh").read_text()

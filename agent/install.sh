@@ -10,7 +10,7 @@ set -euo pipefail
 HOST="${1:-reachy-mini.local}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SSH_OPTS=(-o ConnectTimeout=10)
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"   # the usual key file name; the key itself is never in the repo
+KEY="${AGENT_SSH_KEY:-${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}}"   # the usual key file name; the key itself is never in the repo
 [ -f "$KEY" ] && SSH_OPTS+=(-i "$KEY")
 
 # Pinned sources. Update the hashes when you move a pin.
@@ -29,7 +29,8 @@ if ! ssh "${SSH_OPTS[@]}" "pollen@$HOST" true; then
   exit 1
 fi
 
-echo "2/4 Copying the kit files"
+echo "2/4 Copying the agent files"
+ssh "${SSH_OPTS[@]}" "pollen@$HOST" 'bash -s' < "$HERE/migrate.sh"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" "mkdir -p ~/maipai-agent/models"
 scp -q "${SSH_OPTS[@]}" "$HERE/agent_service.py" "$HERE/motor_guard.py" "$HERE/handling_watch.py" "$HERE/speaker.py" "$HERE/sound_out.py" "$HERE/motion_gate.py" "$HERE/sleep_sound.py" "$HERE/owner_volume.py" "$HERE/wake_listener.py" "$HERE/home_client.py" "$HERE/home_body.py" "$HERE/home_gestures.py" "$HERE/home_hold.py" "$HERE/home_pair.py" "$HERE/survey.py" "$HERE/home_survey.py" "$HERE/home_clips.py" "$HERE/run.sh" \
   "$HERE/default-volume.sh" "$HERE/mic-firmware.sh" "$HERE/camera-color.sh" "$HERE/move-clock.sh" "$HERE/governor.sh" "$HERE/governed_daemon.py" "$HERE/check.sh" "$HERE/silent-start.sh" "$HERE/brain-mode.sh" "$HERE/agent.env.example" "$HERE/requirements.lock" "pollen@$HOST:maipai-agent/"
@@ -88,9 +89,8 @@ if grep -Eq '^AGENT_BRAIN_MODE="?home' "$KIT/agent.env"; then
 elif grep -Eq '^AGENT_BRAIN_MODE="?agent' "$KIT/agent.env"; then
   bash "$KIT/brain-mode.sh" agent
 elif grep -q '^AGENT_BRAIN_MODE=spark' "$KIT/agent.env"; then
-  # The old word for the agent mode: rewrite it so agent.env and the robot agree.
-  sed -i.bak 's/^AGENT_BRAIN_MODE=agent/AGENT_BRAIN_MODE=agent/' "$KIT/agent.env" && rm -f "$KIT/agent.env.bak"
-  bash "$KIT/brain-mode.sh" agent
+  # brain-mode.sh reads the old word and writes agent.
+  bash "$KIT/brain-mode.sh" spark
 else
   bash "$KIT/brain-mode.sh" stock
 fi

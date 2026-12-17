@@ -74,10 +74,10 @@ def test_ai_page_is_the_kits_card_without_the_mini_ai_panel(pages) -> None:
     page, server = pages
     _open(page, server, "#home")
     page.wait_for("document.querySelector('.hero')")
-    # this server has Mini AI installed, so answer /api/home as a Spark robot's dashboard does: the kit card must win
-    kit = json.dumps({"brain": {"mode": "spark", "label": "MaiPai", "card": {"ai": "Spark answers on the robot."}}})
+    # this server has Mini AI installed, so answer /api/home as a robot running the agent's dashboard does: the kit card must win
+    kit = json.dumps({"brain": {"mode": "spark", "label": "MaiPai", "card": {"ai": "the agent answers on the robot."}}})
     page.eval(f"(()=>{{const f=window.fetch;window.fetch=(u,o)=>String(u).includes('/api/home')?Promise.resolve(new Response({json.dumps(kit)},{{headers:{{'Content-Type':'application/json'}}}})):f(u,o);nav('ai','')}})()")
-    page.wait_for("document.querySelector('#view').innerText.includes('Spark answers on the robot.')")
+    page.wait_for("document.querySelector('#view').innerText.includes('the agent answers on the robot.')")
     assert page.eval("document.querySelectorAll('.aipp').length") == 0 and not page.eval("!!document.querySelector('.aip')")
     assert page.eval("window.__errs") == []
 

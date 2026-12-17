@@ -1,6 +1,6 @@
 """MaiPai Home voice on the robot: the body half of a full duplex conversation.
 
-Part of the MaiPai Spark kit, used when the brain option is Home (AGENT_BRAIN_MODE=home).
+Part of the MaiPai Agent, used when the brain option is Home (AGENT_BRAIN_MODE=home).
 The kit service starts this once and keeps it running while the robot sleeps, so a wake
 costs no program start: the libraries are loaded and the sign-in is already done. On
 "wake" it opens the microphone, connects to Home's /api/voice/duplex and streams. Home

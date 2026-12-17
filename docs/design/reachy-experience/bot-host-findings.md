@@ -6,7 +6,7 @@ audience: developer
 
 Seven findings in shared bot-host code (pinned 0.24.0) turned up while building slices 7, 10, 12 and 28: three in the Local Mini install (`brain_setup`), four in the dashboard shell and the AI page. We changed no threshold and edited no shared file; each row says what to change in bot-host.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
 
 | ID | Finding | Evidence | Proposed change in bot-host |
 |---|---|---|---|

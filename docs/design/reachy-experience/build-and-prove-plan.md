@@ -7,7 +7,7 @@ audience: developer
 
 For each core function this plan gives the stock behavior to match, today's code and gap, the build steps, a pass or fail proof on a real robot, the hardware risks and a size. It ends with a build order that puts robot value first.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
 
 ## Read this plan
 

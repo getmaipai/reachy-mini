@@ -8,7 +8,7 @@ Twenty-one Stack items that the Reachy and Home designs imply: models, engines a
 
 # Stack model backlog
 
-> **Not available yet.** This page is a plan for MaiPai Local with the MaiPai Home brain. Nothing here is built or tested on a robot. What works today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** This page is a plan for MaiPai Local with the MaiPai Home brain. Nothing here is built or tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
 
 Prefixes: `STACK/` is the Stack repository, `HOME/` the Home repository, `BH/` commons `bot-host/src/maipai_bot_host/`. Every number is marked published (a source page), per design (quoted from another page in this folder), computed (arithmetic from a published figure) or unmeasured. Nothing here was run.
 

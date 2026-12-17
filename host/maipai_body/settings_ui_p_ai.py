@@ -19,7 +19,7 @@ const kitCard=async(v,part,title)=>{const r=await api('/api/home'),k=r.ok&&r.d&&
  if(!k.card){add(v,grp(null,rowEl({label:T('Robot not reachable'),icon:'brain'})),h('p',{class:'sub'},T((r.d&&r.d.help)||'Check that the robot is on the network and powered, then reload.')));return}
  add(v,grp(null,rowEl({label:T(title||'Now running')+': '+T(k.label),icon:'brain'})),h('p',{class:'sub'},T(k.card[part])))};
 BRAIN_NOW=async()=>{const r=await api('/api/home'),k=r.ok&&r.d&&r.d.brain;if(!k)return null;const m=({stock:'stock',home:'home'})[k.mode]||'';return {path:m,label:k.mode?T('Now running')+': '+T(k.label):T(k.label)}};
-/* rows that need MaiPai Local (not available yet) or that the shared AI page adds: not shown to a Spark robot, not found by search */
+/* rows that need MaiPai Local (not available yet) or that the shared AI page adds: not shown to a robot running the agent, not found by search */
 for(const id of ['brain','speech','model','interpreter','coach','websearch','keeprunning']){const i=SET.findIndex(e=>e.id===id);if(i>=0)SET.splice(i,1)}
 SET.push({id:'ai',page:'ai',label:'AI',words:'ai brain model llm home hub maipai think route stock spark pollen',x:['kit'],row:c=>{const k=c.x.kit;return vrow(T('AI'),'brain',k&&k.brain?T(k.brain.label):'',()=>nav('ai',''),T('Not set'))}});
 /* the shared AI page (the paths, the Mini AI panel, the updates block): a server with no robot kit (MaiPai Local) keeps it as it is */

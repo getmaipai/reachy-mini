@@ -13,7 +13,7 @@ import time
 
 import numpy as np
 
-SPARK = pathlib.Path(__file__).resolve().parents[1]
+AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
 
 
 def test_the_local_address_is_read_from_a_socket_to_home():
@@ -175,7 +175,7 @@ def test_a_session_reports_both_ends_without_waiting_for_the_beat(tmp_path):
         "AGENT_HOME_PLAYBACK": f"{sys.executable} -c \"import sys; open(r'{played}','wb').write(sys.stdin.buffer.read())\"",
     }
     CheckIn.bodies = []
-    proc = subprocess.Popen([sys.executable, str(SPARK / "home_client.py")], stdin=subprocess.PIPE,
+    proc = subprocess.Popen([sys.executable, str(AGENT_DIR / "home_client.py")], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             env=dict(os.environ, HOME=str(tmp_path), PYTHONUNBUFFERED="1", **env))
     lines = queue.Queue()

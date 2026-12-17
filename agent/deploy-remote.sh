@@ -2,7 +2,7 @@
 # Intent: the robot-side half of scripts/agent-deploy.sh: swap in a staged kit, keep the previous files, roll back, run hooks.
 # Usage (run by agent-deploy.sh, with the stage already unpacked in ~/maipai-agent/.stage):
 #   deploy-remote.sh deploy | rollback | undo <hook> | verify
-# HOME may point at a scratch directory and SPARK_LOCAL=1 skips restarting the kit (offline tests).
+# HOME may point at a scratch directory and AGENT_LOCAL=1 skips restarting the kit (offline tests).
 # Placement: Reachy-only body tooling. Upstream: none.
 set -u
 KIT="${HOME:?}/maipai-agent"
@@ -15,7 +15,7 @@ die() { echo "deploy: FAILED: $*" >&2; exit 1; }
 hooks() {  # hooks ACTION DIR : run every system hook in DIR with ACTION, in name order
   local action="$1" dir="$2" h
   if [ "$action" = apply ] && grep -qx 'AGENT_BRAIN_MODE=stock' "$KIT/agent.env" 2>/dev/null; then
-    say "Stock selected; skipping Spark system changes (telemetry remains off)"
+    say "Stock selected; skipping agent system changes (telemetry remains off)"
     return 0
   fi
   for h in "$dir"/system/[0-9][0-9]-*.sh; do
@@ -25,7 +25,7 @@ hooks() {  # hooks ACTION DIR : run every system hook in DIR with ACTION, in nam
 }
 
 restart_kit() {
-  [ -n "${SPARK_LOCAL:-}" ] && return 0
+  [ -n "${AGENT_LOCAL:-}" ] && return 0
   pkill -f "maipai-agent/agent_service.py" 2>/dev/null
   pkill -f "maipai-agent/wake_listener.py" 2>/dev/null
   local w

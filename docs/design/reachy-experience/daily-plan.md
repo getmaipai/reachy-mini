@@ -7,7 +7,7 @@ audience: developer
 
 Forty-one Reachy slices (the number 40 is unused) and eleven Home-track slices, each one day, one deploy command and a proof of five minutes or less. The robot runs the body only. Stock stays the baseline, Local Mini and Own come quickly, and Home carries full parity, built mostly in the Home repo.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
 
 This plan replaces the build order in the [build and prove plan](build-and-prove-plan.md) and folds in the [lessons learned](lessons-learned.md), [Pollen's local post](pollen-local-blog-guidance.md), the [Microduck comparison](microduck-comparison.md) and the [prior art](prior-art.md). Status per behavior lives in the [parity scoreboard](parity-scoreboard.md). Short names: `H/` is `host/maipai_body/`; `BH/` is commons `bot-host/src/maipai_bot_host/`; `HOME/` is the `home` repo; ids such as C04 are [experience map](experience-map.md) rows, `CR-n` [code review](code-review.md) findings, `AU6` or `L-MD-46` lesson keys, `MDnn` Microduck items, `Rn` rows of Pollen's guidance table; `Hn` are Home-track slices and `Cn` proposals to the bot-host team.
 

@@ -382,7 +382,7 @@ class HomeClient:
         import subprocess
         import sys
 
-        self.spark = pathlib.Path(__file__).resolve().parents[1]
+        self.agent = pathlib.Path(__file__).resolve().parents[1]
         token = tmp_path / ".config" / "maipai" / "reachy-duplex-token"
         token.parent.mkdir(parents=True)
         token.write_text("tok-123")
@@ -432,7 +432,7 @@ class HomeClient:
                                       " sys.stdout.buffer.write(bytes(1280)); sys.stdout.buffer.flush(); time.sleep(0.02)\""),
                     AGENT_HOME_PLAYBACK=f"{sys.executable} -c \"import sys; open(r'{self.played}','wb').write(sys.stdin.buffer.read())\"",
                     **env)
-        self.proc = subprocess.Popen([sys.executable, "-u", str(self.spark.joinpath("home_client.py"))],
+        self.proc = subprocess.Popen([sys.executable, "-u", str(self.agent.joinpath("home_client.py"))],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                      text=True, env=full)
         self.lines = queue.Queue()
@@ -520,7 +520,7 @@ def test_the_idle_clock_ends_a_session_and_reports_quiet(tmp_path):
     import subprocess
     import sys
 
-    spark = pathlib.Path(__file__).resolve().parents[1]
+    agent = pathlib.Path(__file__).resolve().parents[1]
     token = tmp_path / ".config" / "maipai" / "reachy-duplex-token"
     token.parent.mkdir(parents=True)
     token.write_text("tok-123")
@@ -573,7 +573,7 @@ def test_the_idle_clock_ends_a_session_and_reports_quiet(tmp_path):
         "AGENT_HOME_PLAYBACK": f"{sys.executable} -c \"import sys; open(r'{played}','wb').write(sys.stdin.buffer.read())\"",
         "AGENT_HOME_IDLE_S": "1",
     }
-    proc = subprocess.Popen([sys.executable, "-u", str(spark.joinpath("home_client.py"))], stdin=subprocess.PIPE,
+    proc = subprocess.Popen([sys.executable, "-u", str(agent.joinpath("home_client.py"))], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             env=dict(os.environ, HOME=str(tmp_path), PYTHONUNBUFFERED="1", **env))
     lines = queue.Queue()

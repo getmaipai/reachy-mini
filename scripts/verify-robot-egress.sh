@@ -45,7 +45,7 @@ for name in names:
 mac_posthog = {ip for name in names for ip in __import__("socket").gethostbyname_ex(name)[2]}
 closed, stock = False, False
 try:
-    deploy = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"closed","SPARK_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
+    deploy = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"closed","AGENT_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
     if deploy.returncode:
         watch = "closed_deploy_failed"
     else:
@@ -65,7 +65,7 @@ try:
             time.sleep(2)
         else: closed = False
 finally:
-    restore = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"stock","SPARK_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
+    restore = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"stock","AGENT_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
     if restore.returncode == 0:
         restored = remote("curl -s -m8 https://huggingface.co >/dev/null; echo $?; grep -E '^(volume|hf_connection_mode)=' ~/maipai-agent/agent.env 2>/dev/null")
         stock = restored.returncode == 0 and "0" in restored.stdout.splitlines()[0:1] and "hf_connection_mode=deployed" in restored.stdout and "volume=100" in restored.stdout
@@ -80,7 +80,7 @@ owner = remote("ss -tnp state established | tail -n +2")
 stock_peers = len(allips)
 watch = "telemetry=%s posthog_peers=%d closed_blocks=%d lan_ok=%d restored=%d stock_peers=%d owners=%s" % (telemetry, len(posthog), int(closed), int(lan_ok if 'lan_ok' in locals() else False), int(stock), stock_peers, "_".join(owner.stdout.split())[:100])
 v = "PASS" if telemetry == "false" and not posthog and closed and stock else "FAIL"
-text = result.line(v, "robot-egress", 4, "none", "spark",
+text = result.line(v, "robot-egress", 4, "none", "agent",
                    [(k, val) for k, val in (item.split("=",1) for item in watch.split() if "=" in item)],
                    ["telemetry=false", "posthog_peers=0", "closed_blocks=1", "lan_ok=1", "restored=1", "stock_peers=N"])
 first_fail = "" if v == "PASS" else watch.replace(" ", "_")

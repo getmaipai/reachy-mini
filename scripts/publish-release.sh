@@ -9,7 +9,7 @@ TAG="${1:-}"
 shift
 [[ "$#" -eq 0 ]] || { echo "Usage: $0 vX.Y.Z" >&2; exit 2; }
 # Release rule (decision 0005): MaiPai Local is never published until the owner says it is ready.
-# The owner adds "<tag> Owner-approved: <date>" to release-approval.txt. Spark needs no release.
+# The owner adds "<tag> Owner-approved: <date>" to release-approval.txt. the agent needs no release.
 grep -qE "^${TAG} Owner-approved: [0-9]{4}-[0-9]{2}-[0-9]{2}" release-approval.txt 2>/dev/null || {
   echo "Refusing to publish $TAG: the owner has not approved this release. MaiPai Local is not available yet; add '$TAG Owner-approved: <date>' to release-approval.txt only when the owner says it is ready." >&2
   exit 1

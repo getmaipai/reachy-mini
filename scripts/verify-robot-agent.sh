@@ -60,7 +60,7 @@ try:
     m["eyes_present"] = int(eyes_present)
 except Exception as exc:  # a proof reports instead of crashing
     ok, why = False, " first_fail=" + (type(exc).__name__ + ":" + str(exc)).replace(" ", "_")[:90]
-text = result.line("PASS" if ok else "FAIL", "robot-agent", 14, "none", "spark", sorted(m.items()), ["look_ms<=100", "clip_ms<=300", "wake_event_ms<=200", "agent_rss_mb<=48"])
+text = result.line("PASS" if ok else "FAIL", "robot-agent", 14, "none", "agent", sorted(m.items()), ["look_ms<=100", "clip_ms<=300", "wake_event_ms<=200", "agent_rss_mb<=48"])
 result.record(text + why, "robot-agent")
 sys.exit(0 if ok else 1)
 PY

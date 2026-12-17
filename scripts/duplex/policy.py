@@ -1,4 +1,4 @@
-"""Slice 1 experimental trace controller, not imported by the host or Spark."""
+"""Slice 1 experimental trace controller, not imported by the host or the agent."""
 import math
 from dataclasses import dataclass, replace
 

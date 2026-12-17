@@ -6,7 +6,7 @@ audience: developer
 
 The Reachy dashboard on port 8650 is the shared server plus two Reachy pages. Settings answers 403 because the server binds the LAN address and trusts only loopback. Voices, Status and the rest answer 404 because the server forwards only `/settings` to the shared backend. Most fixes are wiring.
 
-> **Not available yet.** This page is about MaiPai Local. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** This page is about MaiPai Local. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
 
 ## What the live dashboard does
 
@@ -81,7 +81,7 @@ The repository currently has no `dashboard-crawl` verify mode. Re-crawl with the
 
 ## Scope decision (2026-12-14)
 
-The dashboard covers what is built, not every feature another bot has. Added: `/robot` (Spark status, mode and six kit settings) and the brain page now changes Spark's mode with it. Slices 4 to 8 wait until their features exist. How to run it: [Run the Reachy dashboard](../../dev/spark/dashboard.md).
+The dashboard covers what is built, not every feature another bot has. Added: `/robot` (Spark status, mode and six kit settings) and the brain page now changes Spark's mode with it. Slices 4 to 8 wait until their features exist. How to run it: [Run the Reachy dashboard](../../dev/agent/dashboard.md).
 
 ## Current gaps added after review
 

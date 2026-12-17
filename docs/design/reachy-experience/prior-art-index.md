@@ -299,7 +299,7 @@ Repositories whose name or description mentions Reachy and whose README mentions
 | [praneethpillarisetty/baymax-reachy-mini](https://github.com/praneethpillarisetty/baymax-reachy-mini) |  | 2026-08-06 / 2026-08-11 | 0 | 261 KB |  | 4 of 5 |
 | [raminmohammadi/reachy-mini-teacher-app](https://github.com/raminmohammadi/reachy-mini-teacher-app) | apache-2.0 | 2026-04-05 / 2026-08-02 | 0 | 300 KB |  | 4 of 5 |
 | [rockywuest/graf-reachula](https://github.com/rockywuest/graf-reachula) | mit | 2026-10-30 / 2026-10-31 | 0 | 31 MB | Count Reachula  -  Spooky Reachy: a child-friendly Halloween vampire ghost app for the Reachy Mini rob | 4 of 5 |
-| [thc1006/reachy-mini-spark-deployment](https://github.com/thc1006/reachy-mini-spark-deployment) |  | 2026-04-25 / 2026-04-25 | 0 | 21 KB | Private deployment journal: running Reachy Mini agent stack on DGX Spark (GB10, aarch64, Blackwell S | 4 of 5 |
+| [thc1006/reachy-mini-spark-deployment](https://github.com/thc1006/reachy-mini-agent-deployment) |  | 2026-04-25 / 2026-04-25 | 0 | 21 KB | Private deployment journal: running Reachy Mini agent stack on DGX Spark (GB10, aarch64, Blackwell S | 4 of 5 |
 | [thejoecrabtree/reachy-companion](https://github.com/thejoecrabtree/reachy-companion) | other | 2026-10-18 / 2026-10-18 | 0 | 56 KB | A voice companion for the Reachy Mini that runs on your own models. The LLM can only pick from a fix | 4 of 5 |
 | [TirtheshJani/rocky_mini](https://github.com/TirtheshJani/rocky_mini) | mit | 2026-07-12 / 2026-10-13 | 0 | 3 MB | A robot character on a Reachy Mini, built and tested in simulation first, running on a fully local s | 4 of 5 |
 | [tobrun/reachy-mini-hermes-agent](https://github.com/tobrun/reachy-mini-hermes-agent) |  | 2026-04-01 / 2026-04-06 | 8 | 32 KB |  | 3 of 5 |

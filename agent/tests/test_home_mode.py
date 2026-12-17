@@ -105,7 +105,7 @@ def test_brain_mode_script_accepts_home(tmp_path):
         (fakebin / cmd).write_text("#!/bin/bash\nexit 0\n")
     for path in fakebin.iterdir():
         path.chmod(0o755)
-    env = {"HOME": str(tmp_path), "PATH": f"{fakebin}:/usr/bin:/bin", "SPARK_MODE_TEST": "1"}
+    env = {"HOME": str(tmp_path), "PATH": f"{fakebin}:/usr/bin:/bin", "AGENT_MODE_TEST": "1"}
     done = subprocess.run(["bash", str(ROOT / "brain-mode.sh"), "home"], env=env, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert "AGENT_BRAIN_MODE=home" in (kit / "agent.env").read_text()

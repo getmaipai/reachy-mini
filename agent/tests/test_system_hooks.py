@@ -4,8 +4,8 @@ import os
 import pathlib
 import subprocess
 
-SPARK = pathlib.Path(__file__).resolve().parents[1]
-SYSTEM = SPARK / "system"
+AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
+SYSTEM = AGENT_DIR / "system"
 
 
 def hook(tmp_path, action, **env):
@@ -42,7 +42,7 @@ def test_junk_addresses_are_dropped(tmp_path):
 
 
 def test_egress_counter_ignores_lan_and_close_wait():
-    spec = importlib.util.spec_from_file_location("egress_watch", SPARK.parent / "scripts" / "robot" / "egress_watch.py")
+    spec = importlib.util.spec_from_file_location("egress_watch", AGENT_DIR.parent / "scripts" / "robot" / "egress_watch.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     text = "\n".join([

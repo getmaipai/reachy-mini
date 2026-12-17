@@ -6,7 +6,7 @@ audience: developer
 
 The `speech-to-speech` server is the open voice backend Pollen's stock app and the local post point at. This review adds code-level facts to the blog guidance: exact events, defaults, limits, measured numbers, and what breaks. Its VAD, Smart Turn and a small English TTS might fit a Compute Module 4. Its default STT, LLM and Qwen3-TTS need a nearby computer.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../../dev/spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../../dev/agent/index.md).
 
 ## Sources and labels
 

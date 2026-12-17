@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Intent: put the Spark kit on the robot with a stamp, a kept copy of what it replaces, hooks and a one-command rollback.
+# Intent: put the MaiPai Agent on the robot with a stamp, a kept copy of what it replaces, hooks and a one-command rollback.
 # Usage: bash scripts/agent-deploy.sh [--rollback | --undo HOOK | --verify | --local DIR] [robot-host]
 #   (no flag)   run the offline tests, send agent/ with SHA-256 hashes, swap it in, restart the kit, say which commit runs
 #   --rollback  put back the files the last deploy replaced
 #   --undo HOOK run one system hook's undo (HOOK is the file name without .sh, for example 20-ports)
 #   --verify    check the files on the robot against the hashes of the last deploy
 #   --local DIR the same steps against a scratch home directory (offline tests); no robot, no restart
-# Key: AGENT_SSH_KEY, else ~/.ssh/id_reachy_mini. SPARK_SRC overrides the agent/ directory (the deploy proof uses it).
+# Key: AGENT_SSH_KEY, else ~/.ssh/id_reachy_mini. AGENT_SRC overrides the agent/ directory (the deploy proof uses it).
 # agent.env, the venv, models, eyes-lib and logs are never touched. Files in agent/system/NN-name.sh are hooks: apply, undo, pre-deploy, post-deploy.
 # Placement: Reachy-only body tooling. Upstream: none.
 set -u
@@ -24,19 +24,23 @@ while [ $# -gt 0 ]; do
   shift
 done
 HOST="${HOST:-reachy-mini.local}"
-SRC="${SPARK_SRC:-spark}"
+SRC="${AGENT_SRC:-agent}"
 KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
 [ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
 UNREACHABLE="agent-deploy: could not reach the robot. Check power, Wi-Fi and AGENT_SSH_KEY."
 
 rcmd() {  # run a shell command on the robot (or in the scratch home)
-  if [ -n "$LOCAL" ]; then HOME="$LOCAL" SPARK_LOCAL=1 bash -c "$1"; else "${SSH[@]}" "pollen@$HOST" "$1"; fi
+  if [ -n "$LOCAL" ]; then HOME="$LOCAL" AGENT_LOCAL=1 bash -c "$1"; else "${SSH[@]}" "pollen@$HOST" "$1"; fi
 }
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 run_remote() {  # run deploy-remote.sh from the stage; the stage is removed afterwards except for a deploy, which removes it itself
-  rcmd "bash ${SPARK_TRACE:+-x} ~/maipai-agent/.stage/deploy-remote.sh $*; rc=\$?; [ '$ACTION' = deploy ] || rm -rf ~/maipai-agent/.stage; exit \$rc"
+  rcmd "bash ${AGENT_TRACE:+-x} ~/maipai-agent/.stage/deploy-remote.sh $*; rc=\$?; [ '$ACTION' = deploy ] || rm -rf ~/maipai-agent/.stage; exit \$rc"
 }
+
+# A robot still installed as maipai-kit is moved first, so nothing is staged beside it.
+MIGRATE="$SRC/migrate.sh"; [ -f "$MIGRATE" ] || MIGRATE=agent/migrate.sh
+rcmd 'bash -s' < "$MIGRATE" || { echo "$UNREACHABLE"; exit 1; }
 
 case "$ACTION" in
   rollback|verify|undo)
@@ -47,8 +51,8 @@ case "$ACTION" in
     ;;
 esac
 
-if [ -z "$LOCAL" ] && [ "${SPARK_SKIP_TESTS:-}" != 1 ]; then
-  bash scripts/verify.sh spark >/dev/null || { echo "agent-deploy: the offline tests failed. Run: bash scripts/verify.sh spark"; exit 1; }
+if [ -z "$LOCAL" ] && [ "${AGENT_SKIP_TESTS:-}" != 1 ]; then
+  bash scripts/verify.sh agent >/dev/null || { echo "agent-deploy: the offline tests failed. Run: bash scripts/verify.sh agent"; exit 1; }
 fi
 WORK="$(mktemp -d)"; trap 'rm -rf "${WORK:?}"' EXIT
 mkdir -p "$WORK/files"
@@ -60,8 +64,8 @@ while read -r f; do echo "$(sha "$SRC/$f")  $f" >> "$WORK/MANIFEST"; done < "$WO
 tar -C "$SRC" -cf - -T "$WORK/list" | tar -C "$WORK/files" -xf -
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 DIRTY=0
-[ -n "$(git status --porcelain -- spark 2>/dev/null)" ] && DIRTY=1
-[ "$SRC" = spark ] || DIRTY=1
+[ -n "$(git status --porcelain -- agent 2>/dev/null)" ] && DIRTY=1
+[ "$SRC" = agent ] || DIRTY=1
 printf 'commit=%s\ndirty=%s\nat=%s\n' "$COMMIT" "$DIRTY" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$WORK/STAMP"
 cp "$SRC/deploy-remote.sh" "$WORK/deploy-remote.sh"
 : > "$WORK/ENV"   # settings the robot's hooks need, from this computer's environment

@@ -6,7 +6,7 @@ import pytest
 
 from maipai_body.reachy_dashboard import robot_agent
 
-ENV = "# my notes\nKIT_AUTO_SLEEP_MIN=10\nKIT_BRAIN_MODE=agent\nOTHER=keep\n"
+ENV = "# my notes\nAGENT_AUTO_SLEEP_MIN=10\nAGENT_BRAIN_MODE=agent\nOTHER=keep\n"
 SCRIPT = 'echo "usage: brain-mode.sh stock|agent" >&2\n'
 
 

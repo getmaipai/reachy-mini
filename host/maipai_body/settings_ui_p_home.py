@@ -43,7 +43,7 @@ SET.push({id:'home',page:'home',label:'Home',words:'home status robot connected 
 PAGE2.home=async v=>{add(v,h('div',{class:'dltop'},dashLangPicker('top')),h('h1',{class:'srh'},T('Home')));
  const f=FRONT.home,[sr,c]=await Promise.all([api('/api/reachy-mini/settings'),cx(true,[...needs(['ai']),'b'])]);
  if(sr.ok)STATE=Object.assign(STATE,sr.d);
- /* the Mini AI chip is MaiPai Local's: never on a Spark robot, whose kit says how it thinks */
+ /* the Mini AI chip is MaiPai Local's: never on a robot running the agent, whose kit says how it thinks */
  const rb=STATE.robot||{},b=!(c.x.kit&&c.x.kit.brain)&&c.x.b&&typeof c.x.b.mode==='string'?c.x.b:null;
  add(v,sr.ok?null:h('div',{class:'banner bad',role:'alert'},(sr.d&&sr.d.error)||T('net_error')),
   robotCard(rb,b),

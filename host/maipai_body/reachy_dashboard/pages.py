@@ -31,5 +31,5 @@ def brain_page() -> bytes:
 
 
 def robot_page() -> bytes:
-    """The Spark kit settings and modes (address ``/robot``), lit as the Robot item of the sidebar."""
+    """The MaiPai Agent settings and modes (address ``/robot``), lit as the Robot item of the sidebar."""
     return _wrapped("robot.html", "robot")

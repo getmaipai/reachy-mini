@@ -13,11 +13,11 @@ fail() { python3 -I - "$@" <<'PY'
 import sys
 sys.path.insert(0, "scripts/robot")
 import result
-result.record(result.line("FAIL", "agent-deploy", 2, "none", "spark", [("first_fail", sys.argv[1])], ["stamp=ok", "hashes=ok", "kit_running=1", "rollback_ok=1"]), "agent-deploy")
+result.record(result.line("FAIL", "agent-deploy", 2, "none", "agent", [("first_fail", sys.argv[1])], ["stamp=ok", "hashes=ok", "kit_running=1", "rollback_ok=1"]), "agent-deploy")
 PY
 exit 1; }
 WORK="$(mktemp -d)"; trap 'rm -rf "${WORK:?}"' EXIT
-cp -R spark "$WORK/spark"; rm -rf "${WORK:?}/agent/tests"
+cp -R agent "$WORK/agent"; rm -rf "${WORK:?}/agent/tests"
 echo "# deploy proof marker" >> "$WORK/agent/agent.env.example"
 
 bash scripts/agent-deploy.sh "$HOST" > "$WORK/a.out" 2>&1 || { cat "$WORK/a.out"; fail "first deploy failed"; }
@@ -25,7 +25,7 @@ STAMP_A="$(r 'cat ~/maipai-agent/DEPLOYED')"
 HEAD_SHORT="$(git rev-parse --short HEAD)"
 case "$STAMP_A" in *"commit=$HEAD_SHORT"*) STAMP=ok ;; *) STAMP="bad:$STAMP_A" ;; esac
 SUM_A="$(r 'sha256sum ~/maipai-agent/agent.env.example' | cut -d' ' -f1)"
-SPARK_SRC="$WORK/spark" SPARK_SKIP_TESTS=1 bash scripts/agent-deploy.sh "$HOST" > "$WORK/b.out" 2>&1 || { cat "$WORK/b.out"; fail "second deploy failed"; }
+AGENT_SRC="$WORK/agent" AGENT_SKIP_TESTS=1 bash scripts/agent-deploy.sh "$HOST" > "$WORK/b.out" 2>&1 || { cat "$WORK/b.out"; fail "second deploy failed"; }
 [ "$(r 'sha256sum ~/maipai-agent/agent.env.example' | cut -d' ' -f1)" != "$SUM_A" ] || fail "second deploy changed nothing"
 HASHES=ok; bash scripts/agent-deploy.sh --verify "$HOST" > "$WORK/v.out" 2>&1 || HASHES=bad
 bash scripts/agent-deploy.sh --rollback "$HOST" > "$WORK/rb.out" 2>&1 || { cat "$WORK/rb.out"; fail "rollback failed"; }
@@ -40,7 +40,7 @@ import sys
 sys.path.insert(0, "scripts/robot")
 import result
 v, stamp, hashes, running, rb = sys.argv[1:6]
-result.record(result.line(v, "agent-deploy", 2, "none", "spark",
+result.record(result.line(v, "agent-deploy", 2, "none", "agent",
     [("stamp", stamp[:60]), ("hashes", hashes), ("kit_running", running), ("rollback_ok", rb)],
     ["stamp=ok", "hashes=ok", "kit_running=1", "rollback_ok=1"]), "agent-deploy")
 PY

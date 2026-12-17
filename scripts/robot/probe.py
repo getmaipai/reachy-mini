@@ -80,7 +80,7 @@ def main():
         return 2
     measured, failures = judge(parse(out.stdout))
     measured.append(("ssh_s", round(took, 1)))
-    text = result.line("FAIL" if failures else "PASS", "robot", 1, "none", "spark", measured, WANT)
+    text = result.line("FAIL" if failures else "PASS", "robot", 1, "none", "agent", measured, WANT)
     result.record(text if not failures else text + " first_fail=" + failures[0], "robot")
     return 1 if failures else 0
 

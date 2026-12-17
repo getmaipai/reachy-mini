@@ -3,8 +3,8 @@ import os
 import pathlib
 import subprocess
 
-SPARK = pathlib.Path(__file__).resolve().parents[1]
-SCRIPT = SPARK / "camera-color.sh"
+AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
+SCRIPT = AGENT_DIR / "camera-color.sh"
 
 FAKE = '''import gi
 gi.require_version("Gst", "1.0")

@@ -7,7 +7,7 @@ audience: developer
 
 Pollen's fully local path is the same open server that runs their hosted service, so most of the stock feel is reproducible off the cloud. Our body should speak its protocol, keep wake word and conduct rules on the body, and change four plan entries.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/spark/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
 
 ## Sources and labels
 
