@@ -168,6 +168,118 @@
       "file": "line_cant_see_1.wav",
       "sha256": "3036cf551ccc9d0dac0461b0bd1b53e4de838ee86a7c34cff2db1368c8a5dea6",
       "duration_s": 2.591666666666667
+    },
+    {
+      "id": "cmd.stopped",
+      "text": "Stopped.",
+      "file": "cmd_stopped.wav",
+      "sha256": "096f55a145017ca12850e84f38bc7f829a30328faa69b111eaea7424c901544a",
+      "duration_s": 1.1666666666666667
+    },
+    {
+      "id": "cmd.quieter",
+      "text": "Quieter.",
+      "file": "cmd_quieter.wav",
+      "sha256": "0c342605252696f046dfb439652c58baa6b034d2ace75e493bbcd543f66ef31b",
+      "duration_s": 1.1916666666666667
+    },
+    {
+      "id": "cmd.louder",
+      "text": "Louder.",
+      "file": "cmd_louder.wav",
+      "sha256": "ebda6bfa0ebf118b7e7d619ed7f10e1e62b315da6b1313cfcd6ff1fa996f7c82",
+      "duration_s": 1.1916666666666667
+    },
+    {
+      "id": "cmd.timer_set",
+      "text": "Timer set for five minutes.",
+      "file": "cmd_timer_set.wav",
+      "sha256": "b0d9d960d55d1e34551c7649a7f2e525b44c4eacf84df4ce80ba9186d5774892",
+      "duration_s": 2.3916666666666666
+    },
+    {
+      "id": "cmd.timer_done",
+      "text": "Your timer is done.",
+      "file": "cmd_timer_done.wav",
+      "sha256": "93531e59421f5e8c794616b4e33ac807482c8c1b5a23e1b62f573d9e254cff9a",
+      "duration_s": 2.0416666666666665
+    },
+    {
+      "id": "cmd.time_prefix",
+      "text": "It is",
+      "file": "cmd_time_prefix.wav",
+      "sha256": "27c61b55e7ea6c09c9c5f0086d2ed9fd96b5638d6aaaa451519649c2caffb8fb",
+      "duration_s": 0.7166666666666667
+    },
+    {
+      "id": "char.0",
+      "text": "zero.",
+      "file": "char_0.wav",
+      "sha256": "24584166b75ccc8f0875edd7ee2bc55eda40bb328271fee6bfe1eaadabb80c0b",
+      "duration_s": 1.1166666666666667
+    },
+    {
+      "id": "char.1",
+      "text": "one.",
+      "file": "char_1.wav",
+      "sha256": "25df9220c3b4a3b8d29538da47696e2a74064eeeab9d99dcb4ceaddc927bf258",
+      "duration_s": 0.6666666666666666
+    },
+    {
+      "id": "char.2",
+      "text": "two.",
+      "file": "char_2.wav",
+      "sha256": "9c5984615e2dc6145cd62f96d89991e69bf1a59a9ca40a840e58a044d641d877",
+      "duration_s": 0.6166666666666667
+    },
+    {
+      "id": "char.3",
+      "text": "three.",
+      "file": "char_3.wav",
+      "sha256": "83228739fce684fd6509d9b76bee31ad2fb7ce1c7d882ea82d254529ab1df3f3",
+      "duration_s": 0.9916666666666667
+    },
+    {
+      "id": "char.4",
+      "text": "four.",
+      "file": "char_4.wav",
+      "sha256": "422a37ffa124763659c03b29dd9732d0a9e5eb8154211cd7ab54a4bbcdaad452",
+      "duration_s": 1.2166666666666666
+    },
+    {
+      "id": "char.5",
+      "text": "five.",
+      "file": "char_5.wav",
+      "sha256": "a9a790e90d3fbc4f737600a1cee1580945d221e4120db416e1a4724765b0876e",
+      "duration_s": 1.1916666666666667
+    },
+    {
+      "id": "char.6",
+      "text": "six.",
+      "file": "char_6.wav",
+      "sha256": "fa0c43741c5834156988282060c5401fa52e9c1c5b892decab07dbbd64d14362",
+      "duration_s": 0.6416666666666667
+    },
+    {
+      "id": "char.7",
+      "text": "seven.",
+      "file": "char_7.wav",
+      "sha256": "b4f4c0ad379a9180f0e1cd6faa030c2346b214ea58dca7da2196163168d50916",
+      "duration_s": 1.2166666666666666
+    },
+    {
+      "id": "char.8",
+      "text": "eight.",
+      "file": "char_8.wav",
+      "sha256": "8585db0525c9673029170e7d4a9c674d9ba94323a671761a77d1eaa1bbed59f7",
+      "duration_s": 1.0916666666666666
+    },
+    {
+      "id": "char.9",
+      "text": "nine.",
+      "file": "char_9.wav",
+      "sha256": "bde2b28e99cc102f11ed5203f2c288645cf270a9336be5b46475b522e3c95f4c",
+      "duration_s": 1.2416666666666667
     }
   ]
 }

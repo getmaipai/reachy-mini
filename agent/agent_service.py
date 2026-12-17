@@ -930,6 +930,8 @@ class Companion:
     told_away = False                 # we said Home is unreachable and have not yet said it is back
     asked = False                     # a person woke the open session (a retry of ours did not)
     last_line = {}                    # line id -> the recording said last, so it is not said twice running
+    local = None                      # LocalCommands when AGENT_LOCAL_COMMANDS=1: time, timer, volume, stop with no Home
+    home_gone = False                 # the last thing known about Home: not answering
     looking = False                   # True while a look-around runs: the wake listener keeps listening then
 
     def __init__(self):
@@ -1001,8 +1003,9 @@ class Companion:
 
     def _wake_home(self, why):
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
-        log(f"waking up ({why}), MaiPai Home answers")
-        self.asked = True
+        offline = self.local is not None and self.home_gone and why != "revive"
+        log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
+        self.asked = not offline
         move = not (GUARD.faulted or self.handled)   # stuck, held or fallen: it still hears and answers, without moving
         if move:
             try:
@@ -1010,8 +1013,9 @@ class Companion:
             except Exception as ex:
                 log(f"could not enable wake motors: {ex}")
         self.stop_listener()          # the wake listener holds the microphone until here
-        self.home.wake(self.heard_at if why == "wake word" else None)   # hearing starts now; it does not wait for the head
-        self.app_running = True
+        if not offline:
+            self.home.wake(self.heard_at if why == "wake word" else None)   # hearing starts now; it does not wait for the head
+            self.app_running = True
         threading.Thread(target=self._camera_back, daemon=True).start()
         try:
             if move:
@@ -1021,7 +1025,26 @@ class Companion:
         self.cooldown = time.time() + 15
         self.last_talk = time.monotonic()
         set_volume_now()
+        if offline:
+            self._local_command()
 
+    def _local_command(self):
+        """A wake with Home away: one command from the fixed list, answered on the robot. Retries go on meanwhile."""
+        now = time.monotonic()
+        self.reconnect_until, self.retry_at, self.sway = now + RECONNECT_S, now + RECONNECT_FIRST_S, None
+        self.reconnect_since = now
+        if not self.told_away:
+            self.told_away = True
+            self.say_clips(["brain.lost"])      # said before listening, so it does not hear itself
+        answer = self.local.handle(self.local.listen())
+        if answer is None:
+            self.say_clips(["brain.retry"])
+            return
+        name, clips = answer
+        log(f"local command: {name}")
+        self.say_clips(clips)
+        if name == "stop":
+            self._sleep_home("asked to stop", 1.0)
     def survey_tick(self, now, asleep):
         """Start a look-around when one is due. True when one started, so the caller skips the rest of the tick."""
         busy = self.busy and self.busy.is_alive()
@@ -1125,8 +1148,8 @@ class Companion:
     def reconnecting(self):
         return self.reconnect_until is not None
 
-    def say_clip(self, clip_id):
-        """One recorded line (agent/clips, or Home's own recording of it), played on the robot with no help from Home."""
+    def clip_path(self, clip_id):
+        """One recording of a line (agent/clips, or Home's own recording of it), or None when the robot has none."""
         import clip_rules
         try:
             pack = clip_rules.load_pack(os.path.join(KIT, "clips"))
@@ -1134,14 +1157,27 @@ class Companion:
             path = pack[picked]
         except (OSError, KeyError, ValueError) as ex:
             log(f"cannot say {clip_id}: {ex}. Run install.sh again to restore the clips.")
-            return
+            return None
         self.last_line = {**self.last_line, clip_id: picked}
         log(f"clip {picked}")
-        play_async(path)
+        return path
+
+    def say_clip(self, clip_id):
+        """One recorded line, played on the robot with no help from Home."""
+        path = self.clip_path(clip_id)
+        if path:
+            play_async(path)
+
+    def say_clips(self, clip_ids):
+        """Several recordings as one sentence, in order (the time is read digit by digit)."""
+        paths = [p for p in map(self.clip_path, clip_ids) if p]
+        for path in paths:
+            play(path)
 
     def home_status(self, word):
         """The voice client's check-in found Home gone or back. Gone is not announced on its own: nobody asked yet."""
         log(f"Home check-in: {word}")
+        self.home_gone = word == "away"
         if word == "back" and self.told_away:
             self.told_away = False
             self.say_clip("brain.back")
@@ -1154,6 +1190,7 @@ class Companion:
             if not self.asked:          # never over the person who just woke it
                 self.say_clip("brain.back")
         self.asked = False
+        self.home_gone = False
         self.reconnect_until = None
 
     def home_closed(self, why):
@@ -1164,6 +1201,7 @@ class Companion:
         log(f"Home voice stopped: {why}")
         now = time.monotonic()
         unreachable, asked, self.asked = home_pair.unreachable(why), self.asked, False
+        self.home_gone = self.home_gone or unreachable
         if unreachable and not self.told_away:
             self.told_away = True
             self.say_clip("brain.lost")        # plain words, once per outage
@@ -1345,6 +1383,8 @@ class Companion:
         self._wake_home("revive")
 
     def tick(self, now, asleep, daemon_ok, media_on):
+        if self.local is not None and self.local.timer_due():
+            threading.Thread(target=self.say_clips, args=(["cmd.timer_done"],), daemon=True).start()
         if not daemon_ok or asleep is None:
             return
         if now >= self.next_app_poll:
@@ -1676,6 +1716,13 @@ def main():
     if BRAIN_MODE == "home":
         comp.home = HomeVoice(q)
         comp.home.start()
+        if setting("AGENT_LOCAL_COMMANDS", 0):
+            try:
+                import local_commands
+                comp.local = local_commands.LocalCommands(get_volume=lambda: VOLUME, set_volume=lambda v: set_owner_volume(str(v)))
+                log("local commands are on: time, timer, volume and stop work without MaiPai Home")
+            except Exception as ex:      # a missing package or model never stops the robot
+                log(f"local commands are off: {ex}. Run install.sh again to add what they need.")
     import link_watchdog
     link_watchdog.start(log)   # checks the gateway and the brain computer; see link_watchdog.py
     sensor = find_sensor()

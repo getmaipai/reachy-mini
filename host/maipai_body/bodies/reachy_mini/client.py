@@ -131,6 +131,17 @@ class ReachyMiniClient:
     def set_microphone_volume(self, volume: int) -> int:
         return self._set_volume("/api/volume/microphone/set", volume)
 
+    def get_output_volume(self) -> int:
+        self._require_connected()
+        try:
+            response = requests.get(f"{self._daemon_base}/api/volume/current", timeout=5)
+            response.raise_for_status()
+            return int(response.json()["volume"])
+        except requests.HTTPError as error:
+            raise RuntimeError(f"daemon audio route refused: {error}") from error
+        except (*_CONNECTION_LOST_ERRORS, requests.RequestException) as error:
+            self._mark_lost(error)
+
     def set_output_volume(self, volume: int) -> int:
         return self._set_volume("/api/volume/set", volume)
 

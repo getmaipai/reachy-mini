@@ -22,8 +22,9 @@ def load_pack(directory=None):
         manifest = json.load(f)
     return {c["id"]: os.path.join(directory, c["file"]) for c in manifest["clips"]}
 
-# The extra recordings of the outage lines. A Home that has not recorded them yet is not an incomplete set.
-VARIANT = re.compile(r"^brain\.(lost|back|retry)\.\d+$")
+# The extra recordings of the outage lines, and what the offline commands say. A Home that has not recorded them yet is not
+# an incomplete set.
+VARIANT = re.compile(r"^(brain\.(lost|back|retry)\.\d+|cmd\.\w+|char\.\d)$")
 
 
 def variants(base, pack):

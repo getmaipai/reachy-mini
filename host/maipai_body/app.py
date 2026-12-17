@@ -47,6 +47,12 @@ from maipai_bot_host.indicator.live import LiveCaptureTap
 from maipai_bot_host.initiative.alarm import AlarmController, chime_samples
 from maipai_bot_host.link import HubLinkClient, PairingStore, discover_hub
 from maipai_bot_host.link.discovery import DiscoverHub
+from maipai_bot_host.link.commands import (
+    COMMAND_PHRASES,
+    CommandRouter,
+    LocalCommand,
+    LocalTimers,
+)
 from maipai_bot_host.link.lifecycle import LinkLifecycle
 from maipai_bot_host.link.offline import OfflineRungs
 from maipai_bot_host.link.prints import PrintSync
@@ -246,6 +252,81 @@ class LinkStack:
     announcer: CodeAnnouncer
 
 
+_LOCAL_COMMANDS_ENV = "MAIPAI_REACHY_LOCAL_COMMANDS"
+
+
+class _BodyVolume:
+    """The router's volume control. The body connects after the link stack is built, so the client is set then."""
+
+    client: ReachyMiniClient | None = None
+
+    def get_level(self) -> int:
+        return self.client.get_output_volume()
+
+    def set_level(self, level: int) -> None:
+        self.client.set_output_volume(level)
+
+
+@dataclass
+class _LocalRungs(OfflineRungs):
+    """The shared ladder, plus the handle that gives the command router this body's volume."""
+
+    body_volume: _BodyVolume | None = None
+
+
+def _build_command_recognizer(cache_dir: Path):
+    from maipai_bot_host.speech.kws import (
+        KeywordSpotterRecognizer,
+        SherpaKeywordEngine,
+        ensure_kws_model,
+    )
+
+    return KeywordSpotterRecognizer(SherpaKeywordEngine(ensure_kws_model(cache_dir)))
+
+
+class _WithoutStopListening:
+    """Drops "stop listening" when nothing on the robot can hear "listen again": with the hub
+    away, the mute could not be lifted."""
+
+    def __init__(self, inner) -> None:
+        self._inner = inner
+
+    @property
+    def window_s(self) -> float:
+        return self._inner.window_s
+
+    def listen(self, capture, stop_event: threading.Event) -> str | None:
+        heard = self._inner.listen(capture, stop_event)
+        return None if heard in COMMAND_PHRASES[LocalCommand.STOP_LISTENING] else heard
+
+
+def _attach_local_commands(
+    offline: OfflineRungs,
+    client: ReachyMiniClient,
+    cache_dir: Path,
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> None:
+    """Give rung 1 its keyword spotter. Does nothing unless the link stack built a router
+    (MAIPAI_REACHY_LOCAL_COMMANDS=1); a spotter that cannot load leaves the status line."""
+    if not isinstance(offline, _LocalRungs) or offline.body_volume is None:
+        return
+    environ = os.environ if environ is None else environ
+    offline.body_volume.client = client
+    try:
+        recognizer = _build_command_recognizer(cache_dir)
+    except Exception:
+        logger.warning(
+            "offline commands are off: the keyword spotter did not load. Install the host's "
+            "'kws' extra and let Reachy reach MaiPai Home once to fetch the model, then restart.",
+            exc_info=True,
+        )
+        return
+    if environ.get("MAIPAI_BOT_UNMUTE_SPOTTER") != "1":
+        recognizer = _WithoutStopListening(recognizer)
+    offline.recognizer = recognizer
+
+
 def _build_link_stack(
     store: PairingStore,
     client: HubLinkClient,
@@ -258,12 +339,11 @@ def _build_link_stack(
     pairing_secret_path: Path | None = None,
     extra_capabilities: list[str] | None = None,
     hub_url: str | None = None,
+    environ: Mapping[str, str] | None = None,
 ) -> LinkStack:
-    """LINK-STATE-01's wiring. Rung 1's recognizer and router are left
-    unwired: the keyword spotter's cost on the Compute Module is UNVERIFIED
-    (docs/dev/offline-ladder-unit-checks.md), so a wake during an outage
-    gets the acknowledgement animation and the status line until that row is
-    recorded and a recognizer is passed in."""
+    """LINK-STATE-01's wiring. Rung 1 (time, timer, volume, stop) is built only with
+    MAIPAI_REACHY_LOCAL_COMMANDS=1: the keyword spotter's cost on the Compute Module is
+    not measured. Off, a wake during an outage gets the acknowledgement and status line."""
     machine = LinkStateMachine(clock=clock, wall_clock=wall_clock, sleep_after_s=sleep_after_s)
     # G4b: the pairing code is spoken from the offline clips; the speaker is
     # attached once the body is up (`run_paired_body`).
@@ -282,12 +362,21 @@ def _build_link_stack(
     )
     announcer.current_code = lambda: link.state.code
     rung0 = Rung0Cues(machine=machine, clock=clock)
-    offline = OfflineRungs(machine=machine, rung0=rung0, retry_link=link.reconnect_once)
+    offline: OfflineRungs = OfflineRungs(machine=machine, rung0=rung0, retry_link=link.reconnect_once)
+    timers = None
+    if (os.environ if environ is None else environ).get(_LOCAL_COMMANDS_ENV) == "1":
+        timers, volume = LocalTimers(clock), _BodyVolume()
+        router = CommandRouter(volume=volume, timers=timers, machine=machine, wall_clock=wall_clock)
+        offline = _LocalRungs(
+            machine=machine, rung0=rung0, retry_link=link.reconnect_once, router=router, body_volume=volume
+        )
     supervisor = LinkSupervisor(
         machine=machine,
         reconnect=link.reconnect_once,
         clock=clock,
         rung0=rung0,
+        timers=timers,
+        on_timer_due=offline.timer_due,
     )
     return LinkStack(
         machine=machine,
@@ -490,6 +579,7 @@ def _build_conversation_loop(
         offline.speaker = _clip_speaker(cache_dir, audio_playback)
         if offline.rung0 is not None:
             offline.rung0.attach(speaker=offline.speaker)
+        _attach_local_commands(offline, client, cache_dir)
     gallery = FaceGallery(model_id=_FACE_MODEL_ID, model_sha256=SFACE.sha256)
     print_sync = PrintSync(gallery, hub_credentials, stop_event)
     # FACE-WATCH-01: the always-on watch, at the default `identify` until the
