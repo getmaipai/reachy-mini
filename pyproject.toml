@@ -1,0 +1,12 @@
+# The environment the MaiPai Agent's offline tests run in, so `uv run` from the repo root finds the shared host package.
+# The robot gets the same commit from agent/install.sh (BOT_HOST_COMMIT); keep the two equal.
+[project]
+name = "maipai-reachy-agent-tests"
+version = "0"
+requires-python = ">=3.12"
+dependencies = [
+    "maipai-bot-host @ git+https://github.com/getmaipai/commons@bb33d8c08ceed21d919663ad96c4230845242622#subdirectory=bot-host",  # pinned to the commit of tag bot-host-v0.35.0
+]
+
+[tool.uv]
+package = false
