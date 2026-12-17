@@ -63,6 +63,6 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `spark/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
 - `spark/tests/conftest.py` (17): Offline tests for the Spark kit: stub the two robot-only libraries so kit_service imports on any computer.
 - `spark/tests/fake_daemon.py` (43): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
-- `spark/tests/test*` (59 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `spark/tests/test*` (60 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `spark/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `spark/tests/fixtures/person_phase_traces.json` (1): no header
