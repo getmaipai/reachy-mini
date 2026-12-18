@@ -107,7 +107,7 @@ def test_offer_turns_toward_the_voice_then_tilts_the_head(monkeypatch, capsys):
 
     manager, stdin = start(monkeypatch)
     stdin.lines.append(json.dumps({"command": "cue", "cue": "offer", "bearing_rad": math.pi / 4}))
-    assert wait_for(lambda: len(manager.moves) >= 3)
+    assert wait_for(lambda: len(manager.moves) >= 2)
     turn = manager.moves[0]
     assert turn.target_head_pose == pytest.approx((0, 0, 0, 0, 0, 45.0))        # the turn is the body helper's own move
     assert rolled(manager) == []
@@ -163,13 +163,13 @@ def test_no_cue_while_the_robot_is_speaking(monkeypatch, capsys):
 def test_a_turn_toward_a_voice_ends_a_cue(monkeypatch):
     manager, stdin = start(monkeypatch)
     stdin.lines.append(json.dumps({"command": "cue", "cue": "offer", "bearing_rad": math.pi / 4}))
-    assert wait_for(lambda: len(manager.moves) >= 3)
+    assert wait_for(lambda: len(manager.moves) >= 2)
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": -60.0}))
-    assert wait_for(lambda: len(manager.moves) >= 6)
+    assert wait_for(lambda: len(manager.moves) >= 4)
     time.sleep(3.2)                                                             # past the tilt and the look back
     assert rolled(manager) == []
-    assert manager.moves[5].target_head_pose == pytest.approx((0, 0, 0, 0, -8.0, -60.0))   # no face held: it looks slightly up, at a seated adult's eyes
-    assert all(move.target_head_pose[5] == pytest.approx(-60.0) for move in manager.moves[3:])   # nothing pulls it back
+    assert manager.moves[3].target_head_pose == pytest.approx((0, 0, 0, 0, -8.0, -60.0))   # no face held: it looks slightly up, at a seated adult's eyes
+    assert all(move.target_head_pose[5] == pytest.approx(-60.0) for move in manager.moves[2:])   # nothing pulls it back
 
 
 def test_a_broken_cue_is_logged_and_nothing_moves(monkeypatch, capsys):

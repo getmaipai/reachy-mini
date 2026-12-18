@@ -541,13 +541,54 @@ def cap_set_target(robot, clock=time.monotonic, stopped=None):
     return ceiling
 
 
-def eased(move_class):
-    """The same move with a soft start and stop; the stock one runs at a constant speed, which looks mechanical."""
+def hermite(s, m0=0.0):
+    """Progress 0..1 at fraction s of a move that starts at m0 times the average speed and ends at rest.
+    m0 = 0 is the smoothstep (soft start); up to 1.5 the peak stays at 1.5 times the average, which plan_duration allows for; above that the peak is the start speed itself."""
+    s = max(0.0, min(1.0, s))
+    return (s ** 3 - 2 * s ** 2 + s) * m0 + (3 * s ** 2 - 2 * s ** 3)
+
+
+def hermite_speed(s, m0=0.0):
+    """Speed at fraction s, as a multiple of the average speed (the slope of hermite)."""
+    s = max(0.0, min(1.0, s))
+    return (3 * s ** 2 - 4 * s + 1) * m0 + (6 * s - 6 * s ** 2)
+
+
+def eased(move_class, m0=0.0):
+    """The same move with a soft stop, and a soft start unless the head is already moving the same way (m0 > 0 carries that speed on);
+    the stock one runs at a constant speed, which looks mechanical."""
     class Eased(move_class):
         def evaluate(self, t):
             p = max(0.0, min(1.0, t / self.duration))
-            return super().evaluate(self.duration * p * p * (3 - 2 * p))
+            return super().evaluate(self.duration * hermite(p, m0))
     return Eased
+
+
+_under_way = None        # the last planned move: (started_at, start_yaw, start_pitch, yaw, pitch, seconds, m0)
+
+
+def carry_speed(now, new_yaw, new_pitch, seconds):
+    """(m0, seconds) for a move planned now: how fast the head is already going toward the new target, as a multiple of this move's average
+    speed, so a target that arrives mid-pan carries the pan on instead of stopping and starting again. Going faster than twice the average
+    shortens the move so the speed carries over exactly (it is the speed the head already has, under the ceiling). (0, seconds) when the
+    head is at rest or moving away."""
+    if _under_way is None:
+        return 0.0, seconds
+    started, y0, p0, y1, p1, secs, m0_old = _under_way
+    s = (now - started) / secs if secs > 0 else 1.0
+    if s >= 1.0 or s < 0.0:
+        return 0.0, seconds
+    for old_from, old_to, new_to in ((y0, y1, new_yaw), (p0, p1, new_pitch)):
+        speed = (old_to - old_from) * hermite_speed(s, m0_old) / secs       # degrees per second, signed
+        speed = math.copysign(min(abs(speed), 0.95 * motion_gate.CEILING_DEG_PER_S), speed)   # never carry on faster than the ceiling
+        here = old_from + (old_to - old_from) * hermite(s, m0_old)
+        change = new_to - here
+        if abs(change) >= 1.0 and speed * change > 0:
+            ratio = speed * seconds / change
+            if ratio <= 2.0:
+                return ratio, seconds
+            return 2.0, 2.0 * change / speed
+    return 0.0, seconds
 
 
 def body_target_deg(yaw):
@@ -672,7 +713,8 @@ def move_seconds():
 def move_head(robot, manager, yaw, pitch, duration, together=False, limit=True, source="unnamed"):
     """Look at yaw: the head leads, the body follows until it faces the same way, and both stay there.
 
-    together=True moves head and body as one eased move (a sweep: no neck twist builds up, half the time).
+    Head and body always move as one eased move (together is kept so callers do not break). A move asked while another is under way
+    carries the head's speed on, so a voice turn and the face refinement after it make one pan.
     limit is kept so callers do not break and is ignored: plan_move caps every move at FREE_MOVE_MAX_DEG and
     FREE_MOVE_DEG_PER_S. source names the mover in the log line printed once the moves are queued."""
     global _last_move_s
@@ -682,20 +724,21 @@ def move_head(robot, manager, yaw, pitch, duration, together=False, limit=True, 
         return yaw, pitch       # held or lying down: no head or body move is queued, whoever asked
     from reachy_mini_conversation_app.dance_emotion_moves import GotoQueueMove
     from reachy_mini.utils import create_head_pose
-    move = eased(GotoQueueMove)
+    global _under_way
     pose = robot.get_current_head_pose()
     joints = robot.get_current_joint_positions()
     antennas, body_yaw = joints[1], joints[0][0]
     now_yaw, now_pitch = facing(pose)
     yaw, pitch, duration = plan_move(now_yaw, now_pitch, yaw, pitch, duration, source)
     _last_move_s = duration
+    started = time.monotonic()
+    m0, duration = carry_speed(started, yaw, pitch, duration)
+    _last_move_s = duration
+    _under_way = (started, now_yaw, now_pitch, yaw, pitch, duration, m0)
+    move = eased(GotoQueueMove, m0)
     target = create_head_pose(0, 0, 0, 0, pitch, yaw, degrees=True)
-    middle = math.radians(body_on_the_way(math.degrees(body_yaw), yaw))
     body = math.radians(body_target_deg(yaw))
-    steps = ((pose, body_yaw, middle, duration),          # head arrives, body part way
-             (target, middle, body, duration))            # body comes round under a still head
-    if together:
-        steps = ((pose, body_yaw, body, duration),)      # head and body arrive together
+    steps = ((pose, body_yaw, body, duration),)          # one move: head and body arrive together, so a turn is one pan and not three stops
     manager.clear_move_queue()      # drop an earlier hold, or this move waits behind it
     for start, body_from, body_to, seconds in steps:
         manager.queue_move(move(

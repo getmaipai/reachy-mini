@@ -112,14 +112,14 @@ def test_a_voice_from_elsewhere_does_not_pull_the_head_off_a_held_face(monkeypat
 def test_a_voice_turns_the_head_when_no_face_is_held(monkeypatch):
     manager, stdin, _ = start(monkeypatch, None)
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 60.0}))
-    assert wait_for(lambda: len(manager.moves) >= 3)
+    assert wait_for(lambda: len(manager.moves) >= 2)
     assert manager.moves[0].target_head_pose == pytest.approx((0, 0, 0, 0, -8.0, 60.0))
 
 
 def test_a_voice_from_near_the_held_face_still_turns_the_head(monkeypatch):
     manager, stdin, _ = start(monkeypatch, FACE)
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 12.0}))
-    assert wait_for(lambda: len(manager.moves) >= 3)
+    assert wait_for(lambda: len(manager.moves) >= 2)
     assert manager.moves[0].target_head_pose == pytest.approx((0, 0, 0, 0, 0, 12.0))
 
 
@@ -131,7 +131,7 @@ def test_the_head_turns_again_once_the_face_has_been_gone_long_enough(monkeypatc
     seen["face"] = None
     time.sleep(1.0)
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 60.0}))
-    assert wait_for(lambda: len(manager.moves) >= 3)
+    assert wait_for(lambda: len(manager.moves) >= 2)
     assert manager.moves[0].target_head_pose == pytest.approx((0, 0, 0, 0, -8.0, 60.0))
 
 
@@ -149,5 +149,5 @@ def test_a_refused_voice_does_not_start_a_look_around_when_the_face_flickers(mon
 def test_a_cue_from_home_still_turns_the_head_while_a_face_is_held(monkeypatch):
     manager, stdin, _ = start(monkeypatch, FACE)
     stdin.lines.append(json.dumps({"command": "cue", "cue": "offer", "bearing_rad": math.pi / 4}))    # Home decides who is talked to
-    assert wait_for(lambda: len(manager.moves) >= 3)
+    assert wait_for(lambda: len(manager.moves) >= 2)
     assert manager.moves[0].target_head_pose == pytest.approx((0, 0, 0, 0, 0, 45.0))

@@ -384,12 +384,11 @@ def test_turn_to_moves_head_and_body_together_and_holds(monkeypatch):
     stdin = sys.stdin
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 45.0}))
     deadline = time.monotonic() + 30       # a failure limit, not a wait
-    while len(manager.moves) < 3 and time.monotonic() < deadline:
+    while len(manager.moves) < 2 and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert len(manager.moves) == 3                     # head leads, body comes round, then the hold
-    move, follow, hold = manager.moves
-    assert move.target_body_yaw == pytest.approx(math.radians(45.0 * home_body.BODY_LEAD_SHARE))
-    assert follow.target_body_yaw == hold.target_body_yaw == pytest.approx(math.radians(45.0))
+    assert len(manager.moves) == 2                     # one move, head and body together (a pan, not stop-start steps), then the hold
+    move, hold = manager.moves
+    assert move.target_body_yaw == hold.target_body_yaw == pytest.approx(math.radians(45.0))
     assert hold.start_head_pose == hold.target_head_pose == move.target_head_pose
     assert hold.duration == float("inf") and manager.cleared == 1
     assert move.target_head_pose == (0, 0, 0, 0, -8.0, 45.0)
@@ -429,10 +428,10 @@ def test_two_turns_within_the_gap_keep_only_the_first(monkeypatch):
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 45.0}))
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": -45.0}))
     deadline = time.monotonic() + 30       # a failure limit, not a wait
-    while len(manager.moves) < 3 and time.monotonic() < deadline:
+    while len(manager.moves) < 2 and time.monotonic() < deadline:
         time.sleep(0.01)
     time.sleep(0.2)                                    # still inside the 1.5 s gap
-    assert len(manager.moves) == 3
+    assert len(manager.moves) == 2
     assert {move.target_head_pose[-1] for move in manager.moves} == {45.0}
 
 
@@ -569,9 +568,9 @@ def test_look_up_tilts_without_turning_away(monkeypatch):
     manager.robot.yaw_deg = -60.0
     sys.stdin.lines.append(json.dumps({"command": "look_up"}))
     deadline = time.monotonic() + 30       # a failure limit, not a wait
-    while len(manager.moves) < 3 and time.monotonic() < deadline:
+    while len(manager.moves) < 2 and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert [move.target_head_pose[-1] for move in manager.moves] == [pytest.approx(-60.0)] * 3
+    assert [move.target_head_pose[-1] for move in manager.moves] == [pytest.approx(-60.0)] * 2
     assert manager.cleared == 1                        # it runs now, not behind a 20 s hold with a stale pose
 
 
