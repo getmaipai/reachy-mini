@@ -264,6 +264,7 @@ class BodyFeatures:
         self._start_writer()
 
     head_deg = None                 # defaults for the follows-the-head rules, so a bare instance works
+    sound_direction = None          # (time, degrees) of the last loud sound that was not speech
     ignore_until = 0.0
     turn_log = ()
 
@@ -286,7 +287,7 @@ class BodyFeatures:
         self.ignore_until = 0.0         # no voice turn until then: the reading followed the head
         self.last_angle = None          # the daemon's last raw angle, to tell a held value from a new reading
 
-    def on_poll(self, now, doa, full, mic_active, own_voice):
+    def on_poll(self, now, doa, full, mic_active, own_voice, loud=False):
         """One direction poll: re-arm on silence, record a fresh reading, maybe turn early. Pure of the clock."""
         daemon = bool(doa.get("speech_detected")) if isinstance(doa, dict) else False
         if self.speech_onset.update(daemon or mic_active, now):
@@ -307,12 +308,18 @@ class BodyFeatures:
         if target is not None:
             self.note_direction(now, target, angle=angle, daemon=daemon)
             self.turn_early(now)
+        elif loud:                      # a loud sound that is not (yet) speech: remember where it came from, for a glance if Home calls it a bark or a door
+            heard = head_target_deg(doa, full, True)
+            if heard is not None:
+                self.sound_direction = (now, heard)
         self.last_angle = angle
 
     def recent_direction(self, now, within_s=None):
         """The newest direction reading (degrees) taken within within_s, or None. A sound with no bearing of its own uses it."""
         within_s = SOUND_DIRECTION_S if within_s is None else within_s
         fresh = [(t, v) for t, v in self.turn_samples if now - t <= within_s]
+        if self.sound_direction is not None and now - self.sound_direction[0] <= within_s:
+            fresh = sorted(fresh + [self.sound_direction])
         return fresh[-1][1] if fresh else None
 
     def note_direction(self, when, target, angle=None, daemon=True):
@@ -587,8 +594,9 @@ AWAY_CHECK_IN_S = 10        # while Home is gone, so it is noticed soon after it
 PING_S = 10.0               # a half-open link (no answer to a ping for this long) closes the session, within about 20 s
 PLAYOUT_DRAIN_S = 0.12
 DOA_POLL_S = 0.2
-DOA_URL = "http://127.0.0.1:8000/api/state/doa"
-FULL_STATE_URL = "http://127.0.0.1:8000/api/state/full"
+DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"   # a test points it at a stand-in daemon
+DOA_URL = DAEMON_API + "/api/state/doa"
+FULL_STATE_URL = DAEMON_API + "/api/state/full"
 
 
 def _get_json(url):
@@ -609,6 +617,7 @@ class MicActivity:
     def __init__(self):
         self.floor = None
         self.loud_at = None
+        self.run_from = None            # when the current unbroken run of loud blocks began
 
     def update(self, block, now):
         samples = np.asarray(block).astype("float32")
@@ -618,10 +627,16 @@ class MicActivity:
         else:
             self.floor += (rms - self.floor) * 0.002        # the floor creeps up slowly, so speech never becomes the floor
         if rms >= max(MIC_MIN_RMS, self.floor * MIC_FLOOR_MULTIPLE):
+            if self.loud_at is None or now - self.loud_at > MIC_HANGOVER_S:
+                self.run_from = now
             self.loud_at = now
 
     def active(self, now):
         return self.loud_at is not None and now - self.loud_at <= MIC_HANGOVER_S
+
+    def speech_like(self, now):
+        """Loud for at least MIC_SPEECH_MIN_S without a break: long enough to be a person talking rather than a bark, a door or a clap."""
+        return self.active(now) and self.run_from is not None and self.loud_at - self.run_from >= MIC_SPEECH_MIN_S
 
 
 class SpeechOnset:
@@ -646,6 +661,7 @@ class SpeechOnset:
 
 MIC_MIN_RMS = 250.0           # a block quieter than this is never speech (16-bit units; the room's hum on the robot is far below)
 MIC_FLOOR_MULTIPLE = 4.0      # speech is this many times the quiet floor
+MIC_SPEECH_MIN_S = 1.0        # loudness alone turns the head only after a run this long: a bark, a door or a clap is shorter (2026-12-18, gate G02)
 MIC_HANGOVER_S = 0.4          # a loud block counts as speech for this long, so the gaps between words do not drop it
 TURN_READING_AGE_S = 1.0      # an early turn uses only readings this fresh
 SOUND_DIRECTION_S = 3.0        # a sound without a bearing of its own uses a direction reading this fresh
@@ -676,7 +692,7 @@ TURN_LIMIT_DEG = motion_gate.YAW_LIMIT_DEG   # body plus head reach about 225 de
 
 
 TRACE_MAX_BYTES = 4_000_000
-FACE_URL = "http://127.0.0.1:8000/api/media/tracking/face"
+FACE_URL = DAEMON_API + "/api/media/tracking/face"
 EVIDENCE_HALF_VIEW_DEG = 30.0      # the camera is taken to cover a voice this close to where the head points (the lens sees about 51 each way)
 EVIDENCE_TAN_HALF_FOV = 640 / 518  # the same pinhole as host/maipai_body/people/source_evidence.py
 EVIDENCE_FACE_KEEP_S = 1.5         # a face seen this recently still counts, with its age
@@ -1226,8 +1242,8 @@ class HomeVoice:
                         face = (await loop.run_in_executor(None, _get_json, FACE_URL))["face_target"]
                     except Exception:
                         face = None
-                mic_active = self.body.mic.active(time.monotonic())
-                self.body.on_poll(time.monotonic(), doa, full, mic_active, player.ahead_s() > 0)
+                mic_active = self.body.mic.speech_like(time.monotonic())
+                self.body.on_poll(time.monotonic(), doa, full, mic_active, player.ahead_s() > 0, loud=self.body.mic.active(time.monotonic()))
                 direction = room_direction(doa, full)
                 if direction is not None and player.ahead_s() <= 0:
                     await socket.send(json.dumps({"type": "direction", "rad": direction}))

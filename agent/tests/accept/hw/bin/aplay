@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""A stand-in for ALSA's aplay: appends everything it is given on stdin to the file named by ACCEPT_SPEAKER_RAW (raw S16_LE stereo), so a test
+can see exactly what the robot's speaker was asked to play, and when (the file's size grows as blocks arrive)."""
+import os
+import sys
+
+path = os.environ.get("ACCEPT_SPEAKER_RAW")
+with open(path, "ab", buffering=0) if path else open(os.devnull, "wb") as out:
+    while True:
+        block = sys.stdin.buffer.read1(4096)
+        if not block:
+            break
+        out.write(block)

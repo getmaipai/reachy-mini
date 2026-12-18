@@ -127,7 +127,7 @@ def test_direction_polling_keeps_samples_only_while_the_player_is_drained(monkey
         voice.body = home_client.BodyFeatures(enabled=False)
         voice.body.turn_early = lambda now: None        # this test is about what gets collected
         polls, on_poll = [], voice.body.on_poll
-        voice.body.on_poll = lambda *args: (on_poll(*args), polls.append(1))
+        voice.body.on_poll = lambda *args, **kwargs: (on_poll(*args, **kwargs), polls.append(1))
         now = [100.0]
         player = home_client.Player(clock=lambda: now[0])
         task = asyncio.create_task(voice._direction(Socket(), player))
@@ -905,3 +905,23 @@ def test_the_early_turn_ignores_readings_older_than_a_second():
         body.note_direction(100.0 + 0.1 * i, -50.0)      # a stale burst
     body.turn_early(103.0)
     assert body.last_target is None
+
+
+def test_a_bark_is_not_a_speaker_but_still_gives_a_glance_its_direction():
+    """Loudness alone turns the head only after a run of speech length (2026-12-18, gate G02: a bark turned the head and held it 21 s)."""
+    import home_client
+
+    mic = home_client.MicActivity()
+    loud, quiet = np.full(320, 5000, dtype="<i2"), np.zeros(320, dtype="<i2")
+    for i in range(int(0.6 / 0.02)):                       # a 0.6 s bark
+        mic.update(quiet if i == 0 else loud, 10.0 + i * 0.02)
+    assert mic.active(10.6) and not mic.speech_like(10.6)
+    body = home_client.BodyFeatures(enabled=False)
+    doa, full = {"angle": math.pi / 2 - 0.7, "speech_detected": False}, {"head_pose": {"yaw": 0.0}}
+    body.on_poll(10.6, doa, full, mic.speech_like(10.6), False, loud=mic.active(10.6))
+    assert body.turn_samples == []                         # no turn toward it
+    assert body.recent_direction(10.7) == pytest.approx(40.1, abs=0.5)      # but a glance has its bearing
+    speech = home_client.MicActivity()
+    for i in range(int(1.4 / 0.02)):                       # a sentence
+        speech.update(quiet if i == 0 else loud, 20.0 + i * 0.02)
+    assert speech.speech_like(21.4)

@@ -31,7 +31,7 @@ def open_robot(factory):
         return factory(media_backend="no_media")
 
 
-DAEMON_API = "http://127.0.0.1:8000"
+DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"   # a test points it at a stand-in daemon
 LOOP_S = 0.02                     # the motion loop wakes this often and drains everything waiting
 COMMANDS = ("listening", "thinking", "speak", "stop", "quit", "look_up", "scan")
 MOVE_COMMANDS = ("turn_by", "look_by", "face_front", "hold_still")      # Home's spoken commands, passed with their numbers
@@ -116,7 +116,7 @@ def apply_state(manager, command):
 def face_target(opener=urllib.request.urlopen):
     """(x, y) of the face the daemon sees, each -1 to 1 across the picture, or None."""
     try:
-        with opener("http://127.0.0.1:8000/api/media/tracking/face", timeout=1.0) as response:
+        with opener(DAEMON_API + "/api/media/tracking/face", timeout=1.0) as response:
             face = json.loads(response.read())["face_target"]
         return (float(face["x"]), float(face["y"])) if face["detected"] is True else None
     except Exception:

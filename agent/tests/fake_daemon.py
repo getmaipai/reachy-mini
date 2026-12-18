@@ -47,6 +47,7 @@ def start(routes=None):
             pass
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
+    server.table = table            # a test may change an answer while the server runs
     server.posted = posted
     server.records = records
     threading.Thread(target=server.serve_forever, daemon=True).start()

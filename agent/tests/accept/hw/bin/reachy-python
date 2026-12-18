@@ -1,0 +1,5 @@
+#!/bin/sh
+# The Python the robot's body helper runs under in acceptance tests. The virtual environment's launcher puts its own site-packages in front of
+# PYTHONPATH for every child it starts, which would load the real robot library; this puts the stand-ins first again.
+export PYTHONPATH="$ACCEPT_HW:$ACCEPT_AGENT"
+exec "$ACCEPT_PYTHON" "$@"
