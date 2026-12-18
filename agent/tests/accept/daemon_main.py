@@ -3,6 +3,7 @@
 Prints its base address on one line, then serves until killed. ACCEPT_DOA_ANGLE (radians, the daemon's own convention) and ACCEPT_SPEECH_DETECTED
 set what /api/state/doa reports."""
 import json
+import math
 import os
 import sys
 import time
@@ -40,7 +41,8 @@ def face():
         world = None
     if world is None:
         return {"face_target": {"detected": False}}
-    x = max(-1.0, min(1.0, (head_yaw_deg() - float(world)) / FACE_GAIN_DEG))     # a face to the left of the head sits left in the picture
+    sway = 0.03 * math.sin(time.time() * 2.3)         # a real finder's numbers never repeat exactly (the agent calls an unchanging answer nobody)
+    x = max(-1.0, min(1.0, (head_yaw_deg() - float(world)) / FACE_GAIN_DEG + sway))     # a face to the left of the head sits left in the picture
     return {"face_target": {"detected": True, "x": x, "y": NOSE_Y}}
 
 
