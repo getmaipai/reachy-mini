@@ -69,18 +69,21 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/lib-root.sh` (10): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
 - `agent/system/maipai*` (3 files, , .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
 - `agent/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
+- `agent/tests/accept/body_process.py` (77): Starts the real body helper (agent/home_body.py) as its own process against the stand-ins in hw/ and a recordi
+- `agent/tests/accept/test*` (5 files, .py): G01: ten simulated minutes with nobody there. The real body helper runs 5 times faster than the clock (AGENT_T (first: `test_idle_gaze.py`)
 - `agent/tests/accept/hw/README.md` (9): Hardware stand-ins for the acceptance tests
 - `agent/tests/accept/hw/reachy_eyes.py` (29): Stand-in for the Reachy Eyes LED board library (hardware): the agent opens it and writes text commands to a se
 - `agent/tests/accept/hw/bin/arecord` (57): no header
 - `agent/tests/accept/hw/bin/journalctl` (3): stand-in for journalctl: the robot journal has no lines in a test
-- `agent/tests/accept/hw/reachy_mini/__init__.py` (78): Stand-in for Pollen's reachy_mini library, used only by acceptance tests.
+- `agent/tests/accept/hw/reachy_mini/__init__.py` (93): Stand-in for Pollen's reachy_mini library, used only by acceptance tests.
 - `agent/tests/accept/hw/reachy_mini/utils.py` (48): Pose helpers for the reachy_mini stand-in used by acceptance tests.
 - `agent/tests/accept/hw/reachy_mini/daemon/__init__.py` (1): Daemon stand-in for the reachy_mini library used by acceptance tests.
 - `agent/tests/accept/hw/reachy_mini/daemon/commands.py` (13): Daemon command stand-ins: accept any arguments and do nothing.
+- `agent/tests/accept/hw/reachy_mini/motion/__init__.py` (0): no header
+- `agent/tests/accept/hw/reachy_mini/motion/head_wobbler.py` (17): no header
 - `agent/tests/accept/hw/reachy_mini_conversation_app/__init__.py` (1): Stand-in for Pollen's conversation app, used only by acceptance tests: a move queue played at 50 Hz into the r
 - `agent/tests/accept/hw/reachy_mini_conversation_app/dance_emotion_moves.py` (27): GotoQueueMove as the stock app has it: head yaw, pitch and body yaw go from start to target in a straight line
-- `agent/tests/accept/hw/reachy_mini_conversation_app/moves.py` (43): no header
-- `agent/tests/accept/test*` (3 files, .py): The daemon stand-in records every POST with its time and body, and the arecord stand-in plays the WAV named by (first: `test_inputs_standin.py`)
+- `agent/tests/accept/hw/reachy_mini_conversation_app/moves.py` (65): no header
 - `agent/tests/conftest.py` (40): Offline tests for the MaiPai Agent: stub the two robot-only libraries so agent_service imports on any computer
 - `agent/tests/fake_daemon.py` (53): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
