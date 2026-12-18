@@ -1,0 +1,3 @@
+#!/bin/sh
+# stand-in for journalctl: the robot journal has no lines in a test
+exec tail -f /dev/null

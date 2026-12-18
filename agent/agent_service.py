@@ -35,7 +35,7 @@ serial.Serial = functools.partial(serial.Serial, write_timeout=1.0)
 
 KIT = os.path.expanduser("~/maipai-agent")
 LOG = os.path.join(KIT, "agent.log")
-API = "http://127.0.0.1:8000"
+API = os.environ.get("AGENT_API", "").strip() or "http://127.0.0.1:8000"   # the daemon address; a test points it at a stand-in
 
 
 def setting(name, default):
