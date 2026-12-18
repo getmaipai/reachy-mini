@@ -886,6 +886,7 @@ LIFT_S = 10.0                # a wake's head lift takes this long to show in the
 DROPPED = ("the voice session stopped (Connection", "Home closed the voice connection")
 
 
+RESUME_WINDOW_S = 90.0   # a revive this soon after the agent started is the robot still sitting up from before a restart: no wake-up move or chime
 STILL_S = 10.0          # awake and motionless this long means something that should be moving it is not
 STILL_RAD, STILL_M = 0.01, 0.001
 
@@ -945,6 +946,7 @@ class Companion:
         self.app = startup_app()
         self.booted = BOOT_TO_CHAT and uptime() < 300
         self.stillness = Stillness()
+        self.started, self.resumed = time.monotonic(), False      # a restart while awake resumes quietly (see _revive)
         # Monotonic on purpose: the robot has no clock battery, so the clock can jump
         # forward an hour when the network sets it, which once put it to sleep at boot.
         self.last_talk = time.monotonic()
@@ -1010,7 +1012,7 @@ class Companion:
 
     def _wake_home(self, why):
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
-        offline = self.local is not None and self.home_gone and why != "revive"
+        offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
         log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
         self.asked = not offline
         move = not (GUARD.faulted or self.handled)   # stuck, held or fallen: it still hears and answers, without moving
@@ -1025,7 +1027,7 @@ class Companion:
             self.app_running = True
         threading.Thread(target=self._camera_back, daemon=True).start()
         try:
-            if move:
+            if move and why != "resume":
                 post("/api/move/play/wake_up")
         except Exception as ex:
             log(f"could not start the head lift: {ex}. The robot still hears you.")
@@ -1413,11 +1415,13 @@ class Companion:
             self._run(self._revive)
 
     def _revive(self):
-        log(f"awake but not moving for {STILL_S:g} s: restarting the conversation")
+        quiet = not getattr(self, "resumed", True) and time.monotonic() - getattr(self, "started", 0.0) < RESUME_WINDOW_S
+        self.resumed = True
+        log(f"awake but not moving for {STILL_S:g} s: " + ("resuming the conversation after a restart, quietly" if quiet else "restarting the conversation"))
         if self.home.active:
             self.home.sleep()
             time.sleep(2)
-        self._wake_home("revive")
+        self._wake_home("resume" if quiet else "revive")
 
     def tick(self, now, asleep, daemon_ok, media_on):
         if self.local is not None and self.local.timer_due():

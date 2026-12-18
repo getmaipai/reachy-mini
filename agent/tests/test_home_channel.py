@@ -169,3 +169,46 @@ def test_the_companion_opens_the_channel_with_the_real_voice_and_signs_in_itself
     finally:
         channel.stop()
         http_server.shutdown()
+
+
+def test_the_channel_trusts_the_household_certificate_over_tls(tmp_path, monkeypatch):
+    """Home over https with its own private CA: the channel must use AGENT_HOME_CA like the voice client, not the system roots."""
+    import shutil
+    import ssl
+    import subprocess
+
+    openssl = shutil.which("openssl")
+    assert openssl, "openssl is needed to make the test certificate"
+    key, crt, ext = tmp_path / "k.pem", tmp_path / "ca.crt", tmp_path / "ext.cnf"
+    ext.write_text("subjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:TRUE\n")
+    subprocess.run([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out", str(crt), "-days", "2",
+                    "-subj", "/CN=household", "-addext", "subjectAltName=IP:127.0.0.1", "-addext", "basicConstraints=critical,CA:TRUE"],
+                   check=True, capture_output=True)
+    server_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_ctx.load_cert_chain(str(crt), str(key))
+
+    from websockets.asyncio.server import serve as ws_serve
+    got, ready = {}, threading.Event()
+
+    async def handler(ws):
+        await ws.send(json.dumps({"type": "device-command", "id": "1:0:ab:u", "kind": "offer", "payload": {}}))
+        async for raw in ws:
+            got.setdefault("frames", []).append(json.loads(raw))
+
+    async def main():
+        async with ws_serve(handler, "127.0.0.1", 0, ssl=server_ctx) as server:
+            got["port"] = server.sockets[0].getsockname()[1]
+            ready.set()
+            await asyncio.Future()
+
+    threading.Thread(target=lambda: asyncio.run(main()), daemon=True).start()
+    assert ready.wait(5)
+    monkeypatch.setenv("AGENT_HOME_CA", str(crt))
+    handled, logged = [], []
+    channel = home_channel.HomeChannel(FakeVoice(), lambda k, p: handled.append(k), log=logged.append,
+                                       url=f"wss://127.0.0.1:{got['port']}/api/devices/me/events", heartbeat_s=0.2, backoff=(0.2,))
+    channel.start()
+    try:
+        assert wait_for(lambda: any(f.get("type") == "ack" for f in got.get("frames", []))), f"never connected: {logged[:2]}"
+    finally:
+        channel.stop()

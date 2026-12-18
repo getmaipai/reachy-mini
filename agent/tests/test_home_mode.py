@@ -260,3 +260,25 @@ def test_it_sleeps_when_the_hub_stays_away_and_for_other_endings(monkeypatch):
     service.home.active = True
     service.home_closed("this robot is not paired with MaiPai Home; pair it")
     assert service.home.said == ["sleep"]
+
+
+def test_a_restart_while_awake_resumes_without_the_wake_up_chime(monkeypatch):
+    """The agent restarts with the robot already sitting up: the first revive after the start only opens the conversation again."""
+    events = []
+    service = companion(monkeypatch, events)
+    service.started, service.resumed = agent_service.time.monotonic(), False
+    service._revive()
+    posts = [path for kind, path in events if kind == "post"]
+    assert "/api/move/play/wake_up" not in posts
+    assert service.home.said == ["wake"]                       # the conversation does restart
+    events.clear()
+    service._revive()                                          # a second freeze is a real one: the full wake
+    assert "/api/move/play/wake_up" in [path for kind, path in events if kind == "post"]
+
+
+def test_a_freeze_long_after_the_start_still_gets_the_full_wake(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    service.started, service.resumed = agent_service.time.monotonic() - 3600, False
+    service._revive()
+    assert "/api/move/play/wake_up" in [path for kind, path in events if kind == "post"]

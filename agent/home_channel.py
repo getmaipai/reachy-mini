@@ -69,6 +69,7 @@ class HomeChannel:
 
     async def run(self):
         from websockets.asyncio.client import connect
+        import home_pair
         failures = 0
         while not self._stop.is_set():
             try:
@@ -76,7 +77,8 @@ class HomeChannel:
                 headers = {"Cookie": cookie, "Origin": self.voice.base}
                 if self.last_id:
                     headers["Last-Event-ID"] = self.last_id
-                async with connect(self.url, additional_headers=headers, open_timeout=10) as ws:
+                trust = home_pair.ssl_context() if self.url.startswith("wss:") else None     # the household certificate, as the voice client does
+                async with connect(self.url, additional_headers=headers, open_timeout=10, **({"ssl": trust} if trust else {})) as ws:
                     failures = 0
                     self.connected = True
                     await self.serve(ws)
