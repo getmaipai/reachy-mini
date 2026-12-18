@@ -123,3 +123,17 @@ def test_deploy_installs_the_shared_package_into_the_daemon_only_when_missing_or
         assert result.returncode == 0, result.stdout + result.stderr
     pin = (ROOT / "agent/install.sh").read_text().split('BOT_HOST_COMMIT="')[1][:40]
     assert len(log.read_text().splitlines()) == 1 and pin in log.read_text()
+
+
+def test_deploy_installs_the_shared_package_into_the_agent_venv_too(tmp_path, monkeypatch):
+    home = tmp_path / "home"; home.mkdir()
+    log = tmp_path / "pip.log"
+    for name, var in (("daemon-python", "AGENT_DAEMON_PYTHON"), ("kit-python", "AGENT_KIT_PYTHON")):
+        py = tmp_path / name
+        py.write_text(f'#!/bin/bash\nif [ "$3" = freeze ]; then :; else echo "{name} $*" >> {log}; fi\n')
+        py.chmod(0o755)
+        monkeypatch.setenv(var, str(py))
+    result = deploy(home, make_src(tmp_path))
+    assert result.returncode == 0, result.stdout + result.stderr
+    lines = log.read_text().splitlines()
+    assert [l.split()[0] for l in lines] == ["daemon-python", "kit-python"]
