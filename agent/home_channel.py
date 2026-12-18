@@ -21,6 +21,21 @@ def channel_url(base):
     return {"http": "ws", "https": "wss"}.get(scheme.lower(), scheme.lower()) + "://" + rest.split("/", 1)[0] + PATH
 
 
+class ChannelSession:
+    """The channel's own sign-in. The voice client signs in inside its own process (home_client.py), so the agent process
+    cannot borrow that cookie: it trades the saved device token for its own, the same way."""
+
+    def __init__(self, base=None):
+        import home_pair
+        self._pair = home_pair
+        self.base = (base or home_pair.home_url()).rstrip("/")
+        self.cookie = None
+
+    def sign_in(self):
+        self.cookie = self._pair.session_cookie(self.base, self._pair.read_token())
+        return self.cookie
+
+
 class HomeChannel:
     def __init__(self, voice, on_command, log=print, url=None, heartbeat_s=HEARTBEAT_S, backoff=BACKOFF_S):
         self.voice = voice

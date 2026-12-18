@@ -1259,7 +1259,7 @@ class Companion:
 
     def start_home_channel(self):
         """Open the channel Home sends commands down (offers, setting changes). It reconnects by itself."""
-        self.channel = home_channel.HomeChannel(self.home, self.home_command, log=log)
+        self.channel = home_channel.HomeChannel(home_channel.ChannelSession(), self.home_command, log=log)
         self.channel.start()
         return self.channel
 

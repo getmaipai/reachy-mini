@@ -122,36 +122,50 @@ def test_it_reconnects_after_the_connection_drops():
         channel.stop()
 
 
-def test_the_companion_opens_the_channel_and_an_offer_wakes_a_conversation(monkeypatch):
-    """The real Companion method: Home's offer arrives on the channel, the agent wakes a Home session, and the command is acknowledged."""
+def test_the_companion_opens_the_channel_with_the_real_voice_and_signs_in_itself(monkeypatch, tmp_path):
+    """The real Companion and the real HomeVoice (no fake): the channel redeems the saved device token over HTTP, opens the socket with that
+    cookie, an offer wakes a Home session, and the command is acknowledged."""
+    import http.server
     import agent_service
 
     got, ready = {}, threading.Event()
     serve([{"type": "device-command", "id": "7:0:ab:u", "kind": "offer", "payload": {"offer_id": "o1"}}], got, ready)
     assert ready.wait(5)
 
-    class Home(FakeVoice):
-        active = False
-        woke = 0
+    redeemed = []
 
-        def wake(self, since=None):
-            self.woke += 1
+    class Home(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            redeemed.append((self.path, json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")))
+            self.send_response(200)
+            self.send_header("Set-Cookie", "maipai_session=real-cookie; Path=/; HttpOnly")
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, *_):
+            pass
+
+    http_server = http.server.HTTPServer(("127.0.0.1", 0), Home)
+    threading.Thread(target=http_server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / ".config" / "maipai").mkdir(parents=True)
+    (tmp_path / ".config" / "maipai" / "reachy-duplex-token").write_text("device-token-1")
+    monkeypatch.setenv("AGENT_HOME_URL", f"http://127.0.0.1:{http_server.server_address[1]}")
 
     companion = agent_service.Companion.__new__(agent_service.Companion)
-    companion.home, companion.handling, companion.app_running, companion.last_talk = Home(), None, False, 0
+    companion.home = agent_service.HomeVoice(events=None)
+    woke = []
+    companion.home.wake = lambda since=None: woke.append(1)
+    companion.handling, companion.app_running, companion.last_talk = None, False, 0
     companion.stop_listener = lambda: None
     monkeypatch.setattr(home_channel, "channel_url", lambda base: f"ws://127.0.0.1:{got['port']}/api/devices/me/events")
     channel = companion.start_home_channel()
     try:
-        assert wait_for(lambda: any(f.get("type") == "ack" for f in got.get("frames", [])))
-        assert companion.home.woke == 1 and companion.app_running is True
+        assert wait_for(lambda: any(f.get("type") == "ack" for f in got.get("frames", []))), "no ack: the channel never opened"
+        assert woke == [1] and companion.app_running is True
+        assert redeemed == [("/api/auth/devices/redeem", {"token": "device-token-1"})]
+        assert got["headers"]["cookie"] == "maipai_session=real-cookie"
     finally:
         channel.stop()
-
-
-def test_the_real_home_voice_gives_the_channel_a_home_address(monkeypatch):
-    """The agent's own HomeVoice must carry Home's address; a stand-in without it hid a crash loop on the robot (2026-12-18)."""
-    monkeypatch.setenv("AGENT_HOME_URL", "https://192.0.2.10:3000/")
-    import agent_service
-    voice = agent_service.HomeVoice(queue.Queue())
-    assert home_channel.HomeChannel(voice, lambda k, p: None, log=lambda *_: None).url == "wss://192.0.2.10:3000" + home_channel.PATH
+        http_server.shutdown()
