@@ -61,6 +61,7 @@ git -C eyes-lib checkout -q "$EYES_COMMIT"
 .venv/bin/pip install -q --no-deps "https://github.com/getmaipai/commons/archive/$BOT_HOST_COMMIT.tar.gz#subdirectory=bot-host"
 # The motion governor runs inside Pollen's daemon, so the shared package goes into the daemon's Python too.
 /venvs/mini_daemon/bin/python -m pip install -q --no-deps --force-reinstall "https://github.com/getmaipai/commons/archive/$BOT_HOST_COMMIT.tar.gz#subdirectory=bot-host"
+/venvs/apps_venv/bin/python -m pip install -q --no-deps --force-reinstall "https://github.com/getmaipai/commons/archive/$BOT_HOST_COMMIT.tar.gz#subdirectory=bot-host"   # the body process runs here and imports head_control
 
 echo "$MODELS" | while IFS=: read -r name sum; do
   if [ -f "models/$name" ] && echo "$sum  models/$name" | sha256sum -c --quiet 2>/dev/null; then

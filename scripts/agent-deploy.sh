@@ -80,10 +80,10 @@ for k in MAIPAI_REACHY_HUB_ADDRESS MAIPAI_REACHY_ADMIN_ADDRESSES MAIPAI_REACHY_R
 done
 rcmd 'rm -rf ~/maipai-agent/.stage && mkdir -p ~/maipai-agent/.stage' || { echo "$UNREACHABLE"; exit 1; }
 tar -C "$WORK" -cf - files MANIFEST STAMP ENV deploy-remote.sh | rcmd 'tar -C ~/maipai-agent/.stage -xf -' || { echo "agent-deploy: the copy to the robot failed. Run it again."; exit 1; }
-# The shared package is pinned in two Pythons: Pollen's daemon (the motion governor runs inside it) and the agent's own venv (home_client and head_control import it).
+# The shared package is pinned in three Pythons: Pollen's daemon (the motion governor runs inside it), the agent's own venv (home_client imports it) and Pollen's apps venv (the body process home_body imports head_control there).
 PIN="$(sed -n 's/^BOT_HOST_COMMIT="\([0-9a-f]\{40\}\)".*/\1/p' agent/install.sh)"
 [ -n "$PIN" ] || { echo "agent-deploy: agent/install.sh has no BOT_HOST_COMMIT line. Restore it from git."; exit 1; }
-rcmd "for PY in \"\${AGENT_DAEMON_PYTHON:-/venvs/mini_daemon/bin/python}\" \"\${AGENT_KIT_PYTHON:-\$HOME/maipai-agent/.venv/bin/python}\"; do
+rcmd "for PY in \"\${AGENT_DAEMON_PYTHON:-/venvs/mini_daemon/bin/python}\" \"\${AGENT_KIT_PYTHON:-\$HOME/maipai-agent/.venv/bin/python}\" \"\${AGENT_APPS_PYTHON:-/venvs/apps_venv/bin/python}\"; do
   [ -x \"\$PY\" ] || continue
   \"\$PY\" -m pip freeze 2>/dev/null | grep -q '$PIN' && continue
   \"\$PY\" -m pip install -q --no-deps --force-reinstall 'https://github.com/getmaipai/commons/archive/$PIN.tar.gz#subdirectory=bot-host' || exit 1
