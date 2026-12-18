@@ -1,0 +1,9 @@
+{
+  "measured_on": "reachy-mini",
+  "chat_app_awake": true,
+  "frames": 102,
+  "fps": 3.3738995747448914,
+  "cores_free": 2.74,
+  "input_size": 416,
+  "control_errors_added": 0
+}
