@@ -380,3 +380,5 @@ A clap did nothing because the glance waited for the hub to classify the sound a
 ## The wake-time direction read needs a patient timeout (2026-12-18)
 
 At the wake word the daemon is busy lifting the head, and the 0.15 s state read timed out, so the log said "turn: no direction for the wake word" and the head never turned. The wake read now waits up to 1 s and tries twice (`WAKE_READ_S`, `WAKE_READ_TRIES`). A loud sound that earns no glance now logs why ("the head was moving", "too soon after the last glance", "the bearing did not change", or no bearing at all).
+
+The daemon's state endpoints answer in 0.10 to 0.28 s on the robot (measured 2026-12-18), so the old 0.15 s read timeout silently dropped about half of the direction polls. Every state read now allows 0.6 s; the poll loop runs one read at a time, so a slow answer never piles up.

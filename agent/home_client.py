@@ -626,7 +626,7 @@ DOA_URL = DAEMON_API + "/api/state/doa"
 FULL_STATE_URL = DAEMON_API + "/api/state/full"
 
 
-def _get_json(url, timeout=0.15):
+def _get_json(url, timeout=0.6):
     """Read one local daemon state endpoint with a short, bounded timeout."""
     with urllib.request.urlopen(url, timeout=timeout) as response:
         return json.loads(response.read())
