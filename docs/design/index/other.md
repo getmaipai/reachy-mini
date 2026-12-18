@@ -75,7 +75,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/accept/hw/reachy_eyes.py` (29): Stand-in for the Reachy Eyes LED board library (hardware): the agent opens it and writes text commands to a se
 - `agent/tests/accept/hw/bin/arecord` (57): no header
 - `agent/tests/accept/hw/bin/journalctl` (3): stand-in for journalctl: the robot journal has no lines in a test
-- `agent/tests/accept/hw/reachy_mini/__init__.py` (93): Stand-in for Pollen's reachy_mini library, used only by acceptance tests.
+- `agent/tests/accept/hw/reachy_mini/__init__.py` (94): Stand-in for Pollen's reachy_mini library, used only by acceptance tests.
 - `agent/tests/accept/hw/reachy_mini/utils.py` (48): Pose helpers for the reachy_mini stand-in used by acceptance tests.
 - `agent/tests/accept/hw/reachy_mini/daemon/__init__.py` (1): Daemon stand-in for the reachy_mini library used by acceptance tests.
 - `agent/tests/accept/hw/reachy_mini/daemon/commands.py` (13): Daemon command stand-ins: accept any arguments and do nothing.
