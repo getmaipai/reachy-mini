@@ -19,8 +19,9 @@ def start(routes=None):
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path in table:
-                answer = table[self.path]
+            key = self.path if self.path in table else self.path.split("?")[0]      # a route answers with or without its query
+            if key in table:
+                answer = table[key]
                 body = json.dumps(answer() if callable(answer) else answer).encode()
                 self.send_response(200)
             else:

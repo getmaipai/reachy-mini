@@ -14,6 +14,7 @@ import fake_daemon  # noqa: E402
 
 routes = {
     "/api/state/doa": {"angle": float(os.environ.get("ACCEPT_DOA_ANGLE", "1.5708")), "speech_detected": os.environ.get("ACCEPT_SPEECH_DETECTED", "0") == "1"},
+    "/api/daemon/status": {"state": "running", "media_released": False},
     "/api/state/full": {"control_mode": "enabled", "head_pose": {"pitch": 0.0, "yaw": 0.0, "z": 0.0}},
 }
 POSES = os.environ.get("ACCEPT_POSE_LOG")

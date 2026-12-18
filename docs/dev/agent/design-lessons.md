@@ -364,3 +364,8 @@ Acceptance gate G02 (a bark in the microphone: one glance toward it, back within
 ## A notice with its text wakes a conversation (2026-12-18)
 
 Home sends a `notify` command down the channel for a notice the person wants on the robot. When the payload carries `text` (a notice that is not private), the agent wakes a Home conversation exactly as it does for an `offer`, and Home says the text first (Home keeps it in memory for ten minutes, `robotNotices.ts`). A payload that carries only `form: "waiting"` is a private notice: it wakes nothing and the robot never says what it is. Before this change every `notify` was dropped, so a time-sensitive notice for a person with the robot channel on never reached them. `agent/tests/test_home_notify.py` proves both halves; the end-to-end gate (G05) waits on a non-private notice type that can be raised from outside a booted hub.
+
+## A notice only wakes a robot that has no conversation open (2026-12-18)
+
+The agent wakes a conversation for a notice with its text only when none is open; it logs `Home notify: waking a conversation` or `Home notify: a conversation is already open`. Home keeps the notice for ten minutes and says it the next time a conversation opens, so a notice that arrives mid-conversation is said late, not lost. The acceptance gate `notice_e2e` runs the whole agent (`agent_service.py`) against a real Home, with the stand-in daemon answering `/api/daemon/status` and ignoring a route's query string.
+

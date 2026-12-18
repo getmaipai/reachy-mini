@@ -1261,12 +1261,16 @@ class Companion:
         elif kind != "offer":
             return
         if self.home is None or self.handled:
+            log(f"Home {kind}: not waking ({'being handled' if self.home is not None else 'no Home voice client'})")
             return
-        if not self.home.active:
-            self.stop_listener()
-            self.home.wake()
-            self.app_running = True
-            self.last_talk = time.time()
+        if self.home.active:
+            log(f"Home {kind}: a conversation is already open")
+            return
+        log(f"Home {kind}: waking a conversation")
+        self.stop_listener()
+        self.home.wake()
+        self.app_running = True
+        self.last_talk = time.time()
 
     def start_home_channel(self):
         """Open the channel Home sends commands down (offers, setting changes). It reconnects by itself."""
