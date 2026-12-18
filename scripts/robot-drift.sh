@@ -10,7 +10,7 @@ SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
 KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 [ -f "$KEY" ] && SSH+=(-i "$KEY")
 bad=0
-for f in agent_service.py motor_guard.py handling_watch.py speaker.py sound_out.py motion_gate.py sleep_sound.py owner_volume.py wake_listener.py home_client.py home_body.py home_gestures.py home_hold.py head_control.py home_pair.py survey.py home_survey.py home_clips.py local_commands.py clip_rules.py app_status.py discovery.py link_watchdog.py agent_api.py brain-mode.sh silent-start.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh governor.sh governed_daemon.py check.sh run.sh requirements.lock local-commands.lock local-commands-setup.sh; do
+for f in agent_service.py motor_guard.py handling_watch.py speaker.py sound_out.py motion_gate.py sleep_sound.py owner_volume.py wake_listener.py home_client.py home_body.py home_gestures.py home_hold.py head_control.py gaze.py home_pair.py survey.py home_survey.py home_clips.py local_commands.py clip_rules.py app_status.py discovery.py link_watchdog.py agent_api.py brain-mode.sh silent-start.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh governor.sh governed_daemon.py check.sh run.sh requirements.lock local-commands.lock local-commands-setup.sh; do
   if "${SSH[@]}" "pollen@$HOST" "cat ~/maipai-agent/$f" 2>/dev/null | cmp -s - "$ROOT/agent/$f"; then
     echo "same  $f"
   else

@@ -16,6 +16,7 @@ import home_pair
 import home_gestures
 import home_hold
 import head_control
+import gaze as gaze_mod
 import motion_gate
 import speaker
 from motion_gate import YAW_LIMIT_DEG, MOVE_SETTLE_S   # the limits live in motion_gate.py, the one gate
@@ -888,6 +889,43 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
             print(f"scene upload failed: {type(exc).__name__}", file=sys.stderr, flush=True)
 
 
+def cue_command(item):
+    """The body command ("cue", name, bearing_rad) a line from the client asks for, or None. A sound brings the yaw it came from."""
+    if item.get("command") == "cue":
+        return ("cue", item.get("cue"), item.get("bearing_rad"))
+    if item.get("command") == "sound":
+        yaw = item.get("yaw_deg")
+        if isinstance(yaw, bool) or not isinstance(yaw, (int, float)) or not math.isfinite(yaw):
+            return None
+        return ("cue", "sound", math.pi / 2 - math.radians(max(-YAW_LIMIT_DEG, min(YAW_LIMIT_DEG, float(yaw)))))
+    return None
+
+
+def run_due_cues(cues, head_owner, robot, manager, now):
+    """Perform the cue steps that are due, each asked of the one head owner. Returns the aim after them, or None when none ran.
+
+    The first step of a glance (a sound, a look about) may be refused: a face in view keeps the head. The step back is always allowed."""
+    kind = cues.kind
+    steps = cues.due(now)
+    aim = None
+    for index, step in enumerate(steps):
+        outward = kind in home_gestures.GLANCES and step[0] == "head" and index == 0
+        source = ("sound" if kind == "sound" else "glance") if outward else "cue"
+        aim = head_owner.run(source, lambda step=step: home_gestures.perform(step, robot, manager), now=now, change_deg=step[1] - head_owner.aim[0])
+    return aim
+
+
+def idle_gaze_step(gaze, cues, hold, aim, now, busy):
+    """Start a slow look about when the robot is awake and idle: no face held, nothing under way. True when one started."""
+    if busy or cues.active() or hold.holding(now):
+        return False
+    plan = gaze.due(now, aim[0])
+    if plan is None:
+        return False
+    _kind, yaw, seconds = plan
+    return cues.start("about", yaw, aim, now, hold=seconds) is None
+
+
 def main():
     stopping = threading.Event()
     commands = queue.Queue()
@@ -921,8 +959,10 @@ def main():
                 elif item.get("command") == "look_now":
                     turned.set()
                     look_now.set()
-                elif item.get("command") == "cue":
-                    commands.put(("cue", item.get("cue"), item.get("bearing_rad")))
+                elif item.get("command") in ("cue", "sound"):
+                    queued = cue_command(item)
+                    if queued is not None:
+                        commands.put(queued)
                 elif item.get("command") == "scan":
                     commands.put(("scan", item.get("yaw")))
                 elif item.get("command") in COMMANDS:
@@ -1018,6 +1058,7 @@ def main():
         scan_wanted = False       # someone spoke to her: look for them if no face is in view
         voice_yaw = scan_since = None
         cues = home_gestures.CueRunner()
+        gaze = gaze_mod.Gaze(now=time.monotonic())      # slow looks about while awake and idle
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
         head_owner = head_control.HeadController(hold, move_head, aim)    # every head move is asked of it
         heard_yaw = None          # where the last voice came from, until we have looked for its owner
@@ -1150,11 +1191,16 @@ def main():
                     apply_state(manager, name)
                 last_command = name
             if manager is not None:
-                for step in cues.due(time.monotonic()):
-                    aim = head_owner.aim = home_gestures.perform(step, robot, manager)
+                moved = run_due_cues(cues, head_owner, robot, manager, time.monotonic())
+                if moved is not None:
+                    aim = moved
                     hold.clear()                    # Home sent this cue: it never waits on the hold
                     face_steer = FaceSteer(chasing=True)      # after the cue, settle on the face once
                 busy_until = max(busy_until, cues.busy_until)  # no face steering while a cue is under way
+                import handling_watch
+                if idle_gaze_step(gaze, cues, hold, aim, time.monotonic(), scan is not None or search.steps or searching.is_set()
+                                  or spoken.busy() or last_command == "speak" or handling_watch.blocked() or time.monotonic() < busy_until):
+                    busy_until = max(busy_until, cues.busy_until)
             now = time.monotonic()
             head[0] = busy_until
             if manager is not None and scan is None and not search.steps and not spoken.busy() and busy_until > 0.0:
@@ -1225,6 +1271,7 @@ def main():
                 if face is not None:
                     recenter.activity(now)
                     last_face_seen = now
+                    gaze.note_face(aim[0], now)
                 import handling_watch
                 if search.steps and handling_watch.blocked():
                     search.steps = []           # held or lying down: no sweep

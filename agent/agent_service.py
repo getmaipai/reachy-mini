@@ -62,6 +62,7 @@ ANTENNA_APPSTART_WINDOW = 30.0                          # seconds an antenna tou
 
 from motor_guard import MotorGuard, StockAppGuard
 import handling_watch
+import head_control
 import home_clips
 import home_pair
 import motion_gate
@@ -935,6 +936,7 @@ class Companion:
     home_gone = False                 # the last thing known about Home: not answering
     check_away = False                # the check-in itself found Home gone, so it will also say when it is back
     swayed_until = 0.0                # monotonic time the last sway move ends
+    head = head_control.HeadController(head_control.NeverHolding, None, (0.0, 0.0))    # the head's one owner, asked for the sway
     looking = False                   # True while a look-around runs: the wake listener keeps listening then
 
     def __init__(self):
@@ -1252,9 +1254,13 @@ class Companion:
                 self.sway = [pose.get("yaw", 0.0), pose.get("pitch", 0.0), 1]
             yaw, pitch, side = self.sway
             self.sway[2] = -side
-            post("/api/move/goto", {"head_pose": {"x": 0, "y": 0, "z": 0, "roll": 0, "pitch": pitch,
-                                                  "yaw": yaw + side * 0.08},
-                                    "duration": SWAY_S, "interpolation": "minjerk"})
+
+            def goto():
+                post("/api/move/goto", {"head_pose": {"x": 0, "y": 0, "z": 0, "roll": 0, "pitch": pitch,
+                                                      "yaw": yaw + side * 0.08},
+                                        "duration": SWAY_S, "interpolation": "minjerk"})
+                return yaw + side * 0.08, pitch
+            self.head.run("sway", goto)         # like every other head move, asked of the one head owner
             self.swayed_until = time.monotonic() + SWAY_S + 0.2
         except Exception as ex:
             log(f"could not move while reconnecting: {ex}")

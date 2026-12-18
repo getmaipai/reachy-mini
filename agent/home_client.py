@@ -309,6 +309,12 @@ class BodyFeatures:
             self.turn_early(now)
         self.last_angle = angle
 
+    def recent_direction(self, now, within_s=None):
+        """The newest direction reading (degrees) taken within within_s, or None. A sound with no bearing of its own uses it."""
+        within_s = SOUND_DIRECTION_S if within_s is None else within_s
+        fresh = [(t, v) for t, v in self.turn_samples if now - t <= within_s]
+        return fresh[-1][1] if fresh else None
+
     def note_direction(self, when, target, angle=None, daemon=True):
         """Keep one direction reading for the turn decision; only the last few seconds matter.
 
@@ -642,6 +648,7 @@ MIC_MIN_RMS = 250.0           # a block quieter than this is never speech (16-bi
 MIC_FLOOR_MULTIPLE = 4.0      # speech is this many times the quiet floor
 MIC_HANGOVER_S = 0.4          # a loud block counts as speech for this long, so the gaps between words do not drop it
 TURN_READING_AGE_S = 1.0      # an early turn uses only readings this fresh
+SOUND_DIRECTION_S = 3.0        # a sound without a bearing of its own uses a direction reading this fresh
 TURN_WINDOW_S = 4.0           # direction readings older than this do not count toward a turn
 TURN_TOLERANCE_DEG = 20       # readings this far from the median still agree about who spoke
 LAST_TARGET_S = 20.0          # "turn to me" may reuse a direction this old
@@ -1125,6 +1132,14 @@ class HomeVoice:
             if yaw is None or pitch is None:
                 return False
             return self.body.command({"command": "look_by", "yaw_deg": yaw, "pitch_deg": pitch, "max_deg_per_s": cap})
+        if name == "glance_sound":
+            # A sound that is not speech (a bark, a door, a crash): a glance toward where it came from, then back to where it was looking.
+            yaw = self._number(payload.get("yaw_deg"), -LOOK_YAW_MAX_DEG, LOOK_YAW_MAX_DEG)
+            if yaw is None:
+                yaw = self.body.recent_direction(time.monotonic())
+            if yaw is None:
+                return False
+            return self.body.command({"command": "sound", "yaw_deg": yaw})
         if name == "face_front":
             return self.body.command({"command": "face_front", "max_deg_per_s": cap})
         if name == "hold_still":

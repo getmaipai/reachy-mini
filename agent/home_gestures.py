@@ -3,6 +3,7 @@ import math
 import home_body
 
 CUES = ("notice", "offer", "relax")
+GLANCES = ("sound", "about")      # not Home's cue words: a sound that is not speech, and the robot's own look about the room
 NOTICE_HOLD_S = 1.0        # how long the glance stays on the speaker; starting value, unmeasured
 OFFER_HOLD_S = 2.0         # how long the offered head tilt is held; starting value, unmeasured
 OFFER_TILT_DEG = 12.0      # size of the offered tilt; starting value, unmeasured
@@ -14,6 +15,11 @@ GLANCE_DEG_PER_S = 120.0   # speed of a glance turn; starting value, unmeasured
 GLANCE_MIN_S = 0.4         # never snap faster than this even for a small glance
 TILT_S = 0.4               # time to get into the offered tilt; starting value, unmeasured
 TILT_AFTER_TURN_S = 0.1    # pause after the turn before the tilt; starting value, unmeasured
+SOUND_HOLD_S = 2.0         # how long the head stays toward a sound that is not speech (a bark, a door, a crash); unmeasured
+SOUND_GAP_S = 1.5          # at least this long between two sound glances
+ABOUT_DEG_PER_S = 22.0     # a slow, unhurried look about the room, unlike a glance at a sound; unmeasured
+ABOUT_MIN_S = 1.2          # never quicker than this, however small the look
+ABOUT_HOLD_S = 2.0         # default time spent looking at what it turned to; the caller varies it
 RELAX_S = 0.5              # time to level the head again; starting value, unmeasured
 
 
@@ -40,6 +46,7 @@ class CueRunner:
         self.target = 0.0           # the yaw an offer faces
         self.last_start = None      # when the last cue started, None before the first one
         self.busy_until = 0.0       # when the robot should be settled again
+        self.rest = (0.0, 0.0)      # where a look about started from, which it returns to
 
     def active(self):
         """True while steps are still waiting."""
@@ -58,10 +65,15 @@ class CueRunner:
             self.kind = None
         return ready
 
-    def start(self, cue, yaw, aim, now, blocked=None):
+    def start(self, cue, yaw, aim, now, blocked=None, hold=None):
         """Plan a cue. Returns None when it started, else a short reason why not."""
-        if cue not in CUES:
+        if cue not in CUES and cue not in GLANCES:
             return "unknown cue"
+        if cue == "sound" and self.kind == "about":        # a sound outranks a look about; the head comes back to where it rested
+            aim = self.rest
+            self.cancel()
+        if cue in ("sound", "about"):
+            return self._glance(cue, yaw, aim, now, blocked, hold)
         if cue == "relax":
             if self.kind != "offer":
                 return "nothing to relax"
@@ -104,6 +116,33 @@ class CueRunner:
         self.target = target
         self.last_start = now
         return None
+
+
+def _glance(self, cue, yaw, aim, now, blocked, hold):
+    """A turn of the head to yaw and, after a hold, back to aim: quick for a sound, slow for a look about the room."""
+    if blocked is not None:
+        return blocked
+    if yaw is None:
+        return "no bearing"
+    if self.active():
+        return "busy"
+    gap = SOUND_GAP_S if cue == "sound" else CUE_GAP_S
+    if self.last_start is not None and now - self.last_start < gap:
+        return "too soon"
+    if abs(yaw - aim[0]) < GLANCE_MIN_DEG:
+        return "already looking"
+    if cue == "sound":
+        d, hold = max(GLANCE_MIN_S, abs(yaw - aim[0]) / GLANCE_DEG_PER_S), SOUND_HOLD_S if hold is None else hold
+    else:
+        d, hold = max(ABOUT_MIN_S, abs(yaw - aim[0]) / ABOUT_DEG_PER_S), ABOUT_HOLD_S if hold is None else hold
+    self.steps = [(now, ("head", yaw, aim[1], 0.0, d)),
+                  (now + d + hold, ("turn", aim[0], aim[1], d))]
+    self.busy_until = now + d + hold + 2 * d + home_body.MOVE_SETTLE_S
+    self.kind, self.target, self.last_start, self.rest = cue, yaw, now, (aim[0], aim[1])
+    return None
+
+
+CueRunner._glance = _glance
 
 
 def head_only(robot, manager, yaw, pitch, roll, duration):

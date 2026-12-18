@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 
 import handling_watch
+import head_control
 import home_pair
 import motion_gate
 import survey
@@ -97,6 +98,17 @@ def refuse_during_conversation(running=motion_gate.conversation_running):
                            "Wait until the robot goes to sleep, or say go to sleep, then run it again.")
 
 
+def survey_mover(robot, create_head_pose):
+    """The look-around's one way to move: asked of a HeadController like every other program that moves the head."""
+    owner = head_control.HeadController(head_control.NeverHolding, lambda _robot, _manager, yaw, pitch, _seconds, source="survey", **_kw:
+                                        motion_gate.goto_from_here(robot, create_head_pose, yaw, pitch, head_alone_deg=survey.HEAD_ALONE_DEG), (0.0, 0.0))
+
+    def move(yaw, pitch):
+        """Turn head and body to one stop, timed from where the robot really is, and report where they ended up."""
+        return owner.move(robot, None, yaw, pitch, 0.0, source="survey")
+    return move
+
+
 def main():
     refuse_during_conversation()
     base = os.environ.get("AGENT_HOME_URL", "").strip().rstrip("/")
@@ -115,9 +127,7 @@ def main():
         raise RuntimeError("Another move was still running after 10 seconds, so the look-around did not start. "
                            "Wait until the robot is still, then run it again.")
 
-    def move(yaw, pitch):
-        """Turn head and body to one stop, timed from where the robot really is, and report where they ended up."""
-        return motion_gate.goto_from_here(robot, create_head_pose, yaw, pitch, head_alone_deg=survey.HEAD_ALONE_DEG)
+    move = survey_mover(robot, create_head_pose)
 
     def grab():
         """One JPEG of what the camera faces now, or None when it gives nothing."""
