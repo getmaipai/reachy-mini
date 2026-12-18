@@ -16,7 +16,7 @@ The robot stays the same. MaiPai for Reachy Mini adds the MaiPai Agent to the ro
 | **Like company** | | | | |
 | Wakes when you call | ☆☆☆ | ★★☆ | ★★★ | Say "Hey Reachy". With Home it hears you in under a second, without Home in about 8 seconds. |
 | Gentle wake | ☆☆☆ | ★★★ | ★★★ | A faint pulse and one soft chime tell you it can hear you. |
-| Stays with the person talking <span class="home-tag">Needs MaiPai Home</span> | ★☆☆ | ★☆☆ | ★★★ | It turns to your voice and a TV does not pull it away. |
+| Stays with the person talking <span class="home-tag">Needs MaiPai Home</span> | ★☆☆ | ★☆☆ | ★☆☆ | Built to turn to your voice, not the TV. Being reworked: in an owner test on 2026-12-17 it did not hold a face reliably. |
 | Knows when you mean it <span class="home-tag">Needs MaiPai Home</span> | ☆☆☆ | ☆☆☆ | ★★★ | A quick glance or a head tilt instead of butting in. Turn on "Answer only when spoken to" in Home. |
 | Moves like it is alive | ★★☆ | ★★☆ | ★★★ | It breathes and looks about, calmly. |
 | Reacts to being handled | ☆☆☆ | ★★☆ | ★★★ | It speaks up when picked up, rests its motors and calls for help after a fall. With Home it has more to say. |
