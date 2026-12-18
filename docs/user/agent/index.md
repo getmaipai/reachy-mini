@@ -54,6 +54,8 @@ Reachy does not answer everything it hears. When it is not sure you are talking 
 
 It tilts its head at most three times in ten minutes. After two tilts in a row that nobody answers from the same place, it stops tilting toward that place for five minutes. These moves need MaiPai Home.
 
+Turn on the robot setting for time-sensitive notices and Reachy wakes up and says a notice out loud when one arrives. It says only notices that are not private. For a private notice it stays quiet, and the notice waits in the app. This needs MaiPai Home.
+
 If the robot cannot reach MaiPai Home, it says it cannot reach its brain and keeps its head up while it tries again for two minutes. Say “Hey Reachy” at any time and it answers. It says “I’m back” when MaiPai Home returns. Until then it cannot tell the time or set a timer, unless you turn on `AGENT_LOCAL_COMMANDS` (tested on a robot with recorded audio only): then say “Hey Reachy”, and after that “what time is it”, “timer”, “louder”, “quieter” or “stop”. Set `AGENT_TIMEZONE` (for example `America/New_York`) so it tells your local time.
 
 You can ask Home to look into what is on the TV. While it works on that, Reachy sends Home a few seconds of what it hears, up to six times. Home turns the sound into words to find names and clues, then drops it. Reachy does this only when an adult asks. It needs MaiPai Home.

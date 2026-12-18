@@ -1249,9 +1249,18 @@ class Companion:
                 self.last_talk = now
 
     def home_command(self, kind, payload):
-        """A command Home pushed down the channel. An offer wakes a conversation, in which Home says its line; nothing else is used here yet."""
+        """A command Home pushed down the channel. An offer, or a notice with its text, wakes a conversation, in which Home says its line.
+
+        A notice that carries only "waiting" (a private one) wakes nothing: the robot never says what it is, and the notice stays in the app.
+        Nothing else is used here yet."""
         log(f"Home command: {kind}")
-        if kind != "offer" or self.home is None or self.handled:
+        if kind == "notify":
+            said = payload.get("text") if isinstance(payload, dict) else None
+            if not isinstance(said, str) or not said.strip():
+                return
+        elif kind != "offer":
+            return
+        if self.home is None or self.handled:
             return
         if not self.home.active:
             self.stop_listener()
