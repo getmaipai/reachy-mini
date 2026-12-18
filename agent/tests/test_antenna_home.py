@@ -16,7 +16,7 @@ class FakeHome:
         self.said.append("sleep")
 
 
-def companion(monkeypatch, events):
+def companion(monkeypatch, events, state="running"):
     service = agent_service.Companion.__new__(agent_service.Companion)
     service.app = "conversation"
     service.app_running = False
@@ -26,7 +26,7 @@ def companion(monkeypatch, events):
     monkeypatch.setattr(agent_service, "log", lambda message: events.append(("log", message)))
     monkeypatch.setattr(service, "stop_listener", lambda: events.append(("stop_listener", None)))
     monkeypatch.setattr(service, "return_mic", lambda: events.append(("return_mic", None)))
-    monkeypatch.setattr(service, "_app_state", lambda: None)
+    monkeypatch.setattr(service, "_app_state", lambda: state)
     monkeypatch.setattr(agent_service, "post", lambda path, *a, **k: events.append(("post", path)))
     monkeypatch.setattr(agent_service, "set_volume_now", lambda: events.append(("volume", None)))
     monkeypatch.setattr(agent_service, "set_volume_later", lambda *a: events.append(("volume_later", None)))
@@ -79,3 +79,11 @@ def test_antenna_touch_sets_the_timestamp_used_by_the_appstart_follow_up(monkeyp
     service.antenna_at = now
     assert now - service.antenna_at <= agent_service.ANTENNA_APPSTART_WINDOW
     assert (now + agent_service.ANTENNA_APPSTART_WINDOW + 1) - service.antenna_at > agent_service.ANTENNA_APPSTART_WINDOW
+
+
+def test_antenna_home_posts_no_stop_when_no_app_runs(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events, state=None)
+    service._antenna_home()
+    assert "/api/apps/stop-current-app" not in [path for kind, path in events if kind == "post"]
+    assert service.home.said == ["wake"]

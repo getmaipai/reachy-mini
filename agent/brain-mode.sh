@@ -89,6 +89,8 @@ if [ "$MODE" = stock ]; then
     rm -f "$tmp"
     curl -s -m5 -X POST http://127.0.0.1:8000/api/volume/set -H "Content-Type: application/json" -d '{"volume": 62}' >/dev/null || echo "brain-mode: could not set volume 62; set it in the robot's settings page" >&2
   fi
+  # Stock gets Pollen's chat app back as the daemon's startup app (Home mode clears it: see startup_lockout.py).
+  curl -s -m5 -X PUT http://127.0.0.1:8000/api/apps/startup-app -H "Content-Type: application/json" -d '{"startup_app": "reachy_mini_conversation_app"}' >/dev/null || echo "brain-mode: could not restore the daemon's startup app; set it in the robot's settings page" >&2
   restore_file startup_settings.json "$CONF/startup_settings.json"
   if [ -f "$ORIG/wake_up.wav.original" ] && [ "${AGENT_MODE_TEST:-}" != 1 ]; then
     cp -p "$ORIG/wake_up.wav.original" "$KIT/wake_up.wav.original"
@@ -110,6 +112,7 @@ if [ "$MODE" = stock ]; then
 else
   if [ -f "$KIT/agent.env" ]; then sed -i.bak '/^AGENT_BRAIN_MODE=/d' "$KIT/agent.env"; printf 'AGENT_BRAIN_MODE=%s\n' "$MODE" >> "$KIT/agent.env"; rm -f "$KIT/agent.env.bak"; fi
   if [ "$MODE" = home ]; then
+    curl -s -m5 -X PUT http://127.0.0.1:8000/api/apps/startup-app -H "Content-Type: application/json" -d '{"startup_app": null}' >/dev/null || echo "brain-mode: could not clear the daemon's startup app; the kit clears it when it starts" >&2
     grep -Eq '^AGENT_HOME_URL="?[a-z]' "$KIT/agent.env" 2>/dev/null || echo "brain-mode: AGENT_HOME_URL is not set in $KIT/agent.env, so the robot cannot reach Home yet. Add AGENT_HOME_URL=http://<Home address>:8787, then run brain-mode.sh home again" >&2
     [ -s "$HOME/.config/maipai/reachy-duplex-token" ] || echo "brain-mode: this robot is not paired with Home yet. Run $KIT/.venv/bin/python $KIT/home_pair.py and approve the code in Home" >&2
   fi

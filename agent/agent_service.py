@@ -68,6 +68,7 @@ import home_clips
 import home_pair
 import motion_gate
 import sound_out
+import startup_lockout
 import owner_volume
 import sleep_sound
 import speaker
@@ -294,7 +295,23 @@ def post(path, body=None, timeout=30):
     """Every call to the daemon goes through the motion gate (limits, spacing, nothing while held); a refusal raises MoveRefused."""
     if path in (motion_gate.WAKE_UP, motion_gate.SLEEP):
         handling_watch.quiet(handling_watch.WAKE_QUIET_S)      # this move throws the head up or down: it is not a hand
+        TOUCH.quiet()                                          # nor an antenna touch: the antennas swing with it
     return GATE.call(path, body, timeout)
+
+
+def _put_raw(path, body, timeout=10):
+    req = urllib.request.Request(API + path, json.dumps(body).encode(), {"Content-Type": "application/json"}, method="PUT")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        r.read()
+
+
+def lock_out_stock_startup():
+    """Outside stock mode the daemon must never start Pollen's chat app: clear its startup app. True when one was cleared."""
+    return startup_lockout.lock_out(lambda: get_json("/api/apps/startup-app", timeout=5),
+                                    lambda body: _put_raw("/api/apps/startup-app", body), log)
+
+
+TOUCH = startup_lockout.TouchDetector()    # the kit's own antenna-touch reading, used in Home mode where the daemon's is switched off
 
 
 SURVEY_POLL_S = 0.2          # how often the look-around child is checked while it runs
@@ -1348,11 +1365,12 @@ class Companion:
 
     def _antenna_home(self):
         """Home brain option: an antenna touch ends the chat app the daemon auto-starts, then wakes Home."""
-        try:
-            post("/api/apps/stop-current-app")
-            log("stopped the current app")
-        except Exception as ex:
-            log(f"could not stop the current app: {ex}. Waking Home anyway.")
+        if self._app_state() in ("running", "starting"):
+            try:
+                post("/api/apps/stop-current-app")
+                log("stopped the current app")
+            except Exception as ex:
+                log(f"could not stop the current app: {ex}. Waking Home anyway.")
         self._wake_home("antenna touch")
 
     def start_listener(self, borrow=True):
@@ -1575,6 +1593,35 @@ def _stock_help():
 STOCK_GUARD = StockAppGuard(_stock_state, stop_stock_app, _stock_help)
 
 
+RELOCK_S = 60.0           # the startup app is cleared again this often, in case a daemon update or the app store sets it back
+TOUCH_POLL_S = 0.25       # how often the antennas are read while the robot sleeps
+
+
+def touch_watch(comp):
+    """Home mode: wake from an antenna touch without the daemon's own touch watcher, which is switched off with its startup app."""
+    next_lock = 0.0
+    while True:
+        now = time.monotonic()
+        if now >= next_lock:
+            next_lock = now + RELOCK_S
+            lock_out_stock_startup()
+        if not AGENT_STATE.get("asleep"):
+            TOUCH.update(None, False)
+            time.sleep(1.0)
+            continue
+        try:
+            present = (get_json("/api/state/full?with_antenna_positions=true", timeout=1) or {}).get("antennas_position")
+        except Exception:
+            present = None
+        if TOUCH.update(present, True) and not GUARD.faulted:
+            log("antenna touch: waking up (read by the kit, the daemon's chat app start is off)")
+            READY.note("antenna")
+            comp.cue_begin()
+            comp.antenna_at = time.monotonic()
+            comp._run(comp._antenna_home)
+        time.sleep(TOUCH_POLL_S)
+
+
 class ReadyGate:
     """Says once per app start that the robot can hear you.
 
@@ -1771,6 +1818,7 @@ def main():
         comp.home = HomeVoice(q)
         comp.home.start()
         comp.start_home_channel()
+        threading.Thread(target=touch_watch, args=(comp,), name="touch-watch", daemon=True).start()
         if setting("AGENT_LOCAL_COMMANDS", 0):
             try:
                 import local_commands

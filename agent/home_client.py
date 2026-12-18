@@ -286,6 +286,10 @@ class BodyFeatures:
         self.turn_log = []              # (time, offset of the target from the head) of the turns sent, for the follows-the-head check
         self.ignore_until = 0.0         # no voice turn until then: the reading followed the head
         self.last_angle = None          # the daemon's last raw angle, to tell a held value from a new reading
+        self.angle_changed_at = None    # when the angle last differed from the one before
+        self.loud_onset = None          # when the current loud stretch began, or None while quiet
+        self.reflex_done = False        # this loud stretch already earned its glance (or could not)
+        self.last_reflex = -1e9         # when the last glance toward a sound was sent
 
     def on_poll(self, now, doa, full, mic_active, own_voice, loud=False):
         """One direction poll: re-arm on silence, record a fresh reading, maybe turn early. Pure of the clock."""
@@ -293,6 +297,10 @@ class BodyFeatures:
         if self.speech_onset.update(daemon or mic_active, now):
             self.turned = False         # speech after at least LOOK_ONSET_S of quiet: a new utterance
         angle = doa.get("angle") if isinstance(doa, dict) else None
+        if angle is not None and angle != self.last_angle:
+            self.angle_changed_at = now
+        if loud and self.loud_onset is None:
+            self.loud_onset = now
         try:
             head = math.degrees(float(full["head_pose"]["yaw"]))
             if self.head_deg is not None and abs(head - self.head_deg) > HEAD_MOVING_DEG:
@@ -308,10 +316,17 @@ class BodyFeatures:
         if target is not None:
             self.note_direction(now, target, angle=angle, daemon=daemon)
             self.turn_early(now)
-        elif loud:                      # a loud sound that is not (yet) speech: remember where it came from, for a glance if Home calls it a bark or a door
+        elif loud:                      # a loud sound that is not (yet) speech: remember where it came from, and glance toward it at once
             heard = head_target_deg(doa, full, True)
             if heard is not None:
                 self.sound_direction = (now, heard)
+                if (not self.reflex_done and now >= self.turning_until and now - self.last_reflex >= SOUND_REFLEX_GAP_S
+                        and self.angle_changed_at is not None and self.angle_changed_at >= (self.loud_onset or now) - SOUND_ANGLE_LEAD_S):
+                    self.reflex_done = True
+                    self.last_reflex = now
+                    self.command({"command": "sound", "yaw_deg": heard})   # a held angle is never a direction: only a fresh reading counts
+        if not loud:
+            self.loud_onset, self.reflex_done = None, False
         self.last_angle = angle
 
     def recent_direction(self, now, within_s=None):
@@ -679,6 +694,8 @@ FOLLOW_WINDOW_S = 120.0       # ... when both happened within this long
 FOLLOW_IGNORE_S = 30.0        # and the voice is ignored this long
 VOICE_ONLY_MAX_DEG = 90.0     # a voice reading alone never takes the head past this; a clear speaker may
 HEAD_MOVING_DEG = 1.0         # the head moved more than this between two polls: its motors are noise
+SOUND_REFLEX_GAP_S = 6.0      # one glance toward a sound, then no other for this long
+SOUND_ANGLE_LEAD_S = 0.3      # a new angle reading counts for a sound that began up to this long after it
 OWN_NOISE_TAIL_S = 0.5        # readings stay ignored this long after the robot's own noise stops
 MIN_TURN_GAP_S = 4.0          # no two turns closer than this
 THINKING_TURN_GAP_S = 6.0     # the thinking turn is skipped when the head turned this recently
