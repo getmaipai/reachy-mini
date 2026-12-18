@@ -40,7 +40,7 @@ class ReachyMini:
         return self._head_pose
 
     def get_current_joint_positions(self):
-        return ([self._body_yaw, 0, 0, 0, 0, 0], [0.0, 0.0])
+        return ([self._body_yaw, 0, 0, 0, 0, 0, 0], [0.0, 0.0])
 
     def start_head_tracking(self):
         return None
