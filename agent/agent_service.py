@@ -810,6 +810,7 @@ class HomeVoice:
 
     def __init__(self, events):
         self.events = events
+        self.base = os.environ.get("AGENT_HOME_URL", "").strip().rstrip("/")   # Home's address, for the command channel
         self.proc = None
         self.active = False          # a conversation with Home is open
         self.woke_at = 0.0           # monotonic time of the last wake, for the hearing time in the log

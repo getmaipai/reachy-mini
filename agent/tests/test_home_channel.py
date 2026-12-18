@@ -1,6 +1,7 @@
 """PERCEPT-57: the robot opens Home's command channel, hands each command to the agent and acknowledges it (a real websocket server, no spies)."""
 import asyncio
 import json
+import queue
 import os
 import sys
 import threading
@@ -146,3 +147,11 @@ def test_the_companion_opens_the_channel_and_an_offer_wakes_a_conversation(monke
         assert companion.home.woke == 1 and companion.app_running is True
     finally:
         channel.stop()
+
+
+def test_the_real_home_voice_gives_the_channel_a_home_address(monkeypatch):
+    """The agent's own HomeVoice must carry Home's address; a stand-in without it hid a crash loop on the robot (2026-12-18)."""
+    monkeypatch.setenv("AGENT_HOME_URL", "https://192.0.2.10:3000/")
+    import agent_service
+    voice = agent_service.HomeVoice(queue.Queue())
+    assert home_channel.HomeChannel(voice, lambda k, p: None, log=lambda *_: None).url == "wss://192.0.2.10:3000" + home_channel.PATH
