@@ -2,4 +2,4 @@
 :HL["/reachy-mini/brand/logo-light.png","image"]
 :HL["/reachy-mini/brand/logo-dark.png","image"]
 :HL["/reachy-mini/images/how-it-fits-together.svg","image"]
-0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"WhHXxkdeNCnw0L3sz4_bn"}
+0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"P2TZXNEZA1abk156XHZwW"}
