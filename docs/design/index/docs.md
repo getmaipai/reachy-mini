@@ -50,6 +50,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/prior-art/05-jetson-and-gpu-builds.md` (710): Projects reviewed
 - `docs/design/reachy-experience/prior-art/06-feature-builds.md` (219): Projects reviewed
 - `docs/design/reachy-experience/prior-art/07-security-and-reverse-engineering.md` (194): Projects reviewed
+- `docs/design/results/robot-detect-bench.json` (9): no header
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
 - `docs/dev/agent/design-lessons.md` (331): the agent design lessons
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
