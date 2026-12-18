@@ -63,6 +63,7 @@ ANTENNA_APPSTART_WINDOW = 30.0                          # seconds an antenna tou
 from motor_guard import MotorGuard, StockAppGuard
 import handling_watch
 import head_control
+import home_channel
 import home_clips
 import home_pair
 import motion_gate
@@ -1244,6 +1245,23 @@ class Companion:
                 self.app_running = True
                 self.last_talk = now
 
+    def home_command(self, kind, payload):
+        """A command Home pushed down the channel. An offer wakes a conversation, in which Home says its line; nothing else is used here yet."""
+        log(f"Home command: {kind}")
+        if kind != "offer" or self.home is None or self.handled:
+            return
+        if not self.home.active:
+            self.stop_listener()
+            self.home.wake()
+            self.app_running = True
+            self.last_talk = time.time()
+
+    def start_home_channel(self):
+        """Open the channel Home sends commands down (offers, setting changes). It reconnects by itself."""
+        self.channel = home_channel.HomeChannel(self.home, self.home_command, log=log)
+        self.channel.start()
+        return self.channel
+
     def _sway(self):
         """A slow look to one side and then the other while waiting: never sitting up frozen."""
         if self.handled:
@@ -1734,6 +1752,7 @@ def main():
     if BRAIN_MODE == "home":
         comp.home = HomeVoice(q)
         comp.home.start()
+        comp.start_home_channel()
         if setting("AGENT_LOCAL_COMMANDS", 0):
             try:
                 import local_commands
