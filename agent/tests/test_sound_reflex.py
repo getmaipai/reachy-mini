@@ -13,6 +13,9 @@ class Body(home_client.BodyFeatures):
         self.sent.append(item)
         return True
 
+    def send_turn(self, target, now, clear=False):       # the turn the body helper gets: head and body together
+        self.sent.append({"command": "turn_to", "yaw": target, "clear": clear})
+
 
 def full(yaw_deg=0.0):
     return {"head_pose": {"yaw": math.radians(yaw_deg), "pitch": 0.0, "roll": 0.0}}
@@ -30,7 +33,7 @@ def test_a_clap_with_a_fresh_bearing_glances_toward_it_once():
     body.on_poll(10.0, doa(LEFT), full(), False, False, loud=True)
     assert len(body.sent) == 1
     command = body.sent[0]
-    assert command["command"] == "sound" and command["yaw_deg"] > 30      # to the left of straight ahead
+    assert command["command"] == "turn_to" and command["yaw"] > 30      # to the left of straight ahead, body and head together
     body.on_poll(10.2, doa(LEFT), full(), False, False, loud=True)         # the same sound still ringing
     body.on_poll(12.0, doa(LEFT), full(), False, False, loud=True)         # another within the gap
     assert len(body.sent) == 1
@@ -63,7 +66,7 @@ def test_the_robots_own_voice_and_motors_are_not_a_sound():
 def test_speech_is_left_to_the_voice_turn_not_the_reflex():
     body = Body()
     body.on_poll(10.0, doa(LEFT, speech=True), full(), True, False, loud=True)
-    assert [c for c in body.sent if c["command"] == "sound"] == []
+    assert [c for c in body.sent if c["command"] == "turn_to"] == []
 
 
 def test_a_held_bearing_is_not_a_direction():

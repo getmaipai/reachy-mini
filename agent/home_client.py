@@ -324,7 +324,7 @@ class BodyFeatures:
                         and self.angle_changed_at is not None and self.angle_changed_at >= (self.loud_onset or now) - SOUND_ANGLE_LEAD_S):
                     self.reflex_done = True
                     self.last_reflex = now
-                    self.command({"command": "sound", "yaw_deg": heard})   # a held angle is never a direction: only a fresh reading counts
+                    self.send_turn(heard, now, clear=True)       # head and body turn to a sound, as they do to a voice; a held angle is never a direction: only a fresh reading counts
                 elif not self.reflex_done and self.loud_onset == now:
                     why = ("the head was moving" if now < self.turning_until else "too soon after the last glance"
                            if now - self.last_reflex < SOUND_REFLEX_GAP_S else "the bearing did not change (a held value)")
