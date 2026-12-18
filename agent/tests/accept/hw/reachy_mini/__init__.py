@@ -11,6 +11,19 @@ import numpy as np
 from reachy_mini.utils import pose_yaw_pitch
 
 
+class _Nothing:
+    def __call__(self, *args, **kwargs):
+        return None
+
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return _Nothing()
+
+    def __bool__(self):
+        return False
+
+
 class ReachyMini:
     """The robot: a context manager that records every head and body move."""
 
@@ -25,8 +38,10 @@ class ReachyMini:
         return False
 
     def __getattr__(self, name):
-        # Any other attribute is a no-op callable.
-        return lambda *args, **kwargs: None
+        # Any other attribute is a no-op that can also be called or have attributes (robot.client.send_command(...)).
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return _Nothing()
 
     def goto_target(self, head=None, antennas=None, body_yaw=None, duration=None):
         self._apply(head, body_yaw)
@@ -42,10 +57,10 @@ class ReachyMini:
     def get_current_joint_positions(self):
         return ([self._body_yaw, 0, 0, 0, 0, 0, 0], [0.0, 0.0])
 
-    def start_head_tracking(self):
+    def start_head_tracking(self, *args, **kwargs):
         return None
 
-    def stop_head_tracking(self):
+    def stop_head_tracking(self, *args, **kwargs):
         return None
 
     def get_tracked_face(self):

@@ -958,11 +958,14 @@ def run_due_cues(cues, head_owner, robot, manager, now):
     return aim
 
 
+TIME_SCALE = float(os.environ.get("AGENT_TIME_SCALE", "1") or 1)    # tests only: the idle look-about schedule runs this many times faster
+
+
 def idle_gaze_step(gaze, cues, hold, aim, now, busy):
     """Start a slow look about when the robot is awake and idle: no face held, nothing under way. True when one started."""
     if busy or cues.active() or hold.holding(now):
         return False
-    plan = gaze.due(now, aim[0])
+    plan = gaze.due(now * TIME_SCALE, aim[0])
     if plan is None:
         return False
     _kind, yaw, seconds = plan
@@ -1101,7 +1104,7 @@ def main():
         scan_wanted = False       # someone spoke to her: look for them if no face is in view
         voice_yaw = scan_since = None
         cues = home_gestures.CueRunner()
-        gaze = gaze_mod.Gaze(now=time.monotonic())      # slow looks about while awake and idle
+        gaze = gaze_mod.Gaze(now=time.monotonic() * TIME_SCALE)      # slow looks about while awake and idle
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
         head_owner = head_control.HeadController(hold, move_head, aim)    # every head move is asked of it
         heard_yaw = None          # where the last voice came from, until we have looked for its owner

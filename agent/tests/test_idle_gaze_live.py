@@ -95,8 +95,8 @@ def test_looks_are_spread_over_both_sides_and_some_go_back_to_where_a_face_was()
     g.note_face(-35.0, 0.0)
     plans = []
     for step in range(400):
-        g.note_face(-35.0, 25.0 * step + 24.0)         # someone keeps being seen there
-        plan = g.due(25.0 * step + 25.0, 0.0)
+        g.note_face(-35.0, 95.0 * step + 94.0)         # someone keeps being seen there
+        plan = g.due(95.0 * step + 95.0, 0.0)
         if plan:
             plans.append(plan)
     sides = [1 if yaw > 0 else -1 for _kind, yaw, _hold in plans]

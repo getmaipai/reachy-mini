@@ -4,9 +4,9 @@ Pure: it holds no robot and no clock. home_body asks `due` each tick while nothi
 as a cue, so the head comes back to its resting attention by itself and every move is asked of the one head owner."""
 import random
 
-GAP_S = (8.0, 20.0)             # idle time between two looks; uneven on purpose (unmeasured starting values)
+GAP_S = (20.0, 90.0)            # idle time between two looks; uneven on purpose (unmeasured starting values)
 HOLD_S = (1.5, 3.5)             # how long the head stays on what it turned to
-OFFSET_DEG = (18.0, 50.0)       # how far from the resting aim a look about goes
+OFFSET_DEG = (10.0, 24.0)       # how far from the resting aim a look about goes
 YAW_LIMIT_DEG = 55.0            # never turns further than this from straight ahead on its own
 FACE_MEMORY_S = 600.0           # a place a person was is remembered this long
 FACE_SHARE = 0.4                # of the looks, this share go back to where a face was, when one is remembered
