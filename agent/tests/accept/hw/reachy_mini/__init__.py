@@ -45,11 +45,11 @@ class ReachyMini:
 
     def goto_target(self, head=None, antennas=None, body_yaw=None, duration=None):
         self._apply(head, body_yaw)
-        self._log("goto_target", head, body_yaw, duration)
+        self._log("goto_target", head, body_yaw, duration, antennas)
 
     def set_target(self, head=None, antennas=None, body_yaw=None):
         self._apply(head, body_yaw)
-        self._log("set_target", head, body_yaw, None)
+        self._log("set_target", head, body_yaw, None, antennas)
 
     def get_current_head_pose(self):
         return self._head_pose
@@ -72,7 +72,7 @@ class ReachyMini:
         if body_yaw is not None:
             self._body_yaw = float(body_yaw)
 
-    def _log(self, call, head, body_yaw, duration):
+    def _log(self, call, head, body_yaw, duration, antennas=None):
         path = os.environ.get("ACCEPT_POSE_LOG")
         if not path:
             return
@@ -88,6 +88,7 @@ class ReachyMini:
             "head_pitch_deg": pitch_deg,
             "body_yaw_rad": float(body_yaw) if body_yaw is not None else None,
             "duration": float(duration) if duration is not None else None,
+            "antennas": [float(a) for a in antennas] if antennas is not None else None,
         }
         with open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps(row) + "\n")

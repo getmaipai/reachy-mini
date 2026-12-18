@@ -639,29 +639,65 @@ def body_on_the_way(body_now, yaw):
     return max(yaw - NECK_MAX_DEG, min(yaw + NECK_MAX_DEG, mid))
 
 
-def idle_at(move_class, create_head_pose, yaw, pitch):
-    """Small signs of life around where the robot is looking: breathing, antenna sway, slow tilts and glances.
+_presence_at = time.monotonic()      # the last time a face was in view or Home sent anything: somebody is around
 
-    The stock idle does this around straight ahead, which would swing the head off the person.
+
+def note_presence():
+    global _presence_at
+    _presence_at = time.monotonic()
+
+
+def room_is_empty():
+    """True when no face and no word from Home for EMPTY_AFTER_S. Then nothing moves at all until somebody comes back."""
+    return (time.monotonic() - _presence_at) * TIME_SCALE > EMPTY_AFTER_S
+
+
+IDLE_BURST_S = 6.0          # a sign of life (breathing, a slow nod, a little antenna sway) lasts this long ...
+IDLE_REST_S = (45.0, 80.0)  # ... then the robot holds perfectly still this long: motion duty about 10 percent (the motors got no rest, 2026-12-18)
+IDLE_FIRST_S = (20.0, 40.0)
+EMPTY_AFTER_S = 600.0       # nobody for ten minutes: no sign of life and no look about, until a face or Home is back
+
+
+def idle_at(move_class, create_head_pose, yaw, pitch):
+    """Small signs of life around where the robot is looking: breathing, antenna sway, slow tilts, in short bursts with long still rests.
+
+    The stock idle does this around straight ahead, which would swing the head off the person. This one used to run all the time; on
+    2026-12-18 the head moved without a pause for 21 minutes and a motor stopped answering, so now it moves for IDLE_BURST_S, rests for
+    IDLE_REST_S, and not at all while the room is empty.
     """
     class Idle(move_class):
         def __init__(self, **kwargs):
             super().__init__(**kwargs)
             self._held = kwargs.get("start_antennas")   # where the move before it left the antennas
+            self._bursts = []                           # (start, end), made as time passes
+            self._cursor = random.uniform(*IDLE_FIRST_S) / TIME_SCALE      # TIME_SCALE is 1 outside tests
+
+        def _envelope(self, t):
+            """0 while resting, rising and falling smoothly (no jump, no speed at either end) inside a burst."""
+            while self._cursor < t + IDLE_BURST_S:
+                self._bursts.append((self._cursor, self._cursor + IDLE_BURST_S))
+                self._cursor += IDLE_BURST_S + random.uniform(*IDLE_REST_S) / TIME_SCALE
+            for start, end in self._bursts:
+                if start <= t < end:
+                    return math.sin(math.pi * (t - start) / IDLE_BURST_S) ** 2, t - start
+            return 0.0, 0.0
 
         def evaluate(self, t):
-            ramp = max(0.0, min(1.0, t / 3.0))          # ease in, so nothing jumps when it starts
-            wave = lambda hz, phase=0.0: math.sin(2 * math.pi * hz * t + phase) - math.sin(phase)
+            env, u = self._envelope(t)
+            if room_is_empty():
+                env = 0.0
+            ramp = max(0.0, min(1.0, t / 3.0))          # antennas glide from where the last move left them to the rest angle
+            wave = lambda hz, phase=0.0: math.sin(2 * math.pi * hz * u + phase)
             pose = create_head_pose(
-                0, 0, ramp * 0.005 * wave(0.1),                                     # breathing
-                ramp * 1.5 * wave(0.045, 2.0),                                      # slow tilt
-                pitch + ramp * (1.2 * wave(0.06, 1.0) + 0.6 * wave(0.14)),          # slow nod
-                yaw + ramp * (2.2 * wave(0.04) + 1.0 * wave(0.11, 2.0)),            # slow look about
+                0, 0, env * 0.005 * wave(0.25),                                    # breathing
+                env * 1.5 * wave(0.1, 2.0),                                        # slow tilt
+                pitch + env * (1.2 * wave(0.12, 1.0) + 0.6 * wave(0.2)),           # slow nod
+                yaw + env * (2.2 * wave(0.1) + 1.0 * wave(0.17, 2.0)),             # slow look about
                 degrees=True)
-            sway = ramp * math.radians(10.0) * math.sin(2 * math.pi * 0.2 * t)     # quiet antennas
+            sway = env * math.radians(10.0) * math.sin(2 * math.pi * 0.25 * u)     # quiet antennas
             antennas = np.array([-0.1745 + sway, 0.1745 - sway])
-            if self._held is not None:                  # glide there from where they were held: starting at the rest angle
-                ease = ramp * ramp * (3 - 2 * ramp)     # at once was a step of up to 10 degrees after every head move
+            if self._held is not None:
+                ease = ramp * ramp * (3 - 2 * ramp)
                 held = np.array(self._held, dtype=float)
                 antennas = held + ease * (antennas - held)
             return pose, antennas, math.radians(yaw)
@@ -963,7 +999,7 @@ TIME_SCALE = float(os.environ.get("AGENT_TIME_SCALE", "1") or 1)    # tests only
 
 def idle_gaze_step(gaze, cues, hold, aim, now, busy):
     """Start a slow look about when the robot is awake and idle: no face held, nothing under way. True when one started."""
-    if busy or cues.active() or hold.holding(now):
+    if busy or cues.active() or hold.holding(now) or room_is_empty():
         return False
     plan = gaze.due(now * TIME_SCALE, aim[0])
     if plan is None:
@@ -994,6 +1030,7 @@ def main():
                     stopping.set()
                     return
                 item = json.loads(line)
+                note_presence()                       # Home is talking to this robot: somebody is around
                 if item.get("command") == "turn_to":
                     try:
                         yaw = float(item["yaw"])
@@ -1315,6 +1352,7 @@ def main():
                               f" faces={0 if face is None else 1} pitch={HOME_PITCH_DEG:.0f}", file=sys.stderr, flush=True)
                 heard_yaw = None                # a voice scan is asked for by Home's "thinking" only: an addressed turn, never any noise
                 if face is not None:
+                    note_presence()
                     recenter.activity(now)
                     last_face_seen = now
                     gaze.note_face(aim[0], now)

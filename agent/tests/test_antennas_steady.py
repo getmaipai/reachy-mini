@@ -44,10 +44,12 @@ def test_the_antennas_never_step_when_the_idle_sway_takes_over():
 
 
 def test_the_idle_sway_is_still_alive_after_it_has_eased_in():
+    import random
+    random.seed(3)
     idle, _held = idle_from([-20.0, 20.0])
-    left = [float(idle.evaluate(5.0 + i * 0.1)[1][0]) for i in range(100)]
-    assert math.degrees(max(left) - min(left)) > 15.0
-    assert abs(math.degrees(sum(left) / len(left)) + 10.0) < 2.0       # around its rest angle
+    left = [float(idle.evaluate(5.0 + i * 0.1)[1][0]) for i in range(2000)]    # 200 s: a burst of life comes inside it
+    assert math.degrees(max(left) - min(left)) > 12.0
+    assert abs(math.degrees(sorted(left)[len(left) // 2]) + 10.0) < 2.0        # and it rests at its rest angle between bursts
 
 
 def test_a_face_lock_does_not_send_a_move_again_for_a_head_that_stays_short():

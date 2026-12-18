@@ -623,15 +623,17 @@ def test_idle_stays_on_the_person_and_is_not_frozen():
 
     seen = []
     make = lambda *a, **k: seen.append(a) or a
+    import random
+    random.seed(3)
     idle = home_body.idle_at(Base, make, 40.0, -5.0)()
     poses, antennas, bodies = [], [], []
-    for step in range(600):
+    for step in range(4000):                                   # 400 s: bursts of life with still rests between
         pose, ant, body = idle.evaluate(step * 0.1)
         poses.append(pose); antennas.append(float(ant[0])); bodies.append(body)
     assert poses[0][4] == pytest.approx(-5.0) and poses[0][5] == pytest.approx(40.0)   # starts where it was
     assert all(abs(p[5] - 40.0) <= 6.0 and abs(p[4] + 5.0) <= 6.0 for p in poses)      # never leaves the person
-    assert max(p[4] for p in poses) - min(p[4] for p in poses) > 3.0                   # head is alive
-    assert max(antennas) - min(antennas) > 0.3                                          # and so are the antennas
+    assert max(p[4] for p in poses) - min(p[4] for p in poses) > 1.5                   # head is alive (in bursts)
+    assert max(antennas) - min(antennas) > 0.2                                          # and so are the antennas
     assert set(bodies) == {bodies[0]}                                                   # the body keeps still
 
 
@@ -753,12 +755,14 @@ def test_the_idle_movement_is_smooth_and_quiet():
         def __init__(self, **kwargs):
             pass
 
+    import random
+    random.seed(3)
     idle = home_body.idle_at(Base, lambda *a, **k: a, 0.0, 0.0)()
-    frames = [idle.evaluate(i * 0.1) for i in range(900)]
+    frames = [idle.evaluate(i * 0.1) for i in range(4000)]
     poses = [f[0] for f in frames]
     for axis in (3, 4, 5):                                       # roll, pitch, yaw: never a visible step
         assert max(abs(b[axis] - a[axis]) for a, b in zip(poses, poses[1:])) < 0.25
-    assert max(p[5] for p in poses) - min(p[5] for p in poses) > 4.0          # it does look about
+    assert max(p[5] for p in poses) - min(p[5] for p in poses) > 1.0          # it does look about (in bursts)
     ant = [float(f[1][0]) for f in frames]
     assert max(abs(b - a) for a, b in zip(ant, ant[1:])) < 0.03              # antennas glide
 
