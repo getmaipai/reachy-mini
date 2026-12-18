@@ -71,9 +71,16 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
 - `agent/tests/accept/hw/README.md` (9): Hardware stand-ins for the acceptance tests
 - `agent/tests/accept/hw/reachy_eyes.py` (29): Stand-in for the Reachy Eyes LED board library (hardware): the agent opens it and writes text commands to a se
+- `agent/tests/accept/hw/bin/arecord` (57): no header
 - `agent/tests/accept/hw/bin/journalctl` (3): stand-in for journalctl: the robot journal has no lines in a test
+- `agent/tests/accept/hw/reachy_mini/__init__.py` (78): Stand-in for Pollen's reachy_mini library, used only by acceptance tests.
+- `agent/tests/accept/hw/reachy_mini/utils.py` (48): Pose helpers for the reachy_mini stand-in used by acceptance tests.
+- `agent/tests/accept/hw/reachy_mini/daemon/__init__.py` (1): Daemon stand-in for the reachy_mini library used by acceptance tests.
+- `agent/tests/accept/hw/reachy_mini/daemon/commands.py` (13): Daemon command stand-ins: accept any arguments and do nothing.
+- `agent/tests/accept/test_inputs_standin.py` (46): The daemon stand-in records every POST with its time and body, and the arecord stand-in plays the WAV named by
+- `agent/tests/accept/test_sdk_standin.py` (29): The Pollen robot library stand-in (agent/tests/accept/hw/reachy_mini) logs every head and body move to ACCEPT_
 - `agent/tests/conftest.py` (40): Offline tests for the MaiPai Agent: stub the two robot-only libraries so agent_service imports on any computer
-- `agent/tests/fake_daemon.py` (43): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
+- `agent/tests/fake_daemon.py` (53): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/test*` (79 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
