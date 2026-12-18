@@ -15,6 +15,36 @@ routes = {
     "/api/state/doa": {"angle": float(os.environ.get("ACCEPT_DOA_ANGLE", "1.5708")), "speech_detected": os.environ.get("ACCEPT_SPEECH_DETECTED", "0") == "1"},
     "/api/state/full": {"control_mode": "enabled", "head_pose": {"pitch": 0.0, "yaw": 0.0, "z": 0.0}},
 }
+POSES = os.environ.get("ACCEPT_POSE_LOG")
+FACE_FILE = os.environ.get("ACCEPT_FACE_FILE")      # {"world_yaw_deg": 25} while a face stands there; absent or {} when nobody does
+FACE_GAIN_DEG, NOSE_Y = 17.0, 0.12                  # home_body.py's own numbers: the picture spans this many degrees of yaw per unit
+
+
+def head_yaw_deg():
+    """Where the robot library last put the head, read from the stand-in's own log."""
+    try:
+        with open(POSES, "rb") as log:
+            log.seek(0, os.SEEK_END)
+            log.seek(max(0, log.tell() - 600))
+            lines = [line for line in log.read().decode().splitlines() if line.strip().startswith("{")]
+        return float(json.loads(lines[-1])["head_yaw_deg"]) if lines else 0.0
+    except (OSError, ValueError, KeyError):
+        return 0.0
+
+
+def face():
+    """What the daemon's face tracker would report for a person standing at a fixed place in the room."""
+    try:
+        world = json.loads(open(FACE_FILE).read()).get("world_yaw_deg") if FACE_FILE and os.path.exists(FACE_FILE) else None
+    except (OSError, ValueError):
+        world = None
+    if world is None:
+        return {"face_target": {"detected": False}}
+    x = max(-1.0, min(1.0, (head_yaw_deg() - float(world)) / FACE_GAIN_DEG))     # a face to the left of the head sits left in the picture
+    return {"face_target": {"detected": True, "x": x, "y": NOSE_Y}}
+
+
+routes["/api/media/tracking/face"] = face
 server, base = fake_daemon.start(routes)
 print(base, flush=True)
 doa_file = os.environ.get("ACCEPT_DOA_FILE")        # a test writes {"angle": radians} here while the robot runs to move the sound

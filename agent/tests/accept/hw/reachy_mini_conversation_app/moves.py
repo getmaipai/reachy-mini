@@ -13,6 +13,12 @@ class MovementManager:
         if robot is not None:
             self.start()
 
+    def set_speaking(self, on):
+        self.speaking = bool(on)         # the real manager wobbles the antennas while she speaks; the stand-in only remembers
+
+    def set_listening(self, on):
+        self.listening = bool(on)
+
     def start(self):
         threading.Thread(target=self._run, daemon=True).start()
 

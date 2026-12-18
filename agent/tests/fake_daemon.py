@@ -20,7 +20,8 @@ def start(routes=None):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path in table:
-                body = json.dumps(table[self.path]).encode()
+                answer = table[self.path]
+                body = json.dumps(answer() if callable(answer) else answer).encode()
                 self.send_response(200)
             else:
                 body = b"{}"

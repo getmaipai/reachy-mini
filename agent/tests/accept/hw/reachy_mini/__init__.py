@@ -24,6 +24,20 @@ class _Nothing:
         return False
 
 
+class _Camera:
+    """The robot's camera: the picture is whatever file ACCEPT_VIDEO_JPEG names right now (a test swaps it to change what the robot sees)."""
+
+    def get_frame_jpeg(self):
+        path = os.environ.get("ACCEPT_VIDEO_JPEG")
+        try:
+            return open(path, "rb").read() if path and os.path.exists(path) else None
+        except OSError:
+            return None
+
+    def close(self):
+        pass
+
+
 class ReachyMini:
     """The robot: a context manager that records every head and body move."""
 
@@ -56,6 +70,10 @@ class ReachyMini:
 
     def get_current_joint_positions(self):
         return ([self._body_yaw, 0, 0, 0, 0, 0, 0], [0.0, 0.0])
+
+    @property
+    def media(self):
+        return _Camera()
 
     def start_head_tracking(self, *args, **kwargs):
         return None
