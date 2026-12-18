@@ -325,6 +325,12 @@ class BodyFeatures:
                     self.reflex_done = True
                     self.last_reflex = now
                     self.command({"command": "sound", "yaw_deg": heard})   # a held angle is never a direction: only a fresh reading counts
+                elif not self.reflex_done and self.loud_onset == now:
+                    why = ("the head was moving" if now < self.turning_until else "too soon after the last glance"
+                           if now - self.last_reflex < SOUND_REFLEX_GAP_S else "the bearing did not change (a held value)")
+                    print(f"sound: loud but no glance, {why}", file=sys.stderr, flush=True)
+            elif self.loud_onset == now:
+                print("sound: loud but the sound card gave no bearing", file=sys.stderr, flush=True)
         if not loud:
             self.loud_onset, self.reflex_done = None, False
         self.last_angle = angle
@@ -532,10 +538,14 @@ class BodyFeatures:
     async def face_wake_voice(self):
         """One read of the direction at the start of a session; no answer means no turn."""
         loop = asyncio.get_running_loop()
-        try:
-            doa, full = await asyncio.gather(loop.run_in_executor(None, _get_json, DOA_URL),
-                                             loop.run_in_executor(None, _get_json, FULL_STATE_URL))
-        except Exception:
+        for attempt in range(WAKE_READ_TRIES):      # the daemon is busy lifting the head at the wake: a short read times out
+            try:
+                doa, full = await asyncio.gather(loop.run_in_executor(None, _get_json, DOA_URL, WAKE_READ_S),
+                                                 loop.run_in_executor(None, _get_json, FULL_STATE_URL, WAKE_READ_S))
+                break
+            except Exception:
+                continue
+        else:
             print("turn: no direction for the wake word", file=sys.stderr, flush=True)
             return
         self.turn_to_wake(doa, full, time.monotonic())
@@ -610,13 +620,15 @@ PING_S = 10.0               # a half-open link (no answer to a ping for this lon
 PLAYOUT_DRAIN_S = 0.12
 DOA_POLL_S = 0.2
 DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"   # a test points it at a stand-in daemon
+WAKE_READ_S = 1.0                # how long the one wake-time direction read may take
+WAKE_READ_TRIES = 2
 DOA_URL = DAEMON_API + "/api/state/doa"
 FULL_STATE_URL = DAEMON_API + "/api/state/full"
 
 
-def _get_json(url):
+def _get_json(url, timeout=0.15):
     """Read one local daemon state endpoint with a short, bounded timeout."""
-    with urllib.request.urlopen(url, timeout=0.15) as response:
+    with urllib.request.urlopen(url, timeout=timeout) as response:
         return json.loads(response.read())
 
 

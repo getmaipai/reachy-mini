@@ -376,3 +376,7 @@ The daemon starts Pollen's chat app by itself on an antenna touch, and its touch
 ## A clap turns the head on the robot, not through the hub (2026-12-18)
 
 A clap did nothing because the glance waited for the hub to classify the sound and send `glance_sound`, which also depends on the ambient switches and on the sound being an event class. A loud sound that is not speech now earns an immediate glance in `BodyFeatures.on_poll` (`SOUND_REFLEX_GAP_S`, one per 6 seconds), but only when the daemon's direction reading is new (the sensor holds its last angle between sounds, so an unchanged angle is never a bearing) and the head is not moving or the robot talking. The hub's own `glance_sound` still arrives later and is covered by the same gap. Test: `test_sound_reflex.py`. Limits: the direction sensor reports on speech and loud sounds only, and sparsely.
+
+## The wake-time direction read needs a patient timeout (2026-12-18)
+
+At the wake word the daemon is busy lifting the head, and the 0.15 s state read timed out, so the log said "turn: no direction for the wake word" and the head never turned. The wake read now waits up to 1 s and tries twice (`WAKE_READ_S`, `WAKE_READ_TRIES`). A loud sound that earns no glance now logs why ("the head was moving", "too soon after the last glance", "the bearing did not change", or no bearing at all).
