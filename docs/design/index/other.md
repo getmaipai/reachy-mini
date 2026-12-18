@@ -77,8 +77,10 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/accept/hw/reachy_mini/utils.py` (48): Pose helpers for the reachy_mini stand-in used by acceptance tests.
 - `agent/tests/accept/hw/reachy_mini/daemon/__init__.py` (1): Daemon stand-in for the reachy_mini library used by acceptance tests.
 - `agent/tests/accept/hw/reachy_mini/daemon/commands.py` (13): Daemon command stand-ins: accept any arguments and do nothing.
-- `agent/tests/accept/test_inputs_standin.py` (46): The daemon stand-in records every POST with its time and body, and the arecord stand-in plays the WAV named by
-- `agent/tests/accept/test_sdk_standin.py` (29): The Pollen robot library stand-in (agent/tests/accept/hw/reachy_mini) logs every head and body move to ACCEPT_
+- `agent/tests/accept/hw/reachy_mini_conversation_app/__init__.py` (1): Stand-in for Pollen's conversation app, used only by acceptance tests: a move queue played at 50 Hz into the r
+- `agent/tests/accept/hw/reachy_mini_conversation_app/dance_emotion_moves.py` (27): GotoQueueMove as the stock app has it: head yaw, pitch and body yaw go from start to target in a straight line
+- `agent/tests/accept/hw/reachy_mini_conversation_app/moves.py` (43): no header
+- `agent/tests/accept/test*` (3 files, .py): The daemon stand-in records every POST with its time and body, and the arecord stand-in plays the WAV named by (first: `test_inputs_standin.py`)
 - `agent/tests/conftest.py` (40): Offline tests for the MaiPai Agent: stub the two robot-only libraries so agent_service imports on any computer
 - `agent/tests/fake_daemon.py` (53): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
