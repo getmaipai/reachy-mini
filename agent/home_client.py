@@ -534,6 +534,8 @@ class BodyFeatures:
         target = head_target_deg(doa, full, mic_active=True)
         if target is not None:
             self.send_turn(target, now, clear=True)
+        else:
+            print("turn: the wake read gave no usable direction", file=sys.stderr, flush=True)
 
     async def face_wake_voice(self):
         """One read of the direction at the start of a session; no answer means no turn."""
@@ -548,6 +550,8 @@ class BodyFeatures:
         else:
             print("turn: no direction for the wake word", file=sys.stderr, flush=True)
             return
+        print(f"turn: wake read doa={doa}, head yaw={full.get('head_pose', {}).get('yaw') if isinstance(full, dict) else None}",
+              file=sys.stderr, flush=True)
         self.turn_to_wake(doa, full, time.monotonic())
 
     def look_now(self):
