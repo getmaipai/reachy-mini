@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""A stand-in for ALSA's arecord: plays the WAV named by ACCEPT_MIC_WAV as raw signed 16 bit little endian stereo on stdout, at real time."""
+import os
+import sys
+import time
+import wave
+
+BLOCK_SECONDS = 0.02
+
+
+def emit(block):
+    try:
+        sys.stdout.buffer.write(block)
+        sys.stdout.buffer.flush()
+    except BrokenPipeError:
+        raise SystemExit(0)
+
+
+def main():
+    path = os.environ.get("ACCEPT_MIC_WAV")
+    if not path:
+        silence = b"\x00\x00" * 2 * int(16000 * BLOCK_SECONDS)
+        while True:
+            emit(silence)
+            time.sleep(BLOCK_SECONDS)
+        return
+
+    with wave.open(path, "rb") as wav:
+        channels = wav.getnchannels()
+        rate = wav.getframerate()
+        frames_per_block = max(1, int(rate * BLOCK_SECONDS))
+        block_seconds = frames_per_block / float(rate)
+        while True:
+            frames = wav.readframes(frames_per_block)
+            if not frames:
+                break
+            samples = list(wav_read_samples(frames, wav.getsampwidth()))
+            if channels == 1:
+                out = []
+                for sample in samples:
+                    out.append(sample)
+                    out.append(sample)
+                emit(bytearray(b"".join(s.to_bytes(2, "little", signed=True) for s in out)))
+            else:
+                emit(bytearray(b"".join(s.to_bytes(2, "little", signed=True) for s in samples)))
+            time.sleep(block_seconds)
+
+
+def wav_read_samples(frames, sampwidth):
+    """Signed integer samples from raw frame bytes, given the file's sample width."""
+    step = sampwidth
+    count = len(frames) // step
+    return [int.from_bytes(frames[i * step:(i + 1) * step], "little", signed=True) for i in range(count)]
+
+
+if __name__ == "__main__":
+    main()
