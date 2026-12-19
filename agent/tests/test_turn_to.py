@@ -236,7 +236,7 @@ class FakeRobot:
                 (0.0, 0.0, 1.0))
 
     def get_current_joint_positions(self):
-        return ((0.0, 0.0, 0.0), ("antenna-0", "antenna-1"))
+        return ((0.0, 0.0, 0.0), (0.1, -0.1))
 
 
 class FakeWobbler:
@@ -392,9 +392,11 @@ def test_turn_to_moves_head_and_body_together_and_holds(monkeypatch):
     assert hold.start_head_pose == hold.target_head_pose == move.target_head_pose
     assert hold.duration == float("inf") and manager.cleared == 1
     assert move.target_head_pose == (0, 0, 0, 0, -8.0, 45.0)
-    assert move.duration == pytest.approx(1.5 * 45.0 / 60.0)   # the soft start peaks at 1.5 times the average, and the peak is held to 60 degrees a second
-    assert move.target_antennas == ("antenna-0", "antenna-1")
-    assert move.start_antennas == ("antenna-0", "antenna-1")
+    head_s = home_body.move_seconds()
+    assert head_s >= 1.5 * 45.0 / 60.0             # the head never peaks over the daemon's 60 degrees a second
+    assert head_s < move.duration <= 2 * head_s    # the body comes round after the head, like a person turning to look
+    assert move.target_antennas == (0.1, -0.1)
+    assert move.start_antennas == (0.1, -0.1)
     assert manager.robot.weights == ["off", home_body.DETECT_WEIGHT]   # reconnected, and it never gets the head
     assert manager.tracking == []
 
@@ -764,7 +766,7 @@ def test_the_idle_movement_is_smooth_and_quiet():
         assert max(abs(b[axis] - a[axis]) for a, b in zip(poses, poses[1:])) < 0.25
     assert max(p[5] for p in poses) - min(p[5] for p in poses) > 1.0          # it does look about (in bursts)
     ant = [float(f[1][0]) for f in frames]
-    assert max(abs(b - a) for a, b in zip(ant, ant[1:])) < 0.03              # antennas glide
+    assert max(abs(b - a) for a, b in zip(ant, ant[1:])) < 0.09              # antennas sway like Pollen's breathing (15 degrees at 0.5 Hz, 0.082 rad a 0.1 s frame at most), never a jump
 
 
 def test_a_turn_reports_its_real_duration_so_the_loop_waits_for_it(monkeypatch):
@@ -779,7 +781,7 @@ def test_a_turn_reports_its_real_duration_so_the_loop_waits_for_it(monkeypatch):
     deadline = time.monotonic() + 30       # a failure limit, not a wait
     while not manager.moves and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert home_body.move_seconds() == pytest.approx(manager.moves[0].duration)
+    assert 45.0 / 60.0 < home_body.move_seconds() <= manager.moves[0].duration     # the head's own arrival time; the body settles after it
 
 
 def test_the_gate_holds_the_peak_of_a_normal_turn_to_the_ceiling():

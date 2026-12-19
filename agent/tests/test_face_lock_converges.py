@@ -27,20 +27,13 @@ def run_head(ceiling, clock, target, sent_pitch, seconds):
 
 def test_a_head_that_rests_above_its_target_still_reaches_the_pitch_it_is_sent():
     clock = [0.0]
-    ceiling = motion_gate.SpeedCeiling(clock=lambda: clock[0], leads=home_body.CEILING_LEADS)
+    ceiling = motion_gate.SpeedCeiling(clock=lambda: clock[0], leads=(10.0, 20.0, 10.0))     # no longer in the body helper's path; kept correct
     sent, measured = run_head(ceiling, clock, -8.0, -8.0, 1.0)
     assert abs(sent - (-8.0)) <= 0.5                      # holding still does not drift
     sent, measured = run_head(ceiling, clock, 10.0, sent, 5.0)
     assert abs(sent - 10.0) <= 0.5                        # the target is reached, not chased for ever
     assert abs(measured - (10.0 - SAG_DEG)) <= 1.0
     assert measured > motion_gate.PITCH_MIN_DEG + 10.0    # and the head did not climb to its upper limit
-
-
-def test_the_pitch_allowance_covers_the_sag_and_yaw_keeps_the_small_one():
-    yaw, pitch, body = home_body.CEILING_LEADS
-    assert pitch >= 2 * 9.0
-    assert yaw == body == motion_gate.CEILING_LEAD_DEG <= 10.0
-    assert max(home_body.CEILING_LEADS) < motion_gate.CEILING_REBASE_DEG
 
 
 def test_a_face_lock_stops_asking_when_the_head_does_not_follow():

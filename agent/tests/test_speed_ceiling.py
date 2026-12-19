@@ -105,18 +105,13 @@ class FakeRobot:
             self.body = body_yaw
 
 
-def test_every_set_target_of_the_robot_object_passes_the_ceiling():
-    clock = [0.0]
+def test_set_target_is_not_limited_twice():
+    """The daemon's governor is the one speed limit. A second limiter here fought the planned curve and made
+    turns crank (2026-12-19), so the robot object passes targets through as asked."""
     robot = FakeRobot(yaw=-126.0, body=-126.0)
-    home_body.cap_set_target(robot, clock=lambda: clock[0])
-    worst_head = worst_body = 0.0
-    for _ in range(60):                                   # one second of a target 120 degrees away, whoever asked
-        before = home_body.facing(robot.get_current_head_pose())[0], math.degrees(robot.body)
-        clock[0] += TICK
-        robot.set_target(head=turned(-7.0, -8.0), antennas=[0.1, -0.1], body_yaw=math.radians(-7.0))
-        after = home_body.facing(robot.get_current_head_pose())[0], math.degrees(robot.body)
-        worst_head, worst_body = max(worst_head, abs(after[0] - before[0])), max(worst_body, abs(after[1] - before[1]))
-    assert worst_head <= 60.0 * TICK + 1e-4 and worst_body <= 60.0 * TICK + 1e-4
-    assert abs(home_body.facing(robot.get_current_head_pose())[0] - (-126.0 + 60.0)) <= 1.0      # 60 degrees in one second
-    assert robot.sent[-1][1] == [0.1, -0.1]               # antennas pass through untouched
-    assert abs(home_body.facing(robot.get_current_head_pose())[1] - (-8.0)) <= 0.5               # the pitch it asked for is kept
+    home_body.cap_set_target(robot, clock=lambda: 0.0)
+    robot.set_target(head=turned(-7.0, -8.0), antennas=[0.1, -0.1], body_yaw=math.radians(-7.0))
+    assert abs(home_body.facing(robot.get_current_head_pose())[0] - (-7.0)) <= 1e-6
+    assert abs(robot.body - math.radians(-7.0)) <= 1e-9
+    assert robot.sent[-1][1] == [0.1, -0.1]
+

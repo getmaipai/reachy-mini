@@ -54,7 +54,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/speaker.py` (140): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
 - `agent/startup_lockout.py` (73): Keep Pollen's chat app from ever starting in a MaiPai mode (Home, Mini, your own AI).
 - `agent/survey.py` (175): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
-- `agent/wake_listener.py` (111): Listen for "Hey Reachy" and print WAKE when heard.
+- `agent/wake*` (2 files, .py): Where the voice that said the wake word came from. (first: `wake_bearing.py`)
 - `agent/clips/manifest.json` (285): no header
 - `agent/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske
 - `agent/route-a/pins.env` (17): Interim front for Pollen's conversation app (slice 10). Labeled exception: it is retired when Local Mini moves
@@ -91,6 +91,6 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/conftest.py` (40): Offline tests for the MaiPai Agent: stub the two robot-only libraries so agent_service imports on any computer
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
-- `agent/tests/test*` (83 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (84 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header

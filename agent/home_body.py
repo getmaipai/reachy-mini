@@ -17,6 +17,7 @@ import home_gestures
 import home_hold
 import head_control
 import gaze as gaze_mod
+import humane_move
 import motion_gate
 import speaker
 from motion_gate import YAW_LIMIT_DEG, MOVE_SETTLE_S   # the limits live in motion_gate.py, the one gate
@@ -506,39 +507,36 @@ def turned_to(pose, yaw, pitch):
 
 
 def cap_set_target(robot, clock=time.monotonic, stopped=None):
-    """Put the speed ceiling on robot.set_target, the one call every head and body target of this helper passes.
+    """Hold every target of this helper while a hand is on the robot. It is the one call the movement manager sends through.
 
-    The movement manager sends its target 60 times a second through it; so do a face lock, a turn, a scan, a cue and the
-    idle pose. Each is held to motion_gate.CEILING_DEG_PER_S from the measured pose. Antennas pass untouched.
+    Speed is not limited here any more (2026-12-19). The one speed limit is the governor inside the daemon
+    (governed_daemon.py), which every program's motor write passes, and the helper's moves are planned to peak under it
+    (humane_move.py). This used to be a second limiter, ramping each target from the measured pose 60 times a second: two
+    limiters in a row, one of them fed by a lagging measurement, turned an eased move into a row of small stops.
 
-    While stopped() is true (handling_watch.blocked: a hand on the robot) the target is the one sent last, so a move in flight
-    stops within one tick where it is: it neither finishes nor snaps. The movement manager goes on asking and is not answered."""
+    While stopped() is true (handling_watch.blocked) the target is the one sent last, so a move in flight stops within one
+    tick where it is: it neither finishes nor snaps. The movement manager goes on asking and is not answered."""
     if stopped is None:
         import handling_watch
         stopped = handling_watch.blocked
-    ceiling = motion_gate.SpeedCeiling(clock=clock, leads=CEILING_LEADS)
     send = getattr(robot, "set_target", None)
     if send is None:
         return None                     # nothing here sends targets (a stand-in robot in a test)
+    held = {}
 
     def set_target(head=None, antennas=None, body_yaw=None):
-        try:
-            now_yaw, now_pitch = facing(robot.get_current_head_pose())
-            now_body = math.degrees(robot.get_current_joint_positions()[0][0])
-        except Exception:
-            return None                 # no measured pose yet: send nothing rather than an unchecked target
-        want = facing(head) if head is not None else (None, None)
-        asked = [want[0], want[1], None if body_yaw is None else math.degrees(body_yaw)]
-        measured = [now_yaw, now_pitch, now_body]
         if stopped():
-            last = ceiling.last or [None, None, None]
-            asked = [None if a is None else (m if h is None else h) for a, h, m in zip(asked, last, measured)]
-        yaw, pitch, body = ceiling.step(asked, measured)
-        return send(head=None if head is None else turned_to(head, yaw, pitch), antennas=antennas,
-                    body_yaw=None if body_yaw is None else math.radians(body))
+            if not held:
+                return None             # nothing sent yet: send nothing rather than a move
+            return send(head=None if head is None else held.get("head"), antennas=None if antennas is None else held.get("antennas"),
+                        body_yaw=None if body_yaw is None else held.get("body_yaw"))
+        for name, value in (("head", head), ("antennas", antennas), ("body_yaw", body_yaw)):
+            if value is not None:
+                held[name] = value
+        return send(head=head, antennas=antennas, body_yaw=body_yaw)
 
     robot.set_target = set_target
-    return ceiling
+    return held
 
 
 def hermite(s, m0=0.0):
@@ -564,31 +562,35 @@ def eased(move_class, m0=0.0):
     return Eased
 
 
-_under_way = None        # the last planned move: (started_at, start_yaw, start_pitch, yaw, pitch, seconds, m0)
+def glided(move_class):
+    """The same move along humane_move.glide: a smooth ramp up, a cruise and a smooth ramp down, for a head-only move (a glance, a tilt)."""
+    class Glided(move_class):
+        def evaluate(self, t):
+            return super().evaluate(self.duration * humane_move.glide(t / self.duration if self.duration > 0 else 1.0))
+    return Glided
 
 
-def carry_speed(now, new_yaw, new_pitch, seconds):
-    """(m0, seconds) for a move planned now: how fast the head is already going toward the new target, as a multiple of this move's average
-    speed, so a target that arrives mid-pan carries the pan on instead of stopping and starting again. Going faster than twice the average
-    shortens the move so the speed carries over exactly (it is the speed the head already has, under the ceiling). (0, seconds) when the
-    head is at rest or moving away."""
+_under_way = None        # the turn being made: (monotonic start, humane_move.Turn)
+
+
+def head_speed_now(now):
+    """How fast the head is turning in the move under way, degrees a second, signed; 0 when it is at rest."""
     if _under_way is None:
-        return 0.0, seconds
-    started, y0, p0, y1, p1, secs, m0_old = _under_way
-    s = (now - started) / secs if secs > 0 else 1.0
-    if s >= 1.0 or s < 0.0:
-        return 0.0, seconds
-    for old_from, old_to, new_to in ((y0, y1, new_yaw), (p0, p1, new_pitch)):
-        speed = (old_to - old_from) * hermite_speed(s, m0_old) / secs       # degrees per second, signed
-        speed = math.copysign(min(abs(speed), 0.95 * motion_gate.CEILING_DEG_PER_S), speed)   # never carry on faster than the ceiling
-        here = old_from + (old_to - old_from) * hermite(s, m0_old)
-        change = new_to - here
-        if abs(change) >= 1.0 and speed * change > 0:
-            ratio = speed * seconds / change
-            if ratio <= 2.0:
-                return ratio, seconds
-            return 2.0, 2.0 * change / speed
-    return 0.0, seconds
+        return 0.0
+    started, turn = _under_way
+    return turn.head_speed(now - started)
+
+
+def turning(move_class, create_head_pose, turn, antennas):
+    """A queued move that follows a humane_move.Turn: the head leads, the body follows, the antennas trail and settle."""
+    rest = np.array(antennas, dtype=float)
+
+    class Turning(move_class):
+        def evaluate(self, t):
+            yaw, pitch, roll, body, trail = turn.at(t)
+            return (create_head_pose(0, 0, 0, roll, pitch, yaw, degrees=True), rest + math.radians(trail), math.radians(body))
+
+    return Turning
 
 
 def body_target_deg(yaw):
@@ -652,18 +654,22 @@ def room_is_empty():
     return (time.monotonic() - _presence_at) * TIME_SCALE > EMPTY_AFTER_S
 
 
-IDLE_BURST_S = 6.0          # a sign of life (breathing, a slow nod, a little antenna sway) lasts this long ...
-IDLE_REST_S = (45.0, 80.0)  # ... then the robot holds perfectly still this long: motion duty about 10 percent (the motors got no rest, 2026-12-18)
-IDLE_FIRST_S = (20.0, 40.0)
-EMPTY_AFTER_S = 600.0       # nobody for ten minutes: no sign of life and no look about, until a face or Home is back
+IDLE_BURST_S = 6.0          # a little extra life (a slow nod, a tilt, a small look about) lasts this long ...
+IDLE_REST_S = (30.0, 70.0)  # ... and comes back after this long, never on a beat
+IDLE_FIRST_S = (8.0, 20.0)
+EMPTY_AFTER_S = 600.0       # nobody for ten minutes: nothing moves, and no look about, until a face or Home is back
 
 
 def idle_at(move_class, create_head_pose, yaw, pitch):
-    """Small signs of life around where the robot is looking: breathing, antenna sway, slow tilts, in short bursts with long still rests.
+    """What the robot does between moves, around where it is looking: it breathes, and now and then it shifts a little.
 
-    The stock idle does this around straight ahead, which would swing the head off the person. This one used to run all the time; on
-    2026-12-18 the head moved without a pause for 21 minutes and a motor stopped answering, so now it moves for IDLE_BURST_S, rests for
-    IDLE_REST_S, and not at all while the room is empty.
+    The breathing is Pollen's own (humane_move.Breath: the head rises and falls 5 mm six times a minute, the antennas sway 15
+    degrees at 0.5 Hz), all the time, as the stock app does it. The stock one breathes around straight ahead, which would swing
+    the head off the person; this one breathes where the head is aimed. On top come short bursts of a slow nod, a tilt and a
+    small look about, at uneven intervals. In an empty room (EMPTY_AFTER_S) everything fades to stillness.
+
+    From 2026-12-18 to 2026-12-19 the breathing ran only in 6 second bursts, to rest the motors after a run of motor errors.
+    The errors were the governor's read fault (design-lessons.md), not the motion, so the breathing is continuous again.
     """
     class Idle(move_class):
         def __init__(self, **kwargs):
@@ -671,12 +677,14 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             self._held = kwargs.get("start_antennas")   # where the move before it left the antennas
             self._bursts = []                           # (start, end), made as time passes
             self._cursor = random.uniform(*IDLE_FIRST_S) / TIME_SCALE      # TIME_SCALE is 1 outside tests
+            self._breath = humane_move.Breath()
 
         def _envelope(self, t):
-            """0 while resting, rising and falling smoothly (no jump, no speed at either end) inside a burst."""
+            """0 between bursts, rising and falling smoothly (no jump, no speed at either end) inside one."""
             while self._cursor < t + IDLE_BURST_S:
                 self._bursts.append((self._cursor, self._cursor + IDLE_BURST_S))
                 self._cursor += IDLE_BURST_S + random.uniform(*IDLE_REST_S) / TIME_SCALE
+            self._bursts = [b for b in self._bursts if b[1] > t - 1.0]
             for start, end in self._bursts:
                 if start <= t < end:
                     return math.sin(math.pi * (t - start) / IDLE_BURST_S) ** 2, t - start
@@ -684,30 +692,29 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
 
         def evaluate(self, t):
             env, u = self._envelope(t)
-            if room_is_empty():
+            empty = room_is_empty()
+            if empty:
                 env = 0.0
+            lift, sway = self._breath.at(t, alive=not empty)
             ramp = max(0.0, min(1.0, t / 3.0))          # antennas glide from where the last move left them to the rest angle
             wave = lambda hz, phase=0.0: math.sin(2 * math.pi * hz * u + phase)
             pose = create_head_pose(
-                0, 0, env * 0.005 * wave(0.25),                                    # breathing
+                0, 0, lift,                                                        # breathing
                 env * 1.5 * wave(0.1, 2.0),                                        # slow tilt
                 pitch + env * (1.2 * wave(0.12, 1.0) + 0.6 * wave(0.2)),           # slow nod
                 yaw + env * (2.2 * wave(0.1) + 1.0 * wave(0.17, 2.0)),             # slow look about
                 degrees=True)
-            sway = env * math.radians(10.0) * math.sin(2 * math.pi * 0.25 * u)     # quiet antennas
             antennas = np.array([-0.1745 + sway, 0.1745 - sway])
             if self._held is not None:
                 ease = ramp * ramp * (3 - 2 * ramp)
                 held = np.array(self._held, dtype=float)
                 antennas = held + ease * (antennas - held)
-            return pose, antennas, math.radians(yaw)
+            return pose, antennas, math.radians(body_target_deg(yaw))
 
     return Idle
 
 
 FACE_LEAD_DEG = 20.0       # a face lock asks for at most this far from where the head really is
-CEILING_PITCH_LEAD_DEG = 20.0    # the head rests about 9 degrees above the pitch it is sent; the ceiling keeps this much lead
-CEILING_LEADS = (motion_gate.CEILING_LEAD_DEG, CEILING_PITCH_LEAD_DEG, motion_gate.CEILING_LEAD_DEG)    # head yaw, head pitch, body yaw
 
 
 def face_aim(aim, step, measured):
@@ -747,9 +754,9 @@ def move_seconds():
 
 
 def move_head(robot, manager, yaw, pitch, duration, together=False, limit=True, source="unnamed"):
-    """Look at yaw: the head leads, the body follows until it faces the same way, and both stay there.
+    """Look at yaw: the head leads and arrives first, the body follows until it faces the same way, and both stay there.
 
-    Head and body always move as one eased move (together is kept so callers do not break). A move asked while another is under way
+    One move, shaped by humane_move.Turn (together is kept so callers do not break). A move asked while another is under way
     carries the head's speed on, so a voice turn and the face refinement after it make one pan.
     limit is kept so callers do not break and is ignored: plan_move caps every move at FREE_MOVE_MAX_DEG and
     FREE_MOVE_DEG_PER_S. source names the mover in the log line printed once the moves are queued."""
@@ -766,20 +773,18 @@ def move_head(robot, manager, yaw, pitch, duration, together=False, limit=True, 
     antennas, body_yaw = joints[1], joints[0][0]
     now_yaw, now_pitch = facing(pose)
     yaw, pitch, duration = plan_move(now_yaw, now_pitch, yaw, pitch, duration, source)
-    _last_move_s = duration
     started = time.monotonic()
-    m0, duration = carry_speed(started, yaw, pitch, duration)
-    _last_move_s = duration
-    _under_way = (started, now_yaw, now_pitch, yaw, pitch, duration, m0)
-    move = eased(GotoQueueMove, m0)
+    body_deg = math.degrees(body_yaw)
+    turn = humane_move.Turn(now_yaw, yaw, now_pitch, pitch, body_deg, body_target_deg(yaw), seconds=duration,
+                            speed0=head_speed_now(started))
+    duration = _last_move_s = turn.head_s           # callers wait until the head is there; the body settles after it
+    _under_way = (started, turn)
     target = create_head_pose(0, 0, 0, 0, pitch, yaw, degrees=True)
     body = math.radians(body_target_deg(yaw))
-    steps = ((pose, body_yaw, body, duration),)          # one move: head and body arrive together, so a turn is one pan and not three stops
     manager.clear_move_queue()      # drop an earlier hold, or this move waits behind it
-    for start, body_from, body_to, seconds in steps:
-        manager.queue_move(move(
-            target_head_pose=target, start_head_pose=start, target_antennas=antennas, start_antennas=antennas,
-            target_body_yaw=body_to, start_body_yaw=body_from, duration=seconds))
+    manager.queue_move(turning(GotoQueueMove, create_head_pose, turn, antennas)(
+        target_head_pose=target, start_head_pose=pose, target_antennas=antennas, start_antennas=antennas,
+        target_body_yaw=body, start_body_yaw=body_yaw, duration=turn.seconds))
     idle = idle_at(GotoQueueMove, create_head_pose, yaw, pitch)     # then stay there, alive, until the next move
     manager.queue_move(idle(target_head_pose=target, start_head_pose=target, target_antennas=antennas,
                             start_antennas=antennas, target_body_yaw=body, start_body_yaw=body, duration=float("inf")))

@@ -907,7 +907,7 @@ DROPPED = ("the voice session stopped (Connection", "Home closed the voice conne
 
 
 RESUME_WINDOW_S = 90.0   # a revive this soon after the agent started is the robot still sitting up from before a restart: no wake-up move or chime
-STILL_S = 120.0         # awake and motionless this long means something that should be moving it is not (the idle rests up to 80 s between signs of life: home_body.IDLE_REST_S)
+STILL_S = 120.0         # awake and motionless this long means something that should be moving it is not (awake and idle it breathes all the time: home_body.idle_at)
 STILL_RAD, STILL_M = 0.01, 0.001
 
 

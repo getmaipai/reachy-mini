@@ -29,7 +29,7 @@ When it wakes, it looks around and stays with the first person it finds nearby. 
 
 ## Moves like it is alive
 
-While it is awake, it moves a little now and then and rests in between, so its motors are not worked all the time. If it stays completely still for 2 minutes, it starts the conversation again by itself, or lies down to sleep if that does not work. If Home restarts while you are talking, it stays up and reconnects by itself. After 2 minutes without Home, it lies down.
+While it is awake, it breathes: its head rises and falls a little and its antennas sway slowly, the same way it does with Pollen's own app. Now and then it also nods, tilts or glances about. When nobody has been around for 10 minutes, it holds still until someone comes back. If it stays completely still for 2 minutes, it starts the conversation again by itself, or lies down to sleep if that does not work. If Home restarts while you are talking, it stays up and reconnects by itself. After 2 minutes without Home, it lies down.
 
 - **Lights the Reachy Eyes.** White when idle, blue-green when listening, a color for each feeling. The eyes dim in a dark room.
 

@@ -40,7 +40,7 @@ def test_the_antennas_never_step_when_the_idle_sway_takes_over():
         now = np.array(idle.evaluate(tick * TICK)[1], dtype=float)
         worst = max(worst, float(np.max(np.abs(now - last))))
         last = now
-    assert math.degrees(worst) <= 0.5                     # 30 degrees a second at the very most, tick to tick
+    assert math.degrees(worst) <= 0.85                    # Pollen's sway peaks at 47 degrees a second (0.79 a tick); a step would be several degrees
 
 
 def test_the_idle_sway_is_still_alive_after_it_has_eased_in():

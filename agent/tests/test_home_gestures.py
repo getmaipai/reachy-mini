@@ -39,10 +39,13 @@ def stub_sdk():
 
 class FakeRobot:
     def __init__(self, body_deg=0.0):
+        import numpy
         self.body_deg = body_deg
+        yaw = math.radians(body_deg)
+        self.pose = numpy.array([[math.cos(yaw), -math.sin(yaw), 0, 0], [math.sin(yaw), math.cos(yaw), 0, 0], [0, 0, 1, 0], [0, 0, 0, 1.0]])
 
     def get_current_head_pose(self):
-        return "pose-now"
+        return self.pose
 
     def get_current_joint_positions(self):
         return ((math.radians(self.body_deg), 0.0, 0.0), ("antenna-0", "antenna-1"))
@@ -224,6 +227,7 @@ def test_cancel_drops_everything_left():
 
 def test_a_head_step_moves_only_the_head_inside_the_limits_and_holds():
     stub_sdk()
+    import home_body
     import home_gestures
 
     robot, manager = FakeRobot(body_deg=0.0), RecordingManager()
@@ -231,9 +235,9 @@ def test_a_head_step_moves_only_the_head_inside_the_limits_and_holds():
     assert aim == (50.0, -30.0)                                      # neck limit from the body, and the pitch limit
     assert manager.cleared == 1 and manager.moves_at_clear == 0      # the queue is cleared before anything is queued
     go, hold = manager.moves
-    assert go.start_head_pose == "pose-now"
+    assert go.start_head_pose is robot.pose
     assert go.target_head_pose == (0, 0, 0, home_gestures.ROLL_LIMIT_DEG, -30.0, 50.0)
-    assert go.duration == 0.4
+    assert go.duration == pytest.approx(home_body.humane_move.glide_seconds(50.0))    # 0.4 s was asked: stretched so the peak stays under the daemon's limit
     assert go.start_body_yaw == go.target_body_yaw == pytest.approx(0.0)    # the body does not move
     assert go.start_antennas == go.target_antennas == ("antenna-0", "antenna-1")
     assert hold.start_head_pose == hold.target_head_pose == go.target_head_pose

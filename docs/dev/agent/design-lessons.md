@@ -406,3 +406,39 @@ Test on the robot: `scripts/robot-motion-measure.py`, copied to the robot and ru
 - At the wake word the agent takes the bearing from the 2.5 s before it: the middle of the readings flagged as speech that agree within 20 degrees, or the last reading when the direction moved during the word. A held value from before the word is not a direction.
 - The agent sends `wake <degrees>` to the voice client, which turns the head there and logs `turn: wake bearing`. With no bearing the client reads the direction itself and asks again while the answer is empty.
 - Not yet proven with a person speaking: tests only (`test_wake_bearing.py`). The agent log line to look for is `wake word came from N degrees`.
+
+## One speed limit, and moves planned under it (2026-12-19)
+
+Owner: turns felt like "screwdriver crank turns", a scan looked like "a human in a neck brace on a lazy Susan", and the idle motion should be as smooth and varied as the stock app's. Three things were wrong.
+
+- **Two limiters in a row.** `home_body.cap_set_target` ramped every target from the measured pose 60 times a second (`motion_gate.SpeedCeiling`), and the governor in the daemon limited it again. The first one fed on a lagging measurement and held the target to within 10 degrees of it, so an eased move stuttered whenever the motors fell that far behind. It is gone. The governor in the daemon is the one speed limit; `cap_set_target` only holds the last target while a hand is on the robot. `SpeedCeiling` stays in `motion_gate.py` for its tests and is used by nothing.
+- **Moves that peaked at the limit.** A move planned to peak at exactly 60 degrees a second is clipped by the governor whenever head and body travel add up. Moves are now planned to peak at 45 (`humane_move.PLAN_PEAK_DEG_S`; 54 still read 69 to 75 on the robot) and to speed up no harder than 250 degrees a second squared, so the governor never has to act on one. Each move ramps up along a minimum-jerk curve, cruises and ramps down (`humane_move.glide`). A pure minimum-jerk move peaks at 1.9 times its average speed, which made a 60 degree turn take 2.3 s; the ramp and cruise shape peaks at 1.43 times and takes 1.6 s.
+- **Head and body as one block.** `humane_move.Turn` shapes a turn: the head leads and arrives at 70 percent of the move, the body sets off at 20 percent and settles last, the head dips and leans up to 3 degrees into the turn, and the antennas trail up to 12 degrees behind and swing once past rest as the body settles. The head is never more than 40 degrees ahead of the body, so a wide turn gives the head less of a start. A correction under 6 degrees (a face lock step) has no dip, lean or trail. `move_seconds()` now reports when the head arrives; the body settles after it.
+- **A glance asked at 120 degrees a second** (`home_gestures.GLANCE_DEG_PER_S`) was cut flat at 60 by the governor. `head_only` now stretches a head-only move to the shortest glide under the plan.
+
+Planned timings: 20 degrees, head there in 0.85 s and body in 1.2 s; 60 degrees, 1.9 and 2.7 s; 90 degrees, 2.9 and 3.9 s.
+
+Measured on the robot with `scripts/robot-turn-measure.py` (it runs the real `home_body.py` and reads the pose back at 45 Hz): a 48 degree turn from rest, head there in 1.6 s and body in 2.3 s, head lean 4 degrees, antennas swing 30 degrees in all; idle, antennas sway 30 degrees and the head rises and falls 7.5 mm.
+
+- **Open: the head can still pass 60 for a moment.** The first turn from rest read 74 degrees a second over 66 ms, the next one 56. The governor limits the neck and the body separately, so the head's speed in the room is their sum. The fix belongs in the governor (limit the sum), not in the plan.
+- **Stop the agent before you measure.** The agent sees the robot wake, opens a Home conversation and starts its own body helper; two helpers then fight and the head stops short or goes the wrong way. Cron restarts the agent every 5 minutes, so hold its lock: `flock -w 20 /tmp/maipai-agent.lock python3 /tmp/robot-turn-measure.py`. The agent's 20 Hz state polling also cuts the sampling rate from 45 to 16 Hz.
+- **Never stop the agent with a pattern that matches your own command.** `pgrep -f "flock -w 30 ..."` inside an ssh command matched that command and ended the session.
+
+## What Pollen recommends for custom control (2026-12-19)
+
+Checked against Pollen's own docs and code. A custom behavior is meant to be a `ReachyMiniApp` or an outside program using the Python SDK, REST or the WebSocket API. Editing the installed daemon, as `governor.sh` does, is not a documented extension point, and neither is custom firmware.
+
+- `set_target` is for a stream of targets at 50 to 100 Hz; `goto_target` is for one smooth move (`minjerk` by default). The stock app runs one 60 Hz loop that owns every target. Ours does the same through `MovementManager`.
+- For continuous state, Pollen documents `/api/state/ws/full`, not fast REST polling. `handling_watch.py` still polls at 20 Hz; replacing it is planned.
+- A daemon in a bad state is restarted with `systemctl restart reachy-mini-daemon`, then about 30 s before an app starts. `motor_guard.BackendGuard` does this.
+- The stock app only starts when the daemon gets `--startup-app`; there is no documented switch for antenna-touch wake.
+
+Sources: [Pollen apps guide](https://github.com/pollen-robotics/reachy_mini/blob/main/docs/source/SDK/apps.md), [Pollen integration guide](https://github.com/pollen-robotics/reachy_mini/blob/main/docs/source/SDK/integration.md), [Pollen Python SDK reference](https://github.com/pollen-robotics/reachy_mini/blob/main/docs/source/SDK/python-sdk.md), [conversation app moves.py](https://github.com/pollen-robotics/reachy_mini_conversation_app/blob/main/src/reachy_mini_conversation_app/moves.py).
+
+## The idle breathing is Pollen's (2026-12-19)
+
+Read on the robot in `reachy_mini_conversation_app/moves.py` (`BreathingMove`, `MovementManager`): the stock app starts breathing 0.3 s after the last move, eases to a neutral pose over 1 s, then moves the head up and down 5 mm at 0.1 Hz (six breaths a minute) and sways the antennas 15 degrees at 0.5 Hz in opposite directions, for as long as it is idle. It sends targets at 60 Hz and blends between moves over 0.6 s. For variety, after 180 s with no speech it picks at random: nothing 60 percent, a dance 16, an emotion 16, a head move 8 (`idle_policy.py`), and a small model picks a gesture from the emotion library for what it says and hears (`gestures.py`).
+
+- `home_body.idle_at` now breathes with these numbers all the time (`humane_move.Breath`), around where the head is aimed, and keeps its own bursts of a slow nod, tilt and small look about every 30 to 70 s. The 2026-12-18 rule that the head must rest between 6 second bursts is withdrawn: the motor stops it answered came from the governor's read fault.
+- An empty room (no face and nothing from Home for 10 minutes) still fades everything to stillness within about a second.
+- Not built: the stock idle pick of a dance or an emotion after 180 s. The agent has glances (`gaze.py`) and Home's cues instead.
