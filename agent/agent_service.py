@@ -60,7 +60,7 @@ SURVEY = setting("AGENT_SURVEY", 1)                       # 1 looks around after
 ANTENNA_APPSTART_WINDOW = 30.0                          # seconds an antenna touch still owns the appstart that follows it
 
 
-from motor_guard import MotorGuard, StockAppGuard
+from motor_guard import BackendGuard, MotorGuard, StockAppGuard
 import handling_watch
 import head_control
 import home_channel
@@ -73,6 +73,7 @@ import owner_volume
 import sleep_sound
 import speaker
 import survey
+import wake_bearing
 
 def _append(path, text):
     """Add one block to a kit log file, or say on stderr where it went when the folder will not take it."""
@@ -311,6 +312,7 @@ def lock_out_stock_startup():
                                     lambda body: _put_raw("/api/apps/startup-app", body), log)
 
 
+BEARINGS = wake_bearing.BearingHistory()   # the sound direction over the last seconds, fed by the handling watch's state read
 TOUCH = startup_lockout.TouchDetector()    # the kit's own antenna-touch reading, used in Home mode where the daemon's is switched off
 
 
@@ -886,10 +888,11 @@ class HomeVoice:
         except (OSError, ValueError) as ex:
             log(f"could not reach the Home voice client: {ex}. It is started again at the next wake.")
 
-    def wake(self, since=None):
+    def wake(self, since=None, bearing=None):
+        """bearing: degrees to face, heard while the wake word was said (wake_bearing.py); the client turns the head there."""
         self.active = True
         self.woke_at = since or time.monotonic()
-        self._say("wake")
+        self._say("wake" if bearing is None else f"wake {bearing:.1f}")
 
     def sleep(self):
         self.active = False
@@ -1040,7 +1043,11 @@ class Companion:
                 log(f"could not enable wake motors: {ex}")
         self.stop_listener()          # the wake listener holds the microphone until here
         if not offline:
-            self.home.wake(self.heard_at if why == "wake word" else None)   # hearing starts now; it does not wait for the head
+            bearing = BEARINGS.at_wake(self.heard_at) if why == "wake word" and self.heard_at else None
+            if why == "wake word":
+                log("wake word came from " + ("no clear direction" if bearing is None else f"{bearing:.0f} degrees (left is positive)"))
+            since = self.heard_at if why == "wake word" else None
+            self.home.wake(since) if bearing is None else self.home.wake(since, bearing)   # hearing starts now; it does not wait for the head
             self.app_running = True
         threading.Thread(target=self._camera_back, daemon=True).start()
         try:
@@ -1796,7 +1803,7 @@ def main():
 
     comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: carry_line_must_wait(comp), loud=speaker.DEFAULT.busy,
                                         home_dir=os.path.join(KIT, "home-clips"), live=live_handling_line,
-                                        speaking=lambda: speaker.DEFAULT.holder_prio() is not None)
+                                        speaking=lambda: speaker.DEFAULT.holder_prio() is not None, on_state=BEARINGS.note)
     preload_lines(os.path.join(KIT, "clips", clip) for clip in handling_watch.CLIPS["carry"] + handling_watch.CLIPS["help"])
     clips = None
     if CLIPS:
@@ -1840,6 +1847,7 @@ def main():
     sleepy_until = 0.0
     daemon_ok = True
     next_poll = 0.0
+    backend_guard = BackendGuard(lambda: get_json("/api/daemon/status"), lambda: _post_raw("/api/daemon/restart", timeout=10), log)
     media_on = False
 
     overlay = None          # dict(look, until, ops, t0, fam)
@@ -1869,6 +1877,7 @@ def main():
                 if not daemon_ok:
                     log("daemon reachable again")
                 daemon_ok = True
+                backend_guard.well()
                 if asleep is not None and now_asleep != asleep:
                     log(f"{'ASLEEP' if now_asleep else 'AWAKE'} (pitch {pitch:.2f}, z {z:.3f})")
                     if not now_asleep:
@@ -1888,6 +1897,7 @@ def main():
                 if daemon_ok:
                     log("daemon not reachable")
                 daemon_ok = False
+                backend_guard.down()         # a stopped motor loop is restarted, not waited on
 
         comp.tick(now, asleep, daemon_ok, media_on)
         if daemon_ok and asleep is not None and state is not None:

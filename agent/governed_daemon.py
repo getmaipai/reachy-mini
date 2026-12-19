@@ -16,9 +16,11 @@ from maipai_bot_host.motion_governor import Actuator, Coupled, MotionGovernor
 
 MAX_DEG_PER_S = 60.0            # every motor, antennas included, and the head as a whole (owner, 2026-12-16)
 ACCEL_DEG_S2 = 300.0
+MAX_STEP_S = 0.03               # the motor loop ticks every 0.02 s; a later tick moves no further than this much time allows
 STALE_S = 0.5                   # no write for this long: the last position may be wrong, start again from the measured one
 SETTLE_POLLS = 400              # of 20 ms: how long a Pollen goto waits for the motors to arrive
 LOG_EVERY_S = 5.0
+MEASURE_S = 0.06                # the measured speed in the log is an average over at least this long
 
 HEAD = ("body_yaw",) + tuple(f"stewart_{n}" for n in range(1, 7))
 ACTUATORS = tuple(Actuator(name, group="head") for name in HEAD) + (Actuator("right_antenna"), Actuator("left_antenna"))
@@ -47,23 +49,37 @@ class Refused(RuntimeError):
 def head_turn():
     """A measure for the governor: how many degrees the head turns between two sets of motor positions.
 
-    One degree of a head motor can turn the head more than three degrees, so limiting each motor is not enough."""
+    One degree of a head motor can turn the head more than three degrees, so limiting each motor is not enough.
+    It runs inside the daemon's 20 ms motor loop, up to eight times a tick, so it must be cheap: the solver is called directly
+    and the start pose is solved once (the scipy version took 6 ms a call on the robot and held the loop at 37 Hz; this one 0.5 ms)."""
     from reachy_mini.kinematics import AnalyticalKinematics
-    from scipy.spatial.transform import Rotation
     kinematics = AnalyticalKinematics()
+    solve = kinematics.kin.forward_kinematics
+    cached = [None, None]                       # the last start pose asked about, and its rotation
 
     def rotation(positions):
-        angles = np.radians([positions[name] for name in HEAD])
-        # from_matrix squares it up: the solver's matrix is a little off square, which read small turns as none
-        return Rotation.from_matrix(np.array(kinematics.fk(angles, no_iterations=20))[:3, :3])
+        angles = [math.radians(positions[name]) for name in HEAD]
+        pose = None
+        for _ in range(20):                     # the solver starts from its last answer: 20 rounds converge from anywhere
+            pose = solve(angles[1:], angles[0])
+        measure.solves += 1
+        # squared up: the solver's matrix is a little off square, which read small turns as none
+        u, _, vt = np.linalg.svd(np.array(pose)[:3, :3])
+        return u @ vt
 
     def measure(before, after):
         try:
-            turn = rotation(after) * rotation(before).inv()
+            key = tuple(before[name] for name in HEAD)
+            if cached[0] != key:
+                cached[0], cached[1] = key, rotation(before)
+            apart = float(np.linalg.norm(rotation(after) - cached[1]))      # 2 * sqrt(2) * sin(turn / 2) for two rotations
+            turn = math.degrees(2.0 * math.asin(min(1.0, apart / (2.0 * math.sqrt(2.0)))))
         except Exception:
+            cached[0] = None
             return math.inf                     # a pose the robot cannot work out is not moved to
-        return math.degrees(turn.magnitude())
+        return turn if math.isfinite(turn) else math.inf
 
+    measure.solves = 0
     return measure
 
 
@@ -72,13 +88,21 @@ class GovernedController:
 
     def __init__(self, real, clock=time.monotonic):
         self._real, self._clock = real, clock
+        # The governor is given a clock that never jumps: after a stalled tick it sees MAX_STEP_S, not the stall. A stall paid back
+        # in one step was run by the motor at several times the limit, and the governor's own answer to a long gap is to start
+        # again from rest; both made a turn a row of jolts.
+        self._governed_now = 0.0
         self._governor = MotionGovernor(ACTUATORS, default_speed=MAX_DEG_PER_S, default_accel=ACCEL_DEG_S2, profiles=PROFILES,
-                                        coupled=(Coupled("head", HEAD, head_turn(), MAX_DEG_PER_S),), clock=clock)
+                                        coupled=(Coupled("head", HEAD, head_turn(), MAX_DEG_PER_S),),
+                                        clock=lambda: self._governed_now)
         self._pending = {}
         self._flushed_at = None
         self.in_tick = False
         self.lagging = False
         self._seen = None                       # (time, measured degrees) of the last tick, for the log
+        self._measured_last = None              # the last good read, used while a read fails
+        self._complained_at = -math.inf
+        self._read_failed_at = None
         self._peak = {}
         self._logged_at = clock()
 
@@ -97,7 +121,11 @@ class GovernedController:
         self._ask(dict(zip(("right_antenna", "left_antenna"), values)))
 
     def _ask(self, radians):
-        self._pending.update({name: math.degrees(value) for name, value in radians.items()})
+        for name, value in radians.items():
+            if not math.isfinite(value):        # a solver gave no answer: that motor keeps its last target; the loop must not die of it
+                self._complain(f"dropped a target for {name} that is not a number")
+                continue
+            self._pending[name] = math.degrees(value)
         if not self.in_tick:
             self.flush()
 
@@ -105,10 +133,27 @@ class GovernedController:
         self._governor.reset()
         self._pending = {}
 
+    def _complain(self, what):
+        now = self._clock()
+        if now - self._complained_at >= LOG_EVERY_S:
+            self._complained_at = now
+            log.warning("governor: %s", what)
+
     def _measured(self):
-        at = self._real.get_last_position()
+        """Where the motors are. A failed read gives the last good one: Pollen's loop forgives a read that fails for under a
+        second and stops by itself after that, and this read sits outside its forgiveness. Raising here ended the motor loop on one
+        serial hiccup ("Motor communication error", five times in two days, 2026-12-19)."""
+        try:
+            at = self._real.get_last_position()
+        except RuntimeError as ex:
+            if self._read_failed_at is None:
+                self._read_failed_at = self._clock()
+            self._complain(f"a motor read failed ({ex}); carrying on from the last one")
+            return self._measured_last
+        self._read_failed_at = None
         values = [at.body_yaw, *at.stewart, *at.antennas]
-        return {a.name: math.degrees(value) for a, value in zip(ACTUATORS, values)}
+        self._measured_last = {a.name: math.degrees(value) for a, value in zip(ACTUATORS, values)}
+        return self._measured_last
 
     def flush(self):
         pending, self._pending = self._pending, {}
@@ -117,8 +162,12 @@ class GovernedController:
         now = self._clock()
         if self._flushed_at is not None and now - self._flushed_at > STALE_S:
             self._governor.reset()
+        self._governed_now += MAX_STEP_S if self._flushed_at is None else min(MAX_STEP_S, max(0.0, now - self._flushed_at))
         self._flushed_at = now
         measured = self._measured()
+        if measured is None:                    # never read yet: nothing to start from, so nothing is sent this tick
+            self._pending = pending
+            return
         out = self._governor.step(pending, measured)
         self.lagging = not self._governor.settled
         radians = {name: math.radians(value) for name, value in out.items()}
@@ -132,12 +181,16 @@ class GovernedController:
 
     def _report(self, now, measured):
         """The top speeds asked of the motors and read back from them, every few seconds of movement, so hardware can prove it."""
-        if self._seen is not None and 0.0 < now - self._seen[0] <= STALE_S:
+        # Speed is taken over at least MEASURE_S: two writes a millisecond apart (a write from outside the loop) read one motor
+        # step as hundreds of degrees a second (the log said 1265 while a 60 ms sample of the same turn said 60, 2026-12-19).
+        if self._seen is None or now - self._seen[0] > STALE_S:
+            self._seen = (now, measured)
+        elif now - self._seen[0] >= MEASURE_S:
             for name, value in measured.items():
                 speed = abs(value - self._seen[1][name]) / (now - self._seen[0])
                 if speed > 1.0:
                     self._peak[name] = max(self._peak.get(name, 0.0), speed)
-        self._seen = (now, measured)
+            self._seen = (now, measured)
         if now - self._logged_at >= LOG_EVERY_S:
             self._logged_at = now
             commanded = {name: round(speed, 1) for name, speed in self._governor.take_peaks().items() if speed > 1.0}

@@ -7,7 +7,7 @@ costs no program start: the libraries are loaded and the sign-in is already done
 owns speech recognition, the model, the voice and the talk-over rules; this file only
 moves audio and reports how much of a reply reached the speaker.
 
-Commands, one per line on stdin:   wake | sleep | quit   (end of input also quits)
+Commands, one per line on stdin:   wake [degrees to face] | sleep | quit   (end of input also quits)
 Events, one per line on stdout:
   UP paired|unpaired        started; whether a pairing token is saved
   MIC <ms>                  the microphone is open, ms after "wake"; what is said from here on is kept for Home
@@ -537,21 +537,34 @@ class BodyFeatures:
         else:
             print("turn: the wake read gave no usable direction", file=sys.stderr, flush=True)
 
+    wake_bearing = None             # degrees to face, handed over with the wake by the agent (wake_bearing.py); used once
+
     async def face_wake_voice(self):
-        """One read of the direction at the start of a session; no answer means no turn."""
+        """Face the voice that woke the robot: the bearing the agent heard during the wake word, else a read of the direction now.
+
+        The daemon's first answer after a quiet spell is empty (it starts reading on the first request), so an empty answer is
+        asked again for up to WAKE_READ_S; no answer by then means no turn."""
+        bearing, self.wake_bearing = self.wake_bearing, None
+        if bearing is not None:
+            print(f"turn: wake bearing {bearing:.1f} deg, heard while the wake word was said", file=sys.stderr, flush=True)
+            self.send_turn(max(-TURN_LIMIT_DEG, min(TURN_LIMIT_DEG, bearing)), time.monotonic(), clear=True)
+            return
         loop = asyncio.get_running_loop()
-        for attempt in range(WAKE_READ_TRIES):      # the daemon is busy lifting the head at the wake: a short read times out
+        doa = full = None
+        until = time.monotonic() + WAKE_READ_S * WAKE_READ_TRIES
+        while True:                                 # the daemon is busy lifting the head at the wake: a short read times out
             try:
                 doa, full = await asyncio.gather(loop.run_in_executor(None, _get_json, DOA_URL, WAKE_READ_S),
                                                  loop.run_in_executor(None, _get_json, FULL_STATE_URL, WAKE_READ_S))
-                break
             except Exception:
-                continue
-        else:
+                doa = full = None
+            if isinstance(doa, dict) and isinstance(full, dict) or time.monotonic() >= until:
+                break
+            await asyncio.sleep(WAKE_RETRY_S)
+        if not isinstance(full, dict):
             print("turn: no direction for the wake word", file=sys.stderr, flush=True)
             return
-        print(f"turn: wake read doa={doa}, head yaw={full.get('head_pose', {}).get('yaw') if isinstance(full, dict) else None}",
-              file=sys.stderr, flush=True)
+        print(f"turn: wake read doa={doa}, head yaw={full.get('head_pose', {}).get('yaw')}", file=sys.stderr, flush=True)
         self.turn_to_wake(doa, full, time.monotonic())
 
     def look_now(self):
@@ -626,6 +639,7 @@ DOA_POLL_S = 0.2
 DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"   # a test points it at a stand-in daemon
 WAKE_READ_S = 1.0                # how long the one wake-time direction read may take
 WAKE_READ_TRIES = 2
+WAKE_RETRY_S = 0.1               # an empty direction answer is asked again this soon
 DOA_URL = DAEMON_API + "/api/state/doa"
 FULL_STATE_URL = DAEMON_API + "/api/state/full"
 
@@ -1407,8 +1421,12 @@ async def main():
     task = None
     while True:
         command = await commands.get()
-        if command == "wake":
+        if command == "wake" or command.startswith("wake "):
             if task is None or task.done():
+                try:
+                    voice.body.wake_bearing = float(command.split()[1])     # "wake <degrees>": where the wake word came from
+                except (IndexError, ValueError):
+                    voice.body.wake_bearing = None
                 voice.sleep_requested.clear()
                 voice.sleep_reason = "quiet"       # the idle clock owns this session unless sleep is asked for first
                 task = asyncio.create_task(voice.run_session(time.monotonic()))

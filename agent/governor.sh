@@ -37,7 +37,16 @@ if [ "$MODE" = undo ]; then
   exit 0
 fi
 
-if grep -qF "$MARK" "$TARGET"; then exit 0; fi
+if grep -qF "$MARK" "$TARGET"; then
+  # The daemon loads governed_daemon.py once, when its process starts. A newer file (a kit update) is not in force until the
+  # process is started again; its own restart API keeps the old code. Pollen's sudo grant allows exactly this restart.
+  PID="$(pgrep -of 'reachy_mini\.daemon\.app\.main' 2>/dev/null || true)"
+  if [ -n "$PID" ] && [ -d "/proc/$PID" ] && [ "$HERE/governed_daemon.py" -nt "/proc/$PID" ]; then
+    echo "governed_daemon.py is newer than the running daemon; restarting the daemon so the new limits are in force."
+    ${AGENT_DAEMON_PROCESS_RESTART-sudo -n /usr/bin/systemctl restart reachy-mini-daemon} || echo "The daemon was not restarted. Run: sudo systemctl restart reachy-mini-daemon" >&2
+  fi
+  exit 0
+fi
 if ! PYTHONPATH="$HERE" "$PYTHON" -c 'import governed_daemon, maipai_bot_host.motion_governor'; then
   echo "The daemon's Python cannot load the motion governor, so $TARGET was left alone. Run install.sh again." >&2
   exit 1

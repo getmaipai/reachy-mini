@@ -382,3 +382,27 @@ A clap did nothing because the glance waited for the hub to classify the sound a
 At the wake word the daemon is busy lifting the head, and the 0.15 s state read timed out, so the log said "turn: no direction for the wake word" and the head never turned. The wake read now waits up to 1 s and tries twice (`WAKE_READ_S`, `WAKE_READ_TRIES`). A loud sound that earns no glance now logs why ("the head was moving", "too soon after the last glance", "the bearing did not change", or no bearing at all).
 
 The daemon's state endpoints answer in 0.10 to 0.28 s on the robot (measured 2026-12-18), so the old 0.15 s read timeout silently dropped about half of the direction polls. Every state read now allows 0.6 s; the poll loop runs one read at a time, so a slow answer never piles up.
+
+## The governor's own motor read killed the motor loop (2026-12-19)
+
+The robot sat frozen for nine hours with the daemon in state `error` ("Motor communication error"). This was the fifth such stop in two days. Three faults in `agent/governed_daemon.py` and one gap in `agent_service.py` caused it.
+
+- **One failed read ended the loop.** Pollen's `_update` forgives a motor read that fails for under a second. The governor's `flush` runs after it, outside that forgiveness, and called `get_last_position` on every tick while the motors were on. One serial hiccup raised out of the loop and the backend stopped for good. Now a failed read uses the last good one and logs a line; Pollen's loop still stops by itself after a full second without motors. A target that is not a number is dropped, not fatal.
+- **The head-speed measure took 6 ms of each 20 ms tick.** It built scipy rotations twice a call, up to eight calls a tick. The loop ran at 36.9 Hz, not 50. It now calls the solver directly, squares the matrix up with numpy and solves the start pose once: 0.5 ms a call, the same answer (checked on the robot over 300 poses). Measured after: 48.9 Hz, longest tick 22.7 ms, while turning.
+- **A late tick was paid back in one step.** The shared governor counts a gap of up to 0.1 s, so a stalled tick bought up to 6 degrees in one write, and a longer gap restarted the move from rest. The governor now gets a clock that advances at most `MAX_STEP_S` (0.03 s) a tick: time lost in a stall is lost and the move carries on at its speed.
+- **The logged "measured peak" was wrong.** Two writes half a millisecond apart read one motor step as 1265 degrees a second while a 60 ms sample of the same turn said 60. The log now averages over at least 0.06 s. Do not trust `measured peak` lines from before this date.
+- **Nothing restarted a stopped backend.** The agent logged "daemon not reachable" and polled for ever. `motor_guard.BackendGuard` now asks `/api/daemon/restart` when the daemon reports `error`, 5 s after it is seen, then 10, 20, up to 600 s apart, and logs the daemon's reason each time.
+- **A new `governed_daemon.py` was not in force until a reboot.** The daemon imports it once and its restart API keeps the old code. `governor.sh` now restarts the daemon process (Pollen's own sudo grant allows `systemctl restart reachy-mini-daemon`) when the file is newer than the process.
+
+"The head must rest" (2026-12-18) blamed continuous idle motion for these stops. The stops came from the read fault, which is exposed for as long as the motors are on, moving or not: the robot stopped again that night with the resting idle in place.
+
+Test on the robot: `scripts/robot-motion-measure.py`, copied to the robot and run with `python3`, plays wake_up, four turns and goto_sleep and samples the pose. Result: body 54 to 60 degrees a second at the peak, head 56 to 66, a goto asked at twice the limit held to 60.
+
+## The wake turn needs the direction from before the wake (2026-12-19)
+
+`home.log` said "wake read doa=None" and the head did not turn. Pollen's daemon reads the microphone direction only while a client asks, and its first answer after a quiet spell is empty (its own docstring: the first reading lands about 100 ms after the first request). One read at the wake got nothing, or the direction of whatever sounded after the word.
+
+- The handling watch already reads `/api/state/full` 20 times a second. It now adds `with_doa=true` and hands each reading to `wake_bearing.BearingHistory`, so no second poll exists.
+- At the wake word the agent takes the bearing from the 2.5 s before it: the middle of the readings flagged as speech that agree within 20 degrees, or the last reading when the direction moved during the word. A held value from before the word is not a direction.
+- The agent sends `wake <degrees>` to the voice client, which turns the head there and logs `turn: wake bearing`. With no bearing the client reads the direction itself and asks again while the answer is empty.
+- Not yet proven with a person speaking: tests only (`test_wake_bearing.py`). The agent log line to look for is `wake word came from N degrees`.

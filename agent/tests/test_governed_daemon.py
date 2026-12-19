@@ -229,3 +229,91 @@ def test_the_measured_speed_is_logged(caplog):
             clock.now += 0.02
             backend._update()
     assert "right_antenna" in caplog.text and "measured" in caplog.text
+
+
+def test_one_failed_motor_read_does_not_stop_the_motor_loop():
+    """Pollen's loop forgives a read that fails for under a second. The governor's own read sits outside that, so it must forgive too:
+    one serial hiccup used to end the loop with "Motor communication error" until somebody restarted the daemon (2026-12-19)."""
+    backend, clock = make()
+    backend.want_antennas = [1.0, -1.0]
+    backend._update()
+    real, read = backend.c._real, backend.c._real.get_last_position
+    fail = [True]
+
+    def flaky():
+        if fail[0]:
+            raise RuntimeError("Motor communication error! Check connections and power supply.")
+        return read()
+
+    real.get_last_position = flaky
+    for _ in range(5):
+        clock.now += 0.02
+        backend._update()                       # must not raise
+    fail[0] = False
+    before = list(real.antennas)
+    clock.now += 0.02
+    backend._update()
+    assert real.antennas != before              # and it goes on moving afterwards
+
+
+def test_a_target_that_is_not_a_number_is_dropped_not_fatal():
+    backend, clock = make()
+    backend._update()
+    backend.want_antennas = [float("nan"), 0.5]
+    for _ in range(3):
+        clock.now += 0.02
+        backend._update()
+    assert all(math.isfinite(v) for v in backend.c._real.antennas)
+
+
+def test_the_head_turn_measure_solves_a_pose_once_and_agrees_with_pollens_kinematics():
+    from reachy_mini.kinematics import AnalyticalKinematics
+    from scipy.spatial.transform import Rotation as R
+    measure, k = gd.head_turn(), AnalyticalKinematics()
+    rot = lambda p: R.from_matrix(np.array(k.fk(np.radians([p[n] for n in gd.HEAD]), no_iterations=20))[:3, :3])
+    rng = random.Random(3)
+    a = {n: 0.0 for n in gd.HEAD}
+    for _ in range(40):
+        b = {n: max(-25.0, min(25.0, a[n] + rng.gauss(0, 0.8))) for n in gd.HEAD}
+        assert measure(a, b) == pytest.approx(math.degrees((rot(b) * rot(a).inv()).magnitude()), rel=1e-2, abs=1e-3)
+        a = b
+    solved = measure.solves
+    for _ in range(8):                          # the governor's shrink loop: the same start, eight candidate ends
+        measure(a, {n: v + 0.1 for n, v in a.items()})
+    assert measure.solves - solved <= 9
+
+
+def test_a_stalled_loop_does_not_buy_a_big_step_and_does_not_stop_the_move():
+    """A late tick used to be paid back in one step (up to 0.1 s of travel at once), which the motor ran at 280 to 430 degrees a
+    second: a turn of jolts (measured on the robot, 2026-12-19). Time lost in a stall is lost; the move carries on at its speed."""
+    backend, clock = make()
+    backend._update()
+    backend.want_antennas = [3.0, -3.0]
+    real = backend.c._real
+    for _ in range(40):                         # up to speed
+        clock.now += 0.02
+        backend._update()
+    before = math.degrees(real.antennas[0])
+    clock.now += 0.1                            # the loop stalls for five ticks
+    backend._update()
+    jolt = math.degrees(real.antennas[0]) - before
+    assert jolt <= 60.0 * 0.03 * 1.05          # 1.9 degrees, not the 6 a 0.1 s stall used to buy
+    before = math.degrees(real.antennas[0])
+    clock.now += 0.02
+    backend._update()
+    assert math.degrees(real.antennas[0]) - before >= 0.9 * gd.MAX_DEG_PER_S * 0.02     # still at speed, not started again from rest
+
+
+def test_the_logged_measured_speed_is_not_inflated_by_two_writes_close_together(caplog):
+    backend, clock = make()
+    backend._update()
+    backend.want_antennas = [3.0, -3.0]
+    with caplog.at_level("INFO", logger="maipai.governor"):
+        for _ in range(400):
+            clock.now += 0.0195
+            backend._update()
+            clock.now += 0.0005                 # a write from outside the loop, half a millisecond later
+            backend.c.set_antennas_positions(backend.want_antennas)
+    speeds = [float(v) for line in caplog.text.splitlines() if "measured" in line
+              for v in __import__("re").findall(r"antenna': ([0-9.]+)", line.split("measured")[1])]
+    assert speeds and max(speeds) <= 1.3 * gd.MAX_DEG_PER_S

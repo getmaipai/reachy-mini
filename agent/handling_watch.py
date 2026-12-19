@@ -16,7 +16,7 @@ import threading
 import time
 
 STATE_PATH = ("/api/state/full?with_imu=true&with_head_pose=true&with_control_mode=true"
-              "&with_target_head_pose=true&with_target_head_joints=true&with_target_body_yaw=true")
+              "&with_target_head_pose=true&with_target_head_joints=true&with_target_body_yaw=true&with_doa=true")
 RATE_S = 0.05               # twenty readings a second: the first sign of a lift needs three of them
 FLAG = os.environ.get("AGENT_HANDLING_FLAG", "/tmp/maipai-handled")   # exists while the robot is held or lying down
 OWN_MOTION_RAD_S = 0.05     # the head turning faster than this against the body is the robot's own move, not a hand
@@ -462,7 +462,7 @@ class HardMove:
 
 
 def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lambda: False, home_dir="", live=None,
-          speaking=lambda: False):
+          speaking=lambda: False, on_state=None):
     """Start the watch in a daemon thread and return its HandlingActions, or None when it is off or unusable."""
     if os.environ.get("AGENT_HANDLING", "").strip() == "0":
         return None
@@ -486,6 +486,8 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
             began = time.monotonic()
             try:
                 state = get_json(STATE_PATH)
+                if on_state is not None:
+                    on_state(time.monotonic(), state)       # the same reading serves the wake bearing: no second poll
                 rpy, imu = parse_state(state)
                 watch.poll_s = time.monotonic() - began
                 watch.step(state, ImuReading(**imu) if imu else None, rpy, time.monotonic())

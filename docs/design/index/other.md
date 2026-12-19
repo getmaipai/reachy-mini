@@ -33,9 +33,9 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/deploy-remote.sh` (161): the robot-side half of scripts/agent-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
 - `agent/discovery.py` (90): The robot finds the brain computer again after its address changes (Slice 25).
 - `agent/gaze.py` (38): Natural looking about while awake and idle: now and then a slow glance to one side or back to where someone wa
-- `agent/governed_daemon.py` (188): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
-- `agent/governor.sh` (53): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
-- `agent/handling_watch.py` (500): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
+- `agent/governed_daemon.py` (241): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
+- `agent/governor.sh` (62): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
+- `agent/handling_watch.py` (502): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `agent/head_control.py` (102): The one owner of the head during a conversation: every move the body helper makes is asked here first.
 - `agent/home*` (8 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/install.sh` (111): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
@@ -44,7 +44,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/mic-firmware.sh` (181): no header
 - `agent/migrate.sh` (32): Move a robot installed as ~/maipai-kit to ~/maipai-agent. Runs on the robot; safe to run again.
 - `agent/motion_gate.py` (191): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
-- `agent/motor_guard.py` (102): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
+- `agent/motor_guard.py` (157): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
 - `agent/move-clock.sh` (52): Pollen's play_move reads the clock twice, so a goto's last step (or a clock step) can ask for a time outside t
 - `agent/owner_volume.py` (34): The owner's speaker volume, set by a spoken command: validated here and stored in the kit settings (agent.env,
 - `agent/run.sh` (16): Start the kit service on the robot. cron calls this at boot and every
