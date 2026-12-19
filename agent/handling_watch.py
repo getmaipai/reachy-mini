@@ -18,6 +18,14 @@ import time
 STATE_PATH = ("/api/state/full?with_imu=true&with_head_pose=true&with_control_mode=true"
               "&with_target_head_pose=true&with_target_head_joints=true&with_target_body_yaw=true&with_doa=true")
 RATE_S = 0.05               # twenty readings a second: the first sign of a lift needs three of them
+# The daemon pushes the same state over a WebSocket (Pollen's documented way to read it continuously). 1,200 requests a minute
+# wrote 1,400 journal lines a minute and filled the 200 MB journal in hours; the stream writes none.
+STREAM_PATH = ("/api/state/ws/full?frequency=20&with_imu=true&with_head_pose=true&with_target_head_pose=true"
+               "&with_target_head_joints=true&with_target_body_yaw=true&with_doa=true")
+CONTROL_MODE_PATH = "/api/state/full?with_control_mode=true"      # the stream has no control mode: asked for once a second
+CONTROL_MODE_S = 1.0
+FALLBACK_RATE_S = 0.25      # while the stream is down, read by request this often
+STREAM_RETRY_S = 5.0
 FLAG = os.environ.get("AGENT_HANDLING_FLAG", "/tmp/maipai-handled")   # exists while the robot is held or lying down
 OWN_MOTION_RAD_S = 0.05     # the head turning faster than this against the body is the robot's own move, not a hand
 OWN_MOTION_HOLD_S = 1.5     # and the sensor is not believed for this long after it
@@ -462,7 +470,7 @@ class HardMove:
 
 
 def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lambda: False, home_dir="", live=None,
-          speaking=lambda: False, on_state=None):
+          speaking=lambda: False, on_state=None, stream_url=None):
     """Start the watch in a daemon thread and return its HandlingActions, or None when it is off or unusable."""
     if os.environ.get("AGENT_HANDLING", "").strip() == "0":
         return None
@@ -479,24 +487,82 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
     watch = Watch(HandlingMonitor(), actions, to_body_frame, log, loud=loud)
     stop = threading.Event()
     failed = False
+    streaming, said_closed = False, [False]
+    if stream_url is None and os.environ.get("AGENT_STATE_STREAM", "").strip() != "0":
+        stream_url = os.environ.get("AGENT_API", "http://127.0.0.1:8000").replace("http", "ws", 1) + STREAM_PATH
+
+    def use(state, took):
+        """One reading, from the stream or from a request: the same steps either way."""
+        nonlocal failed
+        try:
+            if on_state is not None:
+                on_state(time.monotonic(), state)       # the same reading serves the wake bearing: no second poll
+            rpy, imu = parse_state(state)
+            watch.poll_s = took
+            watch.step(state, ImuReading(**imu) if imu else None, rpy, time.monotonic())
+            failed = False
+        except Exception as ex:
+            if not failed:
+                failed = True
+                log(f"handling watch error: {ex}. It keeps retrying.")
+
+    def stream():
+        """Read frames from the daemon's state stream until it closes; returns why it ended. The stream carries no control
+        mode, so that is asked for once a second and put into each frame."""
+        import json
+        from websockets.sync.client import connect
+        mode, mode_at = None, 0.0
+        with connect(stream_url, open_timeout=3, max_size=None) as socket:
+            nonlocal streaming
+            while not stop.is_set():
+                try:
+                    frame = socket.recv(timeout=1.0)
+                except TimeoutError:
+                    return "no frame for 1 s"
+                now = time.monotonic()
+                if mode is None or now - mode_at >= CONTROL_MODE_S:
+                    mode_at = now
+                    try:
+                        mode = get_json(CONTROL_MODE_PATH).get("control_mode", mode)
+                    except Exception:
+                        pass                                # keep the last one: a missed read is not a changed mode
+                state = json.loads(frame)
+                state["control_mode"] = mode
+                if not streaming:
+                    streaming = True
+                    if said_closed[0]:
+                        log("handling watch: the daemon's state stream is back.")
+                    said_closed[0] = False
+                use(state, 0.0)
+        return "stopped"
 
     def loop():
-        nonlocal failed
+        nonlocal failed, streaming
+        retry_at = 0.0
         while not stop.is_set():
+            if stream_url and time.monotonic() >= retry_at:
+                try:
+                    reason = stream()
+                except Exception as ex:
+                    reason = f"{type(ex).__name__}: {ex}"
+                streaming = False
+                retry_at = time.monotonic() + STREAM_RETRY_S
+                if stop.is_set():
+                    return
+                if not said_closed[0]:
+                    said_closed[0] = True
+                    log(f"handling watch: the daemon's state stream closed ({reason}). Reading by request until it is back.")
             began = time.monotonic()
             try:
                 state = get_json(STATE_PATH)
-                if on_state is not None:
-                    on_state(time.monotonic(), state)       # the same reading serves the wake bearing: no second poll
-                rpy, imu = parse_state(state)
-                watch.poll_s = time.monotonic() - began
-                watch.step(state, ImuReading(**imu) if imu else None, rpy, time.monotonic())
-                failed = False
             except Exception as ex:
+                state = None
                 if not failed:
                     failed = True
-                    log(f"handling watch error: {ex}. It keeps retrying every {RATE_S:g} s.")
-            stop.wait(max(0.0, RATE_S - (time.monotonic() - began)))      # one reading every RATE_S, whatever the read took
+                    log(f"handling watch error: {ex}. It keeps retrying every {FALLBACK_RATE_S:g} s.")
+            if state is not None:
+                use(state, time.monotonic() - began)
+            stop.wait(max(0.0, (FALLBACK_RATE_S if stream_url else RATE_S) - (time.monotonic() - began)))
 
     threading.Thread(target=loop, name="handling-watch", daemon=True).start()
     return actions

@@ -35,7 +35,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/gaze.py` (38): Natural looking about while awake and idle: now and then a slow glance to one side or back to where someone wa
 - `agent/governed_daemon.py` (241): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
 - `agent/governor.sh` (62): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
-- `agent/handling_watch.py` (502): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
+- `agent/handling_watch.py` (568): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `agent/head_control.py` (102): The one owner of the head during a conversation: every move the body helper makes is asked here first.
 - `agent/home*` (8 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (166): The shape of the robot's own moves: a turn that reads as something alive turning, and the breathing between mo

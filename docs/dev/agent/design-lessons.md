@@ -429,7 +429,7 @@ Measured on the robot with `scripts/robot-turn-measure.py` (it runs the real `ho
 Checked against Pollen's own docs and code. A custom behavior is meant to be a `ReachyMiniApp` or an outside program using the Python SDK, REST or the WebSocket API. Editing the installed daemon, as `governor.sh` does, is not a documented extension point, and neither is custom firmware.
 
 - `set_target` is for a stream of targets at 50 to 100 Hz; `goto_target` is for one smooth move (`minjerk` by default). The stock app runs one 60 Hz loop that owns every target. Ours does the same through `MovementManager`.
-- For continuous state, Pollen documents `/api/state/ws/full`, not fast REST polling. `handling_watch.py` still polls at 20 Hz; replacing it is planned.
+- For continuous state, Pollen documents `/api/state/ws/full`, not fast REST polling. `handling_watch.py` now reads that stream at 20 Hz and asks for the control mode once a second, because the stream does not carry it. If the stream closes it reads by request four times a second and tries the stream again every 5 s. Measured on the robot: 600 state requests in 30 s before, none after; what is left is the antenna touch poll (4 a second in `agent_service.py`) and five 1 Hz checks. `AGENT_STATE_STREAM=0` goes back to requests.
 - A daemon in a bad state is restarted with `systemctl restart reachy-mini-daemon`, then about 30 s before an app starts. `motor_guard.BackendGuard` does this.
 - The stock app only starts when the daemon gets `--startup-app`; there is no documented switch for antenna-touch wake.
 
