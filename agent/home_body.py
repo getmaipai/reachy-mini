@@ -823,6 +823,26 @@ def wait_for_light(camera, stopping, pause=0.3, warm_s=None):
     return True
 
 
+SPEAKING_FRAMES = 5             # pictures sent while somebody talks, so Home can see whose mouth is moving
+SPEAKING_GAP_S = 0.3
+
+
+def send_speaking_frames(camera, base, cookie, stopping):
+    """A few quick pictures of the one person who just started talking. Home keeps none of them; a failure is not worth a retry."""
+    for _ in range(SPEAKING_FRAMES):
+        if stopping.wait(SPEAKING_GAP_S):
+            return
+        jpeg = camera.get_frame_jpeg()
+        if not jpeg:
+            return
+        request = urllib.request.Request(base + "/api/devices/me/vision?purpose=speaking", data=jpeg, method="POST",
+                                         headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": base})
+        try:
+            urllib.request.urlopen(request, timeout=10.0, context=home_pair.ssl_context()).close()
+        except Exception:
+            return
+
+
 def picture_after_turn(look_now, turned, delay, searching=None):
     """Once the head has arrived, ask for a picture of what it now faces."""
     def arrived():
@@ -953,6 +973,8 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                             look_up_run = 0
                     except Exception:
                         pass                          # an unreadable reply or face report just means no look_up
+            if asked and people == 1:       # on their own thread: the next picture must not wait for these
+                threading.Thread(target=send_speaking_frames, args=(camera, base, cookie, stopping), daemon=True).start()
         except urllib.error.HTTPError as exc:
             trace_frame(kind, exc.code, posted_at, held_s)
             if exc.code == 403:

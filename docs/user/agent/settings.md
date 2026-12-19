@@ -53,6 +53,7 @@ What is different in this mode:
 
 - The robot turns toward your voice and looks for you.
 - It sends a picture when you ask about what it sees, if Home's camera setting allows it.
+- While one person is talking to it, it may send a few quick pictures. If you let MaiPai Home learn people at home, Home uses them to see whose mouth is moving, so it can put a name to that face. Home keeps none of these pictures.
 - When Home's setting "Answer only when spoken to" is on for this robot, the robot also tells Home where a voice comes from and whether it sees a face there. Home uses that to stay quiet for a TV or a phone. It is facts only: no picture, no name, nothing is stored on the robot.
 - A touch on an antenna wakes MaiPai Home, not Pollen's chat.
 - After you set the robot down, it waits for quiet, glances around the room the way a person does, and lies down. It stops early once it knows the room. If someone speaks, it stops looking and listens. It also listens for "Hey Reachy" the whole time, and stops looking as soon as it hears it. Home uses the pictures to remember the room, then drops them. It does not move while you hold it. It can also look around before it goes to sleep, at most once every six hours. It says nothing about the room, the way a person would not. Ask it which room it is in, or tell it the name, after you wake it. Turning off robot vision in Home stops this.
