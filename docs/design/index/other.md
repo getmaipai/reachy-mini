@@ -33,7 +33,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/deploy-remote.sh` (161): the robot-side half of scripts/agent-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
 - `agent/discovery.py` (90): The robot finds the brain computer again after its address changes (Slice 25).
 - `agent/gaze.py` (38): Natural looking about while awake and idle: now and then a slow glance to one side or back to where someone wa
-- `agent/governed_daemon.py` (310): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
+- `agent/governed_daemon.py` (336): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
 - `agent/governor.sh` (62): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
 - `agent/handling_watch.py` (568): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `agent/head_control.py` (102): The one owner of the head during a conversation: every move the body helper makes is asked here first.

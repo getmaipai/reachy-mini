@@ -133,3 +133,24 @@ def test_the_agent_logs_a_power_change_once_and_ignores_an_old_file(tmp_path):
     assert state == "low" and "low battery" in line and "plug it in" in line
     assert agent_service.power_change(state, str(path), now=1300.0) == ("low", None)           # a stale file says nothing new
     assert agent_service.power_change("low", str(tmp_path / "none.json"), now=1.0) == ("low", None)
+
+
+def test_a_history_row_is_kept_every_minute_for_a_discharge_curve(tmp_path):
+    clock, motors = Clock(), Motors(73)
+    uptime = iter(range(1000, 10_000, 10))
+    power = gd.PowerWatch(motors, clock=clock, wall=lambda: 1_000_000.0, path=str(tmp_path / "power.json"),
+                          history=str(tmp_path / "power.csv"), uptime=lambda: next(uptime))
+    for _ in range(14):                                   # 140 s of ten second ticks
+        power.tick()
+        clock.now += gd.POWER_EVERY_S
+    rows = (tmp_path / "power.csv").read_text().splitlines()
+    assert rows[0] == "wall_epoch,uptime_s,volts,volts_min,volts_max,state"
+    assert 3 <= len(rows) <= 4                            # a header and a row each POWER_LOG_S, none per sample
+    assert rows[1].split(",")[2:] == ["7.3", "7.3", "7.3", "plugged"]
+
+
+def test_a_history_that_cannot_be_written_never_stops_the_watch(tmp_path):
+    power = gd.PowerWatch(Motors(73), clock=Clock(), wall=lambda: 1.0, path=str(tmp_path / "power.json"),
+                          history=str(tmp_path / "no" / "such" / "power.csv"))
+    power.tick()
+    assert json.loads((tmp_path / "power.json").read_text())["state"] == "plugged"

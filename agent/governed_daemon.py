@@ -51,16 +51,24 @@ log = logging.getLogger("maipai.governor")
 POWER_EVERY_S = 10.0
 POWER_LOG_S = 60.0
 POWER_FILE = "/tmp/maipai-power.json"
+POWER_HISTORY = os.path.expanduser("~/maipai-agent/power-history.csv")   # one row a minute, kept across restarts: a discharge curve
 POWER_REGISTER, POWER_BYTES = 144, 2
 PLUGGED_V, UNPLUGGED_V = 7.0, 6.8       # plugged in from 7.0 up; battery once it falls under 6.8
 LOW_V, LOW_CLEAR_V = 6.3, 6.5           # 3.15 V a cell on a two-cell pack; clears from 6.5 up
 
 
+def _uptime():
+    with open("/proc/uptime") as f:
+        return float(f.read().split()[0])
+
+
 class PowerWatch:
     """Reads the motors' input voltage and says plugged, battery or low. Never raises: a failed read must not stop the motor loop."""
 
-    def __init__(self, controller, clock=time.monotonic, wall=time.time, path=POWER_FILE):
+    def __init__(self, controller, clock=time.monotonic, wall=time.time, path=POWER_FILE, history=None, uptime=None):
         self._c, self._clock, self._wall, self._path = controller, clock, wall, path
+        self._history, self._uptime = history, uptime or _uptime
+        self._row_at = -math.inf
         self._due = -math.inf
         self._logged_at = -math.inf
         self._failed_at = -math.inf
@@ -72,7 +80,7 @@ class PowerWatch:
             return
         self._due = now + POWER_EVERY_S
         try:
-            volts = self._read()
+            volts, low, high = self._read()
         except Exception as ex:                     # a read during a torque change, a closed port: try again at the next time
             if now - self._failed_at >= POWER_LOG_S:
                 self._failed_at = now
@@ -80,6 +88,9 @@ class PowerWatch:
             return
         before, self.state = self.state, self._classify(volts)
         self._save(volts)
+        if now - self._row_at >= POWER_LOG_S:
+            self._row_at = now
+            self._keep(volts, low, high)
         if self.state != before or now - self._logged_at >= POWER_LOG_S:
             self._logged_at = now
             log.info("power: %.1f V, %s", volts, {"plugged": "plugged in", "battery": "on battery", "low": "low battery"}[self.state])
@@ -88,7 +99,7 @@ class PowerWatch:
         ids = sorted(self._c.get_motor_name_id().values())
         chosen = sorted({ids[0], ids[len(ids) // 2], ids[-1]})
         values = sorted(struct.unpack("<h", bytes(self._c.async_read_raw_bytes(i, POWER_REGISTER, POWER_BYTES)))[0] / 10.0 for i in chosen)
-        return values[len(values) // 2]            # the middle one: a single bad answer does not decide
+        return values[len(values) // 2], values[0], values[-1]       # the middle one decides: a single bad answer does not
 
     def _classify(self, volts):
         if self.state == "low":
@@ -98,6 +109,21 @@ class PowerWatch:
         if self.state == "plugged":
             return "plugged" if volts >= UNPLUGGED_V else "battery"
         return "plugged" if volts >= PLUGGED_V else "battery"
+
+    def _keep(self, volts, low, high):
+        """One row of the history, flushed to disk each time: the last row before the battery dies is the one that matters."""
+        if not self._history:
+            return
+        try:
+            fresh = not os.path.exists(self._history)
+            with open(self._history, "a") as f:
+                if fresh:
+                    f.write("wall_epoch,uptime_s,volts,volts_min,volts_max,state\n")
+                f.write(f"{self._wall():.0f},{self._uptime():.0f},{volts:.1f},{low:.1f},{high:.1f},{self.state}\n")
+                f.flush()
+                os.fsync(f.fileno())
+        except OSError as ex:
+            log.warning("could not write %s: %s", self._history, ex)
 
     def _save(self, volts):
         tmp = f"{self._path}.new"
@@ -277,7 +303,7 @@ def apply(cls, clock=time.monotonic):
     def __init__(self, *args, **kwargs):
         original_init(self, *args, **kwargs)
         self.c = GovernedController(self.c, clock)
-        self.power = PowerWatch(self.c._real, clock)
+        self.power = PowerWatch(self.c._real, clock, history=POWER_HISTORY)
 
     def update(self, original):
         self.c.in_tick = True
