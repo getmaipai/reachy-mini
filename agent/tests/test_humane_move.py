@@ -87,3 +87,14 @@ def test_the_breathing_is_pollens_and_eases_in_and_out():
     for i in range(3000, 3200):                     # told to rest (an empty room): it fades out within about a second
         lift, sway = breath.at(i * 0.02, alive=False)
     assert abs(lift) < 1e-6 and abs(sway) < 1e-6
+
+
+def test_a_new_target_at_the_very_end_of_a_turn_does_not_crawl():
+    """On the robot (2026-12-20) a turn asked while the last one was all but still was planned at 683 s: the body crept and never arrived."""
+    for speed in (0.05, 0.5, 3.0, 20.0, 45.0, 90.0):
+        turn = hm.Turn(-65.8, 24.0, 0, 0, -65.8, 24.0, speed0=speed)
+        fresh = hm.Turn(-65.8, 24.0, 0, 0, -65.8, 24.0)
+        assert turn.seconds <= fresh.seconds * 1.2, (speed, turn.seconds, fresh.seconds)
+        assert abs(turn.at(turn.seconds)[0] - 24.0) < 0.01
+        peak = max(abs(turn.head_speed(i * turn.head_s / 500)) for i in range(500))
+        assert peak <= max(hm.PLAN_PEAK_DEG_S, speed) * 1.05, (speed, peak)

@@ -40,6 +40,9 @@ time.sleep(12); say({"command": "listening"})          # the helper takes a whil
 marks.append(("idle 10 s", time.monotonic())); time.sleep(10)
 for yaw, wait in ((50, 6), (-40, 7), (0, 6)):
     marks.append((f"turn to {yaw}", time.monotonic())); say({"command": "turn_to", "yaw": yaw}); time.sleep(wait)
+# A new target while the last turn is nearly done: the turn must still arrive in a few seconds, never crawl (683 s on 2026-12-20).
+marks.append(("retargeted turn to 70", time.monotonic())); say({"command": "turn_to", "yaw": 50}); time.sleep(1.55)
+say({"command": "turn_to", "yaw": 90, "clear": True}); time.sleep(8)
 marks.append(("end", time.monotonic()))
 say({"command": "quit"})
 try: body.wait(8)

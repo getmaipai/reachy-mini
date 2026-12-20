@@ -117,7 +117,8 @@ class Turn:
         self.body_from = self.seconds * self.body_start     # when the body sets off; it arrives at the end
         self.m0 = 0.0
         if speed0 * self.d_yaw > 0 and size >= 1.0:         # already moving that way: carry the speed on, no stop and start
-            self.head_s = max(1.875 * size / peak, size / abs(speed0))
+            # The usual time, never one worked out from the speed: a head all but stopped gave 683 s (robot, 2026-12-20).
+            self.head_s = max(seconds, 1.875 * size / peak, glide_seconds(self.d_pitch, peak))
             self.m0 = abs(speed0) * self.head_s / size
             if self.m0 > 2.0:                               # faster than this move would go: shorten it to the speed it has
                 self.head_s, self.m0 = 2.0 * size / abs(speed0), 2.0

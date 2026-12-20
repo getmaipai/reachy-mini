@@ -448,3 +448,7 @@ Read on the robot in `reachy_mini_conversation_app/moves.py` (`BreathingMove`, `
 The journal survives a power cycle: `journalctl --list-boots`, then `journalctl -b -2`. A `shutdown -h now` from the `gpio_shutdown` service together with "Motor communication error" means the power switch was flipped, not that the robot crashed. The clock at boot is the last saved time until NTP syncs, so compare times only after it does.
 
 Log rotation in `run.sh` syncs the kept copy before it empties the log. Without that, a power cut during a boot left both `agent.log` and `agent.log.1` empty (likely cause; the file times match).
+
+## A turn's time comes from its distance, never from the speed it starts at (2026-12-20)
+
+A new target while a turn was nearly finished carried that tiny speed forward and planned the next turn as `distance / speed`: 683 s for 60 degrees. The owner saw micro body turns that never arrived, and no breathing while it lasted. `humane_move.Turn` now uses the usual time for the distance and only shortens it when the head is already faster. Watch `home.log` for `move:` lines: no turn should read more than a few seconds.
