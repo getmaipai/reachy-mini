@@ -464,3 +464,7 @@ Owner: from the chime on it listens and answers. The client adds `woke: wake_wor
 ## Head up means something is moving (2026-12-20)
 
 Owner: a raised, motionless head is never acceptable. After a restart or a mode switch the agent starts not listening with the head still up, and the still watchdog waited 120 s. `STILL_S` is 10 s: idle breathing moves far more than the stillness threshold within that time, so it does not fire on a healthy robot.
+
+## The robot has no battery gauge, only motor voltage (2026-12-20)
+
+Checked on the robot: the daemon API, `/sys/class/power_supply` and the i2c devices show no battery level or charger. Every motor reports the voltage it is fed (register 144, tenths of a volt). `governed_daemon.PowerWatch` reads three motors every 10 s inside Pollen's daemon, takes the middle value, and leaves `{volts, state, at}` in `/tmp/maipai-power.json`; the agent logs a line when the state changes (`power: on battery (6.6 V at the motors)`). State is plugged (7.0 V and up, leaves under 6.8), battery, or low (under 6.3, clears at 6.5). Measured asleep: plugged in 7.3 V, unplugged 6.6 V. The thresholds are starting values: no percentage is given because none is measured. To calibrate, let the robot run unplugged while the journal records `power:` lines, and read the discharge curve. Nothing speaks or changes behavior on the state yet. The log line "Voltage is stable at ~5V" in Pollen's control loop prints real volts in a label that says 5.

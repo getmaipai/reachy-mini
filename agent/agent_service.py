@@ -913,6 +913,25 @@ LIFT_S = 10.0                # a wake's head lift takes this long to show in the
 DROPPED = ("the voice session stopped (Connection", "Home closed the voice connection")
 
 
+POWER_FILE = "/tmp/maipai-power.json"      # written by governed_daemon.PowerWatch inside Pollen's daemon
+POWER_CHECK_S = 15.0
+POWER_STALE_S = 60.0
+POWER_WORDS = {"plugged": "plugged in", "battery": "on battery", "low": "low battery, plug it in"}
+
+
+def power_change(seen, path=POWER_FILE, now=None):
+    """(state, line): the power state now, and one log line when it changed since `seen`. A missing or old file changes nothing."""
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        state, volts, at = data["state"], float(data["volts"]), float(data["at"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return seen, None
+    if (time.time() if now is None else now) - at > POWER_STALE_S or state not in POWER_WORDS or state == seen:
+        return seen, None
+    return state, f"power: {POWER_WORDS[state]} ({volts:.1f} V at the motors)"
+
+
 RESUME_WINDOW_S = 90.0   # a revive this soon after the agent started is the robot still sitting up from before a restart: no wake-up move or chime
 STILL_S = 10.0          # head up and motionless this long: something that should be moving it is not (awake it always breathes: home_body.idle_at)
 STILL_RAD, STILL_M = 0.01, 0.001
@@ -1469,7 +1488,15 @@ class Companion:
             time.sleep(2)
         self._wake_home("resume" if quiet else "revive")
 
+    power_state = None                # plugged, battery or low, as last logged
+    power_check_at = 0.0
+
     def tick(self, now, asleep, daemon_ok, media_on):
+        if now >= self.power_check_at:
+            self.power_check_at = now + POWER_CHECK_S
+            self.power_state, line = power_change(self.power_state)
+            if line:
+                log(line)
         if self.local is not None and self.local.timer_due():
             threading.Thread(target=self.say_clips, args=(["cmd.timer_done"],), daemon=True).start()
         if not daemon_ok or asleep is None:

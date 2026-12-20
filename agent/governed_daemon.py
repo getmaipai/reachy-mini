@@ -6,7 +6,10 @@ whoever asked. The limits are set in this file and nowhere else: one maximum for
 the named exceptions (none today). A write the governor cannot limit is refused.
 """
 import asyncio
+import json
 import logging
+import os
+import struct
 import math
 import time
 
@@ -40,6 +43,70 @@ NEEDED = ("_update", "enable_motors", "disable_motors", "set_motor_torque_ids", 
           "set_antennas_operation_mode", "goto_target")
 
 log = logging.getLogger("maipai.governor")
+
+# Power. The robot has no battery gauge. Every motor reports the voltage it is fed (register 144, tenths of a volt), which is read here
+# every POWER_EVERY_S whatever the robot is doing and left in POWER_FILE for the agent. Measured 2026-12-20, asleep: plugged in 7.3 V,
+# unplugged 6.6 V. The thresholds below are starting values, not a calibration: a log across one full discharge sets them. No percentage
+# is given because none has been measured.
+POWER_EVERY_S = 10.0
+POWER_LOG_S = 60.0
+POWER_FILE = "/tmp/maipai-power.json"
+POWER_REGISTER, POWER_BYTES = 144, 2
+PLUGGED_V, UNPLUGGED_V = 7.0, 6.8       # plugged in from 7.0 up; battery once it falls under 6.8
+LOW_V, LOW_CLEAR_V = 6.3, 6.5           # 3.15 V a cell on a two-cell pack; clears from 6.5 up
+
+
+class PowerWatch:
+    """Reads the motors' input voltage and says plugged, battery or low. Never raises: a failed read must not stop the motor loop."""
+
+    def __init__(self, controller, clock=time.monotonic, wall=time.time, path=POWER_FILE):
+        self._c, self._clock, self._wall, self._path = controller, clock, wall, path
+        self._due = -math.inf
+        self._logged_at = -math.inf
+        self._failed_at = -math.inf
+        self.state = None
+
+    def tick(self):
+        now = self._clock()
+        if now < self._due:
+            return
+        self._due = now + POWER_EVERY_S
+        try:
+            volts = self._read()
+        except Exception as ex:                     # a read during a torque change, a closed port: try again at the next time
+            if now - self._failed_at >= POWER_LOG_S:
+                self._failed_at = now
+                log.warning("could not read the motor voltage: %s", ex)
+            return
+        before, self.state = self.state, self._classify(volts)
+        self._save(volts)
+        if self.state != before or now - self._logged_at >= POWER_LOG_S:
+            self._logged_at = now
+            log.info("power: %.1f V, %s", volts, {"plugged": "plugged in", "battery": "on battery", "low": "low battery"}[self.state])
+
+    def _read(self):
+        ids = sorted(self._c.get_motor_name_id().values())
+        chosen = sorted({ids[0], ids[len(ids) // 2], ids[-1]})
+        values = sorted(struct.unpack("<h", bytes(self._c.async_read_raw_bytes(i, POWER_REGISTER, POWER_BYTES)))[0] / 10.0 for i in chosen)
+        return values[len(values) // 2]            # the middle one: a single bad answer does not decide
+
+    def _classify(self, volts):
+        if self.state == "low":
+            return "low" if volts < LOW_CLEAR_V else "battery"
+        if volts < LOW_V:
+            return "low"
+        if self.state == "plugged":
+            return "plugged" if volts >= UNPLUGGED_V else "battery"
+        return "plugged" if volts >= PLUGGED_V else "battery"
+
+    def _save(self, volts):
+        tmp = f"{self._path}.new"
+        try:
+            with open(tmp, "w") as f:
+                json.dump({"volts": round(volts, 2), "state": self.state, "at": self._wall()}, f)
+            os.replace(tmp, self._path)
+        except OSError as ex:
+            log.warning("could not write %s: %s", self._path, ex)
 
 
 class Refused(RuntimeError):
@@ -210,6 +277,7 @@ def apply(cls, clock=time.monotonic):
     def __init__(self, *args, **kwargs):
         original_init(self, *args, **kwargs)
         self.c = GovernedController(self.c, clock)
+        self.power = PowerWatch(self.c._real, clock)
 
     def update(self, original):
         self.c.in_tick = True
@@ -218,6 +286,7 @@ def apply(cls, clock=time.monotonic):
         finally:
             self.c.in_tick = False
             self.c.flush()
+            self.power.tick()
 
     def restarting(original):
         def method(self, *args, **kwargs):
