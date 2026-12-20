@@ -200,7 +200,7 @@ def test_a_robot_sitting_up_without_moving_is_revived(monkeypatch, active):
 def test_a_robot_that_stays_frozen_is_laid_down(monkeypatch):
     events = []
     service = watched(monkeypatch, events, False)
-    run_for(service, int(agent_service.STILL_S * 4))
+    run_for(service, int(agent_service.STILL_S * 8))      # each try also waits out its 15 s cooldown
     assert events[:3] == ["_revive", "_revive", "_sleep_home"]
 
 
