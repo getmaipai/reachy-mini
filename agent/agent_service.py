@@ -819,6 +819,10 @@ class Cue:
 CUE = Cue()
 
 
+# Only a person's wake: an offer, a notice, a look-around or a restart woke nobody.
+WOKE_BY = {"wake word": "wake_word", "antenna touch": "antenna"}
+
+
 class HomeVoice:
     """The resident MaiPai Home voice client (home_client.py), for the Home brain option.
 
@@ -888,11 +892,14 @@ class HomeVoice:
         except (OSError, ValueError) as ex:
             log(f"could not reach the Home voice client: {ex}. It is started again at the next wake.")
 
+    woke_by = None              # who woke it, set just before wake(); Home answers the first line after a person's wake without the name
+
     def wake(self, since=None, bearing=None):
         """bearing: degrees to face, heard while the wake word was said (wake_bearing.py); the client turns the head there."""
         self.active = True
         self.woke_at = since or time.monotonic()
-        self._say("wake" if bearing is None else f"wake {bearing:.1f}")
+        by, self.woke_by = self.woke_by, None
+        self._say(" ".join(["wake"] + ([] if bearing is None else [f"{bearing:.1f}"]) + ([f"by={by}"] if by else [])))
 
     def sleep(self):
         self.active = False
@@ -1047,6 +1054,7 @@ class Companion:
             if why == "wake word":
                 log("wake word came from " + ("no clear direction" if bearing is None else f"{bearing:.0f} degrees (left is positive)"))
             since = self.heard_at if why == "wake word" else None
+            self.home.woke_by = WOKE_BY.get(why)
             self.home.wake(since) if bearing is None else self.home.wake(since, bearing)   # hearing starts now; it does not wait for the head
             self.app_running = True
         threading.Thread(target=self._camera_back, daemon=True).start()

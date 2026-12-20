@@ -23,6 +23,7 @@ class Base:
 
 def idle_from(held_deg):
     held = np.radians(held_deg)
+    home_body.note_presence()                 # somebody is around: not tired
     return home_body.idle_at(Base, lambda *a, **k: a, 0.0, -8.0)(start_antennas=held, target_antennas=held), held
 
 
@@ -48,7 +49,7 @@ def test_the_idle_sway_is_still_alive_after_it_has_eased_in():
     random.seed(3)
     idle, _held = idle_from([-20.0, 20.0])
     left = [float(idle.evaluate(5.0 + i * 0.1)[1][0]) for i in range(2000)]    # 200 s: a burst of life comes inside it
-    assert math.degrees(max(left) - min(left)) > 12.0
+    assert math.degrees(max(left) - min(left)) > 8.0
     assert abs(math.degrees(sorted(left)[len(left) // 2]) + 10.0) < 2.0        # and it rests at its rest angle between bursts
 
 
@@ -61,3 +62,16 @@ def test_a_face_lock_does_not_send_a_move_again_for_a_head_that_stays_short():
             moves += 1
             aim = new
     assert moves <= 2
+
+
+def test_pollens_own_breathing_gets_our_calm_antennas():
+    class Stock:
+        def __init__(self, pose):
+            self.pose, self.antenna_sway_amplitude, self.antenna_frequency = pose, math.radians(15), 0.5
+
+    moves = type("moves", (), {"BreathingMove": Stock})
+    home_body.calm_stock_breathing(moves)
+    home_body.calm_stock_breathing(moves)                 # twice is once
+    made = Stock("here")
+    assert made.pose == "here"
+    assert round(math.degrees(made.antenna_sway_amplitude), 3) == 6.0 and made.antenna_frequency == 0.2

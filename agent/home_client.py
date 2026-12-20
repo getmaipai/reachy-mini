@@ -1056,6 +1056,8 @@ class HomeVoice:
                 raise Fault(f"could not reach MaiPai Home at {self.base} ({exc}); check AGENT_HOME_URL in "
                             "~/maipai-agent/agent.env and that Home is on, then say Hey Reachy again") from None
 
+    woke = None              # who woke it for this session, told to Home in the hello
+
     async def session(self, woke_at):
         """One conversation: from the wake until sleep, a fault, or Home closing the socket."""
         capture = playback = socket = None
@@ -1078,7 +1080,8 @@ class HomeVoice:
             held = asyncio.Queue()
             tasks = [asyncio.create_task(self._microphone(capture, held, woke_at))]   # listen while Home connects
             socket = await self.connect()
-            await socket.send(json.dumps({"type": "hello", "endpoint": ENDPOINT, "device": device_name()}))
+            hello = {"type": "hello", "endpoint": ENDPOINT, "device": device_name()}
+            await socket.send(json.dumps(dict(hello, woke=self.woke) if self.woke else hello))
             self.body.start(self.base, self.cookie)
             await self.body.face_wake_voice()
             self.session_running = True
@@ -1423,10 +1426,15 @@ async def main():
         command = await commands.get()
         if command == "wake" or command.startswith("wake "):
             if task is None or task.done():
-                try:
-                    voice.body.wake_bearing = float(command.split()[1])     # "wake <degrees>": where the wake word came from
-                except (IndexError, ValueError):
-                    voice.body.wake_bearing = None
+                voice.body.wake_bearing, voice.woke = None, None            # "wake [<degrees>] [by=<who>]"
+                for word in command.split()[1:]:
+                    if word.startswith("by="):
+                        voice.woke = word[3:]                              # a person woke it: wake_word or antenna
+                        continue
+                    try:
+                        voice.body.wake_bearing = float(word)              # where the wake word came from
+                    except ValueError:
+                        pass
                 voice.sleep_requested.clear()
                 voice.sleep_reason = "quiet"       # the idle clock owns this session unless sleep is asked for first
                 task = asyncio.create_task(voice.run_session(time.monotonic()))

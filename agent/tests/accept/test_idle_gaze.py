@@ -28,7 +28,7 @@ def glances(rows):
 
 
 def test_ten_quiet_minutes_look_about_a_little(tmp_path):
-    body = Body(tmp_path, {"AGENT_TIME_SCALE": str(SCALE), "AGENT_IDLE_MOVES": "0"})
+    body = Body(tmp_path, {"AGENT_TIME_SCALE": str(SCALE)})
     try:
         time.sleep(REAL_SECONDS)
     finally:
@@ -61,9 +61,9 @@ def moving_seconds(rows, head_deg=0.03, antenna_rad=0.005, antennas=True):
 def test_awake_and_idle_it_breathes_all_the_time_looks_about_rarely_and_an_empty_room_stops_moving(tmp_path):
     """Twenty simulated minutes with nobody there. While somebody may be around the antennas sway all the time, as Pollen's app does
     (2026-12-19; the 2026-12-18 rule that motion takes under a fifth of the time blamed the motion for a fault in the governor), the
-    head changes direction under 20 percent of the time, and after ten empty minutes (EMPTY_AFTER_S) nothing moves at all."""
+    head changes direction under 20 percent of the time, and after ten empty minutes (EMPTY_AFTER_S) it stops looking about but never goes still."""
     real = 240
-    body = Body(tmp_path, {"AGENT_TIME_SCALE": str(SCALE), "AGENT_IDLE_MOVES": "0"})
+    body = Body(tmp_path, {"AGENT_TIME_SCALE": str(SCALE)})
     started = time.time()
     try:
         time.sleep(real)
@@ -81,4 +81,5 @@ def test_awake_and_idle_it_breathes_all_the_time_looks_about_rarely_and_an_empty
     assert looking < 0.20, f"the head changed direction {looking * 100:.1f} percent of the idle time"
     late = [r for r in rows if r["t"] > empty_from]
     assert len(late) > 200, "no targets in the empty-room stretch to judge"
-    assert moving_seconds(late) == 0.0, "the head or antennas still moved in an empty room"
+    assert moving_seconds(late, antennas=False) == 0.0, "the head still turned or nodded in an empty room"
+    assert moving_seconds(late, antenna_rad=0.0002) > 0.6 * (late[-1]["t"] - late[0]["t"]), "it froze: it must never go completely still while awake"

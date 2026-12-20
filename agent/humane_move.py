@@ -29,7 +29,9 @@ TRAIL_PER_DEG, TRAIL_MAX_DEG = 0.15, 12.0   # the antennas trail behind the turn
 SMALL_DEG = 6.0                 # under this a move is a correction (a face lock step): no dip, lean or trail
 
 BREATH_MM, BREATH_HZ = 5.0, 0.1             # Pollen's breathing
-SWAY_DEG, SWAY_HZ = 15.0, 0.5
+SWAY_DEG, SWAY_HZ = 6.0, 0.2                # Pollen's 15 degrees at 0.5 Hz read as fidgeting (owner, 2026-12-20)
+TIRED_SLOWER = 0.3                          # tired breathing is this much slower and a little deeper
+TIRED_RATE = 0.5                            # tiredness changes no faster than this a second: no jump when someone walks in
 BREATH_EASE_S = 1.0
 
 
@@ -155,13 +157,23 @@ class Breath:
 
     def __init__(self):
         self.level, self.at_t = 0.0, None
+        self.tired, self._breaths, self._sways = 0.0, None, None
 
-    def at(self, t, alive=True):
-        """(head lift in meters, antenna sway in radians) t seconds after the move before it ended."""
+    def at(self, t, alive=True, tired=0.0):
+        """(head lift in meters, antenna sway in radians) t seconds after the move before it ended; tired is 0 to 1."""
         dt = 0.0 if self.at_t is None else max(0.0, min(0.1, t - self.at_t))
         self.at_t = t
         want = 1.0 if alive else 0.0
         self.level += max(-dt / BREATH_EASE_S, min(dt / BREATH_EASE_S, want - self.level))
+        self.tired += max(-dt * TIRED_RATE, min(dt * TIRED_RATE, tired - self.tired))
+        pace = 1.0 - TIRED_SLOWER * self.tired              # phase is added up, so a change of pace never jumps
+        if self._breaths is None:
+            self._breaths, self._sways = BREATH_HZ * t, SWAY_HZ * t
+        else:
+            step = max(0.0, t - self._last)
+            self._breaths += step * BREATH_HZ * pace
+            self._sways += step * SWAY_HZ * pace
+        self._last = t
         ease = min_jerk(self.level)
-        return (ease * BREATH_MM / 1000.0 * math.sin(2 * math.pi * BREATH_HZ * t),
-                ease * math.radians(SWAY_DEG) * math.sin(2 * math.pi * SWAY_HZ * t))
+        return (ease * BREATH_MM * (1.0 + 0.4 * self.tired) / 1000.0 * math.sin(2 * math.pi * self._breaths),
+                ease * math.radians(SWAY_DEG) * (1.0 - 0.6 * self.tired) * math.sin(2 * math.pi * self._sways))

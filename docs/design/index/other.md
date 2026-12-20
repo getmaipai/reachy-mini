@@ -38,8 +38,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/handling_watch.py` (568): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `agent/head_control.py` (102): The one owner of the head during a conversation: every move the body helper makes is asked here first.
 - `agent/home*` (8 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
-- `agent/humane_move.py` (167): The shape of the robot's own moves: a turn that reads as something alive turning, and the breathing between mo
-- `agent/idle_moves.py` (64): The bigger idle moves: now and then, while the robot is awake with nothing to do, it plays one of Pollen's own
+- `agent/humane_move.py` (179): The shape of the robot's own moves: a turn that reads as something alive turning, and the breathing between mo
 - `agent/install.sh` (111): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/local*` (2 files, .py, .sh): what offline commands (time, timer, volume, stop) need on the robot: packages and the keyword model. (first: `local-commands-setup.sh`)
@@ -74,7 +73,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
 - `agent/tests/accept/body_process.py` (77): Starts the real body helper (agent/home_body.py) as its own process against the stand-ins in hw/ and a recordi
 - `agent/tests/accept/daemon_main.py` (60): Starts the stand-in daemon (agent/tests/fake_daemon.py) as its own process for a test written in another langu
-- `agent/tests/accept/test*` (8 files, .py): PERCEPT-40, the attention story as the running body helper lives it: a person in view keeps the head against a (first: `test_attention_story_process.py`)
+- `agent/tests/accept/test*` (7 files, .py): PERCEPT-40, the attention story as the running body helper lives it: a person in view keeps the head against a (first: `test_attention_story_process.py`)
 - `agent/tests/accept/hw/README.md` (9): Hardware stand-ins for the acceptance tests
 - `agent/tests/accept/hw/reachy_eyes.py` (29): Stand-in for the Reachy Eyes LED board library (hardware): the agent opens it and writes text commands to a se
 - `agent/tests/accept/hw/bin/aplay` (13): no header
@@ -88,11 +87,11 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/accept/hw/reachy_mini/motion/__init__.py` (0): no header
 - `agent/tests/accept/hw/reachy_mini/motion/head_wobbler.py` (17): no header
 - `agent/tests/accept/hw/reachy_mini_conversation_app/__init__.py` (1): Stand-in for Pollen's conversation app, used only by acceptance tests: a move queue played at 50 Hz into the r
-- `agent/tests/accept/hw/reachy_mini_conversation_app/dance_emotion_moves.py` (51): GotoQueueMove as the stock app has it: head yaw, pitch and body yaw go from start to target in a straight line
+- `agent/tests/accept/hw/reachy_mini_conversation_app/dance_emotion_moves.py` (27): GotoQueueMove as the stock app has it: head yaw, pitch and body yaw go from start to target in a straight line
 - `agent/tests/accept/hw/reachy_mini_conversation_app/moves.py` (71): no header
 - `agent/tests/conftest.py` (40): Offline tests for the MaiPai Agent: stub the two robot-only libraries so agent_service imports on any computer
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
-- `agent/tests/test*` (88 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (87 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header

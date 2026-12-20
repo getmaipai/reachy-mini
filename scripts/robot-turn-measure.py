@@ -37,6 +37,7 @@ def say(item):
     body.stdin.write(json.dumps(item) + "\n"); body.stdin.flush()
 marks = []
 time.sleep(12); say({"command": "listening"})          # the helper takes a while to connect to the robot
+time.sleep(5)          # the antennas come down from the wake-up pose first
 marks.append(("idle 10 s", time.monotonic())); time.sleep(10)
 for yaw, wait in ((50, 6), (-40, 7), (0, 6)):
     marks.append((f"turn to {yaw}", time.monotonic())); say({"command": "turn_to", "yaw": yaw}); time.sleep(wait)
@@ -49,9 +50,15 @@ try: body.wait(8)
 except Exception: body.kill()
 post("/api/move/play/goto_sleep"); wait_idle(); stop.set()
 print("samples", len(rows), "rate Hz", round(len(rows) / (rows[-1][0] - rows[0][0]), 1))
-def peak(seg, j, n=3):
-    v = [abs(b[j] - a[j]) / (b[0] - a[0]) for a, b in zip(seg, seg[n:]) if b[0] > a[0]]
-    return max(v) if v else 0.0
+def peak(seg, j, window=0.15):
+    """The fastest speed over at least `window` seconds. A shorter one reads timing jitter of the requests as speed."""
+    top, i = 0.0, 0
+    for r in seg:
+        while r[0] - seg[i + 1][0] >= window if i + 1 < len(seg) else False:
+            i += 1
+        if r[0] - seg[i][0] >= window:
+            top = max(top, abs(r[j] - seg[i][j]) / (r[0] - seg[i][0]))
+    return top
 def arrives(seg, j):
     """Seconds until the part has made 90 percent of its move."""
     start, end = seg[0][j], seg[-1][j]

@@ -72,7 +72,7 @@ def test_a_new_target_while_moving_carries_the_speed_on():
     assert rows[-1][1] == pytest.approx(48)
 
 
-def test_the_breathing_is_pollens_and_eases_in_and_out():
+def test_the_breathing_is_pollens_with_calm_antennas_and_eases_in_and_out():
     breath = hm.Breath()
     lifts, sways = [], []
     for i in range(3000):                           # one minute at 50 Hz
@@ -80,7 +80,7 @@ def test_the_breathing_is_pollens_and_eases_in_and_out():
         lifts.append(lift)
         sways.append(sway)
     assert max(lifts) == pytest.approx(0.005, rel=0.02) and min(lifts) == pytest.approx(-0.005, rel=0.02)
-    assert math.degrees(max(sways)) == pytest.approx(15, rel=0.02)
+    assert math.degrees(max(sways)) == pytest.approx(6, rel=0.02)
     assert abs(lifts[1] - lifts[0]) < 1e-5 and abs(sways[1] - sways[0]) < 1e-4     # no jump as it starts
     crossings = sum(1 for a, b in zip(lifts, lifts[1:]) if a < 0 <= b)
     assert 5 <= crossings <= 7                      # six breaths a minute
@@ -98,3 +98,14 @@ def test_a_new_target_at_the_very_end_of_a_turn_does_not_crawl():
         assert abs(turn.at(turn.seconds)[0] - 24.0) < 0.01
         peak = max(abs(turn.head_speed(i * turn.head_s / 500)) for i in range(500))
         assert peak <= max(hm.PLAN_PEAK_DEG_S, speed) * 1.05, (speed, peak)
+
+
+def test_tired_breathing_is_slower_and_deeper_and_nothing_jumps():
+    breath = hm.Breath()
+    lifts = [breath.at(i * 0.02)[0] for i in range(500)]
+    lifts += [breath.at(i * 0.02, tired=1.0)[0] for i in range(500, 4000)]
+    assert breath.tired == pytest.approx(1.0)
+    assert max(lifts[1000:]) == pytest.approx(0.007, rel=0.03)
+    assert max(abs(b - a) for a, b in zip(lifts, lifts[1:])) < 1.5e-4        # no jump as it tires
+    crossings = sum(1 for a, b in zip(lifts[1000:], lifts[1001:]) if a < 0 <= b)
+    assert 3 <= crossings <= 5                                                # about four breaths in 60 s, not six

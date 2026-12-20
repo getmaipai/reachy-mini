@@ -12,8 +12,7 @@ class GotoQueueMove:
     def __init__(self, target_head_pose=None, start_head_pose=None, target_antennas=None, start_antennas=None,
                  target_body_yaw=None, start_body_yaw=None, duration=None):
         self.target_head_pose, self.start_head_pose = target_head_pose, start_head_pose
-        # As the real one does: an array here raises "truth value is ambiguous" (robot, 2026-12-20).
-        self.target_antennas, self.start_antennas = target_antennas or (0, 0), start_antennas or (0, 0)
+        self.target_antennas, self.start_antennas = target_antennas, start_antennas
         self.target_body_yaw, self.start_body_yaw = target_body_yaw, start_body_yaw
         self.duration = duration
 
@@ -26,26 +25,3 @@ class GotoQueueMove:
         head = create_head_pose(0, 0, 0, 0, p0 + (p1 - p0) * f, y0 + (y1 - y0) * f, degrees=True)
         body = self.start_body_yaw + (self.target_body_yaw - self.start_body_yaw) * f
         return head, self.target_antennas, body
-
-
-class DanceQueueMove:
-    """Stands in for a library dance: two seconds, the head swinging 20 degrees each way around straight ahead."""
-
-    duration = 2.0
-
-    def __init__(self, name):
-        self.name = name
-
-    def evaluate(self, t):
-        from reachy_mini.utils import create_head_pose
-        yaw = 20.0 * math.sin(2 * math.pi * t / self.duration)
-        return create_head_pose(0, 0, 0, 0, 0, yaw, degrees=True), np.array([0.4, -0.4]), 0.0
-
-
-class EmotionQueueMove(DanceQueueMove):
-    def __init__(self, name, library=None):
-        super().__init__(name)
-
-
-def emotions_library():
-    return None

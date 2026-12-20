@@ -433,3 +433,33 @@ def test_canceling_the_direction_poller_works_when_a_daemon_read_fails_at_the_sa
         assert done and task.cancelled()
 
     asyncio.run(check())
+
+
+def test_home_is_told_only_when_a_person_woke_it(paired_home):
+    """So the first thing said after the chime is answered without the robot's name (Home bd800d5f0)."""
+    tmp_path, home, env, _played = paired_home
+    client = Client(tmp_path, env)
+    try:
+        client.expect("UP")
+        for word, woke in (("wake 12.5 by=wake_word", "wake_word"), ("wake by=antenna", "antenna"), ("wake", None)):
+            count = len(home.sessions)
+            client.say(word)
+            assert wait_until(lambda: len(home.sessions) > count and home.sessions[-1]["hello"]), word
+            assert home.sessions[-1]["hello"].get("woke") == woke, word
+            client.say("sleep")
+            client.expect("CLOSED")
+    finally:
+        client.close()
+
+
+def test_the_agent_names_who_woke_it_and_no_one_else():
+    import agent_service
+    voice, said = agent_service.HomeVoice.__new__(agent_service.HomeVoice), []
+    voice._say = said.append
+    for why, bearing, line in (("wake word", 12.54, "wake 12.5 by=wake_word"), ("antenna touch", None, "wake by=antenna"),
+                               ("speech during the look-around", None, "wake"), ("revive", None, "wake")):
+        voice.woke_by = agent_service.WOKE_BY.get(why)
+        voice.wake(None, bearing)
+        assert said[-1] == line
+    voice.wake()                                    # an offer's wake, after a person's: nothing carries over
+    assert said[-1] == "wake"
