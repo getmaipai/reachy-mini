@@ -157,3 +157,19 @@ def test_giving_up_waits_for_the_sway_to_finish_before_lying_down(monkeypatch):
     clock[0] += 1
     service._sleep_home("Home did not come back")
     assert waited and waited[-1] >= 2.0
+
+
+def test_home_coming_back_while_the_robot_sleeps_says_nothing(monkeypatch):
+    """Owner, 2026-12-20: it said "I'm back" with its head down. A sleeping robot does not announce itself."""
+    service, clock = rig(monkeypatch)
+    wake_and_fail(service)
+    service._sleep_home("Home did not come back")
+    service.spoken.clear()
+    service.home_status("back")
+    service.reconnected()
+    assert service.spoken == []
+    service.home_status("away")                                 # and a later outage is still told once awake
+    service.last_asleep = False
+    service.told_away = True
+    service.home_status("back")
+    assert service.spoken == ["brain.back"]

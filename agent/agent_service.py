@@ -1198,6 +1198,7 @@ class Companion:
         """End the Home session and lower the head. settle waits out a head lift that has only just started."""
         log(f"{why}: going to sleep")
         self.reconnect_until = None
+        self.last_asleep = True
         self.home.sleep()
         try:
             time.sleep(max(settle, self.swayed_until - time.monotonic()))   # the daemon rejects a move during another
@@ -1242,14 +1243,15 @@ class Companion:
             self.local.warm() if self.home_gone else self.local.close()
         if word == "back" and self.told_away:
             self.told_away = False
-            self.say_clip("brain.back")
+            if not self.last_asleep:        # head down, it says nothing (owner, 2026-12-20: "I'm back" with its head down)
+                self.say_clip("brain.back")
 
     def reconnected(self):
         if self.reconnecting():
             log("Home is back")
         if self.told_away:
             self.told_away = False
-            if not self.asked:          # never over the person who just woke it
+            if not self.asked and not self.last_asleep:     # never over the person who just woke it, nor asleep
                 self.say_clip("brain.back")
         self.asked = False
         self.home_gone = False
@@ -1488,10 +1490,12 @@ class Companion:
             time.sleep(2)
         self._wake_home("resume" if quiet else "revive")
 
+    last_asleep = False               # what the last tick saw: a sleeping robot says nothing when Home returns
     power_state = None                # plugged, battery or low, as last logged
     power_check_at = 0.0
 
     def tick(self, now, asleep, daemon_ok, media_on):
+        self.last_asleep = bool(asleep)
         if now >= self.power_check_at:
             self.power_check_at = now + POWER_CHECK_S
             self.power_state, line = power_change(self.power_state)
