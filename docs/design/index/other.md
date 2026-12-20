@@ -73,7 +73,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
 - `agent/tests/accept/body_process.py` (77): Starts the real body helper (agent/home_body.py) as its own process against the stand-ins in hw/ and a recordi
 - `agent/tests/accept/daemon_main.py` (60): Starts the stand-in daemon (agent/tests/fake_daemon.py) as its own process for a test written in another langu
-- `agent/tests/accept/test*` (6 files, .py): G01: ten simulated minutes with nobody there. The real body helper runs 5 times faster than the clock (AGENT_T (first: `test_idle_gaze.py`)
+- `agent/tests/accept/test*` (7 files, .py): PERCEPT-40, the attention story as the running body helper lives it: a person in view keeps the head against a (first: `test_attention_story_process.py`)
 - `agent/tests/accept/hw/README.md` (9): Hardware stand-ins for the acceptance tests
 - `agent/tests/accept/hw/reachy_eyes.py` (29): Stand-in for the Reachy Eyes LED board library (hardware): the agent opens it and writes text commands to a se
 - `agent/tests/accept/hw/bin/aplay` (13): no header
