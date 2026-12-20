@@ -4,9 +4,9 @@
 # restart right after a stop does not give up while the old copy is still closing.
 KIT="$HOME/maipai-agent"
 cd "$KIT" || exit 1
-# Keep the kit's logs small: past 5 MB the last 1 MB is kept in <name>.1 and the log is emptied in place (the files stay open in append mode, so writers carry on).
+# Keep the kit's logs small: past 5 MB the last 1 MB is kept in <name>.1 and the log is emptied in place (the files stay open in append mode, so writers carry on). The copy is synced first: a power cut in between must not lose both.
 for f in agent.log wake.log; do
-  [ -f "$KIT/$f" ] && [ "$(stat -c %s "$KIT/$f" 2>/dev/null || echo 0)" -gt 5242880 ] && { tail -c 1048576 "$KIT/$f" > "$KIT/$f.1"; : > "$KIT/$f"; }
+  [ -f "$KIT/$f" ] && [ "$(stat -c %s "$KIT/$f" 2>/dev/null || echo 0)" -gt 5242880 ] && { tail -c 1048576 "$KIT/$f" > "$KIT/$f.1" && sync "$KIT/$f.1" && : > "$KIT/$f"; }
 done
 set -a
 [ -f "$KIT/agent.env" ] && . "$KIT/agent.env"

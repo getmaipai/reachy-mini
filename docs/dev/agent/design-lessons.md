@@ -442,3 +442,9 @@ Read on the robot in `reachy_mini_conversation_app/moves.py` (`BreathingMove`, `
 - `home_body.idle_at` now breathes with these numbers all the time (`humane_move.Breath`), around where the head is aimed, and keeps its own bursts of a slow nod, tilt and small look about every 30 to 70 s. The 2026-12-18 rule that the head must rest between 6 second bursts is withdrawn: the motor stops it answered came from the governor's read fault.
 - An empty room (no face and nothing from Home for 10 minutes) still fades everything to stillness within about a second.
 - Not built: the stock idle pick of a dance or an emotion after 180 s. The agent has glances (`gaze.py`) and Home's cues instead.
+
+## "It's frozen": read the power switch first (2026-12-19)
+
+The journal survives a power cycle: `journalctl --list-boots`, then `journalctl -b -2`. A `shutdown -h now` from the `gpio_shutdown` service together with "Motor communication error" means the power switch was flipped, not that the robot crashed. The clock at boot is the last saved time until NTP syncs, so compare times only after it does.
+
+Log rotation in `run.sh` syncs the kept copy before it empties the log. Without that, a power cut during a boot left both `agent.log` and `agent.log.1` empty (likely cause; the file times match).
