@@ -17,6 +17,7 @@ import home_gestures
 import home_hold
 import head_control
 import gaze as gaze_mod
+import idle_moves
 import humane_move
 import motion_gate
 import speaker
@@ -1035,6 +1036,33 @@ def idle_gaze_step(gaze, cues, hold, aim, now, busy):
     return cues.start("about", yaw, aim, now, hold=seconds) is None
 
 
+def play_idle_move(robot, manager, kind, name, yaw, pitch):
+    """Queue one library move aimed where the head is looking, eased in from here and out again. Returns how long it takes."""
+    from reachy_mini_conversation_app.dance_emotion_moves import DanceQueueMove, EmotionQueueMove, GotoQueueMove, emotions_library
+    from reachy_mini.utils import create_head_pose
+    inner = DanceQueueMove(name) if kind == "dance" else EmotionQueueMove(name, emotions_library())
+    rest = create_head_pose(0, 0, 0, 0, pitch, yaw, degrees=True)
+    move = idle_moves.aimed(GotoQueueMove.__mro__[1], inner, rest, body_target_deg(yaw), motion_gate.BODY_YAW_LIMIT_DEG)
+    joints = robot.get_current_joint_positions()
+    antennas, body = joints[1], joints[0][0]
+    first_head, first_antennas, first_body = move.evaluate(0.0)
+    last_head, last_antennas, last_body = move.evaluate(move.duration)
+    rest_antennas, rest_body = np.array(idle_moves.REST_ANTENNAS), math.radians(body_target_deg(yaw))
+    # The library's goto tests antennas with `or`, so they go in as tuples, never arrays.
+    goto = lambda **ends: GotoQueueMove(duration=idle_moves.EASE_S, **{k: tuple(v) if k.endswith("antennas") else v for k, v in ends.items()})
+    manager.clear_move_queue()
+    manager.queue_move(goto(start_head_pose=robot.get_current_head_pose(), target_head_pose=first_head, start_antennas=antennas,
+                            target_antennas=first_antennas, start_body_yaw=body, target_body_yaw=first_body))
+    manager.queue_move(move)
+    manager.queue_move(goto(start_head_pose=last_head, target_head_pose=rest, start_antennas=last_antennas,
+                            target_antennas=rest_antennas, start_body_yaw=last_body, target_body_yaw=rest_body))
+    idle = idle_at(GotoQueueMove, create_head_pose, yaw, pitch)
+    manager.queue_move(idle(target_head_pose=rest, start_head_pose=rest, target_antennas=idle_moves.REST_ANTENNAS, start_antennas=idle_moves.REST_ANTENNAS,
+                            target_body_yaw=rest_body, start_body_yaw=rest_body, duration=float("inf")))
+    print(f"{time.strftime('%H:%M:%S')} move: idle {kind} {name}, {move.duration:.1f} s", file=sys.stderr, flush=True)
+    return move.duration + 2 * idle_moves.EASE_S
+
+
 def main():
     stopping = threading.Event()
     commands = queue.Queue()
@@ -1169,6 +1197,8 @@ def main():
         voice_yaw = scan_since = None
         cues = home_gestures.CueRunner()
         gaze = gaze_mod.Gaze(now=time.monotonic() * TIME_SCALE)      # slow looks about while awake and idle
+        idles = idle_moves.IdleMoves(now=time.monotonic() * TIME_SCALE)   # a dance or an emotion, now and then
+        idle_move_until = 0.0     # a library move is playing until then; anything asked of the robot ends it
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
         head_owner = head_control.HeadController(hold, move_head, aim)    # every head move is asked of it
         heard_yaw = None          # where the last voice came from, until we have looked for its owner
@@ -1189,6 +1219,10 @@ def main():
                     break
                 name = command[0] if isinstance(command, tuple) else command
                 recenter.activity(time.monotonic())
+                if time.monotonic() < idle_move_until and name != "quit" and manager is not None:
+                    idle_move_until = 0.0                      # somebody wants the robot: the idle move gives way at once
+                    aim = head_owner.move(robot, manager, aim[0], aim[1], 0.6, source="spoken hold")
+                    busy_until = time.monotonic() + move_seconds() + MOVE_SETTLE_S      # or the way back reads as another program
                 if name == "scan":
                     scan_wanted = True
                     asked = command[1] if isinstance(command, tuple) else None
@@ -1308,6 +1342,25 @@ def main():
                     face_steer = FaceSteer(chasing=True)      # after the cue, settle on the face once
                 busy_until = max(busy_until, cues.busy_until)  # no face steering while a cue is under way
                 import handling_watch
+                # Before the glance: a glance that is due would otherwise always be taken first.
+                now = time.monotonic()
+                if (manager is not None and idle_moves.enabled() and not (scan is not None or search.steps or searching.is_set() or spoken.busy()
+                        or last_command == "speak" or handling_watch.blocked() or cues.active() or hold.holding(now) or room_is_empty()
+                        or now < busy_until)):
+                    picked = idles.due(now * TIME_SCALE)
+                    if picked:
+                        length = [0.0]
+
+                        def play(picked=picked):
+                            try:
+                                length[0] = play_idle_move(robot, manager, *picked, *aim)
+                            except Exception as exc:
+                                report(f"idle move {picked[1]}", exc)
+                            return aim
+
+                        head_owner.run("idle move", play, now=now)
+                        if length[0]:
+                            idle_move_until = busy_until = now + length[0]
                 if idle_gaze_step(gaze, cues, hold, aim, time.monotonic(), scan is not None or search.steps or searching.is_set()
                                   or spoken.busy() or last_command == "speak" or handling_watch.blocked() or time.monotonic() < busy_until):
                     busy_until = max(busy_until, cues.busy_until)

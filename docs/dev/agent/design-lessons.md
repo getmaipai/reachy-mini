@@ -452,3 +452,7 @@ Log rotation in `run.sh` syncs the kept copy before it empties the log. Without 
 ## A turn's time comes from its distance, never from the speed it starts at (2026-12-20)
 
 A new target while a turn was nearly finished carried that tiny speed forward and planned the next turn as `distance / speed`: 683 s for 60 degrees. The owner saw micro body turns that never arrived, and no breathing while it lasted. `humane_move.Turn` now uses the usual time for the distance and only shortens it when the head is already faster. Watch `home.log` for `move:` lines: no turn should read more than a few seconds.
+
+## The bigger idle moves (2026-12-20)
+
+Pollen's app, after 3 idle minutes, picks 60% nothing, 16% a dance, 16% an emotion, 8% a head move (`idle_policy.py`). The agent plays a calm dance or emotion every 45 to 120 s (`idle_moves.py`), because it lies down after 10 minutes. Library moves are written around straight ahead, so they are rotated to the current aim. Emotions load from the Hugging Face cache already on the robot. Two traps found by the end-to-end test: the idle move must be asked before the glance (an overdue glance always wins), and interrupting it must set `busy_until`, or the way back reads as another program moving the head.

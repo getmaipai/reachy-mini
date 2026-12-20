@@ -28,7 +28,7 @@ def glances(rows):
 
 
 def test_ten_quiet_minutes_look_about_a_little(tmp_path):
-    body = Body(tmp_path, {"AGENT_TIME_SCALE": str(SCALE)})
+    body = Body(tmp_path, {"AGENT_TIME_SCALE": str(SCALE), "AGENT_IDLE_MOVES": "0"})
     try:
         time.sleep(REAL_SECONDS)
     finally:
@@ -63,7 +63,7 @@ def test_awake_and_idle_it_breathes_all_the_time_looks_about_rarely_and_an_empty
     (2026-12-19; the 2026-12-18 rule that motion takes under a fifth of the time blamed the motion for a fault in the governor), the
     head changes direction under 20 percent of the time, and after ten empty minutes (EMPTY_AFTER_S) nothing moves at all."""
     real = 240
-    body = Body(tmp_path, {"AGENT_TIME_SCALE": str(SCALE)})
+    body = Body(tmp_path, {"AGENT_TIME_SCALE": str(SCALE), "AGENT_IDLE_MOVES": "0"})
     started = time.time()
     try:
         time.sleep(real)

@@ -87,7 +87,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/accept/hw/reachy_mini/motion/__init__.py` (0): no header
 - `agent/tests/accept/hw/reachy_mini/motion/head_wobbler.py` (17): no header
 - `agent/tests/accept/hw/reachy_mini_conversation_app/__init__.py` (1): Stand-in for Pollen's conversation app, used only by acceptance tests: a move queue played at 50 Hz into the r
-- `agent/tests/accept/hw/reachy_mini_conversation_app/dance_emotion_moves.py` (27): GotoQueueMove as the stock app has it: head yaw, pitch and body yaw go from start to target in a straight line
+- `agent/tests/accept/hw/reachy_mini_conversation_app/dance_emotion_moves.py` (51): GotoQueueMove as the stock app has it: head yaw, pitch and body yaw go from start to target in a straight line
 - `agent/tests/accept/hw/reachy_mini_conversation_app/moves.py` (71): no header
 - `agent/tests/conftest.py` (40): Offline tests for the MaiPai Agent: stub the two robot-only libraries so agent_service imports on any computer
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
