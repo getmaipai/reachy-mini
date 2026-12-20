@@ -13,7 +13,7 @@ code() { curl -s -o /dev/null -m 5 -w '%{http_code}' "http://$HOST:8000/api/daem
 ALLOWED="$(code)"
 SSH_OK=0; r true && SSH_OK=1
 # a timed drop: load the same rules with the web-port sets empty (through the root helper); the real rules reload in 30 s
-r 'cd ~/maipai-agent && sed -E "/set api[46]/ s/elements = \{[^}]*\}//" maipai-input.rules > ports-test.rules && sudo -n /usr/local/sbin/maipai-system nft-load ~/maipai-agent/ports-test.rules && (setsid nohup bash -c "sleep 30; sudo -n /usr/local/sbin/maipai-system nft-load ~/maipai-agent/maipai-input.rules; rm -f ~/maipai-agent/ports-test.rules" >/dev/null 2>&1 </dev/null &)' || { echo "FAIL robot-ports: the port rules are not loaded on the robot. Deploy with scripts/agent-deploy.sh first."; exit 1; }
+r 'cd ~/maipai-agent && sed -E "/set api[46]/ s/elements = \{[^}]*\}//" maipai-input.rules > ports-test.rules && sudo -n /usr/local/sbin/maipai-system nft-load ~/maipai-kit/ports-test.rules && (setsid nohup bash -c "sleep 30; sudo -n /usr/local/sbin/maipai-system nft-load ~/maipai-kit/maipai-input.rules; rm -f ~/maipai-agent/ports-test.rules" >/dev/null 2>&1 </dev/null &)' || { echo "FAIL robot-ports: the port rules are not loaded on the robot. Deploy with scripts/agent-deploy.sh first."; exit 1; }
 DENIED="$(code)"
 SSH_DURING=0; r true && SSH_DURING=1
 bash scripts/timeout.sh 40 bash -c 'until curl -s -o /dev/null -m 3 "http://'"$HOST"':8000/api/daemon/status"; do :; done'
