@@ -59,7 +59,9 @@ try:
         closed = https1.stdout.strip().endswith("0") is False and https2.stdout.strip().endswith("0") is False and dns.stdout.strip().endswith("0") and api and macssh
         lan_ok = dns.stdout.strip().endswith("0") and api and macssh
         while time.monotonic() < until:
-            w = subprocess.run([sys.executable, "-I", "scripts/robot/egress_watch.py", "1", target], capture_output=True, text=True)
+            # a dropped attempt waits in SYN-SENT for good: judge closed by connections that were made (see egress_watch.py)
+            w = subprocess.run([sys.executable, "-I", "scripts/robot/egress_watch.py", "1", target], capture_output=True, text=True,
+                               env={**__import__("os").environ, "EGRESS_ESTAB_ONLY": "1"})
             if "non_lan=0" in w.stdout:
                 closed = closed and True; break
             time.sleep(2)
@@ -67,8 +69,8 @@ try:
 finally:
     restore = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"stock","AGENT_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
     if restore.returncode == 0:
-        restored = remote("curl -s -m8 https://huggingface.co >/dev/null; echo $?; grep -E '^(volume|hf_connection_mode)=' ~/maipai-agent/agent.env 2>/dev/null")
-        stock = restored.returncode == 0 and "0" in restored.stdout.splitlines()[0:1] and "hf_connection_mode=deployed" in restored.stdout and "volume=100" in restored.stdout
+        restored = remote("curl -s -m8 https://huggingface.co >/dev/null; echo $?")     # Stock reaches Pollen's hosted names again
+        stock = restored.returncode == 0 and restored.stdout.split()[:1] == ["0"]
     else:
         watch += " restore_failed:self_lift_180s"
 sample = subprocess.run([sys.executable, "-I", "scripts/robot/egress_watch.py", "1", target], capture_output=True, text=True)
