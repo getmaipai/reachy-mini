@@ -282,3 +282,8 @@ def test_a_freeze_long_after_the_start_still_gets_the_full_wake(monkeypatch):
     service.started, service.resumed = agent_service.time.monotonic() - 3600, False
     service._revive()
     assert "/api/move/play/wake_up" in [path for kind, path in events if kind == "post"]
+
+
+def test_a_head_that_is_up_and_frozen_is_picked_up_within_seconds():
+    """Owner, 2026-12-20: if the head is up, something on it must be animating. Two minutes of frozen was the old wait."""
+    assert agent_service.STILL_S <= 10.0

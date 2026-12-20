@@ -460,3 +460,7 @@ Owner: "we're building how a human would respond"; no dancing unless asked or th
 ## A wake is addressing the robot (2026-12-20)
 
 Owner: from the chime on it listens and answers. The client adds `woke: wake_word | antenna` to the duplex hello only for a person's wake, never for an offer, notice, look-around or restart. Until the agent queues its first move, Pollen's own breathing plays (15 degrees of antenna sway), so the agent gives Pollen's breathing class our calmer antenna numbers (`calm_stock_breathing`). Queueing a move at startup instead was tried and dropped: startup must not move anything.
+
+## Head up means something is moving (2026-12-20)
+
+Owner: a raised, motionless head is never acceptable. After a restart or a mode switch the agent starts not listening with the head still up, and the still watchdog waited 120 s. `STILL_S` is 10 s: idle breathing moves far more than the stillness threshold within that time, so it does not fire on a healthy robot.
