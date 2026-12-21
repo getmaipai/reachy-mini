@@ -72,6 +72,9 @@ def test_a_home_session_counts_as_awake_and_talking(monkeypatch):
 def test_home_sleep_ends_the_session_and_lowers_the_head(monkeypatch):
     events = []
     service = companion(monkeypatch, events)
+    import home_client
+
+    monkeypatch.setattr(home_client.BodyFeatures, "stare", (False, "medium"))     # look to wake on rests instead (test_stare_rest)
     service.home.active = True
     service._sleep()
     posts = [path for kind, path in events if kind == "post"]

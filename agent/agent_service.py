@@ -45,6 +45,8 @@ def setting(name, default):
 
 
 AUTO_SLEEP_MIN = setting("AGENT_AUTO_SLEEP_MIN", 10.0)   # 0 turns auto-sleep off
+STARE_REST_MIN = setting("AGENT_WAKE_STARE_REST_MIN", 30.0)   # with look to wake on: minutes it rests head up before sleeping
+REST_SWAY_S = 4.0                                             # resting, it still breathes: a head that never moves looks dead
 BOOT_TO_CHAT = setting("AGENT_BOOT_TO_CHAT", 0)          # 1 wakes and chats at boot; the default is a silent, asleep boot
 WAKE_WORD = setting("AGENT_WAKE_WORD", 1)                # 1 listens for "Hey Reachy" while asleep
 WAKE_THRESHOLD = setting("AGENT_WAKE_THRESHOLD", 0.7)
@@ -855,7 +857,7 @@ CUE = Cue()
 
 
 # Only a person's wake: an offer, a notice, a look-around or a restart woke nobody.
-WOKE_BY = {"wake word": "wake_word", "antenna touch": "antenna"}
+WOKE_BY = {"wake word": "wake_word", "antenna touch": "antenna", "look": "stare"}
 
 
 class HomeVoice:
@@ -1110,8 +1112,9 @@ class Companion:
 
     def _wake_home(self, why):
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
+        self._end_rest()
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
-        self.quiet_ready = why in ("revive", "resume")
+        self.quiet_ready = why in ("revive", "resume", "look")       # a look wakes it softly: no chime
         log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
         self.asked = not offline
         move = not (GUARD.faulted or self.handled)   # stuck, held or fallen: it still hears and answers, without moving
@@ -1131,7 +1134,7 @@ class Companion:
             self.app_running = True
         threading.Thread(target=self._camera_back, daemon=True).start()
         try:
-            if move and why != "resume":
+            if move and why not in ("resume", "look"):      # the head is already up
                 post("/api/move/play/wake_up")
         except Exception as ex:
             log(f"could not start the head lift: {ex}. The robot still hears you.")
@@ -1249,9 +1252,97 @@ class Companion:
             return True
         return self._app_state() in ("running", "starting")
 
+    resting = None                # when rest began (time.monotonic): head up, conversation closed, watching for a look
+    watcher = None                # stare_watch.py, running only while resting
+    watcher_retry_at = 0.0
+    rest_sway_at = 0.0
+    stare_heard = False           # the watcher saw a held look; the next tick acts on it
+
+    def _quiet(self, why, settle=0.3):
+        """A quiet spell ended the conversation. With look to wake on, rest head up and watch; otherwise sleep."""
+        import home_client
+
+        on = home_client.BodyFeatures.stare[0] and not home_client.BodyFeatures.camera_off
+        if not on or self.home is None or self.handled or GUARD.faulted or self.reconnecting():
+            return self._sleep_home(why, settle)
+        log(f"{why}: resting with the head up, watching for a look")
+        self.home.sleep()
+        self.app_running = False
+        self.stare_heard = False
+        self.resting = time.monotonic()
+
+    def _end_rest(self):
+        if self.resting is None:
+            return
+        self.resting, self.stare_heard = None, False
+        self.stop_watcher()
+
+    def rest_tick(self, now, asleep):
+        if self.resting is None:
+            return
+        import home_client
+
+        if asleep or self.home.active:
+            return self._end_rest()
+        on = home_client.BodyFeatures.stare[0] and not home_client.BodyFeatures.camera_off
+        if not on or self.handled or GUARD.faulted or now - self.resting > STARE_REST_MIN * 60:
+            return self._sleep_home("done resting")
+        self.start_watcher()
+        if now >= self.rest_sway_at:
+            self.rest_sway_at = now + REST_SWAY_S
+            self._sway()
+
+    def stare_seen(self):
+        """Somebody held a look at the resting robot: listen, quietly, with no wake word."""
+        if self.resting is None:
+            return
+        self._end_rest()
+        self.cooldown = 0
+        self._wake_home("look")
+
+    def start_watcher(self):
+        if self.watcher and self.watcher.poll() is None:
+            return
+        if time.monotonic() < self.watcher_retry_at:
+            return
+        # The wake word listener takes the microphone first; the camera comes back after it has it.
+        if WAKE_WORD and not (self.listener and self.listener.poll() is None):
+            return
+        self.watcher_retry_at = time.monotonic() + 30
+        import home_client
+
+        here = os.path.dirname(os.path.abspath(__file__))
+        python = os.environ.get("AGENT_REACHY_PYTHON", "/venvs/apps_venv/bin/python")
+        try:
+            self.watcher = subprocess.Popen(
+                [python, "-u", os.path.join(here, "stare_watch.py"), home_client.BodyFeatures.stare[1]],
+                stdout=subprocess.PIPE, stderr=None, text=True, start_new_session=True)
+        except OSError as ex:
+            log(f"look to wake could not start ({type(ex).__name__}); say Hey Reachy instead")
+            return
+        threading.Thread(target=self._read_watcher, args=(self.watcher,), daemon=True).start()
+
+    def _read_watcher(self, proc):
+        for line in proc.stdout:
+            if line.startswith("STARE"):
+                self.stare_heard = True
+
+    def stop_watcher(self):
+        p, self.watcher, self.watcher_retry_at = self.watcher, None, 0.0
+        if p and p.poll() is None:
+            try:
+                os.killpg(p.pid, signal.SIGTERM)          # its own group, so the detector stops with it
+                p.wait(5)
+            except Exception:
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except Exception:
+                    pass
+
     def _sleep_home(self, why, settle=0.3):
         """End the Home session and lower the head. settle waits out a head lift that has only just started."""
         log(f"{why}: going to sleep")
+        self._end_rest()
         self.reconnect_until = None
         self.last_asleep = True
         self.home.sleep()
@@ -1370,6 +1461,7 @@ class Companion:
 
         on, sensitivity = home_client.BodyFeatures.stare
         on = stare if isinstance(stare, bool) else on
+        on = on and os.environ.get("AGENT_WAKE_STARE") != "0"      # agent.env 0: never on this robot
         sensitivity = level or sensitivity
         home_client.BodyFeatures.stare = (on, sensitivity)
         if isinstance(vision, str):
@@ -1504,7 +1596,7 @@ class Companion:
 
     def _sleep(self):
         if self.home is not None and self.home.active:
-            return self._sleep_home(f"no one talked for {AUTO_SLEEP_MIN:g} min")
+            return self._quiet(f"no one talked for {AUTO_SLEEP_MIN:g} min")
         log(f"no one talked for {AUTO_SLEEP_MIN:g} min: going to sleep")
         try:
             post("/api/apps/stop-current-app", timeout=60)
@@ -1612,7 +1704,7 @@ class Companion:
         if self.home is None or self.stillness is None:
             return
         busy = self.busy and self.busy.is_alive()
-        if self.handled or asleep or busy or self.reconnecting() or state.get("control_mode") == "disabled" or now < self.cooldown:
+        if self.handled or asleep or busy or self.resting is not None or self.reconnecting() or state.get("control_mode") == "disabled" or now < self.cooldown:
             self.stillness = Stillness()      # lying down, being handled or just woken is not frozen
             return
         still = self.stillness.update(now, state)
@@ -1675,6 +1767,13 @@ class Companion:
                 return
         # Wake word: only while asleep, with no app holding the robot.
         busy = self.busy and self.busy.is_alive()
+        if self.resting is not None and not busy:
+            if self.stare_heard:
+                self.stare_heard = False
+                self._run(self.stare_seen)
+                return
+            self.rest_tick(time.monotonic(), asleep)
+            busy = self.busy and self.busy.is_alive()
         if self.home is not None and self.home.active and asleep and not self.handled and not busy and now >= self.cooldown:
             # Something else put the robot to sleep (the dashboard, the API): end the session, or the wake word never listens again.
             log("the robot is asleep: ending the Home conversation")
@@ -1986,6 +2085,7 @@ def main():
     os.makedirs(KIT, exist_ok=True)
     # A listener left over from an earlier run would keep the microphone busy.
     subprocess.run(["pkill", "-f", "maipai-agent/wake_listener.py"], check=False)
+    subprocess.run(["pkill", "-f", "maipai-agent/stare_watch.py"], check=False)
     eyes = Eyes()
     comp = Companion()
 
@@ -2194,7 +2294,7 @@ def main():
                 elif word == "SLEEP" and comp.home.active:
                     why = (f"no one talked for {AUTO_SLEEP_MIN:g} min" if rest == "quiet"
                            else "Home requested sleep")
-                    comp._run(comp._sleep_home, why, 0.3)
+                    comp._run(comp._quiet if rest == "quiet" else comp._sleep_home, why, 0.3)
             elif kind == "camera":
                 eyes.raw("STARTLE")
             elif kind == "volume" or kind == "tracking":

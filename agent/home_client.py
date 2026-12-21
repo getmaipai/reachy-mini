@@ -1171,6 +1171,8 @@ class HomeVoice:
             await socket.send(json.dumps(dict(hello, woke=self.woke) if self.woke else hello))
             self.body.start(self.base, self.cookie)
             await self.body.face_wake_voice()
+            if self.woke == "stare" and getattr(self.body, "_command", None) is not None:
+                self.body._command("hearing")          # the antennas show it is listening
             self.session_running = True
             self.check_in_soon()
             threading.Thread(target=self._play, args=(player, playback, stop, self.body), daemon=True).start()
@@ -1186,6 +1188,8 @@ class HomeVoice:
                         await asyncio.sleep(0.2)
                         if self.body.take_stare() and player.drained():
                             await send_stare(socket)
+                            if getattr(self.body, "_command", None) is not None:
+                                self.body._command("hearing")
 
                 tasks.append(asyncio.create_task(watch_stare()))
             try:
