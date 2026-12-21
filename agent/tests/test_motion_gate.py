@@ -70,7 +70,7 @@ def test_a_goto_of_the_antennas_and_body_is_stretched_too():
     gate = motion_gate.Gate(lambda path, body, timeout: sent.append(body))
     gate.call(motion_gate.GOTO, {"antennas": [math.radians(175), math.radians(-175)], "duration": 0.3})
     gate.call(motion_gate.GOTO, {"body_yaw": math.radians(90), "duration": 0.3})
-    assert sent[0]["duration"] >= 175 / 60 and sent[1]["duration"] >= 90 / 60
+    assert sent[0]["duration"] >= 175 / motion_gate.CEILING_DEG_PER_S and sent[1]["duration"] >= 90 / motion_gate.CEILING_DEG_PER_S
 
 
 def test_nothing_moves_on_a_robot_without_the_governor():

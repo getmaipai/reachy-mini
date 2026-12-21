@@ -17,10 +17,10 @@ import motion_gate  # noqa: E402
 TICK = 1.0 / 60.0
 
 
-def test_the_ceiling_is_sixty_degrees_a_second_for_planned_moves_too():
-    assert motion_gate.CEILING_DEG_PER_S == 60.0
-    assert motion_gate.MAX_DEG_PER_S == 60.0
-    assert motion_gate.plan_duration(0.0, 60.0, 0.4) >= 1.5 * 60.0 / 60.0
+def test_the_ceiling_is_the_owners_limit_for_planned_moves_too():
+    assert motion_gate.CEILING_DEG_PER_S == 120.0
+    assert motion_gate.MAX_DEG_PER_S == 120.0
+    assert motion_gate.plan_duration(0.0, 60.0, 0.4) >= 1.5 * 60.0 / motion_gate.CEILING_DEG_PER_S
 
 
 def test_no_sequence_of_targets_moves_a_robot_that_follows_faster_than_the_ceiling():
@@ -39,11 +39,11 @@ def test_no_sequence_of_targets_moves_a_robot_that_follows_faster_than_the_ceili
             out = ceiling.step(target, pose)
             for axis in range(3):
                 moved = abs(out[axis] - pose[axis])
-                assert moved <= 60.0 * min(dt, motion_gate.CEILING_MAX_TICK_S) + 1e-6
+                assert moved <= motion_gate.CEILING_DEG_PER_S * min(dt, motion_gate.CEILING_MAX_TICK_S) + 1e-6
                 traveled[axis] += moved
             pose = list(out)                              # the robot follows what it was sent
             elapsed += dt
-        assert max(traveled) <= 60.0 * elapsed + 1e-6
+        assert max(traveled) <= motion_gate.CEILING_DEG_PER_S * elapsed + 1e-6
 
 
 def test_an_old_target_after_another_program_moved_the_head_is_ramped_from_where_the_robot_is():
@@ -60,9 +60,9 @@ def test_an_old_target_after_another_program_moved_the_head_is_ramped_from_where
         out = ceiling.step([-7.0, -8.0, -7.0], pose)
         worst = max(worst, abs(out[0] - pose[0]), abs(out[2] - pose[2]))
         pose = list(out)
-    assert worst <= 60.0 * TICK + 1e-6                    # never a snap
-    assert -126.0 < pose[0] <= -126.0 + 60.0 + 1e-6       # one second later it has come back 60 degrees at most
-    assert -126.0 < pose[2] <= -126.0 + 60.0 + 1e-6
+    assert worst <= motion_gate.CEILING_DEG_PER_S * TICK + 1e-6                    # never a snap
+    assert -126.0 < pose[0] <= -126.0 + motion_gate.CEILING_DEG_PER_S + 1e-6       # one second later it has come back 60 degrees at most
+    assert -126.0 < pose[2] <= -126.0 + motion_gate.CEILING_DEG_PER_S + 1e-6
 
 
 def test_a_robot_that_lags_is_not_sent_further_ahead_than_the_catch_up_allowance():
@@ -73,8 +73,8 @@ def test_a_robot_that_lags_is_not_sent_further_ahead_than_the_catch_up_allowance
     for _ in range(600):
         clock[0] += TICK
         out = ceiling.step([150.0, 0.0, 150.0], stuck)
-    assert abs(out[0]) <= motion_gate.CEILING_LEAD_DEG + 60.0 * TICK + 1e-6
-    assert abs(out[2]) <= motion_gate.CEILING_LEAD_DEG + 60.0 * TICK + 1e-6
+    assert abs(out[0]) <= motion_gate.CEILING_LEAD_DEG + motion_gate.CEILING_DEG_PER_S * TICK + 1e-6
+    assert abs(out[2]) <= motion_gate.CEILING_LEAD_DEG + motion_gate.CEILING_DEG_PER_S * TICK + 1e-6
     assert motion_gate.CEILING_LEAD_DEG <= 10.0
 
 

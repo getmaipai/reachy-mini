@@ -35,7 +35,7 @@ def open_robot(factory):
 
 DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"   # a test points it at a stand-in daemon
 LOOP_S = 0.02                     # the motion loop wakes this often and drains everything waiting
-COMMANDS = ("listening", "thinking", "speak", "stop", "quit", "look_up", "scan")
+COMMANDS = ("hearing", "listening", "thinking", "speak", "stop", "quit", "look_up", "scan")
 MOVE_COMMANDS = ("turn_by", "look_by", "face_front", "hold_still")      # Home's spoken commands, passed with their numbers
 LOOK_UP_GAP_S = 20.0              # at most one look_up command per this many seconds
 LOOK_UP_MAX_RUN = 3               # ... and at most this many in a row until a face is seen or person goes false
@@ -51,16 +51,16 @@ NOSE_Y = 0.12                    # the detector reports the nose; holding it a l
 SEARCH_GAP_S = 30.0              # she looks for a speaker at most once per this long
 NO_FACE_SCAN_S = 2.0             # ... and only when no face has been in view for this long
 LOOK_CONFIRM_S = 1.0             # no face for this long after being spoken to before she looks away
-LOOK_DEG_PER_S = 40.0            # looking for a speaker: the soft start peaks at 1.5 times this, the 60 a second ceiling
+LOOK_DEG_PER_S = 70.0            # looking for a speaker: the soft start peaks at 1.5 times this, under the 120 a second ceiling
 # Pitch is positive nose down, so looking up is negative. A seated adult's eyes (about 1.2 m) are 7 to 14 degrees above a camera
 # about 0.95 m up at 1 to 2 m, so scans, voice turns and the home pose look 8 degrees up (the head also sags about 9 degrees
 # below what is asked, which the face steering already allows for).
-HOME_PITCH_DEG = -8.0
+HOME_PITCH_DEG = -4.0
 SCAN_DEG_PER_S = 25.0            # a scan turns this fast on average (170 degrees one way in about 7 s): a sweep must never look like a spin
 SWEEP_SEGMENT_DEG = 45.0         # one eased move per segment, head and body together
 SWEEP_WIDE_DEG = 90.0            # a scan goes no wider than this unless a confirmed voice direction points further
 FREE_MOVE_MAX_DEG = 60.0         # every head move goes at most this far from where the head is now
-FREE_MOVE_DEG_PER_S = 40.0       # ... and at most this fast on average: the soft start peaks at 1.5 times this, the 60 a second ceiling
+FREE_MOVE_DEG_PER_S = 75.0       # ... and at most this fast on average; humane_move keeps the peak under the 120 a second ceiling
 FRONT_LIMIT_DEG = 90.0           # no source other than a voice takes the head past this far from straight ahead
 VOICE_SOURCES = ("voice", "spoken")    # sources whose name starts with one of these may go past FRONT_LIMIT_DEG
 RECENTER_DEG_PER_S = 20.0
@@ -688,6 +688,18 @@ def calm_stock_breathing(moves=None):
     stock.__init__, stock._calmed = init, True
 
 
+HEARD_HOLD_S = 1.2          # the listening pose stays this long after the last speech
+HEARD_EASE_S = 0.35         # and takes this long to come and go
+HEARD_ANTENNA = 0.25        # radians: right antenna here, left at its negative, up and tipped in
+HEARD_TILT_DEG = 6.0        # the head tilts to one side, as a person does (owner, 2026-12-20: not back)
+_heard_at = -math.inf
+
+
+def note_hearing():
+    global _heard_at
+    _heard_at = time.monotonic()
+
+
 _goal = None                 # (yaw, pitch) the playing idle move glides toward
 _followed_at = -math.inf     # when an idle move last played, so a goal is never set where nothing reads it
 FOLLOW_FRESH_S = 0.5
@@ -726,6 +738,7 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             self._yaw, self._pitch = humane_move.Glider(yaw), humane_move.Glider(pitch)
             self._body = humane_move.Glider(body_target_deg(yaw), humane_move.BODY_FOLLOW_RATE)
             self._ticked = None
+            self._listen = 0.0                          # 0 at rest, 1 in the listening pose
 
         def _envelope(self, t):
             """0 between bursts, rising and falling smoothly (no jump, no speed at either end) inside one."""
@@ -747,6 +760,10 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             look_yaw, look_pitch = self._yaw.step(_goal[0], dt), self._pitch.step(_goal[1], dt)
             look_body = self._body.step(body_target_deg(_goal[0]), dt)
             env, u = self._envelope(t)
+            want = 1.0 if time.monotonic() - _heard_at < HEARD_HOLD_S else 0.0
+            self._listen += max(-dt / HEARD_EASE_S, min(dt / HEARD_EASE_S, want - self._listen))
+            hear = humane_move.min_jerk(self._listen)
+            env *= 1.0 - hear                           # no looking about while somebody talks
             lift, sway = self._breath.at(t, tired=tiredness())
             tired = self._breath.tired
             env *= 1.0 - tired                          # the small shifts die down as it tires
@@ -754,8 +771,8 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             wave = lambda hz, phase=0.0: math.sin(2 * math.pi * hz * u + phase)
             pose = create_head_pose(
                 0, 0, lift,                                                        # breathing
-                env * 1.5 * wave(0.1, 2.0),                                        # slow tilt
-                look_pitch + TIRED_DROOP_DEG * tired + env * (1.2 * wave(0.12, 1.0) + 0.6 * wave(0.2)),           # slow nod
+                env * 1.5 * wave(0.1, 2.0) + HEARD_TILT_DEG * hear,                                        # slow tilt
+                look_pitch + TIRED_DROOP_DEG * tired * (1.0 - hear) + env * (1.2 * wave(0.12, 1.0) + 0.6 * wave(0.2)),           # slow nod
                 look_yaw + env * (2.2 * wave(0.1) + 1.0 * wave(0.17, 2.0)),             # slow look about
                 degrees=True)
             droop = 1.0 + 1.5 * tired                  # tired antennas fall further apart
@@ -764,6 +781,7 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
                 ease = ramp * ramp * (3 - 2 * ramp)
                 held = np.array(self._held, dtype=float)
                 antennas = held + ease * (antennas - held)
+            antennas = antennas + hear * (np.array([HEARD_ANTENNA, -HEARD_ANTENNA]) - antennas)
             return pose, antennas, math.radians(look_body)
 
     return Idle
@@ -1372,6 +1390,10 @@ def main():
                     busy_until = time.monotonic() + 2 * move_seconds() + MOVE_SETTLE_S
                     face_steer = FaceSteer()
                 if name == "cue":
+                    continue
+                if name == "hearing":
+                    note_presence()
+                    note_hearing()
                     continue
                 if name not in ("look_up", "turn_to"):
                     apply_state(manager, name)

@@ -391,9 +391,9 @@ def test_turn_to_moves_head_and_body_together_and_holds(monkeypatch):
     assert move.target_body_yaw == hold.target_body_yaw == pytest.approx(math.radians(45.0))
     assert hold.start_head_pose == hold.target_head_pose == move.target_head_pose
     assert hold.duration == float("inf") and manager.cleared == 1
-    assert move.target_head_pose == (0, 0, 0, 0, -8.0, 45.0)
+    assert move.target_head_pose == (0, 0, 0, 0, home_body.HOME_PITCH_DEG, 45.0)
     head_s = home_body.move_seconds()
-    assert head_s >= 1.5 * 45.0 / 60.0             # the head never peaks over the daemon's 60 degrees a second
+    assert head_s >= 1.5 * 45.0 / home_body.motion_gate.CEILING_DEG_PER_S     # never over the daemon's limit
     assert head_s < move.duration <= 2 * head_s    # the body comes round after the head, like a person turning to look
     assert move.target_antennas == (0.1, -0.1)
     assert move.start_antennas == (0.1, -0.1)
@@ -788,7 +788,7 @@ def test_the_gate_holds_the_peak_of_a_normal_turn_to_the_ceiling():
     import motion_gate
 
     took = motion_gate.plan_duration(0.0, 45.0, 0.6)
-    assert took == pytest.approx(1.5 * 45.0 / 60.0)                 # owner's rule 2026-12-16: the peak is 60 degrees a second, so a 45 degree turn takes this long
+    assert took >= 1.5 * 45.0 / motion_gate.CEILING_DEG_PER_S and took < 1.125    # faster than at 60, never over the limit
     assert 1.5 * 45.0 / took <= motion_gate.MAX_DEG_PER_S + 1e-9     # peak speed
     assert 6 * 45.0 / took ** 2 <= motion_gate.MAX_ACCEL_DEG_S2 + 1e-9
 

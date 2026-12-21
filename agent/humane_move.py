@@ -15,9 +15,9 @@ Pure arithmetic: degrees in, degrees out, no robot library, so it is tested as i
 """
 import math
 
-GOVERNOR_DEG_S = 60.0
+GOVERNOR_DEG_S = 120.0
 PLAN_PEAK_DEG_S = 0.75 * GOVERNOR_DEG_S     # a planned move peaks here; the governor is the net under it
-PLAN_ACCEL_DEG_S2 = 250.0                   # ... and speeds up no harder than this (the governor allows 300)
+PLAN_ACCEL_DEG_S2 = 500.0                   # ... and speeds up no harder than this (the governor allows 700)
 RAMP = 0.3                      # a move spends this share of its time speeding up, the same slowing down, and cruises between
 MIN_TURN_S = 0.5
 HEAD_SHARE = 0.7                # on a small turn the head arrives at this share of the whole move ...
@@ -152,8 +152,8 @@ class Turn:
         return self.d_yaw * (carried_speed(s, self.m0) if self.m0 > 0.0 else glide_speed(s)) / self.head_s
 
 
-FOLLOW_RATE = 4.5               # how eagerly a followed goal is chased (1/s); about 1 s to arrive
-BODY_FOLLOW_RATE = 2.2          # the body is lazier than the head, so the head leads
+FOLLOW_RATE = 7.0               # how eagerly a followed goal is chased (1/s); about 1 s to arrive
+BODY_FOLLOW_RATE = 3.5          # the body is lazier than the head, so the head leads
 
 
 class Glider:

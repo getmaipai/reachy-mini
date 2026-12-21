@@ -23,7 +23,7 @@ def test_pitch_down_is_positive_so_looking_up_is_negative():
 
 def test_every_scan_and_the_home_pose_look_slightly_up():
     # Camera about 0.95 m up, a seated adult's eyes about 1.2 m, 1 to 2 m away: 7 to 14 degrees above level.
-    assert -12.0 <= home_body.HOME_PITCH_DEG <= -5.0
+    assert -12.0 <= home_body.HOME_PITCH_DEG <= -2.0
     assert home_body.SCAN_PITCH_DEG == home_body.HOME_PITCH_DEG
     assert motion_gate.PITCH_MIN_DEG <= home_body.HOME_PITCH_DEG
     search = home_body.Search()

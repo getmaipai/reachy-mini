@@ -271,6 +271,8 @@ class BodyFeatures:
             return
         self._start_writer()
 
+    heard_sent = -1e9               # when the body was last told someone is speaking
+    heard_polls = 0                 # polls in a row that heard speech: a click or a bump is one
     head_deg = None                 # defaults for the follows-the-head rules, so a bare instance works
     sound_direction = None          # (time, degrees) of the last loud sound that was not speech
     ignore_until = 0.0
@@ -302,6 +304,11 @@ class BodyFeatures:
     def on_poll(self, now, doa, full, mic_active, own_voice, loud=False):
         """One direction poll: re-arm on silence, record a fresh reading, maybe turn early. Pure of the clock."""
         daemon = bool(doa.get("speech_detected")) if isinstance(doa, dict) else False
+        hearing = (daemon or mic_active) and not own_voice and now >= self.turning_until     # motors are not a voice
+        self.heard_polls = self.heard_polls + 1 if hearing else 0
+        if self.heard_polls >= HEARING_POLLS and now - self.heard_sent >= HEARING_EVERY_S:
+            self.heard_sent = now
+            self._command("hearing")    # the body shows it is listening
         if self.speech_onset.update(daemon or mic_active, now):
             self.turned = False         # speech after at least LOOK_ONSET_S of quiet: a new utterance
         angle = doa.get("angle") if isinstance(doa, dict) else None
@@ -716,6 +723,8 @@ MIC_MIN_RMS = 250.0           # a block quieter than this is never speech (16-bi
 MIC_FLOOR_MULTIPLE = 4.0      # speech is this many times the quiet floor
 MIC_SPEECH_MIN_S = 1.0        # loudness alone turns the head only after a run this long: a bark, a door or a clap is shorter (2026-12-18, gate G02)
 MIC_HANGOVER_S = 0.4          # a loud block counts as speech for this long, so the gaps between words do not drop it
+HEARING_EVERY_S = 0.4          # how often the body is told speech is still coming in
+HEARING_POLLS = 3              # this many in a row before it counts as someone talking
 TURN_READING_AGE_S = 1.0      # an early turn uses only readings this fresh
 SOUND_DIRECTION_S = 3.0        # a sound without a bearing of its own uses a direction reading this fresh
 TURN_WINDOW_S = 4.0           # direction readings older than this do not count toward a turn

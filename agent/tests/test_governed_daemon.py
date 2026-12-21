@@ -120,7 +120,7 @@ def test_the_declaration_covers_every_joint_and_nothing_else():
     assert [a.name for a in gd.ACTUATORS] == ["body_yaw", "stewart_1", "stewart_2", "stewart_3", "stewart_4", "stewart_5",
                                               "stewart_6", "right_antenna", "left_antenna"]
     assert all(a.max_speed is None and a.max_accel is None for a in gd.ACTUATORS)     # all get the one maximum
-    assert gd.MAX_DEG_PER_S == 60.0 and gd.PROFILES == ()                               # and no exception exists today
+    assert gd.MAX_DEG_PER_S == 120.0 and gd.PROFILES == ()                               # and no exception exists today
 
 
 @pytest.mark.parametrize("seed", range(5))
@@ -136,17 +136,17 @@ def test_no_target_of_any_app_moves_a_joint_too_fast(seed):
         clock.now += 0.02
         backend._update()
         seen, before = speeds(backend, before, 0.02)
-        assert max(seen) <= 60.0 + 1e-6
+        assert max(seen) <= gd.MAX_DEG_PER_S + 1e-6
 
 
 def test_antennas_take_time_to_cross():
     backend, clock = make()
     backend._update()
     backend.want_antennas = [math.radians(175), math.radians(-175)]
-    for _ in range(100):                     # 2 s
+    for _ in range(50):                      # 1 s
         clock.now += 0.02
         backend._update()
-    assert abs(math.degrees(backend.c._real.antennas[0])) <= 120.0 + 1e-6
+    assert abs(math.degrees(backend.c._real.antennas[0])) <= gd.MAX_DEG_PER_S * 1.0 + 1e-6
 
 
 def test_the_head_turns_no_faster_than_the_ceiling():
@@ -169,7 +169,7 @@ def test_the_head_turns_no_faster_than_the_ceiling():
         backend._update()
         now = reader.fk(np.array([backend.c._real.body, *backend.c._real.stewart]), no_iterations=20)
         angle = math.degrees(np.linalg.norm(R.from_matrix(now[:3, :3] @ last[:3, :3].T).as_rotvec()))
-        assert angle <= 60.0 * 0.02 * 1.1
+        assert angle <= gd.MAX_DEG_PER_S * 0.02 * 1.1
         last = now
     assert math.degrees(np.linalg.norm(R.from_matrix(last[:3, :3]).as_rotvec())) > 30.0
 
@@ -297,7 +297,7 @@ def test_a_stalled_loop_does_not_buy_a_big_step_and_does_not_stop_the_move():
     clock.now += 0.1                            # the loop stalls for five ticks
     backend._update()
     jolt = math.degrees(real.antennas[0]) - before
-    assert jolt <= 60.0 * 0.03 * 1.05          # 1.9 degrees, not the 6 a 0.1 s stall used to buy
+    assert jolt <= gd.MAX_DEG_PER_S * 0.03 * 1.05          # 1.9 degrees, not the 6 a 0.1 s stall used to buy
     before = math.degrees(real.antennas[0])
     clock.now += 0.02
     backend._update()

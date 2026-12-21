@@ -6,6 +6,8 @@ import time
 
 import pytest
 
+import home_body
+
 from test_turn_to import run_main
 
 FACE = (0.0, 0.12)          # in the middle of the picture: the robot is looking at them
@@ -113,7 +115,7 @@ def test_a_voice_turns_the_head_when_no_face_is_held(monkeypatch):
     manager, stdin, _ = start(monkeypatch, None)
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 60.0}))
     assert wait_for(lambda: len(manager.moves) >= 2)
-    assert manager.moves[0].target_head_pose == pytest.approx((0, 0, 0, 0, -8.0, 60.0))
+    assert manager.moves[0].target_head_pose == pytest.approx((0, 0, 0, 0, home_body.HOME_PITCH_DEG, 60.0))
 
 
 def test_a_voice_from_near_the_held_face_still_turns_the_head(monkeypatch):
@@ -132,7 +134,7 @@ def test_the_head_turns_again_once_the_face_has_been_gone_long_enough(monkeypatc
     time.sleep(1.0)
     stdin.lines.append(json.dumps({"command": "turn_to", "yaw": 60.0}))
     assert wait_for(lambda: len(manager.moves) >= 2)
-    assert manager.moves[0].target_head_pose == pytest.approx((0, 0, 0, 0, -8.0, 60.0))
+    assert manager.moves[0].target_head_pose == pytest.approx((0, 0, 0, 0, home_body.HOME_PITCH_DEG, 60.0))
 
 
 def test_a_refused_voice_does_not_start_a_look_around_when_the_face_flickers(monkeypatch):

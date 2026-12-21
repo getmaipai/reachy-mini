@@ -30,14 +30,14 @@ def test_a_wake_scan_is_slow():
     assert home_body.step_seconds(0.0, 170.0) >= 6.5                   # one way across 170 degrees takes about 7 s
 
 
-def test_a_free_move_is_capped_at_sixty_degrees_and_forty_degrees_a_second_on_average():
+def test_a_free_move_is_capped_at_sixty_degrees_and_the_set_speed_on_average():
     yaw, pitch, seconds = home_body.capped_move(0.0, 0.0, 150.0, -8.0, 0.6)
     assert yaw == 60.0
-    assert seconds >= 60.0 / 40.0                                       # the soft start peaks at 1.5 times this: the 60 a second ceiling
+    assert seconds >= 60.0 / home_body.FREE_MOVE_DEG_PER_S                                       # the soft start peaks at 1.5 times this, under the ceiling
     yaw, pitch, seconds = home_body.capped_move(20.0, 0.0, -100.0, 0.0, 0.6)
-    assert yaw == -40.0 and seconds >= 1.5
+    assert yaw == -40.0 and seconds >= 60.0 / home_body.FREE_MOVE_DEG_PER_S
     yaw, pitch, seconds = home_body.capped_move(0.0, 0.0, 10.0, 0.0, 0.2)
-    assert (yaw, pitch) == (10.0, 0.0) and seconds >= 10.0 / 40.0       # small moves pass, never faster than the cap
+    assert (yaw, pitch) == (10.0, 0.0) and seconds >= 10.0 / home_body.FREE_MOVE_DEG_PER_S       # small moves pass, never faster than the cap
 
 
 def test_the_idle_recenter_is_slow_and_steps_until_it_is_home():

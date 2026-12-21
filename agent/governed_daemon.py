@@ -17,8 +17,8 @@ import numpy as np
 
 from maipai_bot_host.motion_governor import Actuator, Coupled, MotionGovernor
 
-MAX_DEG_PER_S = 60.0            # every motor, antennas included, and the head as a whole (owner, 2026-12-16)
-ACCEL_DEG_S2 = 300.0
+MAX_DEG_PER_S = 120.0           # every motor, antennas included, and the head as a whole (owner, 2026-12-20: whatever reads as natural)
+ACCEL_DEG_S2 = 700.0
 MAX_STEP_S = 0.03               # the motor loop ticks every 0.02 s; a later tick moves no further than this much time allows
 STALE_S = 0.5                   # no write for this long: the last position may be wrong, start again from the measured one
 SETTLE_POLLS = 400              # of 20 ms: how long a Pollen goto waits for the motors to arrive

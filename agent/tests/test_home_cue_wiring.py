@@ -7,6 +7,8 @@ import time
 
 import pytest
 
+import home_body
+
 from test_turn_to import FakeProc, run_main
 
 
@@ -168,7 +170,7 @@ def test_a_turn_toward_a_voice_ends_a_cue(monkeypatch):
     assert wait_for(lambda: len(manager.moves) >= 4)
     time.sleep(3.2)                                                             # past the tilt and the look back
     assert rolled(manager) == []
-    assert manager.moves[3].target_head_pose == pytest.approx((0, 0, 0, 0, -8.0, -60.0))   # no face held: it looks slightly up, at a seated adult's eyes
+    assert manager.moves[3].target_head_pose == pytest.approx((0, 0, 0, 0, home_body.HOME_PITCH_DEG, -60.0))   # no face held: it looks slightly up, at a seated adult's eyes
     assert all(move.target_head_pose[5] == pytest.approx(-60.0) for move in manager.moves[2:])   # nothing pulls it back
 
 

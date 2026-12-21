@@ -37,7 +37,7 @@ def test_no_part_of_a_planned_turn_reaches_the_governor_and_nothing_jumps(deg):
         speed = rates(rows, col)
         assert max(abs(v) for v in speed) <= hm.PLAN_PEAK_DEG_S * 1.02
         accel = [(b - a) / 0.01 for a, b in zip(speed, speed[1:])]
-        assert max(abs(a) for a in accel) < 300.0   # the governor's own acceleration limit
+        assert max(abs(a) for a in accel) < 700.0   # the governor's own acceleration limit
         assert abs(speed[0]) < 1.0 and abs(speed[-1]) < 1.0      # from rest to rest
 
 

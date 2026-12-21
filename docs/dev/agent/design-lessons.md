@@ -480,3 +480,11 @@ Unplugged, awake and listening with auto-sleep off (it lay down three times for 
 ## Following a face is a glide, not a row of turns (2026-12-20)
 
 The owner found turning toward a person "incremental, slow and not fluid" next to Pollen's stock moves. The face lock queued a new eased move for each look, waited for it and a settle, then needed two more looks: a stair. Now a face lock only moves the goal (`home_body.follow`); the idle move that is already playing chases it at 100 Hz with `humane_move.Glider`, a critically damped spring, so speed is continuous, a new goal bends the motion, and the body follows the head more lazily. Mid-glide, the sideways look is taken from where the head is (`face_goal`), so looks do not add up. With no idle move playing it falls back to a turn. Not yet proven on the robot: the battery was dead when it was written.
+
+## A listening pose, not a freeze (2026-12-20)
+
+The stock app freezes its antennas while it listens; the owner could not tell listening from frozen. Now, while the microphone hears someone (not the robot's own voice), the client sends `hearing` to the body every 0.4 s: both antennas rise and tip inward, the head tilts 6 degrees to one side (a backward lift read as tipping back), and it keeps breathing. It takes three polls in a row, never while the motors are moving. The resting head is now 4 degrees up, not 8. It relaxes 1.2 s after the last speech.
+
+## Speed limit 120 degrees a second (2026-12-20)
+
+The owner found 60 too slow to look natural ("do whatever you need"). The daemon's governor is 120 deg/s and 700 deg/s2; planned turns peak at 90. The wake bar is 0.6 on this robot (near misses at 0.49 and 0.61 were real tries).
