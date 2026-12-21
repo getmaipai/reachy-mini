@@ -1059,6 +1059,7 @@ class Companion:
     def _wake_home(self, why):
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
+        self.quiet_ready = why in ("revive", "resume")
         log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
         self.asked = not offline
         move = not (GUARD.faulted or self.handled)   # stuck, held or fallen: it still hears and answers, without moving
@@ -1185,7 +1186,9 @@ class Companion:
         return True
 
     def home_hearing(self):
-        """Home hears you: one soft chime for this wake, and nothing else."""
+        """Home hears you: one soft chime for a person's wake. A reconnect or a restart is silent."""
+        if self.quiet_ready:
+            return False
         return CUE.home_chime()
 
     def talking(self):
@@ -1297,6 +1300,7 @@ class Companion:
             # must keep hearing its name, and the check-in says when Home is back.
             if not self.home.active and not (self.local is not None and self.check_away):
                 self.stop_listener()
+                self.quiet_ready = True
                 self.home.wake()
                 self.app_running = True
                 self.last_talk = now
@@ -1501,6 +1505,7 @@ class Companion:
             time.sleep(2)
         self._wake_home("resume" if quiet else "revive")
 
+    quiet_ready = False               # this conversation was opened by the robot itself, so no chime
     last_asleep = False               # what the last tick saw: a sleeping robot says nothing when Home returns
     power_state = None                # plugged, battery or low, as last logged
     power_check_at = 0.0
