@@ -7,6 +7,17 @@ audience: user
 
 Fix the common MaiPai problems: frozen eyes, wrong volume, an unwanted hello, a missed wake word, no sleep, and a blurry camera.
 
+## It did not answer me
+
+MaiPai Home can keep a short timeline of each turn. It shows where the turn stopped: heard, decided, answered or played. No words are in it.
+
+1. In Home, turn on **Record robot turns for troubleshooting** in the advanced AI settings.
+2. Ask the robot again.
+3. Open the timeline on the hub computer: `/usr/local/maipai-home/diagnostics/robot-turns.txt`.
+4. Turn the setting off when you are done. Home deletes the timeline.
+
+This needs a MaiPai Home release that has the setting.
+
 ## The eyes do not light up
 
 The eyes board can freeze. Its software has no way to restart itself. Only power fixes it.

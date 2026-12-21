@@ -503,4 +503,4 @@ On the robot (2026-12-20): Home accepted the full frame, an announcement played 
 
 ## "It did not answer me"
 
-Read `/tmp/maipai-turns.log` on the robot first. It holds the last 100 lines Home heard and said, in memory only, cleared at a restart. No `heard` line means the words never reached Home or were not understood. A `heard` line with no `said` line means Home heard and did not reply.
+Turn on Home's turn trace first (`diagnostics.turn_trace`, off by default; Home's `docs/dev/robot-turn-trace.md`), then repeat the question. Home's `diagnostics/robot-turns.txt` shows where the turn stopped. While the switch is on, the robot also keeps the last 100 lines heard and said in `/tmp/maipai-turns.log` (memory only); while it is off it keeps none and deletes what it had.

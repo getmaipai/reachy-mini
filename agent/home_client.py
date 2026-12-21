@@ -1074,6 +1074,11 @@ class HomeVoice:
                             "~/maipai-agent/agent.env and that Home is on, then say Hey Reachy again") from None
 
     woke = None              # who woke it for this session, told to Home in the hello
+    trace_id = None          # ROBOT-TRACE-01: the turn Home is tracing, None while its switch is off
+    reply_trace = None       # the traced reply now playing
+    reply_started = False
+    reply_all_sent = False
+
 
     async def session(self, woke_at):
         """One conversation: from the wake until sleep, a fault, or Home closing the socket."""
@@ -1082,6 +1087,8 @@ class HomeVoice:
         self.evidence_on = os.environ.get("AGENT_HOME_EVIDENCE", "0").strip() == "1"
         self.evidence = SourceEvidence()
         self.clip.reset()
+        self.trace_id = self.reply_trace = None
+        emit("TRACE idle")
         player = Player()
         stop = threading.Event()
         idle = IdleClock(self.idle_seconds)
@@ -1243,9 +1250,18 @@ class HomeVoice:
             except ValueError:
                 continue
             kind = payload.get("type") if isinstance(payload, dict) else None
-            if kind == "audio":
+            if kind == "trace":
+                self.trace_id = str(payload.get("id") or "") or None if payload.get("on") else None
+                if self.trace_id is None:
+                    self.reply_trace = None
+                emit(f"TRACE {'on' if payload.get('on') else 'off'}")
+            elif kind == "audio":
                 player.start(int(payload.get("generation", player.generation + 1)))
+                self.reply_trace = self.trace_id
+                self.reply_started = self.reply_all_sent = False
+                await self._trace(socket, "robot_received")
             elif kind == "flush":
+                self.reply_trace = None
                 player.flush(int(payload.get("fade_ms", 120)))
                 self.body.flush()
             elif kind == "command" and payload.get("name") == "sleep":
@@ -1257,6 +1273,7 @@ class HomeVoice:
                 return
             elif kind == "command" and self.perform_command(payload):
                 idle.touch()
+                await self._trace(socket, "robot_action", payload.get("name"))
             elif kind == "command" and payload.get("name") == "look_at_speaker":
                 self.body.turn_to_speaker(time.monotonic())
             elif kind == "command" and payload.get("name") == "send_clip":
@@ -1268,7 +1285,10 @@ class HomeVoice:
                 self.body.look_now()          # you finished asking: the picture that goes with it, taken now
             elif kind == "cue":
                 self.body.cue(payload.get("cue"), payload.get("bearing_rad"), time.monotonic())
+                await self._trace(socket, "robot_action", payload.get("cue"))
             elif kind == "state":
+                if payload.get("value") == "listening":
+                    self.reply_all_sent = True     # Home says this once it has sent the whole reply
                 emit(f"STATE {payload.get('value', '')}")
                 self.body.state(payload.get("value", ""))
                 idle.touch()
@@ -1277,11 +1297,32 @@ class HomeVoice:
                 emit(f"{role} {' '.join(str(payload.get('text', '')).split())}")
                 idle.touch()
 
+    async def _trace(self, socket, stage, reason=None):
+        """Tell Home one stage of the traced reply. Does nothing while the trace is off."""
+        if not self.reply_trace:
+            return
+        note = {"type": "trace", "id": self.reply_trace, "stage": stage}
+        if reason:
+            note["reason"] = str(reason)
+        await socket.send(json.dumps(note))
+
+    async def _trace_play(self, socket, player):
+        """Report when the traced reply starts to be heard and when it has all been played."""
+        if not self.reply_trace:
+            return
+        if not self.reply_started and player.position_ms() > 0:
+            self.reply_started = True
+            await self._trace(socket, "robot_play_started")
+        if self.reply_started and self.reply_all_sent and player.drained():
+            await self._trace(socket, "robot_play_finished")
+            self.reply_trace = None
+
     async def _report(self, socket, player):
         """Tell Home how far the reply got, ten times a second."""
         while True:
             await socket.send(json.dumps({"type": "played", "generation": player.generation,
                                           "ms": math.ceil(player.position_ms())}))
+            await self._trace_play(socket, player)
             await asyncio.sleep(REPORT_S)
 
     async def _direction(self, socket, player):

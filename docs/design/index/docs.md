@@ -108,7 +108,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/agent/install.md` (66): Install the MaiPai Agent
 - `docs/user/agent/local.md` (14): MaiPai Mini AI and your own AI: not available yet
 - `docs/user/agent/settings.md` (62): Settings
-- `docs/user/agent/troubleshooting.md` (66): Troubleshooting on the robot
+- `docs/user/agent/troubleshooting.md` (77): Troubleshooting on the robot
 - `docs/user/agent/wifi.md` (50): Add a phone hotspot as a second network
 - `docs/user/choose-a-brain.md` (36): Choose an AI for Reachy Mini
 - `docs/user/compare.md` (45): Compare MaiPai for Reachy Mini

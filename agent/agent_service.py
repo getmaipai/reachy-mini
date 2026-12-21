@@ -89,7 +89,7 @@ def _append(path, text):
         print(f"could not write {path}: {ex}. Check that this user owns {KIT}.", file=sys.stderr, flush=True)
 
 
-TURNS_LOG = "/tmp/maipai-turns.log"   # memory only: gone at the next restart; Home keeps the real history
+TURNS_LOG = "/tmp/maipai-turns.log"   # written only while Home's turn trace is on; memory only, gone at the next restart
 TURNS_KEPT = 100
 
 
@@ -106,6 +106,17 @@ def note_turn(word, text, path=TURNS_LOG):
             out.write("\n".join(kept[-TURNS_KEPT:]) + "\n")
     except OSError:
         pass                              # a record is never worth a lost conversation
+
+
+def record_turn(word, text, tracing, path=TURNS_LOG):
+    """ROBOT-TRACE-01: keep the line while Home's turn trace is on; while it is off, delete what an earlier trace kept."""
+    if tracing:
+        note_turn(word, text, path=path)
+        return
+    try:
+        os.remove(path)
+    except OSError:
+        pass                              # nothing kept
 
 
 def log(msg):
@@ -860,6 +871,7 @@ class HomeVoice:
         self.base = os.environ.get("AGENT_HOME_URL", "").strip().rstrip("/")   # Home's address, for the command channel
         self.proc = None
         self.active = False          # a conversation with Home is open
+        self.tracing = False         # Home's turn trace is on for this conversation
         self.woke_at = 0.0           # monotonic time of the last wake, for the hearing time in the log
         self.lines = queue.Queue()   # answers to a handling line request, as (seq, path)
         self._line_seq = 0
@@ -2111,9 +2123,13 @@ def main():
                     convo = {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(rest)
                     if rest == "speaking":
                         comp.activity(now)
+                elif word == "TRACE":
+                    comp.home.tracing = rest == "on"
+                    if rest == "off":
+                        record_turn("", "", False)
                 elif word in ("USER", "ASSISTANT"):
                     comp.activity(now)
-                    note_turn(word, rest)
+                    record_turn(word, rest, comp.home.tracing)
                     if word == "USER":
                         eyes.raw("ACK")
                 elif word == "UP":
