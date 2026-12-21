@@ -47,6 +47,7 @@ Edit `~/maipai-agent/agent.env` on the robot. Each setting is explained in [agen
 
 - `agent_service.py` polls the daemon once a second. The head pose says asleep or awake. The journal says which emotion, dance or speech is happening.
 - While asleep it asks the daemon to release the microphone (`POST /api/media/release`, Pollen's direct-access mode) and runs `wake_listener.py`. Before the robot wakes, it stops the listener and gives the microphone back (`/api/media/acquire`). An antenna touch also makes it give the microphone back.
+- `expression_model.py` answers one question, whether the face in view is smiling, so the robot can smile back. The model is [EmotiEffLib](https://github.com/sb-ai-lab/EmotiEffLib) `enet_b0_8_best_vgaf` (Apache-2.0), downloaded by `install.sh` with a pinned checksum.
 - `wake_listener.py` reads 16 kHz audio with `arecord` and runs the openWakeWord feature models plus the "Hey Reachy" head with onnxruntime. Reading the sound card directly uses far less CPU than Pollen's WebRTC stream, which always carries video (about 1.5 cores to decode).
 - Waking calls `/api/apps/start-app/<startup app>`; the chat app plays Pollen's own wake-up move from the sleep pose. Sleeping calls `stop-current-app`, then `goto_sleep`.
 

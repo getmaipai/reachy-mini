@@ -22,6 +22,8 @@ MODEL_REPO="https://huggingface.co/YannisTevissen/hey-reachy-wakeword/resolve/88
 MODELS="melspectrogram.onnx:ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f
 embedding_model.onnx:70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f
 hey_reachy.onnx:c948025ea32cf1f437b507e1d6ee98eb02c31bba6a7419b98f12388d807a24fd"
+EXPRESSION_URL="https://raw.githubusercontent.com/sb-ai-lab/EmotiEffLib/8de2d590c5d6174cd6c381848db64da54daff46f/models/affectnet_emotions/onnx/enet_b0_8_best_vgaf.onnx"
+EXPRESSION_SUM="fa07e841fd06c7a67ee651ea4e6e4a3a2bb5695f47b37a7da50492526f59c898"
 
 echo "1/4 Checking SSH to pollen@$HOST"
 if ! ssh "${SSH_OPTS[@]}" "pollen@$HOST" true; then
@@ -32,13 +34,13 @@ fi
 echo "2/4 Copying the agent files"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" 'bash -s' < "$HERE/migrate.sh"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" "mkdir -p ~/maipai-agent/models"
-scp -q "${SSH_OPTS[@]}" "$HERE/agent_service.py" "$HERE/smile_reflex.py" "$HERE/shared_look_runner.py" "$HERE/stare_watch.py" "$HERE/hand_gestures.py" "$HERE/motor_guard.py" "$HERE/startup_lockout.py" "$HERE/wake_bearing.py" "$HERE/humane_move.py" "$HERE/handling_watch.py" "$HERE/speaker.py" "$HERE/sound_out.py" "$HERE/motion_gate.py" "$HERE/sleep_sound.py" "$HERE/owner_volume.py" "$HERE/wake_listener.py" "$HERE/media_words.py" "$HERE/home_report.py" "$HERE/offline_alerts.py" "$HERE/announce.py" "$HERE/home_client.py" "$HERE/home_body.py" "$HERE/home_gestures.py" "$HERE/home_hold.py" "$HERE/head_control.py" "$HERE/gaze.py" "$HERE/home_channel.py" "$HERE/home_pair.py" "$HERE/survey.py" "$HERE/home_survey.py" "$HERE/home_clips.py" "$HERE/local_commands.py" "$HERE/local-commands.lock" "$HERE/local-commands-setup.sh" "$HERE/clip_rules.py" "$HERE/app_status.py" "$HERE/discovery.py" "$HERE/link_watchdog.py" "$HERE/agent_api.py" "$HERE/run.sh" "$HERE/stare_feed.py" "$HERE/stare_worker.py" "$HERE/stare-setup.sh" \
+scp -q "${SSH_OPTS[@]}" "$HERE/agent_service.py" "$HERE/smile_reflex.py" "$HERE/expression_model.py" "$HERE/shared_look_runner.py" "$HERE/stare_watch.py" "$HERE/hand_gestures.py" "$HERE/motor_guard.py" "$HERE/startup_lockout.py" "$HERE/wake_bearing.py" "$HERE/humane_move.py" "$HERE/handling_watch.py" "$HERE/speaker.py" "$HERE/sound_out.py" "$HERE/motion_gate.py" "$HERE/sleep_sound.py" "$HERE/owner_volume.py" "$HERE/wake_listener.py" "$HERE/media_words.py" "$HERE/home_report.py" "$HERE/offline_alerts.py" "$HERE/announce.py" "$HERE/home_client.py" "$HERE/home_body.py" "$HERE/home_gestures.py" "$HERE/home_hold.py" "$HERE/head_control.py" "$HERE/gaze.py" "$HERE/home_channel.py" "$HERE/home_pair.py" "$HERE/survey.py" "$HERE/home_survey.py" "$HERE/home_clips.py" "$HERE/local_commands.py" "$HERE/local-commands.lock" "$HERE/local-commands-setup.sh" "$HERE/clip_rules.py" "$HERE/app_status.py" "$HERE/discovery.py" "$HERE/link_watchdog.py" "$HERE/agent_api.py" "$HERE/run.sh" "$HERE/stare_feed.py" "$HERE/stare_worker.py" "$HERE/stare-setup.sh" \
   "$HERE/default-volume.sh" "$HERE/mic-firmware.sh" "$HERE/camera-color.sh" "$HERE/move-clock.sh" "$HERE/governor.sh" "$HERE/governed_daemon.py" "$HERE/check.sh" "$HERE/silent-start.sh" "$HERE/brain-mode.sh" "$HERE/agent.env.example" "$HERE/requirements.lock" "pollen@$HOST:maipai-agent/"
 scp -qr "${SSH_OPTS[@]}" "$HERE/clips" "pollen@$HOST:maipai-agent/"   # the recorded lines, said with no network
 
 echo "3/4 Setting up on the robot (eyes library, wake word models, boot jobs)"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" \
-  "EYES_REPO='$EYES_REPO' EYES_COMMIT='$EYES_COMMIT' BOT_HOST_COMMIT='$BOT_HOST_COMMIT' MODEL_REPO='$MODEL_REPO' MODELS='$MODELS' bash -s" <<'REMOTE'
+  "EYES_REPO='$EYES_REPO' EYES_COMMIT='$EYES_COMMIT' BOT_HOST_COMMIT='$BOT_HOST_COMMIT' MODEL_REPO='$MODEL_REPO' MODELS='$MODELS' EXPRESSION_URL='$EXPRESSION_URL' EXPRESSION_SUM='$EXPRESSION_SUM' bash -s" <<'REMOTE'
 set -euo pipefail
 KIT="$HOME/maipai-agent"
 cd "$KIT"
@@ -62,6 +64,8 @@ git -C eyes-lib checkout -q "$EYES_COMMIT"
 # The motion governor runs inside Pollen's daemon, so the shared package goes into the daemon's Python too.
 /venvs/mini_daemon/bin/python -m pip install -q --no-deps --force-reinstall "https://github.com/getmaipai/commons/archive/$BOT_HOST_COMMIT.tar.gz#subdirectory=bot-host"
 /venvs/apps_venv/bin/python -m pip install -q --no-deps --force-reinstall "https://github.com/getmaipai/commons/archive/$BOT_HOST_COMMIT.tar.gz#subdirectory=bot-host"   # the body process runs here and imports head_control
+# The smile model runs in the body process too; add the pinned runtime only when Pollen's apps Python has none.
+/venvs/apps_venv/bin/python -c "import onnxruntime" 2>/dev/null || /venvs/apps_venv/bin/python -m pip install -q onnxruntime==1.32.0
 
 echo "$MODELS" | while IFS=: read -r name sum; do
   if [ -f "models/$name" ] && echo "$sum  models/$name" | sha256sum -c --quiet 2>/dev/null; then
@@ -75,6 +79,17 @@ echo "$MODELS" | while IFS=: read -r name sum; do
   fi
   mv "models/$name.part" "models/$name"
 done
+
+# HUM-72: the smile model (EmotiEffLib enet_b0_8, Apache-2.0), read only on the robot. Same pin-and-check as above.
+if ! echo "$EXPRESSION_SUM  models/expression.onnx" | sha256sum -c --quiet 2>/dev/null; then
+  curl -sfL -o models/expression.onnx.part "$EXPRESSION_URL" || { echo "Could not download the smile model. Check the robot's internet connection, then run install.sh again."; exit 1; }
+  if ! echo "$EXPRESSION_SUM  models/expression.onnx.part" | sha256sum -c --quiet; then
+    rm -f models/expression.onnx.part
+    echo "The smile model did not match its pinned checksum, so it was not installed. Report this as a kit bug."
+    exit 1
+  fi
+  mv models/expression.onnx.part models/expression.onnx
+fi
 
 # Offline commands, when agent.env switches them on.
 bash local-commands-setup.sh

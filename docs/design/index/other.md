@@ -22,7 +22,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `.github/ISSUE_TEMPLATE/bug_report.yml` (53): no header
 - `.github/ISSUE_TEMPLATE/config.yml` (5): no header
 - `.github/ISSUE_TEMPLATE/feature_request.yml` (38): no header
-- `agent/README.md` (61): MaiPai Agent for Reachy Mini
+- `agent/README.md` (62): MaiPai Agent for Reachy Mini
 - `agent/agent*` (3 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
 - `agent/announce.py` (74): Home's `announce` command: speak a line in Home's voice for this robot (a notice, a weather alert, an arrival)
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
@@ -41,7 +41,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/head_control.py` (102): The one owner of the head during a conversation: every move the body helper makes is asked here first.
 - `agent/home*` (9 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (199): The shape of the robot's own moves: a turn that reads as something alive turning, and the breathing between mo
-- `agent/install.sh` (116): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
+- `agent/install.sh` (131): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/local*` (2 files, .py, .sh): what offline commands (time, timer, volume, stop) need on the robot: packages and the keyword model. (first: `local-commands-setup.sh`)
 - `agent/media_words.py` (135): HUM-97: while a television plays and the robot is not in a conversation, send Home short clips of what a perso
