@@ -55,6 +55,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/run.sh` (16): Start the kit service on the robot. cron calls this at boot and every
 - `agent/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `agent/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
+- `agent/smile_reflex.py` (61): HUM-72 local smile gate. Classifier and cue are supplied by the body.
 - `agent/sound_out.py` (102): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
 - `agent/speaker.py` (140): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
 - `agent/stare*` (3 files, .py, .sh): Set up look to wake on the robot: a small Python venv with mediapipe and the face landmarker model. (first: `stare-setup.sh`)
@@ -97,6 +98,6 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/conftest.py` (40): Offline tests for the MaiPai Agent: stub the two robot-only libraries so agent_service imports on any computer
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
-- `agent/tests/test*` (102 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (103 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header
