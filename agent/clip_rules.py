@@ -24,7 +24,7 @@ def load_pack(directory=None):
 
 # The extra recordings of the outage lines, and what the offline commands say. A Home that has not recorded them yet is not
 # an incomplete set.
-VARIANT = re.compile(r"^(brain\.(lost|back|retry)\.\d+|cmd\.\w+|char\.\d)$")
+VARIANT = re.compile(r"^(brain\.(lost|back|retry)\.\d+|battery\.low\.\d+|battery\.urgent(\.\d+)?|cmd\.\w+|char\.\d)$")
 
 
 def variants(base, pack):

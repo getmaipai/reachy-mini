@@ -79,6 +79,41 @@
       "duration_s": 2.2666666666666666
     },
     {
+      "id": "battery.low.2",
+      "text": "I'm running low on battery.",
+      "file": "battery_low_2.wav",
+      "sha256": "ec20af9276bc845622ca5f658d2b43cf0ff6a2741e46beb36e5d0ccbd12a9cb2",
+      "duration_s": 2.8666666666666667
+    },
+    {
+      "id": "battery.low.3",
+      "text": "My battery is getting low. Could you plug me in?",
+      "file": "battery_low_3.wav",
+      "sha256": "0b107dfce4c7bdab6a5ecb83d35fec617103bcd3cc7c44570fae9015cadd720e",
+      "duration_s": 3.341666666666667
+    },
+    {
+      "id": "battery.urgent",
+      "text": "My battery is almost empty. Please plug me in now.",
+      "file": "battery_urgent.wav",
+      "sha256": "a0721c24c4d5ee87b5ae3f0e0290e817f09749c404a1a45d0e399b19c05a2136",
+      "duration_s": 3.816666666666667
+    },
+    {
+      "id": "battery.urgent.2",
+      "text": "I need power now, or I'll switch off soon.",
+      "file": "battery_urgent_2.wav",
+      "sha256": "e02c9a7098e47d6f254a2b006fd5a5591e4f9eba0584e2882197aafdd39044bc",
+      "duration_s": 3.4166666666666665
+    },
+    {
+      "id": "battery.urgent.3",
+      "text": "I'm about to run out of battery. Please plug me in.",
+      "file": "battery_urgent_3.wav",
+      "sha256": "3730bf41a40730c90743cd4816927eae7fd26ba876aea090f9b009c71ebef385",
+      "duration_s": 3.966666666666667
+    },
+    {
       "id": "sleep.going",
       "text": "Going to sleep now.",
       "file": "sleep_going.wav",

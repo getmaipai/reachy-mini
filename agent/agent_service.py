@@ -62,6 +62,9 @@ ANTENNA_APPSTART_WINDOW = 30.0                          # seconds an antenna tou
 
 from motor_guard import BackendGuard, MotorGuard, StockAppGuard
 import handling_watch
+import announce
+import home_report
+import offline_alerts
 import head_control
 import home_channel
 import home_clips
@@ -919,6 +922,20 @@ POWER_STALE_S = 60.0
 POWER_WORDS = {"plugged": "plugged in", "battery": "on battery", "low": "low battery, plug it in"}
 
 
+SPEECH_QUIET_S = 3.0      # speech the microphone array heard this recently counts as someone talking
+SYSTEM = home_report.System()
+
+
+def read_power(path=None, now=None):
+    """The voltage reading, or None when there is none or it is old."""
+    try:
+        with open(path or POWER_FILE) as f:
+            data = json.load(f)
+        return data if (time.time() if now is None else now) - float(data["at"]) <= POWER_STALE_S else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def power_change(seen, path=POWER_FILE, now=None):
     """(state, line): the power state now, and one log line when it changed since `seen`. A missing or old file changes nothing."""
     try:
@@ -981,6 +998,7 @@ class Companion:
     told_away = False                 # we said Home is unreachable and have not yet said it is back
     asked = False                     # a person woke the open session (a retry of ours did not)
     last_line = {}                    # line id -> the recording said last, so it is not said twice running
+    busy = None                       # the thread doing a wake or sleep
     local = None                      # LocalCommands when AGENT_LOCAL_COMMANDS=1: time, timer, volume, stop with no Home
     home_gone = False                 # the last thing known about Home: not answering
     check_away = False                # the check-in itself found Home gone, so it will also say when it is back
@@ -1311,6 +1329,11 @@ class Companion:
         A notice that carries only "waiting" (a private one) wakes nothing: the robot never says what it is, and the notice stays in the app.
         Nothing else is used here yet."""
         log(f"Home command: {kind}")
+        if kind == "announce":
+            said = payload.get("text") if isinstance(payload, dict) else None
+            if isinstance(said, str) and said.strip():
+                self.announce(said.strip(), payload.get("urgent") is True)
+            return
         if kind == "settings_changed":
             values = payload.get("values") if isinstance(payload, dict) else None
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
@@ -1339,6 +1362,36 @@ class Companion:
         self.home.wake()
         self.app_running = True
         self.last_talk = time.time()
+
+    def announce(self, text, urgent):
+        """Say a line Home sent, in Home's voice for this robot."""
+        announce.start(text, urgent, fetch=lambda words: announce.fetch(self.channel.voice, words),
+                       sound=lambda path, seconds: sound_out.play(path, post, log, seconds, sleep=time.sleep),
+                       talking=self.someone_talking, log=log)
+
+    def someone_talking(self):
+        return BEARINGS.spoke_within(time.monotonic(), SPEECH_QUIET_S)
+
+    def state_frame(self):
+        """What this robot is doing and how it is, for Home (home_report.py)."""
+        power = home_report.power_record(read_power(), time.time())
+        talking = bool(self.home is not None and self.home.active and not self.last_asleep)
+        doing = home_report.activity(AGENT_STATE.get("asleep"), self.reconnecting(), talking, self.voice_state)
+        health = home_report.health_record(power, SYSTEM.read(), list(GUARD.motors), time.time())
+        return home_report.frame(doing, talking, power, health)
+
+    def battery_tick(self, now):
+        """Home away: say a low battery on the robot, once, and never over a person."""
+        free = not (self.handled or self.someone_talking() or speaker.DEFAULT.busy()
+                    or (self.home is not None and self.home.active) or (self.busy and self.busy.is_alive()))
+        line = self.battery.update(now, read_power(), self.home_gone, free)
+        if line:
+            log(f"MaiPai Home is away: saying {line} myself")
+            self.say_clip(line)
+
+    def start_home_report(self):
+        self.reporter = home_report.Reporter(home_channel.ChannelSession(), self.state_frame, log=log)
+        self.reporter.start()
 
     def start_home_channel(self):
         """Open the channel Home sends commands down (offers, setting changes). It reconnects by itself."""
@@ -1509,6 +1562,8 @@ class Companion:
     last_asleep = False               # what the last tick saw: a sleeping robot says nothing when Home returns
     power_state = None                # plugged, battery or low, as last logged
     power_check_at = 0.0
+    voice_state = None                # listening, thinking or speaking, as the Home voice client last said
+    battery = None                    # offline_alerts.Battery, made at the first check
 
     def tick(self, now, asleep, daemon_ok, media_on):
         self.last_asleep = bool(asleep)
@@ -1517,6 +1572,9 @@ class Companion:
             self.power_state, line = power_change(self.power_state)
             if line:
                 log(line)
+            if self.home is not None:
+                self.battery = self.battery or offline_alerts.Battery()
+                self.battery_tick(time.monotonic())
         if self.local is not None and self.local.timer_due():
             threading.Thread(target=self.say_clips, args=(["cmd.timer_done"],), daemon=True).start()
         if not daemon_ok or asleep is None:
@@ -1880,6 +1938,7 @@ def main():
         comp.home = HomeVoice(q)
         comp.home.start()
         comp.start_home_channel()
+        comp.start_home_report()
         threading.Thread(target=touch_watch, args=(comp,), name="touch-watch", daemon=True).start()
         if setting("AGENT_LOCAL_COMMANDS", 0):
             try:
@@ -2024,6 +2083,7 @@ def main():
                     comp.reconnected()
                     eyes.raw("ACK")
                 elif word == "STATE":
+                    comp.voice_state = rest
                     convo = {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(rest)
                     if rest == "speaking":
                         comp.activity(now)

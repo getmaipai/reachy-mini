@@ -34,6 +34,12 @@ After the wake chime, talk right away: the robot tells MaiPai Home you woke it, 
 
 - **Lights the Reachy Eyes.** White when idle, blue-green when listening, a color for each feeling. The eyes dim in a dark room.
 
+## Tells you when something is wrong
+
+- **Answers how it is.** With MaiPai Home answering, you can ask "how's your battery?" or "is everything OK?". It answers from its own readings. Time left is a guess from the voltage, and it has no percentage to give.
+- **Says what you should know.** MaiPai Home can have it speak up, for example about a low battery, in your companion's voice. It waits while someone is talking. This needs a MaiPai Home with robot notices.
+- **Still warns you without Home.** If MaiPai Home cannot be reached, the robot says it itself when its battery has been low for two minutes, and again, more urgently, when it is almost empty. Each is said once until you plug it in. It also says when it has lost its connection, and calls for help when it falls over.
+
 ## Notices what happens to it
 
 - **Knows when you pick it up or it falls.** While you hold or carry it, it turns its motors off, then wakes again when you put it down upright. It stops moving and says a short line the moment you pick it up. With MaiPai Home it can also say something while you keep carrying it, when you tilt or shake it, and when you put it down. If it falls over it calls for help every minute until you stand it up. It waits between lines and does not repeat one until it has used the others. With MaiPai Home, these lines are in your companion's voice ([settings](settings.md#the-voice-of-the-recorded-lines)).

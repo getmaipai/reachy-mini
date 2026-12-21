@@ -38,6 +38,10 @@ class BearingHistory:
         while self.samples and now - self.samples[0][0] > KEEP_S:
             self.samples.popleft()
 
+    def spoke_within(self, now, seconds):
+        """True when the microphone array heard speech in the last `seconds`."""
+        return any(speech and now - t <= seconds for t, _, speech in list(self.samples))
+
     def at_wake(self, heard_at):
         """Degrees to face for a wake word reported at heard_at, or None when the history cannot say."""
         window = [s for s in self.samples if heard_at - WORD_S <= s[0] <= heard_at + 0.2]
