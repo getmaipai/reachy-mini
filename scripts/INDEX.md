@@ -76,6 +76,7 @@ One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). R
 - `scripts/verify-robot-e2e-cues.sh`: prove the whole path for Home's cues on the real robot: this Mac's speaker says the wake word and two lines, the hub decides, and the robot'
 - `scripts/verify-robot-egress.sh`: prove Stock has telemetry off and no PostHog peers, then prove closed egress blocks WAN while preserving LAN and restores Stock.
 - `scripts/verify-robot-hold.sh`: prove on the real robot that a face it has found keeps the head when a voice comes from somewhere else, and that the head turns again once t
+- `scripts/verify-robot-humanism-bench.sh`: HUM-70. Run the staged humanism bench on the awake robot without fetching assets.
 - `scripts/verify-robot-journal.sh`: prove the robot keeps its system journal across reboots, capped, and that the kit logs stay small.
 - `scripts/verify-robot-link.sh`: prove the robot's link watchdog fires its recovery action when the gateway is unreachable, then stands down when it answers again.
 - `scripts/verify-robot-ports.sh`: prove the robot's ports 8000 and 22 answer only the listed computers, and SSH still works after the rules.

@@ -59,6 +59,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/agent/setup.md` (79): Set up a computer to manage the robot
 - `docs/dev/agent/updating.md` (23): Updating Pollen software and audio firmware with Spark
 - `docs/dev/agent/wifi.md` (59): How the robot handles several Wi-Fi networks and access points
+- `docs/dev/benches/humanism-bench.md` (11): Humanism bench
 - `docs/dev/contributing.md` (27): Contribute to MaiPai for Reachy Mini
 - `docs/dev/index.md` (42): MaiPai for Reachy Mini: developer guide
 - `docs/dev/local-ai/design-reachy-mini-2026-09-27.md` (704): Design record: Reachy Mini as a MaiPai Bot body (2026-09-27)
