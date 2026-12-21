@@ -488,3 +488,9 @@ The stock app freezes its antennas while it listens; the owner could not tell li
 ## Speed limit 120 degrees a second (2026-12-20)
 
 The owner found 60 too slow to look natural ("do whatever you need"). The daemon's governor is 120 deg/s and 700 deg/s2; planned turns peak at 90. The wake bar is 0.6 on this robot (near misses at 0.49 and 0.61 were real tries).
+
+## Following a face without falling behind (2026-12-20)
+
+Measured on a robot: Pollen's finder makes a face reading every 100 ms (p95 141 ms) and stamps it `ts`, the daemon's `time.monotonic()`; its YuNet detector takes 41 ms on a 320x180 picture (17 ms at 192x108); Pollen smooths the position before publishing it (weight 0.3 on the new one for small moves). Asking the daemon takes 13 ms (p95 55 ms). The rest of the delay was the agent's: a 150 ms poll, two readings needed after every correction, and a glide 0.44 s behind a moving goal (body 0.9 s).
+
+Now: poll every 40 ms and count a reading once, by its `ts`; keep following without a second confirmation while the head glides; add each look to where the glide was when the frame was taken (`FRAME_AGE_S` 0.2 s, an estimate, not measured), so looks made mid-move do not add up; lead a moving face by 0.2 s, at most 6 degrees; glide rate 7 (body 3.5). The start threshold stays at 0.38 of the picture: lowering it brings back twitching at small movements (`test_turn_to.py`). A faster detector of our own is not worth it: it would be a second copy of Pollen's, on a CM4 already at load 2.7.

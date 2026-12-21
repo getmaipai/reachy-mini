@@ -152,7 +152,7 @@ class Turn:
         return self.d_yaw * (carried_speed(s, self.m0) if self.m0 > 0.0 else glide_speed(s)) / self.head_s
 
 
-FOLLOW_RATE = 7.0               # how eagerly a followed goal is chased (1/s); about 1 s to arrive
+FOLLOW_RATE = 7.0               # how eagerly a followed goal is chased (1/s); 2 / rate = 0.29 s behind a moving one
 BODY_FOLLOW_RATE = 3.5          # the body is lazier than the head, so the head leads
 
 

@@ -1,4 +1,5 @@
 """Stock Reachy body behavior for a live Home session. Run with the daemon's Python."""
+import collections
 import json
 import math
 import time
@@ -44,7 +45,11 @@ TURN_MIN_DEG = 3.0                # ignore a turn smaller than this; small moves
 # The daemon finds faces; we do the steering. Its own steering returns to straight ahead after losing a face and
 # overrides every move, so it runs at a weight too small to move anything.
 DETECT_WEIGHT = 0.01
-FACE_POLL_S = 0.15
+FACE_POLL_S = 0.04               # under the finder's 0.1 s between readings (measured 2026-12-20)
+FRAME_AGE_S = 0.2                # from the camera seeing a face to its reading's time: detector 41 ms, camera, Pollen's own smoothing
+LEAD_S = 0.2                     # aim where a moving face will be this much later ...
+LEAD_MAX_DEG = 6.0               # ... but never further ahead than this
+LEAD_GAP_S = 0.4                 # readings further apart than this say nothing about speed
 FACE_GAIN_DEG = 17.0             # degrees of yaw for a face at the edge of the picture; the loop closes the rest
 FACE_PITCH_DEG = 16.0            # measured: 18 to 20 degrees per unit of picture; this lands most of it in one step
 NOSE_Y = 0.12                    # the detector reports the nose; holding it a little low in the picture puts the eyes in the middle
@@ -115,12 +120,21 @@ def apply_state(manager, command):
         manager.set_speaking(False)
 
 
+class Reading(tuple):
+    """(x, y) of a face, plus ts: when the daemon's finder made it, on time.monotonic()'s clock. None when it did not say."""
+    ts = None
+
+
 def face_target(opener=urllib.request.urlopen):
     """(x, y) of the face the daemon sees, each -1 to 1 across the picture, or None."""
     try:
         with opener(DAEMON_API + "/api/media/tracking/face", timeout=1.0) as response:
             face = json.loads(response.read())["face_target"]
-        return (float(face["x"]), float(face["y"])) if face["detected"] is True else None
+        if face["detected"] is not True:
+            return None
+        found = Reading((float(face["x"]), float(face["y"])))
+        found.ts = face.get("ts")
+        return found
     except Exception:
         return None
 
@@ -141,6 +155,9 @@ class FaceSteer:
 
     def update(self, face):
         """(yaw change, pitch change) in degrees to bring the face to the middle, or None to stay."""
+        ts = getattr(face, "ts", None)
+        if ts is not None and ts == getattr(self.last, "ts", None):
+            return None                     # the same frame polled again says nothing new
         last, self.last = self.last, face
         if face is None or last is None or abs(face[0] - last[0]) > FACE_STEADY:
             return None
@@ -757,6 +774,7 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
                 _goal = (yaw, pitch)                    # a new move starts from where it was told to look
             dt = 0.0 if self._ticked is None else max(0.0, min(0.05, t - self._ticked))
             self._ticked, _followed_at = t, time.monotonic()
+            _poses.append((_followed_at, self._yaw.pos, self._pitch.pos))
             look_yaw, look_pitch = self._yaw.step(_goal[0], dt), self._pitch.step(_goal[1], dt)
             look_body = self._body.step(body_target_deg(_goal[0]), dt)
             env, u = self._envelope(t)
@@ -822,6 +840,55 @@ def face_goal(aim, step, measured):
         return face_aim(aim, step, measured)
     goal = motion_gate.clamp(max(-YAW_LIMIT_DEG, min(YAW_LIMIT_DEG, measured[0] + step[0])), aim[1])
     return None if abs(goal[0] - aim[0]) < FACE_MIN_STEP_DEG else goal
+
+
+_poses = collections.deque(maxlen=300)      # (time, yaw, pitch) the glide asked for, a few seconds of it
+
+
+def pose_at(t):
+    """(yaw, pitch) the glide was asking for at time t, or None when no glide has been playing."""
+    poses = tuple(_poses)
+    if not poses or time.monotonic() - poses[-1][0] > FOLLOW_FRESH_S:
+        return None
+    for when, yaw, pitch in reversed(poses):
+        if when <= t:
+            return yaw, pitch
+    return poses[0][1], poses[0][2]
+
+
+class FaceLead:
+    """Where a moving face will be shortly: its speed, from one reading to the next, carried a little ahead."""
+
+    def __init__(self):
+        self.value = self.at = None
+        self.speed = 0.0
+
+    def ahead(self, value, ts):
+        gap = None if self.at is None else ts - self.at
+        if gap is None or gap <= 0 or gap > LEAD_GAP_S:
+            self.speed = 0.0
+        else:
+            self.speed += 0.5 * ((value - self.value) / gap - self.speed)
+        self.value, self.at = value, ts
+        return value + max(-LEAD_MAX_DEG, min(LEAD_MAX_DEG, self.speed * LEAD_S))
+
+
+def follow_goal(aim, step, ts, measured, lead):
+    """Where a face lock sends the glide: the look added to where the head was when the frame was taken, so looks made
+    while it moves do not add up, then led a little if the face is moving. Without a glide to look back on, face_goal."""
+    then = None if ts is None else pose_at(ts - FRAME_AGE_S)
+    if then is None:
+        return face_goal(aim, step, measured)
+    goal = list(aim)
+    if step[0]:
+        goal[0] = lead.ahead(then[0] + step[0], ts)
+    if step[1]:
+        goal[1] = then[1] + step[1]
+    goal = [max(real - FACE_LEAD_DEG, min(real + FACE_LEAD_DEG, value)) for value, real in zip(goal, measured)]
+    goal = motion_gate.clamp(max(-YAW_LIMIT_DEG, min(YAW_LIMIT_DEG, goal[0])), goal[1])
+    if abs(goal[0] - aim[0]) < FACE_MIN_STEP_DEG and abs(goal[1] - aim[1]) < FACE_MIN_STEP_DEG:
+        return None
+    return goal
 
 
 def next_aim(aim, step):
@@ -1253,6 +1320,7 @@ def main():
         turn_until = 0.0          # a big turn queued by turn_to is under way until then (a cue's busy time does not count)
         busy_until = 0.0          # no face steering while a move is under way
         face_steer = FaceSteer(chasing=True)
+        face_lead = FaceLead()
         aim = facing(robot.get_current_head_pose())      # what was last asked of the head
         search = Search()
         recenter = Recenter(start=time.monotonic())
@@ -1500,13 +1568,13 @@ def main():
                         print(f"{time.strftime('%H:%M:%S')} {scan_log('voice', goal[0], goal[1], 0 if face is None else 1)}", file=sys.stderr, flush=True)
                         face = None
                 step = face_steer.update(face)
-                goal = face_goal(aim, step, facing(robot.get_current_head_pose())) if step is not None else None
+                goal = follow_goal(aim, step, getattr(face, "ts", None), facing(robot.get_current_head_pose()), face_lead) if step is not None else None
                 if goal is not None:
                     duration = max(0.35, abs(step[0]) / 60)
                     aim = head_owner.move(robot, manager, goal[0], goal[1], duration, source="face lock")      # a face lock follows the person
                     busy_until = now + (move_seconds() + MOVE_SETTLE_S if move_seconds() else 0.0)   # a glide never stops to settle
-                if step is not None:
-                    face_steer.moved()
+                if step is not None and move_seconds():
+                    face_steer.moved()          # a queued move: pictures from before it say nothing. A glide needs no second look
             if manager is not None and not spoken.holding(now) and spoken.busy() and now >= busy_until and last_command != "speak":
                 step = spoken.next(now)
                 if step is not None:
