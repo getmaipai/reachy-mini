@@ -65,6 +65,17 @@ class CueRunner:
             self.kind = None
         return ready
 
+    def greet(self, aim, now, blocked=None):
+        """A small head tilt and back, the robot's own answer to a wave (HUM-95). Not one of Home's cue words."""
+        if blocked is not None:
+            return blocked
+        if self.active():
+            return "busy"
+        self.kind = "greet"
+        self.steps = [(now, ("head", aim[0], aim[1], 12.0, 0.35)), (now + 0.6, ("head", aim[0], aim[1], 0.0, 0.35))]
+        self.busy_until = now + 1.1
+        return None
+
     def start(self, cue, yaw, aim, now, blocked=None, hold=None):
         """Plan a cue. Returns None when it started, else a short reason why not."""
         if cue not in CUES and cue not in GLANCES:

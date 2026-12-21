@@ -1372,6 +1372,13 @@ class Companion:
             follow = values.get("robot.follow_reactions") if isinstance(values, dict) else None
             if isinstance(follow, bool):
                 media_words.set_enabled(follow)
+            hands = values.get("robot.hand_gestures") if isinstance(values, dict) else None
+            if isinstance(hands, bool):
+                import home_client
+                home_client.BodyFeatures.hand_gestures = hands
+                body = getattr(self.home, "body", None)
+                if body is not None:
+                    body.set_hand_gestures(hands)
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
             if isinstance(on, bool):
                 import home_client

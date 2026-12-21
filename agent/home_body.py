@@ -1207,6 +1207,9 @@ def main():
     look_now = threading.Event()      # set when speech starts: the camera thread posts a frame at once
     turned = threading.Event()        # set with it when the head has just arrived somewhere new
     searching = threading.Event()     # set while it looks around for you: no picture goes to Home
+    hands_on = threading.Event()      # robot.hand_gestures (HUM-95), off unless Home turned it on
+    if os.environ.get("AGENT_HAND_GESTURES") == "1":
+        hands_on.set()
 
     def read_audio():
         while not stopping.is_set():
@@ -1227,6 +1230,8 @@ def main():
                     commands.put((item["command"], item))
                 elif item.get("command") == "gaze_interest":
                     (gaze_interest.set if item.get("on") is True else gaze_interest.clear)()
+                elif item.get("command") == "hand_gestures":
+                    (hands_on.set if item.get("on") is True else hands_on.clear)()
                 elif item.get("command") == "look_now":
                     turned.set()
                     look_now.set()
@@ -1304,6 +1309,19 @@ def main():
 
         live = head_control.LiveFace()    # an answer the finder keeps repeating is nobody: never say a face is in view
 
+        if camera is not None:
+            try:
+                import hand_gestures
+                from maipai_bot_host.presence.hand_gestures import HandGestureDetector
+
+                feed = hand_gestures.HandFeed(
+                    camera.get_frame_jpeg, lambda jpeg: hand_gestures.post_hands(base, cookie, jpeg), HandGestureDetector(),
+                    lambda name: commands.put("greet" if name == "wave" else "palm"),
+                    lambda: count_faces() > 0 and not searching.is_set())
+                threading.Thread(target=feed.run, args=(hands_on, stopping), daemon=True).start()
+            except ImportError as exc:
+                report("hand gestures", exc)
+
         def live_face():
             return live.reading(face_target(), time.monotonic())
 
@@ -1378,6 +1396,16 @@ def main():
                             busy_until = now + move_seconds() + MOVE_SETTLE_S
                     print(f"{time.strftime('%H:%M:%S')} command: {name} {json.dumps({k: v for k, v in item.items() if k != 'command'})}",
                           file=sys.stderr, flush=True)
+                    continue
+                if name == "greet":
+                    if manager is not None and last_command != "speak" and scan is None and not search.steps:
+                        cues.greet(aim, time.monotonic())
+                    continue
+                if name == "palm":           # an open palm: stop looking about and hold still
+                    cues.cancel()
+                    search.steps = []
+                    scan = None
+                    spoken.hold_still(time.monotonic(), 10.0)
                     continue
                 if name == "stop":
                     wobbler.stop()

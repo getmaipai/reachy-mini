@@ -228,6 +228,13 @@ class BodyFeatures:
 
     gaze_interest = False      # robot.gaze_interest (HUM-95), kept across helper restarts: look only at detected things
 
+    hand_gestures = False      # robot.hand_gestures (HUM-95), kept the same way
+
+    def set_hand_gestures(self, on):
+        type(self).hand_gestures = bool(on)
+        if self.proc and self.proc.poll() is None:
+            self._enqueue(json.dumps({"command": "hand_gestures", "on": bool(on)}) + "\n")
+
     def set_gaze_interest(self, on):
         """Remember the setting and tell a running body helper (a new one reads it from its environment)."""
         type(self).gaze_interest = bool(on)
@@ -265,7 +272,8 @@ class BodyFeatures:
             self.proc = subprocess.Popen(
                 [python, "-u", os.path.join(here, "home_body.py")],
                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=None, text=True, bufsize=1,
-                env=dict(os.environ, AGENT_HOME_URL=base, AGENT_HOME_COOKIE=cookie, AGENT_GAZE_INTEREST="1" if type(self).gaze_interest else "0"))
+                env=dict(os.environ, AGENT_HOME_URL=base, AGENT_HOME_COOKIE=cookie, AGENT_GAZE_INTEREST="1" if type(self).gaze_interest else "0",
+                         AGENT_HAND_GESTURES="1" if type(self).hand_gestures else "0"))
         except OSError:
             self.proc = None
             return
