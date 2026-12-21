@@ -48,7 +48,7 @@ It sleeps after 10 quiet minutes. Any speech or a loud room restarts the clock. 
 
 ## It moves more slowly than it used to
 
-That is on purpose. Every motor is held to 60 degrees a second, whichever app is moving it, so wake, sleep and dance moves take longer. Pollen's own apps are slowed too.
+That is on purpose. Every motor is held to 120 degrees a second, whichever app is moving it, so wake, sleep and dance moves take longer. Pollen's own apps are slowed too.
 
 If it will not move at all and `~/maipai-agent/agent.log` says the motion governor is not in the daemon, run the MaiPai install again.
 

@@ -6,17 +6,18 @@
 
 <h3>Your own local AI robot buddy. Software for the Reachy Mini Wireless.</h3>
 
-[Documentation](docs/user/agent/index.md) · [Compare](docs/user/compare.md) · [Install](docs/user/agent/install.md) · [Releases](#choose-its-ai) · [Sponsor](https://github.com/sponsors/JesseWebDotCom)
+[Documentation](docs/user/agent/index.md) · [Compare](docs/user/compare.md) · [Install](docs/user/agent/install.md) · [Releases](#status) · [Sponsor](https://github.com/sponsors/JesseWebDotCom)
 
 MaiPai for Reachy Mini aims for a buddy on your desk, not a speaker with a face. It wakes when you call it and notices when you pick it up. Turning to your voice and staying with you is being reworked and is not reliable yet. Pair it with [MaiPai Home](docs/user/agent/settings.md#let-maipai-home-answer) and the AI is completely local: listening, thinking, talking and seeing run on your own computer. [Compare it with the stock robot](docs/user/compare.md).
 
 ## What it does that the stock robot does not
 
-- **Wakes when you call.** Say "Hey Reachy". With MaiPai Home it hears you well under a second later, so you can keep talking. A faint pulse and a soft chime replace guesswork when it needs longer.
+- **Wakes when you call.** Say "Hey Reachy". With MaiPai Home it hears you well under a second later, so you can keep talking. Its antennas lift and its head tilts while it listens. A faint pulse and a soft chime replace guesswork when it needs longer.
 - **Pays attention to you.** It looks about the room and is built to turn toward your voice and stay with the person talking, not the TV. This is being reworked: in an owner test on 2026-12-17 it did not hold a face reliably. (Needs MaiPai Home.)
 - **Knows when you mean it.** Talk about it to someone else and it only glances over. If it is not sure, it tilts its head and waits. (Needs MaiPai Home.)
 - **Moves like it is alive.** It breathes, looks about and sways its antennas, never faster than a calm turn of the head.
 - **Notices what happens to it.** Pick it up and it says so, and with MaiPai Home it also reacts to being tilted or shaken. Its motors rest while you carry it, and after a fall it calls for help.
+- **Tells you how it is.** Ask about its battery or whether everything is OK. It warns you when the battery is low. (The questions need MaiPai Home.)
 - **Gets to know your home.** Set it down and it glances around to learn the room. It remembers who you are and what you told it. (Needs MaiPai Home.)
 - **Has manners.** It starts asleep and silent, and goes back to sleep when the room is quiet.
 - **Shows how it feels** with the optional Reachy Eyes board, takes [spoken commands](docs/user/agent/commands.md) and has a [dashboard](docs/user/agent/dashboard.md) for health, moves and settings.
@@ -46,6 +47,7 @@ The last two are a design and early code in `host/`. None of it is tested on a r
 
 ## Status
 
+There are no numbered releases yet. You install the newest MaiPai Agent from this page.
 Local AI without MaiPai Home is a plan.
 The owner directs and reviews the work.
 
