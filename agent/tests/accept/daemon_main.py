@@ -15,7 +15,6 @@ import fake_daemon  # noqa: E402
 routes = {
     "/api/state/doa": {"angle": float(os.environ.get("ACCEPT_DOA_ANGLE", "1.5708")), "speech_detected": os.environ.get("ACCEPT_SPEECH_DETECTED", "0") == "1"},
     "/api/daemon/status": {"state": "running", "media_released": False},
-    "/api/state/full": {"control_mode": "enabled", "head_pose": {"pitch": 0.0, "yaw": 0.0, "z": 0.0}},
 }
 POSES = os.environ.get("ACCEPT_POSE_LOG")
 FACE_FILE = os.environ.get("ACCEPT_FACE_FILE")      # {"world_yaw_deg": 25} while a face stands there; absent or {} when nobody does
@@ -47,7 +46,13 @@ def face():
     return {"face_target": {"detected": True, "x": x, "y": NOSE_Y}}
 
 
+def state():
+    """A live head is never perfectly still: a frozen pose would trip the agent's stillness watchdog, which restarts the conversation."""
+    return {"control_mode": "enabled", "head_pose": {"pitch": 0.03 * math.sin(time.time() * 1.7), "yaw": 0.0, "z": 0.0}}
+
+
 routes["/api/media/tracking/face"] = face
+routes["/api/state/full"] = state
 server, base = fake_daemon.start(routes)
 print(base, flush=True)
 doa_file = os.environ.get("ACCEPT_DOA_FILE")        # a test writes {"angle": radians} here while the robot runs to move the sound
