@@ -109,6 +109,20 @@ def test_the_funnel_view_reaches_the_director_and_the_eyes():
     assert eyes.current_look is not None and eyes.current_look.color is Palette.GREEN
 
 
+def test_follow_gaze_is_read_from_latest_home_setting_and_only_true_enables_it():
+    _, _, seen = _build(FakeEyes())
+    follow_gaze = seen["loop"]["follow_gaze"]
+    assert callable(follow_gaze)
+    assert follow_gaze() is False
+    app_module._EYES_VALUES["robot.follow_gaze"] = True
+    try:
+        assert follow_gaze() is True
+        app_module._EYES_VALUES["robot.follow_gaze"] = 1
+        assert follow_gaze() is False
+    finally:
+        app_module._EYES_VALUES.pop("robot.follow_gaze", None)
+
+
 def test_director_app_wiring_explicitly_uses_settings_and_presence_stubs():
     _, _, seen = _build(FakeEyes())
     director = seen["view_callback"].__self__

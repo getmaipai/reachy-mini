@@ -630,6 +630,9 @@ def _build_conversation_loop(
         tts_client=TtsPlaybackClient(base_url, session_cookie, audio_playback),
         hub_credentials=hub_credentials,
         vision_watch=vision_watch,
+        # FOLLOW-GAZE-01: the candidate and landmark history live in commons;
+        # an absent or non-boolean Home setting keeps the behavior off.
+        follow_gaze=lambda: _host_values().get("robot.follow_gaze") is True,
         follow_up=follow_up,
         offline=offline,
         # MOVES-01: None unless MAIPAI_BOT_REACT_MOVES is set.

@@ -5,7 +5,7 @@ name = "maipai-reachy-agent-tests"
 version = "0"
 requires-python = ">=3.12"
 dependencies = [
-    "maipai-bot-host @ git+https://github.com/getmaipai/commons@d6f396fd274248d19f04c4ac539212966315c346#subdirectory=bot-host",  # pinned to the commit of tag bot-host-v0.46.0
+    "maipai-bot-host @ git+https://github.com/getmaipai/commons@8b854100e125ee1b7fd832662befed6398f2ea74#subdirectory=bot-host",  # pinned to the commit of tag bot-host-v0.47.0
 ]
 
 [tool.uv]
