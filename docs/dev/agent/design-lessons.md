@@ -472,3 +472,11 @@ Checked on the robot: the daemon API, `/sys/class/power_supply` and the i2c devi
 ## A sleeping robot says nothing when Home returns (2026-12-20)
 
 Home went down for four minutes, the robot gave up and lay down, then Home came back and it played "I'm back" with its head down. `home_status` and `reconnected` now skip the line when the last tick saw the robot asleep (`last_asleep`, also set by `_sleep_home`). Waking it is still a person's call.
+
+## One full discharge: 2 h 12 min (2026-12-20)
+
+Unplugged, awake and listening with auto-sleep off (it lay down three times for a minute or so when Home restarted), the battery lasted 132 minutes. Motor voltage, one row a minute: 6.6 V at the unplug, 6.4 V from 15 to 45 minutes, 6.3 V at 60 to 90, 6.2 V at 105, 6.1 V at 120, then 6.0 V at 125, 5.5 V at 130 and 4.4 V in the last row. The curve is flat for most of the run, so voltage gives a percentage only roughly; the steep end does show "nearly empty". `low` (under 6.3 V) first showed about 90 minutes in, roughly 40 minutes before the end. This is one run on one robot.
+
+## Following a face is a glide, not a row of turns (2026-12-20)
+
+The owner found turning toward a person "incremental, slow and not fluid" next to Pollen's stock moves. The face lock queued a new eased move for each look, waited for it and a settle, then needed two more looks: a stair. Now a face lock only moves the goal (`home_body.follow`); the idle move that is already playing chases it at 100 Hz with `humane_move.Glider`, a critically damped spring, so speed is continuous, a new goal bends the motion, and the body follows the head more lazily. Mid-glide, the sideways look is taken from where the head is (`face_goal`), so looks do not add up. With no idle move playing it falls back to a turn. Not yet proven on the robot: the battery was dead when it was written.

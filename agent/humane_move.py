@@ -152,6 +152,26 @@ class Turn:
         return self.d_yaw * (carried_speed(s, self.m0) if self.m0 > 0.0 else glide_speed(s)) / self.head_s
 
 
+FOLLOW_RATE = 4.5               # how eagerly a followed goal is chased (1/s); about 1 s to arrive
+BODY_FOLLOW_RATE = 2.2          # the body is lazier than the head, so the head leads
+
+
+class Glider:
+    """One joint chasing a goal that may move at any moment: speed is continuous, it never overshoots and never passes the
+    planned limits. A critically damped spring, so a new goal mid-way bends the motion instead of restarting it."""
+
+    def __init__(self, pos, rate=FOLLOW_RATE):
+        self.pos, self.speed, self.rate = float(pos), 0.0, rate
+
+    def step(self, goal, dt):
+        if dt > 0:
+            accel = self.rate * self.rate * (goal - self.pos) - 2.0 * self.rate * self.speed
+            accel = max(-PLAN_ACCEL_DEG_S2, min(PLAN_ACCEL_DEG_S2, accel))
+            self.speed = max(-PLAN_PEAK_DEG_S, min(PLAN_PEAK_DEG_S, self.speed + accel * dt))
+            self.pos += self.speed * dt
+        return self.pos
+
+
 class Breath:
     """Pollen's idle breathing, eased in over a second and faded out and in when told to rest or carry on."""
 

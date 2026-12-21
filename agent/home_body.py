@@ -688,6 +688,20 @@ def calm_stock_breathing(moves=None):
     stock.__init__, stock._calmed = init, True
 
 
+_goal = None                 # (yaw, pitch) the playing idle move glides toward
+_followed_at = -math.inf     # when an idle move last played, so a goal is never set where nothing reads it
+FOLLOW_FRESH_S = 0.5
+
+
+def follow(yaw, pitch):
+    """Glide the head and then the body toward (yaw, pitch) with no new move. False when no idle move is playing."""
+    global _goal
+    if time.monotonic() - _followed_at > FOLLOW_FRESH_S:
+        return False
+    _goal = (yaw, pitch)
+    return True
+
+
 def idle_at(move_class, create_head_pose, yaw, pitch):
     """What the robot does between moves, around where it is looking: it breathes, shifts a little, and tires when nothing happens.
 
@@ -709,6 +723,9 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             self._bursts = []                           # (start, end), made as time passes
             self._cursor = random.uniform(*IDLE_FIRST_S) / TIME_SCALE      # TIME_SCALE is 1 outside tests
             self._breath = humane_move.Breath()
+            self._yaw, self._pitch = humane_move.Glider(yaw), humane_move.Glider(pitch)
+            self._body = humane_move.Glider(body_target_deg(yaw), humane_move.BODY_FOLLOW_RATE)
+            self._ticked = None
 
         def _envelope(self, t):
             """0 between bursts, rising and falling smoothly (no jump, no speed at either end) inside one."""
@@ -722,6 +739,13 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             return 0.0, 0.0
 
         def evaluate(self, t):
+            global _goal, _followed_at
+            if self._ticked is None:
+                _goal = (yaw, pitch)                    # a new move starts from where it was told to look
+            dt = 0.0 if self._ticked is None else max(0.0, min(0.05, t - self._ticked))
+            self._ticked, _followed_at = t, time.monotonic()
+            look_yaw, look_pitch = self._yaw.step(_goal[0], dt), self._pitch.step(_goal[1], dt)
+            look_body = self._body.step(body_target_deg(_goal[0]), dt)
             env, u = self._envelope(t)
             lift, sway = self._breath.at(t, tired=tiredness())
             tired = self._breath.tired
@@ -731,8 +755,8 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             pose = create_head_pose(
                 0, 0, lift,                                                        # breathing
                 env * 1.5 * wave(0.1, 2.0),                                        # slow tilt
-                pitch + TIRED_DROOP_DEG * tired + env * (1.2 * wave(0.12, 1.0) + 0.6 * wave(0.2)),           # slow nod
-                yaw + env * (2.2 * wave(0.1) + 1.0 * wave(0.17, 2.0)),             # slow look about
+                look_pitch + TIRED_DROOP_DEG * tired + env * (1.2 * wave(0.12, 1.0) + 0.6 * wave(0.2)),           # slow nod
+                look_yaw + env * (2.2 * wave(0.1) + 1.0 * wave(0.17, 2.0)),             # slow look about
                 degrees=True)
             droop = 1.0 + 1.5 * tired                  # tired antennas fall further apart
             antennas = np.array([-0.1745 * droop + sway, 0.1745 * droop - sway])
@@ -740,7 +764,7 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
                 ease = ramp * ramp * (3 - 2 * ramp)
                 held = np.array(self._held, dtype=float)
                 antennas = held + ease * (antennas - held)
-            return pose, antennas, math.radians(body_target_deg(yaw))
+            return pose, antennas, math.radians(look_body)
 
     return Idle
 
@@ -770,6 +794,18 @@ FACE_MIN_STEP_DEG = 0.5
 FACE_STALL_DEG = 15.0      # more than the 9 to 13 degrees the head rests off its pitch; past this it is not following
 
 
+GLIDING_DEG = 4.0           # further than this from its goal the head is still on the way
+
+
+def face_goal(aim, step, measured):
+    """Where the face lock sends the glide. Still on the way, the sideways look is taken from where the head is, so two looks at
+    the same face do not add up and overshoot; once there, face_aim's rules (it knows the head rests off its pitch)."""
+    if abs(aim[0] - measured[0]) <= GLIDING_DEG:
+        return face_aim(aim, step, measured)
+    goal = motion_gate.clamp(max(-YAW_LIMIT_DEG, min(YAW_LIMIT_DEG, measured[0] + step[0])), aim[1])
+    return None if abs(goal[0] - aim[0]) < FACE_MIN_STEP_DEG else goal
+
+
 def next_aim(aim, step):
     """The next (yaw, pitch) to ask for. It builds on what was last asked, not on where the head is: the head
     settles about 9 degrees higher than told, so measuring from it repeats the same correction for ever."""
@@ -796,14 +832,17 @@ def move_head(robot, manager, yaw, pitch, duration, together=False, limit=True, 
     _last_move_s = 0.0
     if handling_watch.blocked():
         return yaw, pitch       # held or lying down: no head or body move is queued, whoever asked
-    from reachy_mini_conversation_app.dance_emotion_moves import GotoQueueMove
-    from reachy_mini.utils import create_head_pose
     global _under_way
     pose = robot.get_current_head_pose()
-    joints = robot.get_current_joint_positions()
-    antennas, body_yaw = joints[1], joints[0][0]
     now_yaw, now_pitch = facing(pose)
     yaw, pitch, duration = plan_move(now_yaw, now_pitch, yaw, pitch, duration, source)
+    if source == "face lock" and follow(yaw, pitch):
+        _last_move_s = 0.0                          # nothing to wait for: the next look may steer it again
+        return yaw, pitch
+    joints = robot.get_current_joint_positions()
+    antennas, body_yaw = joints[1], joints[0][0]
+    from reachy_mini_conversation_app.dance_emotion_moves import GotoQueueMove
+    from reachy_mini.utils import create_head_pose
     started = time.monotonic()
     body_deg = math.degrees(body_yaw)
     turn = humane_move.Turn(now_yaw, yaw, now_pitch, pitch, body_deg, body_target_deg(yaw), seconds=duration,
@@ -1439,11 +1478,11 @@ def main():
                         print(f"{time.strftime('%H:%M:%S')} {scan_log('voice', goal[0], goal[1], 0 if face is None else 1)}", file=sys.stderr, flush=True)
                         face = None
                 step = face_steer.update(face)
-                goal = face_aim(aim, step, facing(robot.get_current_head_pose())) if step is not None else None
+                goal = face_goal(aim, step, facing(robot.get_current_head_pose())) if step is not None else None
                 if goal is not None:
                     duration = max(0.35, abs(step[0]) / 60)
                     aim = head_owner.move(robot, manager, goal[0], goal[1], duration, source="face lock")      # a face lock follows the person
-                    busy_until = now + move_seconds() + MOVE_SETTLE_S          # the head is there; the body follows
+                    busy_until = now + (move_seconds() + MOVE_SETTLE_S if move_seconds() else 0.0)   # a glide never stops to settle
                 if step is not None:
                     face_steer.moved()
             if manager is not None and not spoken.holding(now) and spoken.busy() and now >= busy_until and last_command != "speak":
