@@ -507,3 +507,12 @@ Turn on Home's turn trace first (`diagnostics.turn_trace`, off by default; Home'
 Read `/tmp/maipai-turns.log` on the robot first. It holds the last 100 lines Home heard and said, in memory only, cleared at a restart. No `heard` line means the words never reached Home or were not understood. A `heard` line with no `said` line means Home heard and did not reply.
 
 - **Two lines at once after set down and lift (2026-12-21, owner report).** aplay catches SIGTERM and exits 1 ("Interrupted system call"), not by signal, so a line cut off by the carry line was taken for a failure and replayed by the daemon over it. `sound_out.play` now treats that message as a stop.
+
+## Look to wake (2026-12-21, built, not tried with a face)
+
+`stare_feed.py` (body process) sends a camera JPEG every 0.2 s to `stare_worker.py`, which runs mediapipe's face landmarker in its own venv (`~/maipai-agent/stare`); commons `presence.stare_wake.StareWake` decides. Eye contact means head within 15 degrees of yaw and 20 of pitch, a face at least 0.08 of the picture wide, eyes open and not wandering. On a held look the body writes to a pipe and the client sends `{"type": "woke", "woke": "stare"}` on the open conversation. Nothing is imported or started while off.
+
+Limits: asleep, the head is down and the camera cannot see a face, so it works only in an open conversation. MaiPai Home does not yet handle the message or push `robot.wake.stare`, so today it has no effect. A face on a TV is not told apart from a person except by size.
+
+mediapipe 1.5.0 crashes on the CM4 (it needs AES); 0.10.18 runs. Measured with no face in view: 51 ms of one core a frame. The cost with a face, the false wake rate and every threshold are unmeasured. The head angle signs from the landmarker's matrix are unchecked on a real face; only their size is used.
+

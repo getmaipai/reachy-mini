@@ -151,6 +151,11 @@ def device_name():
         return ENDPOINT
 
 
+async def send_stare(socket):
+    """Tell Home a held look woke it, so the next words are for the robot with no name."""
+    await socket.send(json.dumps({"type": "woke", "woke": "stare"}))
+
+
 class Player:
     """Reply audio waiting for the speaker, and how much of the reply has been heard.
 
@@ -230,6 +235,14 @@ class BodyFeatures:
 
     hand_gestures = False      # robot.hand_gestures (HUM-95), kept the same way
 
+    # robot.wake.stare and its sensitivity: agent.env at start, then whatever Home says
+    stare = (os.environ.get("AGENT_WAKE_STARE") == "1", os.environ.get("AGENT_WAKE_STARE_SENSITIVITY") or "medium")
+
+    def set_stare(self, on, sensitivity="medium"):
+        type(self).stare = (bool(on), sensitivity)
+        if self.proc and self.proc.poll() is None:
+            self._enqueue(json.dumps({"command": "stare", "on": bool(on), "sensitivity": sensitivity}) + "\n")
+
     def set_hand_gestures(self, on):
         type(self).hand_gestures = bool(on)
         if self.proc and self.proc.poll() is None:
@@ -268,16 +281,42 @@ class BodyFeatures:
             return
         here = os.path.dirname(os.path.abspath(__file__))
         python = os.environ.get("AGENT_REACHY_PYTHON", "/venvs/apps_venv/bin/python")
+        read_fd, write_fd = os.pipe()
         try:
             self.proc = subprocess.Popen(
                 [python, "-u", os.path.join(here, "home_body.py")],
                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=None, text=True, bufsize=1,
+                pass_fds=(write_fd,),
                 env=dict(os.environ, AGENT_HOME_URL=base, AGENT_HOME_COOKIE=cookie, AGENT_GAZE_INTEREST="1" if type(self).gaze_interest else "0",
-                         AGENT_HAND_GESTURES="1" if type(self).hand_gestures else "0"))
+                         AGENT_HAND_GESTURES="1" if type(self).hand_gestures else "0",
+                         AGENT_STARE_FD=str(write_fd),
+                         AGENT_WAKE_STARE="1" if type(self).stare[0] else "0",
+                         AGENT_WAKE_STARE_SENSITIVITY=type(self).stare[1]))
         except OSError:
+            os.close(read_fd)
+            os.close(write_fd)
             self.proc = None
             return
+        os.close(write_fd)
+        old = getattr(self, "stare_fd", None)
+        if old is not None:
+            try:
+                os.close(old)
+            except OSError:
+                pass
+        self.stare_fd = read_fd
         self._start_writer()
+
+    def take_stare(self):
+        """True once per look to wake: the body said somebody held a look at the robot."""
+        fd = getattr(self, "stare_fd", None)
+        if fd is None:
+            return False
+        try:
+            os.set_blocking(fd, False)
+            return bool(os.read(fd, 64))
+        except OSError:
+            return False
 
     heard_sent = -1e9               # when the body was last told someone is speaking
     heard_polls = 0                 # polls in a row that heard speech: a click or a bump is one
@@ -1124,6 +1163,15 @@ class HomeVoice:
                       asyncio.create_task(self._report(socket, player)),
                       asyncio.create_task(self._idle_watch(player, idle)),
                       asyncio.create_task(self._direction(socket, player))]
+            if getattr(self.body, "take_stare", None) is not None:
+                async def watch_stare():
+                    self.body.take_stare()      # a look from before this conversation counts for nothing
+                    while True:
+                        await asyncio.sleep(0.2)
+                        if self.body.take_stare() and player.drained():
+                            await send_stare(socket)
+
+                tasks.append(asyncio.create_task(watch_stare()))
             try:
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
                 if self.sleep_requested.is_set():

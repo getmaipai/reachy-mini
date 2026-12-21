@@ -1,0 +1,141 @@
+"""Look to wake on the Reachy: camera pictures go to a worker in its own Python, the shared gate decides, and nothing of it
+runs while the setting is off. Synthetic worker answers; no camera and no mediapipe."""
+import asyncio
+import json
+import subprocess
+import sys
+
+import stare_feed
+
+AT_ME = {"yaw": 2.0, "pitch": -6.0, "size": 0.2, "eyes": True}
+
+
+class Worker:
+    def __init__(self, answers):
+        self.answers, self.asked, self.closed = answers, 0, False
+
+    def ask(self, jpeg):
+        self.asked += 1
+        return self.answers.pop(0) if self.answers else None
+
+    def close(self):
+        self.closed = True
+
+
+def feed(answers, eligible=lambda: True):
+    now, woke, workers = [0.0], [], []
+    answers = list(answers)
+
+    def start():
+        workers.append(Worker(answers))
+        return workers[-1]
+
+    made = stare_feed.StareFeed(lambda: b"jpeg", start, lambda: woke.append(round(now[0], 1)), eligible, clock=lambda: now[0])
+
+    def run(seconds, on=True, sensitivity="medium"):
+        for _ in range(int(round(seconds / 0.2))):
+            made.step(on, sensitivity)
+            now[0] += 0.2
+
+    return made, run, woke, workers
+
+
+def test_off_starts_no_worker_and_takes_no_picture():
+    _, run, woke, workers = feed([AT_ME] * 20)
+    run(3.0, on=False)
+    assert workers == [] and woke == []
+
+
+def test_a_held_look_wakes_once():
+    _, run, woke, workers = feed([AT_ME] * 40)
+    run(4.0)
+    assert woke == [1.0] and len(workers) == 1
+
+
+def test_no_face_a_turned_head_and_eyes_elsewhere_do_not_wake():
+    _, run, woke, _ = feed([None] * 10 + [dict(AT_ME, yaw=40.0)] * 20 + [dict(AT_ME, eyes=False)] * 20)
+    run(10.0)
+    assert woke == []
+
+
+def test_nothing_is_looked_at_while_the_bot_may_not_be_addressed():
+    _, run, woke, workers = feed([AT_ME] * 40, eligible=lambda: False)
+    run(4.0)
+    assert workers == [] and woke == []
+
+
+def test_turning_it_off_stops_the_worker():
+    _, run, _, workers = feed([AT_ME] * 40)
+    run(0.6)
+    run(0.4, on=False)
+    assert workers[0].closed
+
+
+def test_a_missing_model_says_what_to_do_and_waits(capsys):
+    calls, now = [], [0.0]
+
+    def start():
+        calls.append(1)
+        raise FileNotFoundError("no python")
+
+    made = stare_feed.StareFeed(lambda: b"jpeg", start, lambda: None, lambda: True, clock=lambda: now[0])
+    for _ in range(20):
+        made.step(True, "medium")
+        now[0] += 0.2
+    assert len(calls) == 1 and "stare-setup.sh" in capsys.readouterr().err
+
+
+def test_the_worker_protocol_is_length_then_picture_then_one_line():
+    echo = ("import sys,json,struct\n"
+            "while True:\n"
+            "    head=sys.stdin.buffer.read(4)\n"
+            "    if len(head)<4: break\n"
+            "    body=sys.stdin.buffer.read(struct.unpack('>I',head)[0])\n"
+            "    print(json.dumps({'face':{'yaw':len(body),'pitch':0,'size':0.2,'eyes':True}}),flush=True)\n")
+    worker = stare_feed.Worker([sys.executable, "-c", echo])
+    try:
+        assert worker.ask(b"abc")["yaw"] == 3
+        assert worker.ask(b"abcdef")["yaw"] == 6
+    finally:
+        worker.close()
+
+
+def test_the_body_does_not_import_the_feed_while_off():
+    code = "import sys; sys.path.insert(0,'agent'); import home_body; print('stare_feed' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True).stdout.strip()
+    assert out == "False"
+
+
+def test_the_client_keeps_the_setting_and_tells_the_body():
+    import home_client
+
+    sent = []
+    body = home_client.BodyFeatures()
+    body.proc = type("P", (), {"poll": lambda self: None})()
+    body._enqueue = sent.append
+    try:
+        body.set_stare(True, "high")
+        assert home_client.BodyFeatures.stare == (True, "high")
+        assert json.loads(sent[-1]) == {"command": "stare", "on": True, "sensitivity": "high"}
+    finally:
+        home_client.BodyFeatures.stare = (False, "medium")
+
+
+def test_a_stare_tells_home_who_woke_it():
+    import home_client
+
+    sent = []
+
+    class Socket:
+        async def send(self, text):
+            sent.append(json.loads(text))
+
+    asyncio.run(home_client.send_stare(Socket()))
+    assert sent == [{"type": "woke", "woke": "stare"}]
+
+
+def test_agent_env_turns_it_on_without_home():
+    code = "import sys; sys.path.insert(0,'agent'); import home_client; print(home_client.BodyFeatures.stare)"
+    env = dict(__import__("os").environ, AGENT_WAKE_STARE="1", AGENT_WAKE_STARE_SENSITIVITY="low")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env).stdout.strip()
+    assert out == "(True, 'low')"

@@ -1380,6 +1380,20 @@ class Companion:
                 body = getattr(self.home, "body", None)
                 if body is not None:
                     body.set_hand_gestures(hands)
+            stare = values.get("robot.wake.stare") if isinstance(values, dict) else None
+            level = values.get("robot.wake.stare_sensitivity") if isinstance(values, dict) else None
+            if isinstance(stare, bool) or (isinstance(level, str) and level in ("low", "medium", "high")):
+                import home_client
+
+                on, sensitivity = home_client.BodyFeatures.stare
+                if isinstance(stare, bool):
+                    on = stare
+                if isinstance(level, str) and level in ("low", "medium", "high"):
+                    sensitivity = level
+                home_client.BodyFeatures.stare = (on, sensitivity)
+                body = getattr(self.home, "body", None)
+                if body is not None:
+                    body.set_stare(on, sensitivity)
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
             if isinstance(on, bool):
                 import home_client

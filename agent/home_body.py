@@ -1210,6 +1210,11 @@ def main():
     hands_on = threading.Event()      # robot.hand_gestures (HUM-95), off unless Home turned it on
     if os.environ.get("AGENT_HAND_GESTURES") == "1":
         hands_on.set()
+    stare_on = threading.Event()      # robot.wake.stare, off unless Home turned it on
+    stare_level = ["medium"]          # robot.wake.stare_sensitivity: low, medium or high
+    if os.environ.get("AGENT_WAKE_STARE") == "1":
+        stare_on.set()
+        stare_level[0] = os.environ.get("AGENT_WAKE_STARE_SENSITIVITY") or "medium"
 
     def read_audio():
         while not stopping.is_set():
@@ -1232,6 +1237,11 @@ def main():
                     (gaze_interest.set if item.get("on") is True else gaze_interest.clear)()
                 elif item.get("command") == "hand_gestures":
                     (hands_on.set if item.get("on") is True else hands_on.clear)()
+                elif item.get("command") == "stare":
+                    (stare_on.set if item.get("on") is True else stare_on.clear)()
+                    level = item.get("sensitivity")
+                    if isinstance(level, str) and level in ("low", "medium", "high"):
+                        stare_level[0] = level
                 elif item.get("command") == "look_now":
                     turned.set()
                     look_now.set()
@@ -1321,6 +1331,31 @@ def main():
                 threading.Thread(target=feed.run, args=(hands_on, stopping), daemon=True).start()
             except ImportError as exc:
                 report("hand gestures", exc)
+
+            def run_stare():
+                while not stopping.is_set() and not stare_on.wait(1.0):
+                    pass                     # nothing of this runs while the setting is off
+                if stopping.is_set():
+                    return
+                try:
+                    import stare_feed
+                    feed = stare_feed.StareFeed(camera.get_frame_jpeg, stare_feed.default_worker,
+                                                lambda: tell_home(),
+                                                lambda: count_faces() > 0 and not searching.is_set())
+                    feed.run(stare_on, lambda: stare_level[0], stopping)
+                except Exception as exc:
+                    report("look to wake", exc)
+
+            def tell_home():
+                print("stare: looked at", file=sys.stderr, flush=True)
+                fd = os.environ.get("AGENT_STARE_FD")
+                if fd:
+                    try:
+                        os.write(int(fd), b"stare\n")
+                    except OSError:
+                        pass
+
+            threading.Thread(target=run_stare, daemon=True).start()
 
         def live_face():
             return live.reading(face_target(), time.monotonic())
