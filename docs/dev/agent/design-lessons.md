@@ -504,3 +504,6 @@ On the robot (2026-12-20): Home accepted the full frame, an announcement played 
 ## "It did not answer me"
 
 Turn on Home's turn trace first (`diagnostics.turn_trace`, off by default; Home's `docs/dev/robot-turn-trace.md`), then repeat the question. Home's `diagnostics/robot-turns.txt` shows where the turn stopped. While the switch is on and Home allows it, the robot also keeps the last 100 lines heard and said in `/tmp/maipai-turns.log` (memory only). Home never allows it for a child or teen. While the switch is off the robot keeps none and deletes what it had at the next line it hears.
+Read `/tmp/maipai-turns.log` on the robot first. It holds the last 100 lines Home heard and said, in memory only, cleared at a restart. No `heard` line means the words never reached Home or were not understood. A `heard` line with no `said` line means Home heard and did not reply.
+
+- **Two lines at once after set down and lift (2026-12-21, owner report).** aplay catches SIGTERM and exits 1 ("Interrupted system call"), not by signal, so a line cut off by the carry line was taken for a failure and replayed by the daemon over it. `sound_out.play` now treats that message as a stop.

@@ -55,7 +55,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/run.sh` (16): Start the kit service on the robot. cron calls this at boot and every
 - `agent/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `agent/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
-- `agent/sound_out.py` (99): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
+- `agent/sound_out.py` (102): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
 - `agent/speaker.py` (140): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
 - `agent/startup_lockout.py` (73): Keep Pollen's chat app from ever starting in a MaiPai mode (Home, Mini, your own AI).
 - `agent/survey.py` (175): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.

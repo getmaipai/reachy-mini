@@ -84,3 +84,19 @@ def test_the_body_helpers_canned_line_uses_aplay_too(out):
     posts = []
     assert home_body.say_line(out["clip"], lambda path, body=None, timeout=5: posts.append(path), spk=speaker.DEFAULT, seconds=0.0)
     assert out["aplay"] == [["aplay", "-q", "-D", "plug:reachymini_audio_sink", out["clip"]]] and posts == []
+
+
+@pytest.mark.parametrize("err", [b"aplay: pcm_write:2178: write error: Interrupted system call\n",
+                                 b"Aborted by signal Terminated...\n"])
+def test_an_aplay_that_caught_the_stop_and_exited_1_is_not_played_again(err):
+    """Found on a robot (2026-12-21): aplay catches SIGTERM and exits 1, so a put-down line cut off by a carry line was
+    played again by the daemon, over the carry line."""
+    proc = Proc(code=1, err=err)
+    posts, logs = [], []
+    original = sound_out.subprocess.Popen
+    sound_out.subprocess.Popen = lambda *a, **k: proc
+    try:
+        played = sound_out.play("/tmp/move-down-04.wav", lambda path, body=None, timeout=5: posts.append(path), logs.append, 1.0, sleep=lambda s: None)
+    finally:
+        sound_out.subprocess.Popen = original
+    assert played is False and posts == [] and logs == []

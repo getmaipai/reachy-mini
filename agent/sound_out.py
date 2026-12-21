@@ -16,6 +16,7 @@ import time
 SINK = os.environ.get("AGENT_SOUND_SINK", "plug:reachymini_audio_sink")
 PID_FILE = os.environ.get("AGENT_SOUND_PID", "/tmp/maipai-aplay.pid")    # the aplay now playing, so another process can stop it
 PLAY, STOP = "/api/media/play_sound", "/api/media/stop_sound"
+STOPPED = ("Interrupted system call", "Aborted by signal")    # what aplay says when it was told to stop: it then exits 1, not by signal
 
 
 def _kill(pid):
@@ -75,6 +76,8 @@ def play(path, post, log, seconds, sleep=time.sleep):
     if proc.returncode in (-signal.SIGTERM, -signal.SIGKILL):
         return False                    # a line that cut in stopped it: nothing failed and it is not played again
     reason = (err or b"").decode(errors="replace").strip().splitlines()
+    if any(said in line for said in STOPPED for line in reason):
+        return False                    # the same cut-in, seen as an exit code
     return _through_daemon(path, post, log, seconds, sleep, f"aplay on {SINK} failed (exit {proc.returncode}: {reason[-1] if reason else 'no message'})")
 
 
