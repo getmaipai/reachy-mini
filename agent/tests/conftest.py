@@ -11,6 +11,10 @@ AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(AGENT_DIR))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import run_guard  # noqa: E402
+
+run_guard.start()
+
 # The shared host package is installed on the robot by install.sh. Off the robot, take it from the host environment.
 try:
     import maipai_bot_host  # noqa: F401
