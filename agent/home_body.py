@@ -36,7 +36,7 @@ def open_robot(factory):
 
 DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"   # a test points it at a stand-in daemon
 LOOP_S = 0.02                     # the motion loop wakes this often and drains everything waiting
-COMMANDS = ("hearing", "listening", "thinking", "speak", "stop", "quit", "look_up", "scan")
+COMMANDS = ("hearing", "listen_on", "listen_off", "listening", "thinking", "speak", "stop", "quit", "look_up", "scan")
 MOVE_COMMANDS = ("turn_by", "look_by", "face_front", "hold_still")      # Home's spoken commands, passed with their numbers
 LOOK_UP_GAP_S = 20.0              # at most one look_up command per this many seconds
 LOOK_UP_MAX_RUN = 3               # ... and at most this many in a row until a face is seen or person goes false
@@ -717,16 +717,15 @@ def calm_stock_breathing(moves=None):
     stock.__init__, stock._calmed = init, True
 
 
-HEARD_HOLD_S = 1.2          # the listening pose stays this long after the last speech
 HEARD_EASE_S = 0.35         # and takes this long to come and go
 HEARD_ANTENNA = 0.25        # radians: right antenna here, left at its negative, up and tipped in
 HEARD_TILT_DEG = 6.0        # the head tilts to one side, as a person does (owner, 2026-12-20: not back)
-_heard_at = -math.inf
+_listening = False         # the robot is listening to you (owner, 2026-12-21: the pose means that and nothing else)
 
 
-def note_hearing():
-    global _heard_at
-    _heard_at = time.monotonic()
+def set_listening_pose(on):
+    global _listening
+    _listening = bool(on)
 
 
 _goal = None                 # (yaw, pitch) the playing idle move glides toward
@@ -790,7 +789,7 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             look_yaw, look_pitch = self._yaw.step(_goal[0], dt), self._pitch.step(_goal[1], dt)
             look_body = self._body.step(body_target_deg(_goal[0]), dt)
             env, u = self._envelope(t)
-            want = 1.0 if time.monotonic() - _heard_at < HEARD_HOLD_S else 0.0
+            want = 1.0 if _listening else 0.0
             self._listen += max(-dt / HEARD_EASE_S, min(dt / HEARD_EASE_S, want - self._listen))
             hear = humane_move.min_jerk(self._listen)
             env *= 1.0 - hear                           # no looking about while somebody talks
@@ -1572,7 +1571,9 @@ def main():
                     continue
                 if name == "hearing":
                     note_presence()
-                    note_hearing()
+                    continue
+                if name in ("listen_on", "listen_off"):
+                    set_listening_pose(name == "listen_on")
                     continue
                 if name not in ("look_up", "turn_to"):
                     apply_state(manager, name)

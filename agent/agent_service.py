@@ -1307,10 +1307,6 @@ class Companion:
             return
         self._end_rest()
         self.cooldown = 0
-        try:          # the listening antennas at once: the voice client takes a few seconds to take over
-            post("/api/move/goto", {"antennas": [0.25, -0.25], "duration": 0.3})
-        except Exception as ex:
-            log(f"could not show the listening pose ({type(ex).__name__}); it is still listening")
         self._wake_home("look")
 
     def start_watcher(self):

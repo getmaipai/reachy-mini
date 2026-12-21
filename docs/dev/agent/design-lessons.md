@@ -483,7 +483,9 @@ The owner found turning toward a person "incremental, slow and not fluid" next t
 
 ## A listening pose, not a freeze (2026-12-20)
 
-The stock app freezes its antennas while it listens; the owner could not tell listening from frozen. Now, while the microphone hears someone (not the robot's own voice), the client sends `hearing` to the body every 0.4 s: both antennas rise and tip inward, the head tilts 6 degrees to one side (a backward lift read as tipping back), and it keeps breathing. It takes three polls in a row, never while the motors are moving. The resting head is now 4 degrees up, not 8. It relaxes 1.2 s after the last speech.
+The stock app freezes its antennas while it listens; the owner could not tell listening from frozen. Now, while the robot is listening (see the 2026-12-21 note below), both antennas rise and tip inward, the head tilts 6 degrees to one side (a backward lift read as tipping back), and it keeps breathing. The resting head is now 4 degrees up, not 8.
+
+Changed 2026-12-21 (owner): the pose is the one sign that the robot is listening, so nothing else drives it. It was tied to speech the microphone heard and to a held look, which made it unreliable as a sign. Now `listen_on` goes to the body when the session is open and Home is receiving the microphone, and whenever Home says `listening`; `listen_off` goes when Home says `thinking` or `speaking`. Speech heard still sends `hearing`, which only tells the body someone is present.
 
 ## Speed limit 120 degrees a second (2026-12-20)
 
@@ -519,3 +521,7 @@ mediapipe 1.5.0 crashes on the CM4 (it needs AES); 0.10.18 runs. Measured with n
 ## Home's settings must cross to the voice client
 
 The agent receives Home's settings, but `home_client.py` is a separate process and runs the camera helper. Setting a class variable in the agent changes nothing there. Camera features go over the client's pipe (`features {json}`) and are sent again when the client restarts. Look to wake showed on in Home for a day and never ran; the tests passed because their fake handed the agent a `body` it does not have. A test for a setting must go through the pipe.
+
+## The look detector read a field that does not exist
+
+mediapipe 0.10.18 names the blendshapes `face_blendshapes`. The worker asked for `facial_blendshapes`, raised on every frame that held a face, and look to wake never fired, though the camera and the setting were fine. The worker now logs the exception message and line, and `test_stare_worker_fields.py` fixes the field names. A detector change needs one real face frame on the robot before it counts as working.

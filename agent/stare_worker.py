@@ -8,6 +8,7 @@ import math
 import struct
 import sys
 import time
+import traceback
 
 import cv2
 import numpy as np
@@ -61,7 +62,7 @@ def answer(landmarker, frame, stamp):
     matrix = result.facial_transformation_matrixes[0]
     yaw = math.degrees(math.atan2(matrix[0][2], matrix[2][2]))
     pitch = math.degrees(math.asin(max(-1.0, min(1.0, -matrix[1][2]))))
-    eyes = eye_contact(result.facial_blendshapes[0]) if result.facial_blendshapes else True
+    eyes = eye_contact(result.face_blendshapes[0]) if result.face_blendshapes else True
     return {"yaw": yaw, "pitch": pitch, "size": size, "eyes": eyes}
 
 
@@ -92,7 +93,9 @@ def main():
         try:
             face = answer(landmarker, frame, stamp)
         except Exception as exc:      # one bad frame never ends the worker
-            print(f"look to wake worker skipped a frame ({type(exc).__name__})", file=sys.stderr, flush=True)
+            where = traceback.extract_tb(exc.__traceback__)[-1]
+            print(f"look to wake worker skipped a frame ({type(exc).__name__}: {exc}, line {where.lineno})",
+                  file=sys.stderr, flush=True)
             face = None
         print(json.dumps({"face": face}), flush=True)
 

@@ -371,7 +371,7 @@ class BodyFeatures:
         self.heard_polls = self.heard_polls + 1 if hearing else 0
         if self.heard_polls >= HEARING_POLLS and now - self.heard_sent >= HEARING_EVERY_S:
             self.heard_sent = now
-            self._command("hearing")    # the body shows it is listening
+            self._command("hearing")    # someone is present; the listening pose is not tied to this
         if self.speech_onset.update(daemon or mic_active, now):
             self.turned = False         # speech after at least LOOK_ONSET_S of quiet: a new utterance
         angle = doa.get("angle") if isinstance(doa, dict) else None
@@ -466,6 +466,11 @@ class BodyFeatures:
                     self.last_scan = now
                     self._enqueue(json.dumps({"command": "scan"} if heard is None else {"command": "scan", "yaw": round(heard, 1)}) + "\n")
             self._command(value)
+        # The antennas show one thing: the robot is listening to you. On while Home waits for you, off while it thinks or speaks.
+        if value == "listening":
+            self._command("listen_on")
+        elif value in ("thinking", "speaking"):
+            self._command("listen_off")
 
     def _enqueue(self, line):
         """Queue one JSON line for the writer thread, dropping the oldest audio line when the queue is full."""
@@ -1171,8 +1176,8 @@ class HomeVoice:
             await socket.send(json.dumps(dict(hello, woke=self.woke) if self.woke else hello))
             self.body.start(self.base, self.cookie)
             await self.body.face_wake_voice()
-            if self.woke == "stare" and getattr(self.body, "_command", None) is not None:
-                self.body._command("hearing")          # the antennas show it is listening
+            if getattr(self.body, "_command", None) is not None:
+                self.body._command("listen_on")        # the microphone is open and Home is hearing it: the listening pose
             self.session_running = True
             self.check_in_soon()
             threading.Thread(target=self._play, args=(player, playback, stop, self.body), daemon=True).start()
@@ -1188,8 +1193,6 @@ class HomeVoice:
                         await asyncio.sleep(0.2)
                         if self.body.take_stare() and player.drained():
                             await send_stare(socket)
-                            if getattr(self.body, "_command", None) is not None:
-                                self.body._command("hearing")
 
                 tasks.append(asyncio.create_task(watch_stare()))
             try:
