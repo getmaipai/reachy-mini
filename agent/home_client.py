@@ -256,6 +256,13 @@ class BodyFeatures:
         if self.proc and self.proc.poll() is None:
             self._enqueue(json.dumps({"command": "gaze_interest", "on": bool(on)}) + "\n")
 
+    follow_gaze = None         # robot.follow_gaze (HUM-84): the last line for the helper, kept across restarts
+
+    def set_follow_gaze(self, line):
+        type(self).follow_gaze = line
+        if self.proc and self.proc.poll() is None:
+            self._enqueue(json.dumps(line) + "\n")
+
     def set_smile_reflex(self, on):
         type(self).smile_reflex = bool(on)
         if self.proc and self.proc.poll() is None:
@@ -297,6 +304,7 @@ class BodyFeatures:
                 env=dict(os.environ, AGENT_HOME_URL=base, AGENT_HOME_COOKIE=cookie, AGENT_GAZE_INTEREST="1" if type(self).gaze_interest else "0",
                          AGENT_SMILE_REFLEX="1" if type(self).smile_reflex else "0",
                          AGENT_HAND_GESTURES="1" if type(self).hand_gestures else "0",
+                         AGENT_FOLLOW_GAZE=json.dumps(type(self).follow_gaze) if type(self).follow_gaze else "",
                          AGENT_STARE_FD=str(write_fd),
                          AGENT_WAKE_STARE="1" if type(self).stare[0] and not type(self).camera_off else "0",
                          AGENT_WAKE_STARE_SENSITIVITY=type(self).stare[1]))

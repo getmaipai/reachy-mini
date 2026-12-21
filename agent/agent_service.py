@@ -1410,6 +1410,14 @@ class Companion:
                 body = getattr(self.home, "body", None)
                 if body is not None:
                     body.set_gaze_interest(on)
+            import shared_look_runner
+            line = shared_look_runner.command(values)
+            if line is not None:
+                import home_client
+                home_client.BodyFeatures.follow_gaze = line
+                body = getattr(self.home, "body", None)
+                if body is not None:
+                    body.set_follow_gaze(line)
             import smile_reflex
             enabled = smile_reflex.wanted(values)
             if enabled is not None:

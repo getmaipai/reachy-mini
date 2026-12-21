@@ -410,7 +410,7 @@ def test_the_audio_reader_sets_the_event_for_look_now(monkeypatch):
     deadline = time.monotonic() + 5
     while len(events) < 8 and time.monotonic() < deadline:
         time.sleep(0.005)
-    assert len(events) == 8                              # stopping, gaze_interest, look_now, turned, searching, hand_gestures, stare and smile_reflex
+    assert len(events) == 9                              # stopping, gaze_interest, look_now, turned, searching, hand_gestures, stare, smile_reflex and follow_gaze
     deadline = time.monotonic() + 5
     while not events[2].is_set() and time.monotonic() < deadline:
         time.sleep(0.005)

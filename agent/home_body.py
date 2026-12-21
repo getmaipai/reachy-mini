@@ -1162,6 +1162,22 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
             print(f"scene upload failed: {type(exc).__name__}", file=sys.stderr, flush=True)
 
 
+def send_shared_look(camera, base, cookie, stopping, yaw, wait_s):
+    """HUM-84: one scene picture of where the person was looking, taken once the glance has arrived."""
+    if stopping.wait(wait_s):
+        return
+    jpeg = camera.get_frame_jpeg()
+    if not jpeg:
+        return
+    try:
+        request = urllib.request.Request(f"{base}/api/devices/me/vision?purpose=shared_look&bearing_deg={yaw:.0f}", data=jpeg, method="POST",
+                                         headers={"Content-Type": "image/jpeg", "Cookie": cookie})
+        with urllib.request.urlopen(request, timeout=15):
+            pass
+    except (OSError, ValueError) as exc:
+        print(f"shared look picture not sent: {type(exc).__name__}", file=sys.stderr, flush=True)
+
+
 def cue_command(item):
     """The body command ("cue", name, bearing_rad) a line from the client asks for, or None. A sound brings the yaw it came from."""
     if item.get("command") == "cue":
@@ -1227,6 +1243,13 @@ def main():
     if os.environ.get("AGENT_WAKE_STARE") == "1":
         stare_on.set()
         stare_level[0] = os.environ.get("AGENT_WAKE_STARE_SENSITIVITY") or "medium"
+    follow_on = threading.Event()     # robot.follow_gaze (HUM-84), off unless Home turned it on
+    follow = {"picture": False, "quiet": {}}
+    if os.environ.get("AGENT_FOLLOW_GAZE"):
+        said = json.loads(os.environ["AGENT_FOLLOW_GAZE"])
+        follow.update(picture=said.get("picture") is True, quiet=said.get("quiet") or {})
+        if said.get("on") is True:
+            follow_on.set()
     smile_on = threading.Event()
     if os.environ.get("AGENT_SMILE_REFLEX") == "1":
         smile_on.set()
@@ -1259,6 +1282,11 @@ def main():
                         stare_level[0] = level
                 elif item.get("command") == "smile_reflex":
                     (smile_on.set if item.get("on") is True else smile_on.clear)()
+                elif item.get("command") == "follow_gaze":
+                    follow["picture"] = item.get("picture") is True
+                    quiet = item.get("quiet")
+                    follow["quiet"] = quiet if isinstance(quiet, dict) else {}
+                    (follow_on.set if item.get("on") is True else follow_on.clear)()
                 elif item.get("command") == "look_now":
                     turned.set()
                     look_now.set()
@@ -1402,6 +1430,7 @@ def main():
         cues = home_gestures.CueRunner()
         smile_events = queue.SimpleQueue()
         smile_reflex = None
+        look_runner = None        # HUM-84, made when robot.follow_gaze is first on
         gaze = gaze_mod.Gaze(now=time.monotonic() * TIME_SCALE)      # slow looks about while awake and idle
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
         head_owner = head_control.HeadController(hold, move_head, aim)    # every head move is asked of it
@@ -1629,6 +1658,27 @@ def main():
                     import handling_watch
                     smile_reflex.observe(crop, enabled=smile_on.is_set(), held=handling_watch.blocked())
                 hold.see(face, now)
+                if not follow_on.is_set():
+                    look_runner = None
+                elif detector is not None and camera is not None:
+                    try:
+                        import shared_look_runner
+                        import handling_watch
+                        if look_runner is None:
+                            look_runner = shared_look_runner.SharedLookRunner(cues)
+                        if (look_runner.due(now) and not search.steps and not searching.is_set() and last_command != "speak"
+                                and not handling_watch.blocked() and not shared_look_runner.quiet_now(follow["quiet"])):
+                            frame = camera.get_frame()
+                            if frame is not None:
+                                glance = look_runner.step(now, detector.detect(frame), frame.shape[1], aim)
+                                del frame
+                                if glance is not None and follow["picture"]:
+                                    wait_s = max(0.4, abs(glance - aim[0]) / home_gestures.GLANCE_DEG_PER_S) + 0.3
+                                    threading.Thread(target=send_shared_look, daemon=True,
+                                                     args=(camera, base, cookie, stopping, glance, wait_s)).start()
+                    except ImportError as exc:
+                        report("following a look", exc)
+                        follow_on.clear()
                 if scan_wanted:
                     scan_since = now if scan_since is None else scan_since
                     if face is not None or now - scan_since >= LOOK_CONFIRM_S:
