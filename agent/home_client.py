@@ -234,6 +234,7 @@ class BodyFeatures:
     gaze_interest = False      # robot.gaze_interest (HUM-95), kept across helper restarts: look only at detected things
 
     hand_gestures = False      # robot.hand_gestures (HUM-95), kept the same way
+    smile_reflex = False       # robot.perception.attributes with continual vision, default off
 
     # robot.wake.stare and its sensitivity: agent.env at start, then whatever Home says
     stare = (os.environ.get("AGENT_WAKE_STARE") == "1", os.environ.get("AGENT_WAKE_STARE_SENSITIVITY") or "medium")
@@ -254,6 +255,11 @@ class BodyFeatures:
         type(self).gaze_interest = bool(on)
         if self.proc and self.proc.poll() is None:
             self._enqueue(json.dumps({"command": "gaze_interest", "on": bool(on)}) + "\n")
+
+    def set_smile_reflex(self, on):
+        type(self).smile_reflex = bool(on)
+        if self.proc and self.proc.poll() is None:
+            self._enqueue(json.dumps({"command": "smile_reflex", "on": bool(on)}) + "\n")
 
     def _start_writer(self):
         """One writer per process drains that process's own queue onto its stdin, so callers never wait on the pipe."""
@@ -289,6 +295,7 @@ class BodyFeatures:
                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=None, text=True, bufsize=1,
                 pass_fds=(write_fd,),
                 env=dict(os.environ, AGENT_HOME_URL=base, AGENT_HOME_COOKIE=cookie, AGENT_GAZE_INTEREST="1" if type(self).gaze_interest else "0",
+                         AGENT_SMILE_REFLEX="1" if type(self).smile_reflex else "0",
                          AGENT_HAND_GESTURES="1" if type(self).hand_gestures else "0",
                          AGENT_STARE_FD=str(write_fd),
                          AGENT_WAKE_STARE="1" if type(self).stare[0] and not type(self).camera_off else "0",

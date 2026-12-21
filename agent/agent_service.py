@@ -1410,6 +1410,14 @@ class Companion:
                 body = getattr(self.home, "body", None)
                 if body is not None:
                     body.set_gaze_interest(on)
+            import smile_reflex
+            enabled = smile_reflex.wanted(values)
+            if enabled is not None:
+                import home_client
+                home_client.BodyFeatures.smile_reflex = enabled
+                body = getattr(self.home, "body", None)
+                if body is not None:
+                    body.set_smile_reflex(enabled)
             return
         if kind == "notify":
             said = payload.get("text") if isinstance(payload, dict) else None

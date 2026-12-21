@@ -506,6 +506,18 @@ def faces_in(detector, frame):
             for face in detector.detect(frame)]
 
 
+def largest_face_crop(detector, frame):
+    """Return a temporary crop of the largest detected face, or None."""
+    faces = detector.detect(frame)
+    if not faces:
+        return None
+    face = max(faces, key=lambda item: item.bbox[2] * item.bbox[3])
+    x, y, width, height = (int(v) for v in face.bbox)
+    h, w = frame.shape[:2]
+    x, y = max(0, x), max(0, y)
+    return frame[y:min(h, y + max(0, height)), x:min(w, x + max(0, width))].copy()
+
+
 def facing(pose):
     """(yaw, pitch) in degrees of a head pose."""
     return (math.degrees(math.atan2(pose[1][0], pose[0][0])),
@@ -1215,6 +1227,9 @@ def main():
     if os.environ.get("AGENT_WAKE_STARE") == "1":
         stare_on.set()
         stare_level[0] = os.environ.get("AGENT_WAKE_STARE_SENSITIVITY") or "medium"
+    smile_on = threading.Event()
+    if os.environ.get("AGENT_SMILE_REFLEX") == "1":
+        smile_on.set()
 
     def read_audio():
         while not stopping.is_set():
@@ -1242,6 +1257,8 @@ def main():
                     level = item.get("sensitivity")
                     if isinstance(level, str) and level in ("low", "medium", "high"):
                         stare_level[0] = level
+                elif item.get("command") == "smile_reflex":
+                    (smile_on.set if item.get("on") is True else smile_on.clear)()
                 elif item.get("command") == "look_now":
                     turned.set()
                     look_now.set()
@@ -1383,6 +1400,8 @@ def main():
         scan_wanted = False       # someone spoke to her: look for them if no face is in view
         voice_yaw = scan_since = None
         cues = home_gestures.CueRunner()
+        smile_events = queue.SimpleQueue()
+        smile_reflex = None
         gaze = gaze_mod.Gaze(now=time.monotonic() * TIME_SCALE)      # slow looks about while awake and idle
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
         head_owner = head_control.HeadController(hold, move_head, aim)    # every head move is asked of it
@@ -1598,6 +1617,17 @@ def main():
             if manager is not None and scan is None and not spoken.holding(now) and not spoken.busy() and (now >= busy_until or search.expired(now)) and now >= next_face_at:
                 next_face_at = now + FACE_POLL_S
                 face = live_face()
+                if not smile_on.is_set():
+                    smile_reflex = None       # off unloads the model
+                elif smile_reflex is None and detector is not None:
+                    import smile_reflex as smiles
+                    smile_reflex = smiles.load(lambda: smile_events.put(True))
+                if smile_reflex is not None and camera is not None:
+                    frame = camera.get_frame()
+                    crop = largest_face_crop(detector, frame) if frame is not None else None
+                    del frame
+                    import handling_watch
+                    smile_reflex.observe(crop, enabled=smile_on.is_set(), held=handling_watch.blocked())
                 hold.see(face, now)
                 if scan_wanted:
                     scan_since = now if scan_since is None else scan_since
@@ -1645,6 +1675,11 @@ def main():
                     hold.clear()
                     busy_until = now + move_seconds() + MOVE_SETTLE_S
                     face_steer = FaceSteer()
+            if manager is not None and smile_reflex is not None and not smile_events.empty():
+                smile_events.get_nowait()
+                import handling_watch
+                if not handling_watch.blocked() and last_command != "speak":
+                    cues.greet(aim, now)      # the same small tilt and back a wave gets; dropped while another cue runs
             if (manager is not None and scan is None and not search.steps and not searching.is_set() and not spoken.busy()
                     and not spoken.holding(now) and last_command != "speak" and now >= busy_until):
                 goal = recenter.update(now, None, aim, False)
