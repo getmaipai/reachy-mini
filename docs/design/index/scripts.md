@@ -3,7 +3,7 @@
 The purpose of every script is in `scripts/INDEX.md` (generated from each script's `# Intent:` line). Files below `scripts/` folders: Regenerate: `python3 scripts/repo-map.py`.
 
 - [scripts/INDEX.md](../../../scripts/INDEX.md)
-- `scripts/bench/` (2 files, .py): PERCEPT-42: does the head go to what is interesting? Run ON the robot with a person doing each step; `--check  (first: `robot_attention_story.py`)
+- `scripts/bench/` (3 files, .py): PERCEPT-42: does the head go to what is interesting? Run ON the robot with a person doing each step; `--check  (first: `robot_attention_story.py`)
 - `scripts/duplex/` (8 files, .md, .py, .sh, .swift, .txt): Duplex overlap bench on the robot (first: `README.md`)
 - `scripts/duplex/live/` (4 files, .py): Thin Reachy client for Home duplex voice: robot audio over ssh, one websocket to Home, played position reporte (first: `bridge.py`)
 - `scripts/place-proof/` (7 files, .py, .sh): Record a sweep of head positions and save one picture per view. (first: `record.py`)
