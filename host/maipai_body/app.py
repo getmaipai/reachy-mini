@@ -617,6 +617,7 @@ def _build_conversation_loop(
         client=tap,
         expression_engine=expression_engine,
         attention=_build_attention(expression_engine, os.environ, gaze_interest),
+        nod_on_hold=True,             # HUM-33: a thinking pause nods; pauses are reported only with Smart Turn on
         touch_detector=_build_touch_detector(os.environ),
         sleep_auto=sleep.policy if sleep else None,
         luma_source=sleep.luma if sleep else None,
