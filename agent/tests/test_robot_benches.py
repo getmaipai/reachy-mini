@@ -45,3 +45,19 @@ def test_shared_look_requires_complete_accurate_trials():
     assert judge(sample) == []
     assert judge({})
     assert judge({**sample, "trials": [{**sample["trials"][0], "final_yaw_deg": -15}]})
+
+
+def test_humanism_verdicts_pass_only_complete_measurements():
+    bench = load("robot_humanism_bench")
+    each = {"status": "measured", "p95_ms": 5.0, "median_ms": 4.0, "cpu_cores": 0.1, "added_rss_mb": 20.0, "fps": 5.0}
+    combined = {"duration_s": 1200, "added_rss_mb": 250, "free_mem_mb": 1700, "soc_temp_c": [60] * 20,
+                "dropped_mic_frames": 0, "max_control_lateness_ms": 12, "wake_phrases_ok": True}
+    good = {"measured_on": "reachy-mini", "memtotal_mb": 3900, "camera_formats": ["MJPG"],
+            "candidates": {name: dict(each) for name in bench.CANDIDATES}, "combined": combined}
+    assert bench.problems(good) == []
+    assert bench.verdict("silero_vad", {**each, "p95_ms": 9}) == "FAIL"
+    assert bench.verdict("sface", {"status": "skip", "needs": "sface.onnx"}) == "SKIP"
+    assert bench.problems({**good, "candidates": {**good["candidates"], "sface": {"status": "skip", "needs": "x"}}})
+    assert bench.problems({**good, "combined": {**combined, "dropped_mic_frames": None}})
+    assert bench.problems({**good, "combined": {**combined, "wake_phrases_ok": None}})
+    assert bench.problems({**good, "measured_on": "laptop"})
