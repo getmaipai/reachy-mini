@@ -36,9 +36,11 @@ class _RecordingExpressionEngine:
         self._engine = ExpressionEngine(client, profile)
         self.handled: list[tuple[Phase, bool]] = []
         self.muted_calls: list[bool] = []
+        self.follow_up_cues = 0
 
     def handle(self, cue: Cue, context, **kwargs):
         self.handled.append((cue.phase, context.muted))
+        self.follow_up_cues += bool(cue.follow_up)
         return self._engine.handle(cue, context, **kwargs)
 
     def set_muted(self, muted: bool, arbitration):
@@ -137,7 +139,7 @@ class _ScriptedSttStreamClient:
         self._result = result
         self.call_count = 0
 
-    def run(self, capture, *, patience_s=None) -> SttStreamResult:
+    def run(self, capture, *, patience_s=None, **_kwargs) -> SttStreamResult:
         self.call_count += 1
         self.patience_calls = [*getattr(self, "patience_calls", []), patience_s]
         return self._result
@@ -302,7 +304,7 @@ def test_hub_credentials_unchanged_do_not_reconstruct_clients(monkeypatch):
             self.call_count = 0
             built["stt"].append(self)
 
-        def run(self, capture):
+        def run(self, capture, **_kwargs):
             self.call_count += 1
             return SttStreamResult(kind="no_speech")
 
@@ -338,7 +340,7 @@ def test_hub_credentials_rotation_reconstructs_clients_at_next_turn(monkeypatch)
             self.call_count = 0
             built["stt"].append(self)
 
-        def run(self, capture):
+        def run(self, capture, **_kwargs):
             self.call_count += 1
             return SttStreamResult(kind="no_speech")
 
