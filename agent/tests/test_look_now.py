@@ -408,13 +408,13 @@ def test_the_audio_reader_sets_the_event_for_look_now(monkeypatch):
     thread = threading.Thread(target=home_body.main, daemon=True)
     thread.start()
     deadline = time.monotonic() + 5
-    while len(events) < 4 and time.monotonic() < deadline:
+    while len(events) < 5 and time.monotonic() < deadline:
         time.sleep(0.005)
-    assert len(events) == 4                              # stopping, look_now, turned and searching
+    assert len(events) == 5                              # stopping, gaze_interest, look_now, turned and searching
     deadline = time.monotonic() + 5
-    while not events[1].is_set() and time.monotonic() < deadline:
+    while not events[2].is_set() and time.monotonic() < deadline:
         time.sleep(0.005)
-    assert events[1].is_set()                           # the reader set it for the camera thread
+    assert events[2].is_set()                           # the reader set look_now for the camera thread
     events[0].set()
     thread.join(5)
     assert not thread.is_alive()
