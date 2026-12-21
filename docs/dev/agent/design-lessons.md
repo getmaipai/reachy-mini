@@ -503,4 +503,4 @@ On the robot (2026-12-20): Home accepted the full frame, an announcement played 
 
 ## "It did not answer me"
 
-Turn on Home's turn trace first (`diagnostics.turn_trace`, off by default; Home's `docs/dev/robot-turn-trace.md`), then repeat the question. Home's `diagnostics/robot-turns.txt` shows where the turn stopped. While the switch is on, the robot also keeps the last 100 lines heard and said in `/tmp/maipai-turns.log` (memory only); while it is off it keeps none and deletes what it had.
+Turn on Home's turn trace first (`diagnostics.turn_trace`, off by default; Home's `docs/dev/robot-turn-trace.md`), then repeat the question. Home's `diagnostics/robot-turns.txt` shows where the turn stopped. While the switch is on and Home allows it, the robot also keeps the last 100 lines heard and said in `/tmp/maipai-turns.log` (memory only). Home never allows it for a child or teen. While the switch is off the robot keeps none and deletes what it had at the next line it hears.

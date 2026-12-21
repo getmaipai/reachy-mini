@@ -109,7 +109,7 @@ def note_turn(word, text, path=TURNS_LOG):
 
 
 def record_turn(word, text, tracing, path=TURNS_LOG):
-    """ROBOT-TRACE-01: keep the line while Home's turn trace is on; while it is off, delete what an earlier trace kept."""
+    """ROBOT-TRACE-01: keep the line while Home allows it (trace on, not a child or teen); while it is off, delete what an earlier trace kept."""
     if tracing:
         note_turn(word, text, path=path)
         return
@@ -872,6 +872,7 @@ class HomeVoice:
         self.proc = None
         self.active = False          # a conversation with Home is open
         self.tracing = False         # Home's turn trace is on for this conversation
+        self.keep_words = False      # and Home allows this turn's lines to be written down
         self.woke_at = 0.0           # monotonic time of the last wake, for the hearing time in the log
         self.lines = queue.Queue()   # answers to a handling line request, as (seq, path)
         self._line_seq = 0
@@ -2131,12 +2132,16 @@ def main():
                     if rest == "speaking":
                         comp.activity(now)
                 elif word == "TRACE":
-                    comp.home.tracing = rest == "on"
+                    comp.home.tracing = rest.startswith("on")
+                    comp.home.keep_words = rest == "on words"
                     if rest == "off":
                         record_turn("", "", False)
                 elif word in ("USER", "ASSISTANT"):
                     comp.activity(now)
-                    record_turn(word, rest, comp.home.tracing)
+                    if comp.home.keep_words:
+                        record_turn(word, rest, True)
+                    elif not comp.home.tracing:
+                        record_turn(word, rest, False)
                     if word == "USER":
                         eyes.raw("ACK")
                 elif word == "UP":

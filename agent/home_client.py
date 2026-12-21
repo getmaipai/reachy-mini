@@ -1262,7 +1262,8 @@ class HomeVoice:
                 self.trace_id = str(payload.get("id") or "") or None if payload.get("on") else None
                 if self.trace_id is None:
                     self.reply_trace = None
-                emit(f"TRACE {'on' if payload.get('on') else 'off'}")
+                # "words" is Home's say on whether this turn's lines may be written down (never for a child or teen).
+                emit(f"TRACE {('on words' if payload.get('words') is True else 'on') if payload.get('on') else 'off'}")
             elif kind == "audio":
                 player.start(int(payload.get("generation", player.generation + 1)))
                 self.reply_trace = self.trace_id

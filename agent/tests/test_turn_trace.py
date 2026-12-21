@@ -81,3 +81,10 @@ def test_words_are_kept_only_while_tracing(tmp_path):
     assert "what time is it" in path.read_text()
     agent_service.record_turn("USER", "another line", False, path=str(path))
     assert not path.exists()
+
+
+def test_the_robot_keeps_words_only_when_home_says_so(monkeypatch):
+    said = []
+    monkeypatch.setattr(home_client, "emit", said.append)
+    listen([ON, {**ON, "words": True}, {**ON, "words": "yes"}, {"type": "trace", "on": False}])
+    assert [s for s in said if s.startswith("TRACE")] == ["TRACE on", "TRACE on words", "TRACE on", "TRACE off"]

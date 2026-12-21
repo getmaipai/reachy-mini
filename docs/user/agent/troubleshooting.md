@@ -9,7 +9,7 @@ Fix the common MaiPai problems: frozen eyes, wrong volume, an unwanted hello, a 
 
 ## It did not answer me
 
-MaiPai Home can keep a short timeline of each turn. It shows where the turn stopped: heard, decided, answered or played. No words are in it.
+MaiPai Home can keep a short timeline of each turn. It shows where the turn stopped: heard, decided, answered or played. For adults it also shows what was heard and what was said back. For children and teens it keeps no words.
 
 1. In Home, turn on **Record robot turns for troubleshooting** in the advanced AI settings.
 2. Ask the robot again.
