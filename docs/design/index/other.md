@@ -4,7 +4,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 
 - `./*` (4 files, , .toml): Written by bot-template/new-bot.sh. sync-bot.sh reads these values; edit them only to rename the bot. (first: `.bot-template`)
 - `AGENTS.md` (63): MaiPai for Reachy Mini
-- `CLAUDE.md` (7): Read first for Reachy work
+- `CLAUDE.md` (8): Read first for Reachy work
 - `CODE_OF_CONDUCT.md` (25): Code of conduct
 - `CONTRIBUTING.md` (32): Contributing
 - `LICENSE` (666): no header
