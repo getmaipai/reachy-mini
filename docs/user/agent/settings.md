@@ -20,7 +20,7 @@ The settings are in one file on the robot: `~/maipai-agent/agent.env`. Edit it o
 | `AGENT_WAKE_WORD` | 1 listens for "Hey Reachy" while asleep. 0 does not. | 1 |
 | `AGENT_WAKE_THRESHOLD` | How sure it must be, from 0 to 1. Raise it if it wakes by mistake. Lower it if it misses you. | 0.7 |
 | `AGENT_SILENT_START` | 1 starts without the spoken hello. 0 brings the hello back. Run `~/maipai-agent/silent-start.sh` after you change it. | 1 |
-| `AGENT_WAKE_STARE` | Look to wake, not ready yet. 1 makes the robot watch for someone holding a look at it for about a second while a conversation is open. MaiPai Home does not act on it yet, so nothing changes for you. It uses the camera and keeps no picture. After turning it on, run the agent installer again so it can add what it needs (about 870 MB). | 0 |
+| `AGENT_WAKE_STARE` | Look to wake, not ready yet. 1 makes the robot watch for someone holding a look at it for about a second while a conversation is open. Home's **Look to wake** setting turns it on and off too, and it stays off while Home has the robot's camera off. It uses the camera and keeps no picture. After turning it on, run the agent installer again so it can add what it needs (about 870 MB). | 0 |
 | `AGENT_WAKE_STARE_SENSITIVITY` | How long the look must be: `low` 1.5 seconds, `medium` 1 second, `high` 0.7 seconds. | medium |
 | `AGENT_VOLUME` | Speaker volume from 0 to 100. | 100 |
 | `AGENT_SOFT_WAKE` | 1 plays the faint pulse and the ready chime. Pollen's wake tone always plays as shipped. | 1 |

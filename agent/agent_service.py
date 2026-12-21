@@ -1357,6 +1357,27 @@ class Companion:
                 self.app_running = True
                 self.last_talk = now
 
+    def stare_settings(self, values):
+        """Look to wake as Home set it. Camera off (robot.vision none) keeps the detector off whatever the switch says."""
+        if not isinstance(values, dict):
+            return
+        stare, level = values.get("robot.wake.stare"), values.get("robot.wake.stare_sensitivity")
+        vision = values.get("robot.vision")
+        level = level if isinstance(level, str) and level in ("low", "medium", "high") else None
+        if not (isinstance(stare, bool) or level or isinstance(vision, str)):
+            return
+        import home_client
+
+        on, sensitivity = home_client.BodyFeatures.stare
+        on = stare if isinstance(stare, bool) else on
+        sensitivity = level or sensitivity
+        home_client.BodyFeatures.stare = (on, sensitivity)
+        if isinstance(vision, str):
+            home_client.BodyFeatures.camera_off = vision == "none"
+        body = getattr(self.home, "body", None)
+        if body is not None:
+            body.set_stare(on and not home_client.BodyFeatures.camera_off, sensitivity)
+
     def home_command(self, kind, payload):
         """A command Home pushed down the channel. An offer, or a notice with its text, wakes a conversation, in which Home says its line.
 
@@ -1380,20 +1401,7 @@ class Companion:
                 body = getattr(self.home, "body", None)
                 if body is not None:
                     body.set_hand_gestures(hands)
-            stare = values.get("robot.wake.stare") if isinstance(values, dict) else None
-            level = values.get("robot.wake.stare_sensitivity") if isinstance(values, dict) else None
-            if isinstance(stare, bool) or (isinstance(level, str) and level in ("low", "medium", "high")):
-                import home_client
-
-                on, sensitivity = home_client.BodyFeatures.stare
-                if isinstance(stare, bool):
-                    on = stare
-                if isinstance(level, str) and level in ("low", "medium", "high"):
-                    sensitivity = level
-                home_client.BodyFeatures.stare = (on, sensitivity)
-                body = getattr(self.home, "body", None)
-                if body is not None:
-                    body.set_stare(on, sensitivity)
+            self.stare_settings(values)
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
             if isinstance(on, bool):
                 import home_client

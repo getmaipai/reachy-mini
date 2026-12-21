@@ -139,3 +139,18 @@ def test_agent_env_turns_it_on_without_home():
     env = dict(__import__("os").environ, AGENT_WAKE_STARE="1", AGENT_WAKE_STARE_SENSITIVITY="low")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env).stdout.strip()
     assert out == "(True, 'low')"
+
+
+def test_camera_off_keeps_the_look_detector_off():
+    import types
+
+    import agent_service
+    import home_client
+
+    sent = []
+    fake = types.SimpleNamespace(home=types.SimpleNamespace(body=types.SimpleNamespace(set_stare=lambda on, level: sent.append(on))))
+    home_client.BodyFeatures.stare = (False, "medium")
+    home_client.BodyFeatures.camera_off = False
+    for values in ({"robot.wake.stare": True}, {"robot.vision": "none"}, {"robot.vision": "continual"}):
+        agent_service.Companion.stare_settings(fake, values)
+    assert sent == [True, False, True]

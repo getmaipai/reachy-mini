@@ -237,6 +237,7 @@ class BodyFeatures:
 
     # robot.wake.stare and its sensitivity: agent.env at start, then whatever Home says
     stare = (os.environ.get("AGENT_WAKE_STARE") == "1", os.environ.get("AGENT_WAKE_STARE_SENSITIVITY") or "medium")
+    camera_off = False         # robot.vision is none: no look detector whatever the switch says
 
     def set_stare(self, on, sensitivity="medium"):
         type(self).stare = (bool(on), sensitivity)
@@ -290,7 +291,7 @@ class BodyFeatures:
                 env=dict(os.environ, AGENT_HOME_URL=base, AGENT_HOME_COOKIE=cookie, AGENT_GAZE_INTEREST="1" if type(self).gaze_interest else "0",
                          AGENT_HAND_GESTURES="1" if type(self).hand_gestures else "0",
                          AGENT_STARE_FD=str(write_fd),
-                         AGENT_WAKE_STARE="1" if type(self).stare[0] else "0",
+                         AGENT_WAKE_STARE="1" if type(self).stare[0] and not type(self).camera_off else "0",
                          AGENT_WAKE_STARE_SENSITIVITY=type(self).stare[1]))
         except OSError:
             os.close(read_fd)
