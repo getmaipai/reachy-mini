@@ -1307,6 +1307,17 @@ class Companion:
         A notice that carries only "waiting" (a private one) wakes nothing: the robot never says what it is, and the notice stays in the app.
         Nothing else is used here yet."""
         log(f"Home command: {kind}")
+        if kind == "settings_changed":
+            values = payload.get("values") if isinstance(payload, dict) else None
+            on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
+            if isinstance(on, bool):
+                import home_client
+
+                home_client.BodyFeatures.gaze_interest = on
+                body = getattr(self.home, "body", None)
+                if body is not None:
+                    body.set_gaze_interest(on)
+            return
         if kind == "notify":
             said = payload.get("text") if isinstance(payload, dict) else None
             if not isinstance(said, str) or not said.strip():

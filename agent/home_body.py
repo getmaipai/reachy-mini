@@ -1055,9 +1055,9 @@ def run_due_cues(cues, head_owner, robot, manager, now):
 TIME_SCALE = float(os.environ.get("AGENT_TIME_SCALE", "1") or 1)    # tests only: the idle look-about schedule runs this many times faster
 
 
-def idle_gaze_step(gaze, cues, hold, aim, now, busy):
+def idle_gaze_step(gaze, cues, hold, aim, now, busy, interest_on=False):
     """Start a slow look about when the robot is awake and idle: no face held, nothing under way. True when one started."""
-    if busy or cues.active() or hold.holding(now) or room_is_empty():
+    if interest_on or busy or cues.active() or hold.holding(now) or room_is_empty():        # interest_on (robot.gaze_interest, HUM-95): no random look about or look back to an empty place
         return False
     plan = gaze.due(now * TIME_SCALE, aim[0])
     if plan is None:
@@ -1077,6 +1077,9 @@ def main():
         print(f"{feature} failed to start: {type(exc).__name__}", file=sys.stderr, flush=True)
 
     audio_frames = queue.Queue(maxsize=4)
+    gaze_interest = threading.Event()  # robot.gaze_interest (HUM-95): set means no random looks about, only looks at detected things
+    if os.environ.get("AGENT_GAZE_INTEREST") == "1":
+        gaze_interest.set()
     look_now = threading.Event()      # set when speech starts: the camera thread posts a frame at once
     turned = threading.Event()        # set with it when the head has just arrived somewhere new
     searching = threading.Event()     # set while it looks around for you: no picture goes to Home
@@ -1098,6 +1101,8 @@ def main():
                     commands.put(("turn_to", yaw, bool(item.get("clear"))))
                 elif item.get("command") in MOVE_COMMANDS:
                     commands.put((item["command"], item))
+                elif item.get("command") == "gaze_interest":
+                    (gaze_interest.set if item.get("on") is True else gaze_interest.clear)()
                 elif item.get("command") == "look_now":
                     turned.set()
                     look_now.set()
@@ -1341,7 +1346,8 @@ def main():
                 busy_until = max(busy_until, cues.busy_until)  # no face steering while a cue is under way
                 import handling_watch
                 if idle_gaze_step(gaze, cues, hold, aim, time.monotonic(), scan is not None or search.steps or searching.is_set()
-                                  or spoken.busy() or last_command == "speak" or handling_watch.blocked() or time.monotonic() < busy_until):
+                                  or spoken.busy() or last_command == "speak" or handling_watch.blocked() or time.monotonic() < busy_until,
+                                  interest_on=gaze_interest.is_set()):
                     busy_until = max(busy_until, cues.busy_until)
             now = time.monotonic()
             head[0] = busy_until

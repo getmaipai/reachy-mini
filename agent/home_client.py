@@ -226,6 +226,14 @@ PIPE_QUEUE = 50           # lines waiting for the body helper; when full the old
 class BodyFeatures:
     """Run the daemon's installed Reachy SDK in its own Python process."""
 
+    gaze_interest = False      # robot.gaze_interest (HUM-95), kept across helper restarts: look only at detected things
+
+    def set_gaze_interest(self, on):
+        """Remember the setting and tell a running body helper (a new one reads it from its environment)."""
+        type(self).gaze_interest = bool(on)
+        if self.proc and self.proc.poll() is None:
+            self._enqueue(json.dumps({"command": "gaze_interest", "on": bool(on)}) + "\n")
+
     def _start_writer(self):
         """One writer per process drains that process's own queue onto its stdin, so callers never wait on the pipe."""
         proc = self.proc
@@ -257,7 +265,7 @@ class BodyFeatures:
             self.proc = subprocess.Popen(
                 [python, "-u", os.path.join(here, "home_body.py")],
                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=None, text=True, bufsize=1,
-                env=dict(os.environ, AGENT_HOME_URL=base, AGENT_HOME_COOKIE=cookie))
+                env=dict(os.environ, AGENT_HOME_URL=base, AGENT_HOME_COOKIE=cookie, AGENT_GAZE_INTEREST="1" if type(self).gaze_interest else "0"))
         except OSError:
             self.proc = None
             return
