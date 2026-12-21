@@ -73,6 +73,9 @@ def test_settings_changed_from_home_reaches_the_body():
         active = False
         body = Body()
 
+        def features(self, update):
+            home_client.apply_features(self.body, update)
+
     c = agent_service.Companion.__new__(agent_service.Companion)
     c.home = Home()
     c.home_command("settings_changed", {"values": {"robot.gaze_interest": True}})

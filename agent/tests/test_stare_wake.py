@@ -148,7 +148,13 @@ def test_camera_off_keeps_the_look_detector_off():
     import home_client
 
     sent = []
-    fake = types.SimpleNamespace(home=types.SimpleNamespace(body=types.SimpleNamespace(set_stare=lambda on, level: sent.append(on))))
+    class Body:
+        camera_off = False
+
+        def set_stare(self, on, level):
+            sent.append(on)
+
+    fake = types.SimpleNamespace(home=types.SimpleNamespace(features=lambda update: home_client.apply_features(Body(), update)))
     home_client.BodyFeatures.stare = (False, "medium")
     home_client.BodyFeatures.camera_off = False
     for values in ({"robot.wake.stare": True}, {"robot.vision": "none"}, {"robot.vision": "continual"}):

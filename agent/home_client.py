@@ -1505,6 +1505,18 @@ class HomeVoice:
             emit(f"CLOSED the voice session stopped ({type(exc).__name__}: {exc}); say Hey Reachy to start again")
 
 
+def apply_features(body, data):
+    """Home's camera settings, sent by the kit as one "features {json}" line."""
+    if "camera_off" in data:
+        type(body).camera_off = bool(data["camera_off"])
+    if "stare" in data:
+        on, sensitivity = data["stare"]
+        body.set_stare(on and not type(body).camera_off, sensitivity)
+    for name in ("hand_gestures", "gaze_interest", "smile_reflex", "follow_gaze"):
+        if name in data:
+            getattr(body, "set_" + name)(data[name])
+
+
 async def main():
     loop = asyncio.get_running_loop()
     commands = asyncio.Queue()
@@ -1573,6 +1585,11 @@ async def main():
                 voice.sleep_requested.clear()
                 voice.sleep_reason = "quiet"       # the idle clock owns this session unless sleep is asked for first
                 task = asyncio.create_task(voice.run_session(time.monotonic()))
+        elif command.startswith("features "):
+            try:
+                apply_features(voice.body, json.loads(command[len("features "):]))
+            except (ValueError, TypeError) as exc:
+                print(f"a setting from Home was not understood ({type(exc).__name__}); set it again in Home", file=sys.stderr, flush=True)
         elif command.startswith("handling "):
             parts = command.split(maxsplit=2)
             seq, event = parts[1], (parts[2] if len(parts) > 2 else "")

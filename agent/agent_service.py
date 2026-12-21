@@ -878,6 +878,13 @@ class HomeVoice:
         self.woke_at = 0.0           # monotonic time of the last wake, for the hearing time in the log
         self.lines = queue.Queue()   # answers to a handling line request, as (seq, path)
         self._line_seq = 0
+        self.settings = {}           # what Home set for the camera features; the client is another process, so it is told
+
+    def features(self, update):
+        """Pass Home's camera settings to the voice client, now and again whenever it is started."""
+        self.settings.update(update)
+        if self.proc and self.proc.poll() is None:
+            self._say("features " + json.dumps(update))
 
     def line_arrived(self, rest):
         """One answer from the Home voice client: "<seq> <path>", the path empty when Home had no line for it."""
@@ -911,6 +918,8 @@ class HomeVoice:
             stderr=open(os.path.join(KIT, "home.log"), "a"), text=True, bufsize=1, cwd=KIT)
         threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
         log("Home voice client started")
+        if self.settings:
+            self._say("features " + json.dumps(self.settings))
 
     def _read(self, proc):
         for line in proc.stdout:
@@ -1298,6 +1307,10 @@ class Companion:
             return
         self._end_rest()
         self.cooldown = 0
+        try:          # the listening antennas at once: the voice client takes a few seconds to take over
+            post("/api/move/goto", {"antennas": [0.25, -0.25], "duration": 0.3})
+        except Exception as ex:
+            log(f"could not show the listening pose ({type(ex).__name__}); it is still listening")
         self._wake_home("look")
 
     def start_watcher(self):
@@ -1466,9 +1479,8 @@ class Companion:
         home_client.BodyFeatures.stare = (on, sensitivity)
         if isinstance(vision, str):
             home_client.BodyFeatures.camera_off = vision == "none"
-        body = getattr(self.home, "body", None)
-        if body is not None:
-            body.set_stare(on and not home_client.BodyFeatures.camera_off, sensitivity)
+        if self.home is not None:
+            self.home.features({"stare": [on, sensitivity], "camera_off": home_client.BodyFeatures.camera_off})
 
     def home_command(self, kind, payload):
         """A command Home pushed down the channel. An offer, or a notice with its text, wakes a conversation, in which Home says its line.
@@ -1490,34 +1502,30 @@ class Companion:
             if isinstance(hands, bool):
                 import home_client
                 home_client.BodyFeatures.hand_gestures = hands
-                body = getattr(self.home, "body", None)
-                if body is not None:
-                    body.set_hand_gestures(hands)
+                if self.home is not None:
+                    self.home.features({"hand_gestures": hands})
             self.stare_settings(values)
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
             if isinstance(on, bool):
                 import home_client
 
                 home_client.BodyFeatures.gaze_interest = on
-                body = getattr(self.home, "body", None)
-                if body is not None:
-                    body.set_gaze_interest(on)
+                if self.home is not None:
+                    self.home.features({"gaze_interest": on})
             import shared_look_runner
             line = shared_look_runner.command(values)
             if line is not None:
                 import home_client
                 home_client.BodyFeatures.follow_gaze = line
-                body = getattr(self.home, "body", None)
-                if body is not None:
-                    body.set_follow_gaze(line)
+                if self.home is not None:
+                    self.home.features({"follow_gaze": line})
             import smile_reflex
             enabled = smile_reflex.wanted(values)
             if enabled is not None:
                 import home_client
                 home_client.BodyFeatures.smile_reflex = enabled
-                body = getattr(self.home, "body", None)
-                if body is not None:
-                    body.set_smile_reflex(enabled)
+                if self.home is not None:
+                    self.home.features({"smile_reflex": enabled})
             return
         if kind == "notify":
             said = payload.get("text") if isinstance(payload, dict) else None
