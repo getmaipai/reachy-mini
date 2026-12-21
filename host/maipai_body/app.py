@@ -43,6 +43,7 @@ from maipai_bot_host.hal.seam import (
     NullIndicator,
 )
 from maipai_bot_host.indicator.director import EyesDirector
+from maipai_bot_host.presence.gaze_attend import GazeInterest
 from maipai_bot_host.indicator.live import LiveCaptureTap
 from maipai_bot_host.initiative.alarm import AlarmController, chime_samples
 from maipai_bot_host.link import HubLinkClient, PairingStore, discover_hub
@@ -603,6 +604,8 @@ def _build_conversation_loop(
     people = PeopleDirectory()
     follow_up = FollowUpPolicy(people)
     sleep = _build_sleep_auto(tap, vision_watch, os.environ)
+    # HUM-95: `robot.gaze_interest` (off by default) makes the gaze look only at detected things; the body only performs it.
+    gaze_interest = GazeInterest()
     expression_engine = ExpressionEngine(
         tap,
         REACHY_MINI_PROFILE,
@@ -613,7 +616,7 @@ def _build_conversation_loop(
     loop = ConversationLoop(
         client=tap,
         expression_engine=expression_engine,
-        attention=_build_attention(expression_engine, os.environ),
+        attention=_build_attention(expression_engine, os.environ, gaze_interest),
         touch_detector=_build_touch_detector(os.environ),
         sleep_auto=sleep.policy if sleep else None,
         luma_source=sleep.luma if sleep else None,
@@ -685,6 +688,8 @@ def _build_conversation_loop(
             alarm.apply_settings(values)
         if sleep is not None and isinstance(values, dict):
             sleep.apply_settings(values)
+        if isinstance(values, dict):
+            gaze_interest.apply_settings(values)
         seconds = values.get("robot.follow_up.seconds") if isinstance(values, dict) else None
         if isinstance(seconds, (int, float)) and not isinstance(seconds, bool):
             follow_up.set_seconds(seconds)
@@ -761,7 +766,7 @@ def motor_reboot_handler(loop: Any) -> Callable[[dict], dict]:
     return handle
 
 
-def _build_attention(engine: ExpressionEngine, env: Mapping[str, str]) -> object | None:
+def _build_attention(engine: ExpressionEngine, env: Mapping[str, str], interest: object | None = None) -> object | None:
     """S-EXPR-04: our own gaze and idle layers instead of the daemon's tracker.
     Off unless MAIPAI_BOT_ATTENTION=1: every number in it is an UNMEASURED design
     default until the unit rows (M-R2) confirm them, so the daemon tracker stays
@@ -770,7 +775,7 @@ def _build_attention(engine: ExpressionEngine, env: Mapping[str, str]) -> object
         return None
     from maipai_bot_host.presence.attention import Attention
 
-    return Attention(engine, clock=time.monotonic)
+    return Attention(engine, clock=time.monotonic, interest=interest)  # type: ignore[arg-type]
 
 
 @dataclass

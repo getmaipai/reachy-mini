@@ -163,6 +163,25 @@ def test_attention_is_off_unless_the_env_gate_is_set():
     assert isinstance(app_module._build_attention(engine, {"MAIPAI_BOT_ATTENTION": "1"}), Attention)
 
 
+def test_gaze_interest_follows_its_setting_and_is_off_by_default():
+    from maipai_bot_host.expression.engine import ExpressionEngine
+    from maipai_bot_host.presence.attention import Attention
+    from maipai_bot_host.presence.gaze_attend import GazeInterest
+
+    from maipai_body.bodies.reachy_mini.profile import REACHY_MINI_PROFILE
+
+    engine = ExpressionEngine(FakeReachyMiniClient(), REACHY_MINI_PROFILE)
+    interest = GazeInterest()
+    attention = app_module._build_attention(engine, {"MAIPAI_BOT_ATTENTION": "1"}, interest)
+    assert isinstance(attention, Attention)
+    assert attention._interest is interest
+    assert interest.on is False
+    interest.apply_settings({"robot.gaze_interest": True})
+    assert interest.on is True
+    interest.apply_settings({"robot.gaze_interest": False})
+    assert interest.on is False
+
+
 def test_touch_is_off_unless_the_env_gate_is_set():
     from maipai_bot_host.presence.touch import AntennaTouchDetector
 
