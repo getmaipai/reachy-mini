@@ -25,6 +25,8 @@ import time
 import numpy as np
 import onnxruntime as ort
 
+import media_words
+
 FRAME = 1280          # 80 ms at 16 kHz, the size openWakeWord expects
 
 
@@ -81,6 +83,7 @@ def main():
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # run the cleanup below
     det = Detector(args.models)
+    words = media_words.Words()      # HUM-97, off unless Home turned it on
     rec = subprocess.Popen(
         ["arecord", "-q", "-D", args.device, "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"],
         stdout=subprocess.PIPE)
@@ -95,7 +98,9 @@ def main():
             raw = rec.stdout.read(FRAME * 2)
             if len(raw) < FRAME * 2:
                 sys.exit(f"The microphone stopped ({args.device}). The kit service restarts the listener.")
-            score = det.feed(np.frombuffer(raw, dtype=np.int16))
+            block = np.frombuffer(raw, dtype=np.int16)
+            words.block(block)
+            score = det.feed(block)
             if 0.2 <= score < args.threshold and time.time() - near > 10:
                 near = time.time()   # a near miss: logged (at most every 10 s) so the threshold can be tuned
                 print(time.strftime("%H:%M:%S"), f"near miss {score:.2f}", file=sys.stderr, flush=True)

@@ -68,6 +68,7 @@ import offline_alerts
 import head_control
 import home_channel
 import home_clips
+import media_words
 import home_pair
 import motion_gate
 import sound_out
@@ -778,6 +779,7 @@ def play(name):
     def go():
         if over_cue:
             sound_out.stop(post)         # the cue it cut off ends first
+        media_words.mark_speaking(seconds)
         sound_out.play(path, post, log, seconds, sleep=time.sleep)      # returns when the sound has ended, so the speaker is held until then
 
     if not speaker.DEFAULT.play(speaker.SAFETY if safety else speaker.CUT_IN if cut_in else speaker.OTHER, name, go, ttl=seconds + 6):
@@ -1355,6 +1357,9 @@ class Companion:
             return
         if kind == "settings_changed":
             values = payload.get("values") if isinstance(payload, dict) else None
+            follow = values.get("robot.follow_reactions") if isinstance(values, dict) else None
+            if isinstance(follow, bool):
+                media_words.set_enabled(follow)
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
             if isinstance(on, bool):
                 import home_client
