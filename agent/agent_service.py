@@ -88,6 +88,25 @@ def _append(path, text):
         print(f"could not write {path}: {ex}. Check that this user owns {KIT}.", file=sys.stderr, flush=True)
 
 
+TURNS_LOG = "/tmp/maipai-turns.log"   # memory only: gone at the next restart; Home keeps the real history
+TURNS_KEPT = 100
+
+
+def note_turn(word, text, path=TURNS_LOG):
+    """Keep what Home heard and what it answered, so "it did not answer me" can be read back."""
+    try:
+        try:
+            with open(path) as old:
+                kept = old.read().splitlines()
+        except FileNotFoundError:
+            kept = []
+        kept.append(f"{time.strftime('%H:%M:%S')} {'heard' if word == 'USER' else 'said'}: {text}")
+        with open(path, "w") as out:
+            out.write("\n".join(kept[-TURNS_KEPT:]) + "\n")
+    except OSError:
+        pass                              # a record is never worth a lost conversation
+
+
 def log(msg):
     _append(LOG, f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
 
@@ -2089,6 +2108,7 @@ def main():
                         comp.activity(now)
                 elif word in ("USER", "ASSISTANT"):
                     comp.activity(now)
+                    note_turn(word, rest)
                     if word == "USER":
                         eyes.raw("ACK")
                 elif word == "UP":

@@ -67,6 +67,8 @@ If the robot cannot reach MaiPai Home, it says it cannot reach its brain and kee
 
 You can ask Home to look into what is on the TV. While it works on that, Reachy sends Home a few seconds of what it hears, up to six times. Home turns the sound into words to find names and clues, then drops it. Reachy does this only when an adult asks. It needs MaiPai Home.
 
+With MaiPai Home, the robot keeps the last 100 things it heard you say and answered, so a missed reply can be checked. They stay on the robot and are erased when it restarts.
+
 ## What you need
 
 - A Reachy Mini Wireless that is set up and on your Wi-Fi.
