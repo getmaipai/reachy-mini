@@ -34,3 +34,14 @@ def test_attention_story_needs_every_step_toward_the_right_side():
     assert judge({"measured_on": "reachy-mini", "steps": steps[:3]}) != []
     assert judge({"measured_on": "reachy-mini", "steps": [{**steps[0], "yaw": -20.0}, *steps[1:]]}) != []
     assert judge({}) != []
+
+
+def test_shared_look_requires_complete_accurate_trials():
+    judge = load("shared_look_bench").problems
+    sample = {
+        "measured_on": "reachy-mini",
+        "trials": [{"target_deg": 30, "readings_deg": [29, 31, 30], "decision_s": 1.2, "final_yaw_deg": 28}],
+    }
+    assert judge(sample) == []
+    assert judge({})
+    assert judge({**sample, "trials": [{**sample["trials"][0], "final_yaw_deg": -15}]})
