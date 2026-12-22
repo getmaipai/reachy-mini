@@ -54,6 +54,15 @@ def eye_reading(categories):
     return f"blink {blink:.2f}, {name} {score.get(name, 0.0):.2f}"
 
 
+def eye_turn(categories):
+    """How far the eyes are turned sideways in the head, -1 to 1. Positive is the way they go when the head is turned to
+    negative yaw and the eyes come back to the camera (inner right, outer left), as measured on the robot 2026-12-21."""
+    score = {item.category_name: item.score for item in categories}
+    one = (score.get("eyeLookInRight", 0.0) + score.get("eyeLookOutLeft", 0.0)) / 2
+    other = (score.get("eyeLookInLeft", 0.0) + score.get("eyeLookOutRight", 0.0)) / 2
+    return one - other
+
+
 def read_picture(stdin):
     """One length and one picture, or None at end of input."""
     head = stdin.read(4)
@@ -75,7 +84,8 @@ def answer(landmarker, frame, stamp):
         pitch = math.degrees(math.asin(max(-1.0, min(1.0, -matrix[1][2]))))
         shapes = result.face_blendshapes[index] if result.face_blendshapes else []
         faces.append({"x": (max(xs) + min(xs)) / 2, "yaw": yaw, "pitch": pitch, "size": max(xs) - min(xs),
-                      "eyes": eye_contact(shapes) if shapes else True, "read": eye_reading(shapes)})
+                      "eyes": eye_contact(shapes) if shapes else True, "read": eye_reading(shapes),
+                      "eye_turn": eye_turn(shapes)})
     return sorted(faces, key=lambda face: -face["size"])
 
 

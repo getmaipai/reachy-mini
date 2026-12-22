@@ -26,6 +26,25 @@ FORGET_S = 2.0         # a person not seen this long is forgotten
 # robot read blink 0.00 then 0.98, and "looking up" 0.99 then "looking out" 1.00, within seconds: noise, and it turned
 # every look away. Head direction, size and the hold decide; the eye reading is logged so this can be measured again.
 EYES_DECIDE = False
+# Owner, 2026-12-21, after the first real looks: "we need immediate: someone is staring, so I'm listening". The shared
+# gate's holds (1.5, 1.0, 0.7 s) felt slow, so this robot holds for less. At about five pictures a second 0.5 s is three.
+HOLD_S = {"low": 1.0, "medium": 0.5, "high": 0.3}
+# A person at a desk turns the head part of the way and the eyes the rest. The owner looking at the robot read head yaw
+# -16 to -27 with the eyes turned back (0.7 to 0.97) and was turned away by the gate's 15 degrees. Up to this much head
+# turn counts when the eyes come back toward the camera; a turned head with eyes straight ahead still does not.
+SIDE_YAW_DEG = 30.0
+EYES_BACK = 0.5
+CHECK_S = 1.0          # with a face being read, ask whether one is still in view only this often (the question costs a call)
+
+
+def gate_yaw(face):
+    """The head turn the shared gate should judge: within its limit when the eyes make up for a part turned head."""
+    yaw = face["yaw"]
+    limit = stare_wake.MAX_YAW_DEG
+    back = -face.get("eye_turn", 0.0) * (1 if yaw > 0 else -1)      # positive: the eyes are turned against the head turn
+    if limit < abs(yaw) <= SIDE_YAW_DEG and back >= EYES_BACK:
+        return limit if yaw > 0 else -limit
+    return yaw
 TALLY_S = 10.0         # and this often, how many pictures there were and what was in them
 
 
@@ -131,6 +150,8 @@ class StareFeed:
         self.blocked_until = 0.0
         self.stage = None            # the last stage said, so each change is logged once
         self.reported_at = -1e9
+        self.was_eligible, self.check_at = False, -1e9
+        self.retry_soon = False
         self.people = []             # one entry per face being followed: each person's look is judged alone
         self.fired_at = -1e9
         self.tally = {"pictures": 0, "none": 0, "face": 0, "looking": 0, "take_ms": 0.0, "read_ms": 0.0}
@@ -172,6 +193,7 @@ class StareFeed:
         if near:
             return min(near, key=lambda p: abs(p["x"] - x))
         person = {"x": x, "gate": StareWake(self.level), "since": None, "seen": now, "stage": None, "said": -1e9}
+        person["gate"].hold_s = HOLD_S.get(self.level, HOLD_S["medium"])
         self.people.append(person)
         return person
 
@@ -196,8 +218,12 @@ class StareFeed:
         if self.level != sensitivity:
             self.level, self.people, self.stage = sensitivity, [], None
             self._stage("on", f"watching, sensitivity {sensitivity}, a look must be held "
-                              f"{stare_wake.HOLD_S.get(sensitivity, stare_wake.HOLD_S['medium']):g} s")
-        if not self.eligible():
+                              f"{HOLD_S.get(sensitivity, HOLD_S['medium']):g} s")
+        # Asked every tick while paused (a look must start at once), and only now and then while faces are being read.
+        if now >= self.check_at or not self.was_eligible:
+            self.was_eligible = bool(self.eligible())
+            self.check_at = now + CHECK_S
+        if not self.was_eligible:
             self._away(now)
             self._stage("paused", "paused (no face in view, or the head is searching)")
             return
@@ -214,6 +240,7 @@ class StareFeed:
         self._count(now, "take_ms", (time.monotonic() - began) * 1000)
         if not jpeg:
             self._count(now, "none")
+            self.retry_soon = True       # no new picture yet: look again in a moment, not a whole EVERY_S later
             return
         began = time.monotonic()
         try:
@@ -232,7 +259,7 @@ class StareFeed:
             x = float(face.get("x", 0.5))
             person = self._person(x, now, taken)
             taken.add(id(person))
-            look = Look(face["yaw"], face["pitch"] + LOW_VIEW_DEG, face["size"], face["eyes"] if EYES_DECIDE else True)
+            look = Look(gate_yaw(face), face["pitch"] + LOW_VIEW_DEG, face["size"], face["eyes"] if EYES_DECIDE else True)
             why = verdict(look)
             facing = why == "looking at me"
             person["since"] = (now if person["since"] is None else person["since"]) if facing else None
@@ -241,7 +268,7 @@ class StareFeed:
             self._count(now, "looking" if facing else "face")
             if person["stage"] != why or now - person["said"] >= REPORT_S:
                 person["stage"], person["said"] = why, now
-                say(f"face at {x:.2f} of {len(faces)}: yaw {look.yaw_deg:.0f} pitch {face['pitch']:.0f} (judged as "
+                say(f"face at {x:.2f} of {len(faces)}: yaw {face['yaw']:.0f} (eyes turned back {face.get('eye_turn', 0.0):+.2f}) pitch {face['pitch']:.0f} (judged as "
                     f"{look.pitch_deg:.0f}) size {look.size:.2f} eyes read {'on me' if face['eyes'] else 'away'} "
                     f"({face.get('read', 'not read')}{'' if EYES_DECIDE else ', not deciding'}): {why}{f', held {held:.1f} s' if facing else ''}")
             if person["gate"].update(now, look) and woke is None:
@@ -264,6 +291,7 @@ class StareFeed:
                 self.step(enabled.is_set(), sensitivity())
                 # The reading takes 0.1 to 0.25 s on the robot; waiting EVERY_S on top gave two pictures a second, and one
                 # missed picture then ended a look. The wait is what is left of EVERY_S.
-                wait = max(0.02, EVERY_S - (time.monotonic() - began))
+                wait = 0.03 if self.retry_soon else max(0.02, EVERY_S - (time.monotonic() - began))
+                self.retry_soon = False
         finally:
             self._close()

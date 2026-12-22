@@ -49,7 +49,7 @@ def test_off_starts_no_worker_and_takes_no_picture():
 def test_a_held_look_wakes_once():
     _, run, woke, workers = feed([AT_ME] * 40)
     run(4.0)
-    assert woke == [1.0] and len(workers) == 1
+    assert woke == [0.6] and len(workers) == 1
 
 
 def test_no_face_and_a_turned_head_do_not_wake():
@@ -62,7 +62,7 @@ def test_the_eye_reading_is_logged_and_does_not_decide(capsys):
     """On the robot it read 0.00 then 0.98 on one face within seconds and turned every look away (2026-12-21)."""
     _, run, woke, _ = feed([dict(AT_ME, eyes=False, read="blink 0.98, eyeLookOutLeft 1.00")] * 20)
     run(3.0)
-    assert woke == [1.0] and "blink 0.98" in capsys.readouterr().err
+    assert woke == [0.6] and "blink 0.98" in capsys.readouterr().err
 
 
 def test_nothing_is_looked_at_while_the_bot_may_not_be_addressed():
@@ -181,7 +181,7 @@ def test_every_stage_is_logged_so_a_break_is_visible(capsys):
     run(10.0)
     said = capsys.readouterr().err
     for stage in ("watching, sensitivity medium", "the detector finds no face now", "size 0.04", "too small or too far",
-                  "turned to the side", "looking at me", "held a look 1.0 s: waking", "paused (no face in view", "pictures read"):
+                  "turned to the side", "looking at me", "held a look 0.6 s: waking", "paused (no face in view", "pictures read"):
         assert stage in said, (stage, said)
     assert woke
 
@@ -191,7 +191,7 @@ def test_a_level_face_seen_from_below_counts_as_a_look():
     for pitch in (-7.0, -27.0, -33.0):
         _, run, woke, _ = feed([dict(AT_ME, pitch=pitch)] * 20)
         run(3.0)
-        assert woke == [1.0], pitch
+        assert woke == [0.6], pitch
     for pitch in (-40.0, 10.0):                       # chin on the chest, or looking over the robot
         _, run, woke, _ = feed([dict(AT_ME, pitch=pitch)] * 20)
         run(3.0)
@@ -199,10 +199,10 @@ def test_a_level_face_seen_from_below_counts_as_a_look():
 
 
 def test_two_people_glancing_in_turn_never_add_up_to_a_look():
-    """A couch with two people: each glances for under a second, one after the other. Nobody held a look."""
+    """A couch with two people: each glances for under half a second, one after the other. Nobody held a look."""
     left, right = dict(AT_ME, x=0.25), dict(AT_ME, x=0.75)
     left_away, right_away = dict(left, yaw=50.0), dict(right, yaw=50.0)
-    frames = ([[left, right_away]] * 3 + [[left_away, right]] * 3) * 6
+    frames = ([[left, right_away]] * 2 + [[left_away, right]] * 2) * 9
     _, run, woke, _ = feed(frames)
     run(7.0)
     assert woke == []
@@ -212,7 +212,7 @@ def test_one_of_two_people_holding_a_look_wakes_it_once():
     looking, other = dict(AT_ME, x=0.25), dict(AT_ME, x=0.75, yaw=50.0)
     _, run, woke, _ = feed([[other, looking]] * 40)
     run(6.0)
-    assert woke == [1.0]
+    assert woke == [0.6]
 
 
 def test_pictures_cross_as_plain_pixels_at_the_reading_size():
@@ -234,3 +234,21 @@ def test_pictures_cross_as_plain_pixels_at_the_reading_size():
     sent = stare_feed.raw_picture(Frame())
     assert sent[:4] == stare_feed.RAW and struct.unpack(">HH", sent[4:8]) == (640, 360) and len(sent) == 8 + 640 * 360 * 3
     assert stare_feed.raw_picture(None) is None
+
+
+def test_a_part_turned_head_counts_only_when_the_eyes_come_back():
+    """The owner at his desk, looking at the robot: head yaw -16 to -27, eyes turned back 0.7 to 0.97 (2026-12-21)."""
+    for face, wakes in ((dict(AT_ME, yaw=-24.0, eye_turn=0.8), True), (dict(AT_ME, yaw=24.0, eye_turn=-0.8), True),
+                        (dict(AT_ME, yaw=-24.0, eye_turn=0.0), False), (dict(AT_ME, yaw=-24.0, eye_turn=-0.8), False),
+                        (dict(AT_ME, yaw=-40.0, eye_turn=0.9), False)):
+        _, run, woke, _ = feed([face] * 20)
+        run(3.0)
+        assert bool(woke) is wakes, face
+
+
+def test_the_face_question_is_asked_rarely_while_faces_are_read():
+    """It costs a call to the daemon; asked on every picture it halved the pictures a second on the robot."""
+    asked = []
+    _, run, woke, _ = feed([AT_ME] * 40, eligible=lambda: asked.append(1) or True)
+    run(4.0)
+    assert woke and len(asked) <= 5
