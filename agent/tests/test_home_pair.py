@@ -147,7 +147,7 @@ class PairTests(unittest.TestCase):
         issued = self.pair.request_code(self.base)
         self.assertEqual(issued, {'code': 'AB12CD', 'poll_token': 'poll-1'})
         self.assertEqual(FakeHub.code_body_seen,
-                         {'label': 'Reachy', 'kind': 'robot', 'capabilities': []})
+                         {'label': 'Reachy', 'kind': 'robot', 'capabilities': ['mic', 'speaker', 'camera']})
 
     def test_request_code_raises_with_the_server_error_text(self):
         FakeHub.code_status = 503

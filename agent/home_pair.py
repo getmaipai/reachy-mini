@@ -122,11 +122,16 @@ def _get(base: str, path: str, query: dict[str, str]) -> dict:
     return body
 
 
+# What Reachy has, in the spec's capability words: Home gives a robot only the routes of the capabilities it declares
+# (an empty list got 403 on the voice route). Reachy has a microphone, a speaker and a camera.
+CAPABILITIES = ['mic', 'speaker', 'camera']
+
+
 def request_code(base: str | None = None) -> dict:
     """Ask Home for a pairing code: {'code', 'poll_token'}."""
     target = base or home_url()
     body, _cookie = _post(target, '/api/auth/quick-connect/code',
-                          {'label': LABEL, 'kind': KIND, 'capabilities': []})
+                          {'label': LABEL, 'kind': KIND, 'capabilities': CAPABILITIES})
     return {'code': body['code'], 'poll_token': body['poll_token']}
 
 
