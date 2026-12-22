@@ -35,7 +35,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/discovery.py` (90): The robot finds the brain computer again after its address changes (Slice 25).
 - `agent/expression_model.py` (40): HUM-72: the on-robot expression model (EmotiEffLib enet_b0_8, Apache-2.0). It only answers "is this face smili
 - `agent/gaze.py` (38): Natural looking about while awake and idle: now and then a slow glance to one side or back to where someone wa
-- `agent/governed_daemon.py` (336): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
+- `agent/governed_daemon.py` (374): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
 - `agent/governor.sh` (62): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
 - `agent/hand_gestures.py` (69): HUM-95: a wave greets back and an open palm holds the robot still. Off until Home turns on robot.hand_gestures
 - `agent/handling_watch.py` (568): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p

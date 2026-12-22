@@ -468,7 +468,7 @@ Owner: a raised, motionless head is never acceptable. After a restart or a mode 
 
 ## The robot has no battery gauge, only motor voltage (2026-12-20)
 
-Checked on the robot: the daemon API, `/sys/class/power_supply` and the i2c devices show no battery level or charger. Every motor reports the voltage it is fed (register 144, tenths of a volt). `governed_daemon.PowerWatch` reads three motors every 10 s inside Pollen's daemon, takes the middle value, and leaves `{volts, state, at}` in `/tmp/maipai-power.json`; the agent logs a line when the state changes (`power: on battery (6.6 V at the motors)`). State is plugged (7.0 V and up, leaves under 6.8), battery, or low (under 6.3, clears at 6.5). Measured asleep: plugged in 7.3 V, unplugged 6.6 V. The thresholds are starting values: no percentage is given because none is measured. To calibrate, let the robot run unplugged while the journal records `power:` lines, and read the discharge curve. A history row (`wall_epoch,uptime_s,volts,volts_min,volts_max,state`) is appended once a minute to `~/maipai-agent/power-history.csv` and flushed to disk each time, so the last row before a dead battery survives; it is runtime data, not part of the kit. Nothing speaks or changes behavior on the state yet. The log line "Voltage is stable at ~5V" in Pollen's control loop prints real volts in a label that says 5.
+Checked on the robot: the daemon API, `/sys/class/power_supply` and the i2c devices show no battery level or charger. Every motor reports the voltage it is fed (register 144, tenths of a volt). `governed_daemon.PowerWatch` reads three motors every 10 s inside Pollen's daemon, takes the middle value, and leaves `{volts, state, at}` in `/tmp/maipai-power.json`; the agent logs a line when the state changes (`power: on battery (6.6 V at the motors)`). State is plugged (7.0 V and up, leaves under 6.8), battery, or low (under 6.3, clears at 6.5). Measured asleep: plugged in 7.3 V, unplugged 6.6 V. The thresholds are starting values: no percentage is given because none is measured. To calibrate, let the robot run unplugged while the journal records `power:` lines, and read the discharge curve. A history row (`wall_epoch,uptime_s,volts,volts_min,volts_max,state`) is appended once a minute to `~/maipai-agent/power-history.csv` and flushed to disk each time, so the last row before a dead battery survives; it is runtime data, not part of the kit. The `low` state halves motor speed (see "Low battery and held go through the governor"). The log line "Voltage is stable at ~5V" in Pollen's control loop prints real volts in a label that says 5.
 
 ## A sleeping robot says nothing when Home returns (2026-12-20)
 
@@ -493,6 +493,15 @@ Stuck pose (2026-12-21, owner report, seen on the robot): Home says `listening` 
 ## Speed limit 120 degrees a second (2026-12-20)
 
 The owner found 60 too slow to look natural ("do whatever you need"). The daemon's governor is 120 deg/s and 700 deg/s2; planned turns peak at 90. The wake bar is 0.6 on this robot (near misses at 0.49 and 0.61 were real tries).
+
+## Low battery and held go through the governor (2026-12-22, not yet on the robot)
+
+Before this, the power reading and the handling flag sat next to the governor and never changed a speed. Now `governed_daemon.ConditionWatch` looks at both five times a second and sets the shared standing conditions of `maipai_bot_host.motion_governor` (bot-host 0.52.0, the names every MaiPai bot uses):
+
+- `low_battery`: on while `PowerWatch` says `low` (under 6.3 V, clears at 6.5 V). Every motor and the head turn run at half speed, 60 deg/s.
+- `held`: on while `/tmp/maipai-handled` exists, the file `handling_watch.py` keeps while the robot is held or lying down. The governor sends no motor anywhere new, whoever asks (Pollen's apps and gotos included).
+
+The agent removes the flag before it turns the motors back on and when it starts, so the wake move is not held back. If the agent dies with the flag up, the motors stay held until `run.sh` restarts it. A Pollen goto asked for while held waits its 8 s and returns without having moved. Each change is one journal line: `governor: condition low_battery on; motors at 50% of full speed (low_battery)`. The other shared names (`critical_battery`, `fallen`, `leaning`, `hot`, `quiet_hours`) are not set here: this robot has no reading for hot, and fallen is the same flag as held. Proven by `agent/tests/test_governed_daemon.py` and `test_power_watch.py` only. To prove it on the robot, run it unplugged until `power: ... low battery` shows, then read the `commanded peak deg/s` lines: none above 60.
 
 ## Following a face without falling behind (2026-12-20)
 

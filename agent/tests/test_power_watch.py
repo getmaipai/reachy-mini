@@ -154,3 +154,44 @@ def test_a_history_that_cannot_be_written_never_stops_the_watch(tmp_path):
                           history=str(tmp_path / "no" / "such" / "power.csv"))
     power.tick()
     assert json.loads((tmp_path / "power.json").read_text())["state"] == "plugged"
+
+
+class Conditions:
+    """The governed controller, as far as the condition watch knows it."""
+
+    def __init__(self):
+        self.calls = []
+
+    def condition(self, name, on):
+        self.calls.append((name, on))
+
+
+def test_low_power_and_the_handling_flag_become_the_shared_conditions(tmp_path):
+    power, clock, motors = watch(tmp_path, 62)
+    controller, flag = Conditions(), tmp_path / "handled"
+    conditions = gd.ConditionWatch(controller, power, clock=clock, flag=str(flag))
+    conditions.tick()
+    assert controller.calls == [("low_battery", False), ("held", False)]        # nothing read yet: nothing is slowed
+    power.tick()
+    flag.write_text("")
+    conditions.tick()                                                           # looked at five times a second, not every tick
+    assert len(controller.calls) == 2
+    clock.now += gd.CONDITION_EVERY_S
+    conditions.tick()
+    assert controller.calls[2:] == [("low_battery", True), ("held", True)]
+    motors.tenths = 73
+    clock.now += gd.POWER_EVERY_S
+    power.tick()
+    flag.unlink()
+    conditions.tick()
+    assert controller.calls[4:] == [("low_battery", False), ("held", False)]
+
+
+def test_the_condition_names_are_the_shared_ones():
+    from maipai_bot_host.motion_governor import CONDITIONS
+    assert {"low_battery", "held"} <= set(CONDITIONS)
+    import inspect
+
+    import handling_watch
+    assert '"AGENT_HANDLING_FLAG", "/tmp/maipai-handled"' in inspect.getsource(handling_watch)     # the watch's file...
+    assert '"AGENT_HANDLING_FLAG", "/tmp/maipai-handled"' in inspect.getsource(gd)                 # ...is the one the daemon reads

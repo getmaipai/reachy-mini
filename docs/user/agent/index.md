@@ -39,6 +39,7 @@ After the wake chime, talk right away: the robot tells MaiPai Home you woke it, 
 - **Answers how it is.** With MaiPai Home answering, you can ask "how's your battery?" or "is everything OK?". It answers from its own readings. Time left is a guess from the voltage, and it has no percentage to give.
 - **Says what you should know.** MaiPai Home can have it speak up, for example about a low battery, in your companion's voice. It waits while someone is talking. This needs a MaiPai Home with robot notices.
 - **Still warns you without Home.** If MaiPai Home cannot be reached, the robot says it itself when its battery has been low for two minutes, and again, more urgently, when it is almost empty. Each is said once until you plug it in. It also says when it has lost its connection, and calls for help when it falls over.
+- **Moves gently on a low battery.** When the battery is low, every motor moves at half speed until you plug it in. While you hold or carry the robot, nothing moves it at all, whichever app asks. It still hears you and answers.
 
 ## Notices what happens to it
 

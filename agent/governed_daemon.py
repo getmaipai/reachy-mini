@@ -3,7 +3,8 @@
 Pollen's apps, gotos, recorded moves, wake and sleep moves and speech wobble all end in the motor writes of RobotBackend. Those
 writes go through the shared motion governor (maipai_bot_host.motion_governor) here, so nothing moves faster than the limits,
 whoever asked. The limits are set in this file and nowhere else: one maximum for every motor, the head's turning speed, and
-the named exceptions (none today). A write the governor cannot limit is refused.
+the named exceptions (none today). The governor's standing conditions slow or hold every motor for a reason the robot can sense:
+low_battery from the power reading below, held from the handling watch's flag. A write the governor cannot limit is refused.
 """
 import asyncio
 import json
@@ -55,6 +56,13 @@ POWER_HISTORY = os.path.expanduser("~/maipai-agent/power-history.csv")   # one r
 POWER_REGISTER, POWER_BYTES = 144, 2
 PLUGGED_V, UNPLUGGED_V = 7.0, 6.8       # plugged in from 7.0 up; battery once it falls under 6.8
 LOW_V, LOW_CLEAR_V = 6.3, 6.5           # 3.15 V a cell on a two-cell pack; clears from 6.5 up
+
+# Standing conditions (maipai_bot_host.motion_governor.CONDITIONS, the names every MaiPai bot uses). Each is looked at every
+# CONDITION_EVERY_S and set or cleared on the governor, with one log line per change. low_battery (half speed) follows PowerWatch's
+# "low". held (no movement) follows the file the agent's handling watch keeps while the robot is held or lying down; the agent
+# removes it before it turns the motors back on and at its own start, so the wake move is not held back.
+CONDITION_EVERY_S = 0.2
+HANDLED_FLAG = os.environ.get("AGENT_HANDLING_FLAG", "/tmp/maipai-handled")     # the same file as agent/handling_watch.py FLAG
 
 
 def _uptime():
@@ -133,6 +141,22 @@ class PowerWatch:
             os.replace(tmp, self._path)
         except OSError as ex:
             log.warning("could not write %s: %s", self._path, ex)
+
+
+class ConditionWatch:
+    """Keeps the governor's standing conditions equal to what the robot senses. Never raises: it runs in the motor loop."""
+
+    def __init__(self, controller, power, clock=time.monotonic, flag=None):
+        self._c, self._power, self._clock, self._flag = controller, power, clock, flag or HANDLED_FLAG
+        self._due = -math.inf
+
+    def tick(self):
+        now = self._clock()
+        if now < self._due:
+            return
+        self._due = now + CONDITION_EVERY_S
+        self._c.condition("low_battery", self._power.state == "low")
+        self._c.condition("held", os.path.exists(self._flag))
 
 
 class Refused(RuntimeError):
@@ -226,6 +250,18 @@ class GovernedController:
         self._governor.reset()
         self._pending = {}
 
+    def condition(self, name, on):
+        """Turn one of the shared standing conditions on or off. A change is logged once, with the speed it leaves."""
+        if on == (name in self._governor.conditions()):
+            return
+        if on:
+            self._governor.set_condition(name)
+        else:
+            self._governor.clear_condition(name)
+        now = self._governor.conditions()
+        log.info("governor: condition %s %s; motors at %d%% of full speed (%s)", name, "on" if on else "off",
+                 round(100 * min(now.values(), default=1.0)), ", ".join(now) or "no condition on")
+
     def _complain(self, what):
         now = self._clock()
         if now - self._complained_at >= LOG_EVERY_S:
@@ -304,6 +340,7 @@ def apply(cls, clock=time.monotonic):
         original_init(self, *args, **kwargs)
         self.c = GovernedController(self.c, clock)
         self.power = PowerWatch(self.c._real, clock, history=POWER_HISTORY)
+        self.conditions = ConditionWatch(self.c, self.power, clock)
 
     def update(self, original):
         self.c.in_tick = True
@@ -311,6 +348,7 @@ def apply(cls, clock=time.monotonic):
             original(self)
         finally:
             self.c.in_tick = False
+            self.conditions.tick()              # before the write, so a hold takes effect on this tick
             self.c.flush()
             self.power.tick()
 

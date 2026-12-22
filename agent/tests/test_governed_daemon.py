@@ -101,6 +101,12 @@ class Backend:
         self.want_antennas = [math.radians(175), math.radians(-175)]
 
 
+@pytest.fixture(autouse=True)
+def no_handling_flag(tmp_path, monkeypatch):
+    """The handling flag of these tests is their own file, never the one a real agent on this machine keeps."""
+    monkeypatch.setattr(gd, "HANDLED_FLAG", str(tmp_path / "maipai-handled"))
+
+
 def make():
     clock = Clock()
 
@@ -317,3 +323,52 @@ def test_the_logged_measured_speed_is_not_inflated_by_two_writes_close_together(
     speeds = [float(v) for line in caplog.text.splitlines() if "measured" in line
               for v in __import__("re").findall(r"antenna': ([0-9.]+)", line.split("measured")[1])]
     assert speeds and max(speeds) <= 1.3 * gd.MAX_DEG_PER_S
+
+
+def run(backend, clock, ticks, before):
+    """Run the motor loop and return the fastest joint speed seen and where the joints ended."""
+    top = 0.0
+    for _ in range(ticks):
+        clock.now += 0.02
+        backend._update()
+        seen, before = speeds(backend, before, 0.02)
+        top = max(top, *seen)
+    return top, before
+
+
+def test_a_low_battery_halves_every_motor_speed_until_it_recovers(caplog):
+    """Owner, 2026-12-22: one place slows the motors for low battery. The power reading sets the shared low_battery condition."""
+    caplog.set_level("INFO", logger="maipai.governor")
+    backend, clock = make()
+    backend._update()
+    backend.power.state = "low"
+    _, at = run(backend, clock, 10, [0.0] * 9)             # the condition watch looks five times a second
+    backend.want_antennas = [math.radians(170), math.radians(-170)]
+    top, at = run(backend, clock, 100, at)
+    assert top == pytest.approx(gd.MAX_DEG_PER_S / 2, abs=0.5)
+    assert backend.c._governor.conditions() == {"low_battery": 0.5}
+    backend.power.state = "battery"
+    _, at = run(backend, clock, 10, at)
+    backend.want_antennas = [math.radians(-170), math.radians(170)]
+    top, _ = run(backend, clock, 100, at)
+    assert top == pytest.approx(gd.MAX_DEG_PER_S, abs=0.5)
+    assert backend.c._governor.conditions() == {}
+    lines = [r.getMessage() for r in caplog.records if "condition" in r.getMessage()]
+    assert len(lines) == 2 and "low_battery on" in lines[0] and "50%" in lines[0] and "low_battery off" in lines[1]
+
+
+def test_a_held_robot_is_not_moved_by_anyone_until_it_is_put_down(tmp_path):
+    """The handling watch's flag sets the shared held condition: whatever asks, no motor is sent anywhere new."""
+    backend, clock = make()
+    backend._update()
+    backend.want = [math.radians(40)] + [math.radians(20)] * 6
+    _, at = run(backend, clock, 10, [0.0] * 9)
+    open(gd.HANDLED_FLAG, "w").close()
+    clock.now += gd.CONDITION_EVERY_S
+    backend._update()
+    _, at = speeds(backend, at, 0.02)
+    top, at = run(backend, clock, 100, at)
+    assert top == 0.0 and "held" in backend.c._governor.conditions()
+    (tmp_path / "maipai-handled").unlink()
+    top, _ = run(backend, clock, 100, at)
+    assert top > 10.0 and backend.c._governor.conditions() == {}
