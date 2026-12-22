@@ -98,11 +98,11 @@ def test_notice_glances_at_the_speaker_for_a_second_and_goes_back():
     assert runner.active() is False
     assert runner.start("notice", 40.0, AIM, 100.0) is None
     assert runner.active() is True
-    assert runner.due(100.0) == [("head", 40.0, -10.0, 0.0, 0.4)]
-    assert runner.due(101.39) == []                                  # still holding the glance
-    assert runner.due(101.41) == [("turn", 0.0, -10.0, 0.4)]         # back to where it was looking
+    assert runner.due(100.0) == [("head", 40.0, -10.0, 0.0, 0.8)]
+    assert runner.due(101.79) == []                                  # still holding the glance
+    assert runner.due(101.81) == [("turn", 0.0, -10.0, 0.8)]         # back to where it was looking
     assert runner.active() is False
-    assert runner.busy_until == pytest.approx(101.4 + 2 * 0.4 + home_body.MOVE_SETTLE_S)
+    assert runner.busy_until == pytest.approx(101.8 + 2 * 0.8 + home_body.MOVE_SETTLE_S)
 
 
 def test_a_far_glance_takes_longer_to_get_there():
@@ -110,7 +110,7 @@ def test_a_far_glance_takes_longer_to_get_there():
 
     runner = home_gestures.CueRunner()
     runner.start("notice", 120.0, AIM, 100.0)
-    assert runner.due(100.0) == [("head", 120.0, -10.0, 0.0, 1.0)]   # 120 degrees at 120 degrees a second
+    assert runner.due(100.0) == [("head", 120.0, -10.0, 0.0, 2.0)]   # 120 degrees at 60 degrees a second
 
 
 def test_notice_needs_somewhere_to_look():
@@ -175,7 +175,7 @@ def test_relax_with_no_offer_does_nothing():
     assert runner.start("relax", None, AIM, 100.0) == "nothing to relax"
     runner.start("notice", 40.0, AIM, 100.0)
     assert runner.start("relax", None, AIM, 100.2) == "nothing to relax"
-    assert runner.due(100.2) == [("head", 40.0, -10.0, 0.0, 0.4)]    # the glance goes on
+    assert runner.due(100.2) == [("head", 40.0, -10.0, 0.0, 0.8)]    # the glance goes on
 
 
 # ---------------------------------------------------------------- when not to
@@ -198,7 +198,7 @@ def test_one_cue_at_a_time_and_a_gap_between_them():
     runner = home_gestures.CueRunner()
     runner.start("notice", 40.0, AIM, 100.0)
     assert runner.start("offer", 90.0, AIM, 100.2) == "busy"
-    runner.due(101.41)
+    runner.due(101.81)
     assert runner.active() is False
     assert runner.start("notice", 40.0, AIM, 100.0 + home_gestures.CUE_GAP_S - 0.1) == "too soon"
     assert runner.start("notice", 40.0, AIM, 100.0 + home_gestures.CUE_GAP_S) is None
