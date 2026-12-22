@@ -72,3 +72,87 @@ def test_default_policy_uses_the_quick_pacing():
     slr.SharedLookRunner(cues=None)
     assert shared_look.HOLD_MAX_S <= 0.5 and shared_look.DELAY_MAX_S <= 0.25
     assert shared_look.QUALIFY_SHARE >= 0.9
+
+
+# The face reading runs beside the motion loop. On the robot (2026-12-22) one read of a full 1280x720 picture took 0.59 s
+# inside the loop, four times a second: the loop turned about once a second, a glance left a second late and came
+# straight back, and look to wake's own detector slowed from 20 ms to 150 ms a picture.
+
+class Frame:
+    """A stand-in camera picture that only knows its size and how it was cut down."""
+
+    def __init__(self, height, width):
+        self.shape = (height, width, 3)
+
+    def __getitem__(self, cut):
+        rows, cols = cut[0], cut[1]
+        return Frame(len(range(self.shape[0])[rows]), len(range(self.shape[1])[cols]))
+
+
+def test_a_picture_is_cut_down_before_it_is_read():
+    small = runner.shrink(Frame(720, 1280))
+    assert small.shape[1] <= runner.READ_WIDTH and small.shape[1] >= 320
+    assert runner.shrink(Frame(240, 320)).shape[:2] == (240, 320)       # a small picture is read as it is
+
+
+def test_reading_faces_never_waits_in_the_motion_loop():
+    import threading
+    import time
+    started, release, seen = threading.Event(), threading.Event(), []
+
+    def detect(frame):
+        seen.append(frame.shape[1])
+        started.set()
+        release.wait(5)             # a slow detector, as on the robot
+        return ["a face"]
+
+    reads = runner.FaceReads(lambda: Frame(720, 1280), detect, every_s=0.01)
+    stopping = threading.Event()
+    thread = threading.Thread(target=reads.run, args=(stopping,), daemon=True)
+    thread.start()
+    try:
+        began = time.monotonic()
+        reads.want(began)
+        assert started.wait(5)
+        assert reads.take(time.monotonic()) is None             # still reading: the loop gets nothing and goes on
+        assert time.monotonic() - began < 2.0
+        release.set()
+        deadline = time.monotonic() + 5
+        read = None
+        while read is None and time.monotonic() < deadline:
+            reads.want(time.monotonic())
+            read = reads.take(time.monotonic())
+            time.sleep(0.005)
+        assert read is not None and read[0] == ["a face"]
+        assert read[1] == seen[0] <= runner.READ_WIDTH          # the width the faces were measured in
+    finally:
+        release.set()
+        stopping.set()
+        thread.join(5)
+
+
+def test_nothing_is_read_unless_the_loop_asks_and_an_old_read_is_dropped():
+    import threading
+    calls = []
+    reads = runner.FaceReads(lambda: Frame(720, 1280), lambda frame: calls.append(1) or [], every_s=0.01)
+    assert reads.read_once(now=10.0) is False and calls == []    # nobody asked
+    reads.want(10.0)
+    assert reads.read_once(now=10.1) is True and calls == [1]
+    assert reads.take(10.2) is not None
+    assert reads.take(10.2) is None                              # one read is used once
+    reads.want(10.2)
+    reads.read_once(now=10.3)
+    assert reads.take(10.3 + runner.READ_FRESH_S + 0.1) is None  # too old to say where anyone looks now
+    assert reads.read_once(now=10.2 + runner.WANT_S + 1.0) is False   # the loop stopped asking: the detector rests
+
+
+def test_a_glance_stays_on_what_they_look_at_before_turning_back():
+    import home_gestures
+    cues = home_gestures.CueRunner()
+    r = SharedLookRunner(cues, Held())
+    for t in (0.0, 0.3):
+        r.step(t, [face(nose_dx=15)], 640, (0.0, 0.0))
+    assert r.step(100.6, [face(nose_dx=15)], 640, (0.0, 0.0)) == -30.0
+    out, back = cues.steps[0][0], cues.steps[1][0]
+    assert out == 100.6                                           # planned from the moment it was decided
+    assert back - out >= 0.8 + home_gestures.NOTICE_HOLD_S - 1e-6

@@ -253,3 +253,27 @@ def test_the_face_question_is_asked_rarely_while_faces_are_read():
     _, run, woke, _ = feed([AT_ME] * 40, eligible=lambda: asked.append(1) or True)
     run(4.0)
     assert woke and len(asked) <= 5
+
+
+def test_pictures_come_faster_while_a_look_is_being_held():
+    """Five pictures a second made a 0.5 s hold take 0.6 s: the fourth picture was the first one late enough (2026-12-22)."""
+    made, _, woke, _ = feed([AT_ME] * 40)
+    assert made.every(0.0) == stare_feed.EVERY_S                 # nobody looking: the slow pace
+    made.step(True, "medium")
+    assert made.every(0.0) == stare_feed.LOOK_EVERY_S <= 0.1     # a look has begun: the hold is timed closely
+    assert made.every(5.0) == stare_feed.EVERY_S                 # a long stare does not keep the fast pace
+
+
+def test_a_held_look_wakes_at_the_hold_with_fast_pictures():
+    now, woke = [0.0], []
+    made = stare_feed.StareFeed(lambda: b"jpeg", lambda: Worker([AT_ME] * 40), lambda: woke.append(round(now[0], 2)),
+                                lambda: True, clock=lambda: now[0])
+    for _ in range(40):
+        made.step(True, "medium")
+        now[0] = round(now[0] + made.every(now[0]), 3)
+    assert woke and woke[0] <= 0.5
+
+
+def test_the_client_hears_of_a_look_within_a_twentieth_of_a_second():
+    import home_client
+    assert home_client.STARE_POLL_S <= 0.05

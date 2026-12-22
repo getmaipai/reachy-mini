@@ -152,6 +152,9 @@ def device_name():
         return ENDPOINT
 
 
+STARE_POLL_S = 0.05     # how often the client asks the body for a held look; at 0.2 s a wake waited up to 0.2 s here (2026-12-22)
+
+
 async def send_stare(socket):
     """Tell Home a held look woke it, so the next words are for the robot with no name."""
     await socket.send(json.dumps({"type": "woke", "woke": "stare"}))
@@ -1235,7 +1238,7 @@ class HomeVoice:
                 async def watch_stare():
                     self.body.take_stare()      # a look from before this conversation counts for nothing
                     while True:
-                        await asyncio.sleep(0.2)
+                        await asyncio.sleep(STARE_POLL_S)
                         if not self.body.take_stare():
                             continue
                         if not player.drained():

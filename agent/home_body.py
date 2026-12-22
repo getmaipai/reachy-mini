@@ -1474,6 +1474,7 @@ def main():
         smile_events = queue.SimpleQueue()
         smile_reflex = None
         look_runner = None        # HUM-84, made when robot.follow_gaze is first on
+        look_reads = None         # ... with the thread that reads the faces for it
         gaze = gaze_mod.Gaze(now=time.monotonic() * TIME_SCALE)      # slow looks about while awake and idle
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
         head_owner = head_control.HeadController(hold, move_head, aim)    # every head move is asked of it
@@ -1714,14 +1715,19 @@ def main():
                         import handling_watch
                         if look_runner is None:
                             look_runner = shared_look_runner.SharedLookRunner(cues)
+                        if look_reads is None:
+                            # The faces are read beside this loop, never in it: one read took 0.59 s here (2026-12-22).
+                            look_reads = shared_look_runner.FaceReads(camera.get_frame, detector.detect)
+                            threading.Thread(target=look_reads.run, args=(stopping,), daemon=True).start()
                         if (look_runner.due(now) and not search.steps and not searching.is_set() and last_command != "speak"
                                 and not handling_watch.blocked() and not shared_look_runner.quiet_now(follow["quiet"])):
-                            frame = camera.get_frame()
-                            if frame is not None:
-                                glance = look_runner.step(now, detector.detect(frame), frame.shape[1], aim)
-                                del frame
+                            look_reads.want(now)
+                            read = look_reads.take(now)
+                            if read is not None:
+                                glance = look_runner.step(time.monotonic(), read[0], read[1], aim)
                                 if glance is not None and follow["picture"]:
-                                    wait_s = max(0.4, abs(glance - aim[0]) / home_gestures.GLANCE_DEG_PER_S) + 0.3
+                                    # Once the head is there: the turn takes at least GLANCE_MIN_S, and the picture used to be taken in it.
+                                    wait_s = max(home_gestures.GLANCE_MIN_S, abs(glance - aim[0]) / home_gestures.GLANCE_DEG_PER_S) + 0.3
                                     threading.Thread(target=send_shared_look, daemon=True,
                                                      args=(camera, base, cookie, stopping, glance, wait_s)).start()
                     except ImportError as exc:

@@ -14,6 +14,10 @@ from maipai_bot_host.presence import stare_wake
 from maipai_bot_host.presence.stare_wake import Look, StareWake
 
 EVERY_S = 0.2          # one picture every 0.2 s while the setting is on
+# Once a face has turned to the robot the hold is timed with pictures this far apart. At 0.2 s a 0.5 s hold took 0.6 s:
+# the picture at 0.4 s was too early and the next came at 0.6 s (2026-12-22). A read costs 20 ms with the robot at rest.
+LOOK_EVERY_S = 0.1
+LOOK_FAST_S = 1.5      # a look older than this has woke the robot or will not: back to the slow pace
 RETRY_S = 600.0        # after a failure, wait ten minutes before trying again
 REPORT_S = 2.0         # while a face is in view, say what the detector reads this often
 # The robot sits on a table below the face. Someone looking at it keeps the head nearly level and lowers the eyes, so
@@ -27,7 +31,7 @@ FORGET_S = 2.0         # a person not seen this long is forgotten
 # every look away. Head direction, size and the hold decide; the eye reading is logged so this can be measured again.
 EYES_DECIDE = False
 # Owner, 2026-12-21, after the first real looks: "we need immediate: someone is staring, so I'm listening". The shared
-# gate's holds (1.5, 1.0, 0.7 s) felt slow, so this robot holds for less. At about five pictures a second 0.5 s is three.
+# gate's holds (1.5, 1.0, 0.7 s) felt slow, so this robot holds for less.
 HOLD_S = {"low": 1.0, "medium": 0.5, "high": 0.3}
 # A person at a desk turns the head part of the way and the eyes the rest. The owner looking at the robot read head yaw
 # -16 to -34 with the eyes turned back (0.7 to 0.97) and was turned away by the gate's 15 degrees. Up to this much head
@@ -206,6 +210,12 @@ class StareFeed:
                     person["since"] = None
         self.people = [p for p in self.people if now - p["seen"] <= FORGET_S]
 
+    def every(self, now):
+        """How far apart the pictures are now: close together while someone has just turned to the robot, so the hold is timed well."""
+        if any(p["since"] is not None and now - p["since"] <= LOOK_FAST_S for p in self.people):
+            return LOOK_EVERY_S
+        return EVERY_S
+
     def step(self, on, sensitivity="medium"):
         """One tick: at most one picture out and its answer in."""
         now = self.clock()
@@ -291,7 +301,7 @@ class StareFeed:
                 self.step(enabled.is_set(), sensitivity())
                 # The reading takes 0.1 to 0.25 s on the robot; waiting EVERY_S on top gave two pictures a second, and one
                 # missed picture then ended a look. The wait is what is left of EVERY_S.
-                wait = 0.03 if self.retry_soon else max(0.02, EVERY_S - (time.monotonic() - began))
+                wait = 0.03 if self.retry_soon else max(0.02, self.every(self.clock()) - (time.monotonic() - began))
                 self.retry_soon = False
         finally:
             self._close()

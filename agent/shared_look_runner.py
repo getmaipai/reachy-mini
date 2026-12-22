@@ -8,13 +8,21 @@ kept or written down here.
 """
 
 import math
+import sys
+import threading
+import time
 
 HFOV_DEG = 68.75            # the camera's picture width in degrees, as the shared loop uses
-MIN_FACE_PX = 40.0          # smaller is too coarse to read a head turn
+MIN_FACE_PX = 40.0          # in the picture as it is read (READ_WIDTH): smaller is too coarse to read a head turn
 EVERY_S = 0.25              # at most four reads a second
 GLANCE_DEG = 30.0           # how far the head turns toward what they look at
 MAX_YAW_DEG = 60.0
 SAME_WAY_DEG = 20.0         # another face this close in direction counts as company
+# The face detector reads a picture at the size it is given. Measured on the robot at rest, 2026-12-22: 589 ms for the
+# camera's 1280x720, 149 ms for 640x360. A face at arm's length is still 60 to 90 pixels wide at this width.
+READ_WIDTH = 480
+READ_FRESH_S = 0.5          # a read older than this says nothing about where anyone looks now
+WANT_S = 0.5                # the motion loop asked for reads this lately, or the detector rests
 
 # Home sends one changed setting at a time, so what it said is remembered here. Only stored settings are sent.
 _known = {}
@@ -66,6 +74,68 @@ def head_turn(face, width):
     focal = (width / 2.0) / math.tan(math.radians(HFOV_DEG) / 2.0)
     bearing = math.atan((face.bbox[0] + face.bbox[2] / 2.0 - width / 2.0) / focal)
     return math.atan(off * 64.0 / 30.0) + bearing, bearing
+
+
+def shrink(frame):
+    """The picture cut down by whole steps to at most READ_WIDTH across: a view, nothing is copied."""
+    step = max(1, -(-frame.shape[1] // READ_WIDTH))
+    return frame if step == 1 else frame[::step, ::step]
+
+
+class FaceReads:
+    """Read the faces in the camera picture beside the motion loop, which only ever picks up the newest read.
+
+    The read used to run inside the motion loop on the full picture: 0.59 s each, four times a second, so the loop turned
+    about once a second. Every move waited on it, a glance set off a second after it was decided and turned back as it
+    arrived, and the rest of the robot was starved of the processor (look to wake read a picture in 150 ms, not 20).
+    """
+
+    def __init__(self, grab, detect, every_s=EVERY_S):
+        self.grab, self.detect, self.every_s = grab, detect, every_s
+        self.lock = threading.Lock()
+        self.wanted_at = -math.inf
+        self.latest = None          # (when, faces, width), taken once
+
+    def want(self, now):
+        """The motion loop would use a read now. Costs nothing; the reading itself happens in run()."""
+        self.wanted_at = now
+
+    def take(self, now):
+        """(faces, width) of the newest read, once, or None when there is none or it is old."""
+        with self.lock:
+            latest, self.latest = self.latest, None
+        if latest is None or now - latest[0] > READ_FRESH_S:
+            return None
+        return latest[1], latest[2]
+
+    def read_once(self, now=None):
+        """One read if the loop asked lately. True when a picture was read."""
+        now = time.monotonic() if now is None else now
+        if now - self.wanted_at > WANT_S:
+            return False
+        frame = self.grab()
+        if frame is None:
+            return False
+        small = shrink(frame)
+        del frame
+        faces = self.detect(small)
+        with self.lock:
+            self.latest = (now, faces, small.shape[1])
+        return True
+
+    def run(self, stopping):
+        """Read until stopping, at most one picture every every_s. A failed read is skipped, never raised."""
+        wait, said = self.every_s, set()
+        while not stopping.wait(wait):
+            began = time.monotonic()
+            try:
+                self.read_once(began)
+            except Exception as exc:
+                if type(exc).__name__ not in said:      # said once per kind of failure, not four times a second
+                    said.add(type(exc).__name__)
+                    print(f"shared look: could not read a picture ({type(exc).__name__}); it tries again by itself, "
+                          f"restart the agent if glances stay away", file=sys.stderr, flush=True)
+            wait = max(0.02, self.every_s - (time.monotonic() - began))
 
 
 # The shared policy's own pacing turns about two seconds after the person does; on the robot the
