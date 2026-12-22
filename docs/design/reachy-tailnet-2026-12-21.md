@@ -51,6 +51,20 @@ Limits to state plainly:
 - Client isolation on the guest side is the router's job. Our input drop covers it for the robot, and the robot cannot be used to reach the guest LAN because output to it is blocked.
 - A hostile guest network can only deny service, never read or alter anything, because all payload rides inside the tunnel.
 
+## Keeping it slim (owner ask 2026-12-21)
+
+Choice: stock `tailscaled` in kernel TUN mode, capped by systemd, measured before and after. It is the only option that gives a tailnet node, direct LAN paths, hotspot traversal and relay fallback with no router changes. Plain kernel WireGuard is lighter (no daemon) but needs a port forward at the hub's router and breaks "turn on the hotspot anywhere", which StackChan already rejected.
+
+Planned limits, all in the install script:
+
+- systemd drop-in: `MemoryMax=64M`, `MemoryHigh=48M`, `CPUWeight=20`, `Nice=10`, `Environment=GOMEMLIMIT=40MiB GOGC=50`. The robot's agent and motors always win a contention.
+- Run with `--no-logs-no-support`, no Tailscale SSH, no web client, no route or DNS acceptance, no exit node. Fewer features, fewer goroutines and no log upload.
+- Keep `tailscale` and `tailscaled` as one multicall binary (about 30 MB on disk). If disk matters, a custom build with the upstream feature-omit build tags drops optional parts; try it only if the stock number is too big.
+- Budget to prove on the robot: idle resident memory under 40 MB, idle CPU under 1 percent of one core, a join to reachable under 10 s, and no change in wake time, audio dropouts or motor jitter with the tunnel busy. Measure with `systemctl show tailscaled -p MemoryCurrent` and `pidstat`, before and after, and write the numbers here.
+- Off-switch: trusted home network with direct path still runs the daemon (it is idle there). A `tailscale down` during motion is not needed unless the numbers say so.
+
+These figures are expectations from how Go daemons of this kind behave, not measurements on this robot.
+
 ## Commons first (owner rule 2026-12-20)
 
 This is bot-neutral. The record and settings panel go in commons `bot-host` behind a new capability (proposed name `private_network`, with a per-network trust field and the paste-only key flow), tagged and pinned here. StackChan declares it and its firmware fills it later. Reachy supplies the body parts: install of `tailscaled`, the nft templates, the dispatcher script. Hub side: Home shows tailnet status and the key expiry.
