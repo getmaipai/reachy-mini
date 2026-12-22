@@ -505,7 +505,7 @@ The owner found 60 too slow to look natural ("do whatever you need"). The daemon
 
 ## Low battery and held go through the governor (2026-12-22, not yet on the robot)
 
-Before this, the power reading and the handling flag sat next to the governor and never changed a speed. Now `governed_daemon.ConditionWatch` looks at both five times a second and sets the shared standing conditions of `maipai_bot_host.motion_governor` (bot-host 0.52.0, the names every MaiPai bot uses):
+Before this, the power reading and the handling flag sat next to the governor and never changed a speed. Now `governed_daemon.ConditionWatch` looks at both five times a second and sets the shared standing conditions of `maipai_bot_host.motion_governor` (bot-host 0.52.0 and later, the names every MaiPai bot uses):
 
 - `low_battery`: on while `PowerWatch` says `low` (under 6.3 V, clears at 6.5 V). Every motor and the head turn run at half speed, 60 deg/s.
 - `held`: on while `/tmp/maipai-handled` exists, the file `handling_watch.py` keeps while the robot is held or lying down. The governor sends no motor anywhere new, whoever asks (Pollen's apps and gotos included).
