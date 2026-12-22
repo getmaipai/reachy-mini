@@ -61,6 +61,15 @@ Limits to state plainly:
 
 What this changes: the budget is mostly CPU. A WireGuard data path at hotspot speeds is a few percent of one core, so the caps stand (`CPUWeight=20`, `Nice=10`), and the check that matters most is that agent frame time and audio do not slip while the tunnel carries a stream. Memory (under 64 MB capped) is about 2 percent of RAM and is not the risk. Disk: the 30 MB binary is fine at 3.0 GB free.
 
+## Installed, not joined (measured 2026-12-22)
+
+Helper version 2 is on the robot, the broad root grant is removed again, and `tailscaled` 1.106.6 is installed through `maipai-system tailscale-install`. It is logged out and has not joined any tailnet.
+
+- Idle, logged out: 37 MB resident, 0.0 percent CPU after startup (4.7 percent for the first seconds), no restarts. Caps applied: `MemoryMax` 64 MB, `MemoryHigh` 48 MB, `CPUWeight` 20.
+- Disk: `tailscaled` 40 MB plus `tailscale` 31 MB (about 71 MB, not 30 MB as first estimated, because the Debian package ships two binaries). Free space went from 3.0 GB to 2.9 GB. The package also pulled in `iptables`, which `tailscaled` uses for its router rules ("iptables mode" in the log); check it does not fight our nft tables once joined.
+- `Nice=10` is in the drop-in but the process shows nice 0. Not understood yet; CPUWeight is in force. Find out before relying on nice.
+- Still to measure once a key joins: resident memory and CPU with a live tunnel and a stream, agent control-loop rate (38.6 Hz baseline) and audio dropouts while it runs.
+
 ## Keeping it slim (owner ask 2026-12-21)
 
 Choice: stock `tailscaled` in kernel TUN mode, capped by systemd, measured before and after. It is the only option that gives a tailnet node, direct LAN paths, hotspot traversal and relay fallback with no router changes. Plain kernel WireGuard is lighter (no daemon) but needs a port forward at the hub's router and breaks "turn on the hotspot anywhere", which StackChan already rejected.
