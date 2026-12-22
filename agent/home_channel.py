@@ -32,7 +32,9 @@ class ChannelSession:
     def __init__(self, base=None):
         import home_pair
         self._pair = home_pair
+        import home_ports
         self.base = (base or home_pair.home_url()).rstrip("/")
+        self.ports = home_ports.HomePorts(self.base)   # the channel and the reporter pick their role's port from it
         self.cookie = None
 
     def sign_in(self):

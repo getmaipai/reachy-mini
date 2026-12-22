@@ -16,6 +16,10 @@ class FakeVoice:
     base = "http://192.0.2.20:8787"
     cookie = "session=abc"
 
+    def __init__(self):
+        import home_ports
+        self.ports = home_ports.HomePorts(self.base, state_path="/nonexistent/ports.json")
+
     def sign_in(self):
         return self.cookie
 

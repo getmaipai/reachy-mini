@@ -68,3 +68,13 @@ def test_vendored_route_table_matches_commons():
     if not source.is_file():
         pytest.skip(f"commons tag route table is missing at {source}")
     assert home_ports.TABLE.read_bytes() == source.read_bytes()
+
+
+def test_the_channel_session_carries_the_ports_its_users_need(monkeypatch):
+    import home_channel
+    import home_pair
+    monkeypatch.setattr(home_pair, "home_url", lambda: "http://home.example.com:62910")
+    session = home_channel.ChannelSession()
+    assert session.ports.base_for("control") == "http://home.example.com:62910"
+    assert home_channel.channel_for(session.ports) == "ws://home.example.com:62910/api/devices/me/events"
+
