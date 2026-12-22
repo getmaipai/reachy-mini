@@ -1,0 +1,68 @@
+# Reachy on the tailnet: home, hotspot and a locked guest mode
+
+Status: design note, 2026-12-21, review only. Nothing is installed or changed on the robot. The robot probe is blocked (see the end). Placement: design, never published.
+
+## Bottom line
+
+Both goals work, and Reachy is easier than StackChan. StackChan's ESP32 cannot run Tailscale, so it needed a third-party client squeezed into RAM. Reachy is a Raspberry Pi CM4 on Debian 13, so it runs the real `tailscaled` as a normal service. One tagged tailnet identity means home Wi-Fi, the phone hotspot and any other network all reach the hub the same way. The locked guest mode is a firewall plus per-network trust, and the robot already ships most of the firewall.
+
+## What StackChan did (reused as ideas, not code)
+
+From `stackchan` `docs/dev/stackchan-anywhere-network-2026-11-14.md`:
+
+- The robot is its own tailnet node. A phone hotspot gives internet only and an iPhone does not share its own Tailscale with tethered devices, so a relay or travel router was rejected.
+- Auth key is paste-only by an admin, tagged `tag:robot`, never in an image or commit, shown with its expiry. Home never calls the Tailscale API.
+- The tailnet policy lets `tag:robot` reach only the hub's robot port.
+- LAN first on the network marked home (name plus gateway hardware address), tailnet everywhere else, same protocol, two addresses (`link/address_walk.py`). The robot never offers its pairing token to an unknown LAN.
+- Known bug to design around: handshakes started by the robot failed across far-apart relay regions unless the host pinged first.
+
+## What Reachy already has
+
+- `scripts/robot-conf/maipai.nft`: input drops everything except the hub, output drops everything except the hub, router DNS and DHCP, mDNS. `configure.sh` adds `oifname "tailscale0" accept` when `MAIPAI_TAILNET_ENABLED=1`.
+- NetworkManager with saved networks and priorities. Measured 2026-12-09: the iPhone hotspot joins, gets an address, loads pages at about 110 ms. `link_watchdog.py` reconnects and falls back to a named profile.
+- The daemon listens on 127.0.0.1 only.
+
+## Part 1: home Wi-Fi and hotspot both reach Home
+
+1. Install `tailscaled` from the Tailscale arm64 Debian repo through `agent/install.sh` (verify trixie packages exist, about 30 MB of RAM). Join with a paste-only key: `tag:robot`, reusable off, expiry set by the admin; `tailscale up --ssh=false --accept-dns=false --accept-routes=false`.
+2. The robot talks to the hub by its tailnet name only. At home Tailscale finds the direct LAN path by itself, so there is no "which network am I on" logic and no second address. This is simpler than StackChan's walk; keep the walk only if a measurement shows home latency suffers.
+3. Firewall gap to fix: the current output chain does not let `tailscaled` itself reach the internet, so a join would fail. Allow `meta skuid tailscale` out on UDP 41641, UDP 3478 and TCP 443, plus DNS and DHCP to the gateway. Everything else stays tailnet only.
+4. Fix the hotspot-to-DERP risk by turning on the hub's `tailscale ping` keepalive from the robot side on connect (the StackChan lesson).
+5. Add the hub's tailnet address to the input set so the hub can reach the robot over `tailscale0` (SSH and Home control).
+
+Result: switch on the hotspot anywhere, the robot joins it by priority, joins the tailnet, and Home sees it.
+
+## Part 2: locked guest mode (someone else's Wi-Fi)
+
+Trust is per saved network. Home and the owner's hotspot are `trusted`. Any other profile is `guest` and the robot uses guest rules when a NetworkManager dispatcher script sees that connection come up.
+
+Guest rules:
+
+- Input: drop everything on `wlan0`. Only `tailscale0` accepts, and only from the hub. Nothing on the guest LAN can open a connection to the robot.
+- Output on `wlan0`: DHCP, DNS to the gateway, and `tailscaled` as above. Nothing else leaves the robot except through `tailscale0`.
+- Randomized MAC for guest profiles (`wifi.cloned-mac-address=random`), no mDNS, no LLMNR, no local discovery, no SSH on the LAN.
+- Tailnet policy keeps `tag:robot` able to reach only the hub, so even a stolen robot cannot see the rest of the tailnet.
+- If the tunnel is down, the robot is offline and local-only (faces, sounds, saved phrases), which matches the "complete without a hub" rule.
+
+Limits to state plainly:
+
+- A captive portal (hotel, airport) needs a browser login. The robot cannot do it, so use the hotspot there. Honest answer for the doc.
+- The guest router and its owner still see that the robot exists, its MAC and the size and timing of Tailscale traffic. Content is encrypted. We cannot hide the existence of a WireGuard connection.
+- Client isolation on the guest side is the router's job. Our input drop covers it for the robot, and the robot cannot be used to reach the guest LAN because output to it is blocked.
+- A hostile guest network can only deny service, never read or alter anything, because all payload rides inside the tunnel.
+
+## Commons first (owner rule 2026-12-20)
+
+This is bot-neutral. The record and settings panel go in commons `bot-host` behind a new capability (proposed name `private_network`, with a per-network trust field and the paste-only key flow), tagged and pinned here. StackChan declares it and its firmware fills it later. Reachy supplies the body parts: install of `tailscaled`, the nft templates, the dispatcher script. Hub side: Home shows tailnet status and the key expiry.
+
+## Order of work
+
+1. Probe the robot: `uname -m`, `apt-cache policy tailscale`, free RAM, `nft list ruleset`, saved profiles.
+2. Commons: capability name and the shared settings panel; tag.
+3. Reachy: install in `agent/install.sh`, firewall templates, dispatcher, drift check, `docs/user/agent/` page, `docs/dev/agent/design-lessons.md` entry.
+4. Prove on the robot: home, hotspot, and a guest network with a port scan from a laptop on that network (nothing open) and a capture showing only Tailscale traffic.
+5. Only the owner adds a key. Test keys live outside the repo.
+
+## Not verified
+
+Everything about the robot's current state, the Tailscale trixie arm64 package, and the DERP behavior on a hotspot. Facts above come from the repo and the StackChan notes.
