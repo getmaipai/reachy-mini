@@ -13,6 +13,7 @@ def test_the_shared_look_picture_trusts_the_home_certificate(monkeypatch):
 
     def fake_urlopen(request, timeout=None, context=None):
         seen["context"] = context
+        seen["origin"] = request.get_header("Origin")
         raise OSError("stop here")
 
     sentinel = object()
@@ -20,3 +21,4 @@ def test_the_shared_look_picture_trusts_the_home_certificate(monkeypatch):
     monkeypatch.setattr(home_body.urllib.request, "urlopen", fake_urlopen)
     home_body.send_shared_look(Camera(), "https://192.0.2.5:3000", "c=1", threading.Event(), -30.0, 0)
     assert seen["context"] is sentinel
+    assert seen["origin"] == "https://192.0.2.5:3000"       # the scene upload sends it; without it Home answered HTTP errors (2026-12-22)

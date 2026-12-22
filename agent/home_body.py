@@ -1205,7 +1205,7 @@ def send_shared_look(camera, base, cookie, stopping, yaw, wait_s):
         return
     try:
         request = urllib.request.Request(f"{base}/api/devices/me/vision?purpose=shared_look&bearing_deg={yaw:.0f}", data=jpeg, method="POST",
-                                         headers={"Content-Type": "image/jpeg", "Cookie": cookie})
+                                         headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": base})   # Origin as the scene upload sends it
         with urllib.request.urlopen(request, timeout=15, context=home_pair.ssl_context()):
             pass
     except (OSError, ValueError) as exc:
