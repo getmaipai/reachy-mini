@@ -70,6 +70,24 @@ Helper version 2 is on the robot, the broad root grant is removed again, and `ta
 - `Nice=10` is in the drop-in but the process shows nice 0. Not understood yet; CPUWeight is in force. Find out before relying on nice.
 - Still to measure once a key joins: resident memory and CPU with a live tunnel and a stream, agent control-loop rate (38.6 Hz baseline) and audio dropouts while it runs.
 
+## Joined (2026-12-22)
+
+The robot joined as `reachy-mini` (tag `tag:robot`), reaches the hub's machine directly over the home network in 6 ms, and runs `tailscaled` at 43 MB and 0.1 percent CPU. Control loop 42 Hz with the tunnel up (baseline 38.6 to 39.9 Hz, noise dominates, no slowdown seen). The one-time key file was deleted from the robot after the join.
+
+Not working yet: every TCP connection from the robot to the hub machine (ports 22, 3000, 8787) times out, while a Tailscale ping works. A silent timeout on every port is the tailnet policy dropping the traffic: `tag:robot` has no rule yet, which is the intended default. The owner adds one rule (placeholder names, check the real ones):
+
+```
+"tagOwners": { "tag:robot": ["autogroup:admin"] },
+"acls": [
+  { "action": "accept", "src": ["tag:robot"], "dst": ["maipai-studio:3000"] },
+  { "action": "accept", "src": ["maipai-studio"], "dst": ["tag:robot:22,8000"] }
+]
+```
+
+The second rule lets the hub reach the robot. The robot's own input rules (`maipai-input.nft`) also need the hub's tailnet address added to the admin and API address sets before that direction works.
+
+Lesson: `maipai-system tailscale-down` is a logout, which spends a single-use key. A plain stop and start (keeps the login) is a helper version 3 subcommand; batch it with the next root change.
+
 ## Keeping it slim (owner ask 2026-12-21)
 
 Choice: stock `tailscaled` in kernel TUN mode, capped by systemd, measured before and after. It is the only option that gives a tailnet node, direct LAN paths, hotspot traversal and relay fallback with no router changes. Plain kernel WireGuard is lighter (no daemon) but needs a port forward at the hub's router and breaks "turn on the hotspot anywhere", which StackChan already rejected.
