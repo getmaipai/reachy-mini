@@ -1209,7 +1209,13 @@ def send_shared_look(camera, base, cookie, stopping, yaw, wait_s):
         with urllib.request.urlopen(request, timeout=15, context=home_pair.ssl_context()):
             pass
     except (OSError, ValueError) as exc:
-        print(f"shared look picture not sent: {type(exc).__name__}", file=sys.stderr, flush=True)
+        said = ""
+        if isinstance(exc, urllib.error.HTTPError):
+            try:
+                said = f" {exc.code} {json.loads(exc.read()).get('code', '')}"
+            except (OSError, ValueError, AttributeError):
+                said = f" {exc.code}"
+        print(f"shared look picture not sent: {type(exc).__name__}{said}", file=sys.stderr, flush=True)
 
 
 def cue_command(item):
