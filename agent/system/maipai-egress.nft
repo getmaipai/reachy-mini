@@ -8,6 +8,8 @@ table inet maipai_egress {
   chain output {
     type filter hook output priority -10; policy accept;
     oifname "lo" accept
+    oifname "tailscale0" accept
+    socket cgroupv2 level 2 "system.slice/tailscaled.service" accept
     udp dport 53 ip daddr @dns4 accept
     tcp dport 53 ip daddr @dns4 accept
     udp dport 123 ip daddr @ntp4 accept

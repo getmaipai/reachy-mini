@@ -101,7 +101,8 @@ def test_apply_checks_the_sudoers_file_before_keeping_it(tmp_path):
 
 
 def test_detach_grant_dry_run_refuses_without_the_helper_sudoers(tmp_path):
-    assert "already gone" in helper("detach-grant").stderr or "missing" in helper("detach-grant").stderr
+    err = helper("detach-grant").stderr
+    assert "already gone" in err or "missing" in err or "cannot detach" in err   # version 2 drops it, as the design lessons promised
 
 
 def test_apply_is_a_no_op_when_the_installed_helper_is_identical(tmp_path):
@@ -113,3 +114,29 @@ def test_apply_is_a_no_op_when_the_installed_helper_is_identical(tmp_path):
     r = subprocess.run(["bash", str(kit / "system" / "90-root-helper.sh"), "apply"], capture_output=True, text=True, env=env)
     assert r.returncode == 0 and "already installed" in r.stdout
     assert all("install" not in c and "visudo" not in c for c in log.read_text().splitlines())
+
+
+def test_helper_v2_tailscale_dry_run(tmp_path):
+    assert helper("version").stdout.strip() == "2"
+    r = helper("tailscale-install")
+    assert r.returncode == 0, r.stderr
+    assert "apt-get install -y tailscale" in r.stdout
+    assert "MemoryMax=64M" in r.stdout
+    assert "GOMEMLIMIT=40MiB" in (SYSTEM / "maipai-system").read_text()
+    assert "pkgs.tailscale.com/stable/debian/trixie" in r.stdout
+
+
+def test_helper_v2_tailscale_up_reads_only_a_kit_key_file_and_never_prints_it(tmp_path):
+    assert helper("tailscale-up").returncode == 2
+    assert helper("tailscale-up", "/etc/shadow").returncode == 2
+    assert helper("tailscale-up", "/home/pollen/maipai-kit/../x").returncode == 2
+    r = helper("tailscale-up", "/home/pollen/maipai-kit/ts.key")
+    assert r.returncode == 0 and "--auth-key=file:/home/pollen/maipai-kit/ts.key" in r.stdout
+    text = (SYSTEM / "maipai-system").read_text()
+    assert "--auth-key=file:" in text and "--ssh=false" in text and "--accept-dns=false" in text and "--accept-routes=false" in text
+
+
+def test_egress_rules_let_only_the_tailscaled_service_out():
+    t = (SYSTEM / "maipai-egress.nft").read_text()
+    assert 'socket cgroupv2 level 2 "system.slice/tailscaled.service" accept' in t
+    assert 'oifname "tailscale0" accept' in t
