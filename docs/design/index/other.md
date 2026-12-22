@@ -54,7 +54,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/offline_alerts.py` (48): What the robot says by itself when MaiPai Home is away: a low battery.
 - `agent/owner_volume.py` (34): The owner's speaker volume, set by a spoken command: validated here and stored in the kit settings (agent.env,
 - `agent/run.sh` (16): Start the kit service on the robot. cron calls this at boot and every
-- `agent/shared_look_runner.py` (107): HUM-84: when the person keeps looking off to one side, glance that way and back.
+- `agent/shared_look_runner.py` (115): HUM-84: when the person keeps looking off to one side, glance that way and back.
 - `agent/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `agent/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
 - `agent/smile_reflex.py` (61): HUM-72 local smile gate. Classifier and cue are supplied by the body.
