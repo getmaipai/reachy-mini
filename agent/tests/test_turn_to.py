@@ -342,11 +342,14 @@ class FakeStdin:
 
     def __init__(self, lines):
         self.lines = list(lines)
+        self._pause = threading.Event()         # never set: wait() on it is a pause no test can patch away
 
     def readline(self):
         deadline = time.monotonic() + 30
         while not self.lines and time.monotonic() < deadline:
-            time.sleep(0.005)
+            # Not time.sleep: a helper left running by an earlier test spun here while a later test stood time.sleep in
+            # with list.append and froze the clock, and the list grew past 4 GB (run_guard, 2026-12-22).
+            self._pause.wait(0.005)
         if self.lines:
             return self.lines.pop(0)
         return ""
