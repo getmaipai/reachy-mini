@@ -1206,7 +1206,7 @@ def send_shared_look(camera, base, cookie, stopping, yaw, wait_s):
     try:
         request = urllib.request.Request(f"{base}/api/devices/me/vision?purpose=shared_look&bearing_deg={yaw:.0f}", data=jpeg, method="POST",
                                          headers={"Content-Type": "image/jpeg", "Cookie": cookie})
-        with urllib.request.urlopen(request, timeout=15):
+        with urllib.request.urlopen(request, timeout=15, context=home_pair.ssl_context()):
             pass
     except (OSError, ValueError) as exc:
         print(f"shared look picture not sent: {type(exc).__name__}", file=sys.stderr, flush=True)

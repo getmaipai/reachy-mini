@@ -1,0 +1,22 @@
+"""HUM-84: the picture of where the person looked goes to Home over the pinned Home certificate, not the system store."""
+import threading
+
+import home_body
+
+
+def test_the_shared_look_picture_trusts_the_home_certificate(monkeypatch):
+    seen = {}
+
+    class Camera:
+        def get_frame_jpeg(self):
+            return b"\xff\xd8jpeg"
+
+    def fake_urlopen(request, timeout=None, context=None):
+        seen["context"] = context
+        raise OSError("stop here")
+
+    sentinel = object()
+    monkeypatch.setattr(home_body.home_pair, "ssl_context", lambda: sentinel)
+    monkeypatch.setattr(home_body.urllib.request, "urlopen", fake_urlopen)
+    home_body.send_shared_look(Camera(), "https://192.0.2.5:3000", "c=1", threading.Event(), -30.0, 0)
+    assert seen["context"] is sentinel
