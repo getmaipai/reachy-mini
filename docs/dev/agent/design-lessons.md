@@ -546,3 +546,6 @@ Second round (owner, 2026-12-21, 21:55 local): a look took 8 s and then 2.6 s to
 
 Open: the size limit (0.08 of the picture, about 1 m away) is the shared gate's and keeps a couch across the room from waking it; whether that is wanted needs a measured run with a person there. Resting (`stare_watch.py`) is reached only after a quiet spell, and a room with a TV never goes quiet.
 
+
+
+Turn clock (2026-12-22, owner: bots must behave when Home is overloaded). Three robot turns waited 12 to 74 s with no sign of life while the hub's machine ran test suites. The shared `maipai_bot_host.turn_clock.TurnClock` (bot-host 0.51.0) now runs in `home_client.py`: Home's `thinking` starts it, `speaking` or `listening` ends it, `_idle_watch` ticks it. The body helper gets `ponder` (the greeting tilt) at 2 s and 8 s, and at 25 s the listening pose is dropped; nothing is spoken. Every wait is logged as `turn clock: waited ... s for Home` in `home.log` with no words, so a slow Home can be read from the robot. Design and the Home side: commons `docs/plans/bots-when-home-is-slow-2026-12-22.md`. The pin moved from 0.48.0 to 0.51.0, which also brings 0.49.0 (greeting with no hub, off unless configured) and 0.50.0 (look to wake default on in the shared settings; the robot's own `agent.env` still decides).

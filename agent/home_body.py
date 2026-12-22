@@ -36,7 +36,7 @@ def open_robot(factory):
 
 DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"   # a test points it at a stand-in daemon
 LOOP_S = 0.02                     # the motion loop wakes this often and drains everything waiting
-COMMANDS = ("hearing", "listen_on", "listen_off", "listening", "thinking", "speak", "stop", "quit", "look_up", "scan")
+COMMANDS = ("hearing", "listen_on", "listen_off", "listening", "thinking", "speak", "stop", "quit", "look_up", "scan", "ponder")
 MOVE_COMMANDS = ("turn_by", "look_by", "face_front", "hold_still")      # Home's spoken commands, passed with their numbers
 LOOK_UP_GAP_S = 20.0              # at most one look_up command per this many seconds
 LOOK_UP_MAX_RUN = 3               # ... and at most this many in a row until a face is seen or person goes false
@@ -1612,6 +1612,11 @@ def main():
                     busy_until = time.monotonic() + 2 * move_seconds() + MOVE_SETTLE_S
                     face_steer = FaceSteer()
                 if name == "cue":
+                    continue
+                if name == "ponder":
+                    # The turn clock (commons bot-host): Home is slow with its first words; a small tilt and back shows the robot is still thinking.
+                    if manager is not None and last_command != "speak":
+                        cues.greet(aim, time.monotonic())
                     continue
                 if name == "hearing":
                     note_presence()

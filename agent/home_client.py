@@ -35,6 +35,7 @@ import urllib.error
 import urllib.request
 
 import numpy as np
+from maipai_bot_host import turn_clock
 
 import home_clips
 import head_control
@@ -340,6 +341,7 @@ class BodyFeatures:
     sound_direction = None          # (time, degrees) of the last loud sound that was not speech
     ignore_until = 0.0
     turn_log = ()
+    _turn_clock_made = None
 
     def __init__(self, enabled=True):
         self.enabled = enabled
@@ -437,6 +439,12 @@ class BodyFeatures:
         """Tell the body helper which conversation state Home is in, so it can move with it."""
         if not self.proc or self.proc.poll() is not None:
             return
+        if value == "thinking":
+            self.turn_clock.start(now)
+        elif value == "speaking":
+            self.turn_clock.first_sound(now)
+        elif value == "listening":
+            self.turn_clock.end(now)
         if value == "speaking":
             self._command("speak")
         elif value in ("listening", "thinking"):
@@ -476,6 +484,32 @@ class BodyFeatures:
             self.listen_pose(True, "Home answered and listens again")
         elif value in ("thinking", "speaking"):
             self.listen_pose(False, f"Home is {value}")
+
+    @property
+    def turn_clock(self):
+        """The shared turn clock, made on first use (a body built without __init__, as some tests do, still gets one)."""
+        if self._turn_clock_made is None:
+            self._turn_clock_made = turn_clock.TurnClock(self._ponder, self._give_up, self._log_wait)
+        return self._turn_clock_made
+
+    def _ponder(self, n):
+        """The turn clock: Home is slow with its first words. A small thinking motion, never a sound."""
+        print(f"turn clock: no first words after {'2' if n == 1 else 'more'} s, a thinking motion ({n})", file=sys.stderr, flush=True)
+        self._command("ponder")
+
+    def _give_up(self):
+        """The turn clock: 25 s with no sound. The pose relaxes and the robot listens again; an answer that comes later still plays."""
+        print("turn clock: no first words after 25 s, relaxing and listening again", file=sys.stderr, flush=True)
+        self.listen_pose(False, "no answer from Home for 25 s")
+
+    @staticmethod
+    def _log_wait(wait):
+        sound = "none" if wait.first_sound_s is None else f"{wait.first_sound_s:.1f} s"
+        print(f"turn clock: waited {wait.total_s:.1f} s for Home (first sound {sound}, {wait.thought} thinking motions, "
+              f"{'gave up' if wait.gave_up else 'answered'})", file=sys.stderr, flush=True)
+
+    def tick_turn_clock(self):
+        self.turn_clock.tick()
 
     def listen_pose(self, on, why):
         """Ask the body for the listening pose, or to drop it. The body ends a pose by itself when nobody speaks."""
@@ -689,6 +723,7 @@ class BodyFeatures:
         self._command("stop")
 
     def sleep(self):
+        self.turn_clock.end()
         if self.proc and self.proc.poll() is None:
             self._command("quit")
             self._enqueue(None)               # the sentinel goes in after "quit"; _enqueue never blocks, even on a full queue
@@ -1282,6 +1317,9 @@ class HomeVoice:
         """End the session when nothing is said or heard for idle.seconds."""
         while True:
             await asyncio.sleep(0.2)
+            tick = getattr(self.body, "tick_turn_clock", None)
+            if tick is not None:
+                tick()
             if idle.expired(speaking=not player.drained()):
                 self.sleep_requested.set()
                 return
