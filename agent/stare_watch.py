@@ -18,7 +18,7 @@ def main():
     from reachy_mini import ReachyMini
 
     camera = ReachyMini(connection_mode="localhost_only", log_level="ERROR").media
-    feed = stare_feed.StareFeed(camera.get_frame_jpeg, stare_feed.default_worker,
+    feed = stare_feed.StareFeed(lambda: stare_feed.raw_picture(camera.get_frame()), stare_feed.default_worker,
                                 lambda: print("STARE", flush=True), lambda: True)
     enabled = threading.Event()
     enabled.set()

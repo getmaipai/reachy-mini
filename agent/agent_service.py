@@ -2286,6 +2286,9 @@ def main():
                         record_turn(word, rest, False)
                     if word == "USER":
                         eyes.raw("ACK")
+                elif word == "LOOK":
+                    log("a held look in the conversation: listening pose on, MaiPai Home told (look)")
+                    comp.activity(now)
                 elif word == "UP":
                     log(f"Home voice client is up ({rest})")
                 elif word == "HOME":

@@ -52,10 +52,17 @@ def test_a_held_look_wakes_once():
     assert woke == [1.0] and len(workers) == 1
 
 
-def test_no_face_a_turned_head_and_eyes_elsewhere_do_not_wake():
-    _, run, woke, _ = feed([None] * 10 + [dict(AT_ME, yaw=40.0)] * 20 + [dict(AT_ME, eyes=False)] * 20)
+def test_no_face_and_a_turned_head_do_not_wake():
+    _, run, woke, _ = feed([None] * 10 + [dict(AT_ME, yaw=40.0)] * 40)
     run(10.0)
     assert woke == []
+
+
+def test_the_eye_reading_is_logged_and_does_not_decide(capsys):
+    """On the robot it read 0.00 then 0.98 on one face within seconds and turned every look away (2026-12-21)."""
+    _, run, woke, _ = feed([dict(AT_ME, eyes=False, read="blink 0.98, eyeLookOutLeft 1.00")] * 20)
+    run(3.0)
+    assert woke == [1.0] and "blink 0.98" in capsys.readouterr().err
 
 
 def test_nothing_is_looked_at_while_the_bot_may_not_be_addressed():
@@ -91,11 +98,11 @@ def test_the_worker_protocol_is_length_then_picture_then_one_line():
             "    head=sys.stdin.buffer.read(4)\n"
             "    if len(head)<4: break\n"
             "    body=sys.stdin.buffer.read(struct.unpack('>I',head)[0])\n"
-            "    print(json.dumps({'face':{'yaw':len(body),'pitch':0,'size':0.2,'eyes':True}}),flush=True)\n")
+            "    print(json.dumps({'faces':[{'yaw':len(body),'pitch':0,'size':0.2,'eyes':True}]}),flush=True)\n")
     worker = stare_feed.Worker([sys.executable, "-c", echo])
     try:
-        assert worker.ask(b"abc")["yaw"] == 3
-        assert worker.ask(b"abcdef")["yaw"] == 6
+        assert worker.ask(b"abc")[0]["yaw"] == 3
+        assert worker.ask(b"abcdef")[0]["yaw"] == 6
     finally:
         worker.close()
 
@@ -160,3 +167,70 @@ def test_camera_off_keeps_the_look_detector_off():
     for values in ({"robot.wake.stare": True}, {"robot.vision": "none"}, {"robot.vision": "continual"}):
         agent_service.Companion.stare_settings(fake, values)
     assert sent == [True, False, True]
+
+
+def test_every_stage_is_logged_so_a_break_is_visible(capsys):
+    """Owner, 2026-12-21: look to wake had never been seen to work and the log said nothing about where it stopped."""
+    seen = [True]
+    _, run, woke, _ = feed([dict(AT_ME, size=0.04)] * 3 + [None] * 3 + [dict(AT_ME, yaw=40.0)] * 3 + [AT_ME] * 10,
+                           eligible=lambda: seen[0])
+    run(4.0)
+    seen[0] = False
+    run(0.4)
+    seen[0] = True
+    run(10.0)
+    said = capsys.readouterr().err
+    for stage in ("watching, sensitivity medium", "the detector finds no face now", "size 0.04", "too small or too far",
+                  "turned to the side", "looking at me", "held a look 1.0 s: waking", "paused (no face in view", "pictures read"):
+        assert stage in said, (stage, said)
+    assert woke
+
+
+def test_a_level_face_seen_from_below_counts_as_a_look():
+    """On the robot a person looking at it read pitch -7 to -27: the robot sits below the face (2026-12-21)."""
+    for pitch in (-7.0, -27.0, -33.0):
+        _, run, woke, _ = feed([dict(AT_ME, pitch=pitch)] * 20)
+        run(3.0)
+        assert woke == [1.0], pitch
+    for pitch in (-40.0, 10.0):                       # chin on the chest, or looking over the robot
+        _, run, woke, _ = feed([dict(AT_ME, pitch=pitch)] * 20)
+        run(3.0)
+        assert woke == [], pitch
+
+
+def test_two_people_glancing_in_turn_never_add_up_to_a_look():
+    """A couch with two people: each glances for under a second, one after the other. Nobody held a look."""
+    left, right = dict(AT_ME, x=0.25), dict(AT_ME, x=0.75)
+    left_away, right_away = dict(left, yaw=50.0), dict(right, yaw=50.0)
+    frames = ([[left, right_away]] * 3 + [[left_away, right]] * 3) * 6
+    _, run, woke, _ = feed(frames)
+    run(7.0)
+    assert woke == []
+
+
+def test_one_of_two_people_holding_a_look_wakes_it_once():
+    looking, other = dict(AT_ME, x=0.25), dict(AT_ME, x=0.75, yaw=50.0)
+    _, run, woke, _ = feed([[other, looking]] * 40)
+    run(6.0)
+    assert woke == [1.0]
+
+
+def test_pictures_cross_as_plain_pixels_at_the_reading_size():
+    """A JPEG took 350 to 500 ms a picture to make on the robot; plain pixels shrunk by whole steps take a few ms."""
+    import struct
+
+    class Frame:
+        shape = (720, 1280, 3)
+
+        def __getitem__(self, key):
+            rows, cols, _ = key
+            small = Frame()
+            small.shape = (len(range(720)[rows]), len(range(1280)[cols]), 3)
+            return small
+
+        def tobytes(self):
+            return b"p" * (self.shape[0] * self.shape[1] * 3)
+
+    sent = stare_feed.raw_picture(Frame())
+    assert sent[:4] == stare_feed.RAW and struct.unpack(">HH", sent[4:8]) == (640, 360) and len(sent) == 8 + 640 * 360 * 3
+    assert stare_feed.raw_picture(None) is None

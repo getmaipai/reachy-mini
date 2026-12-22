@@ -40,16 +40,38 @@ def result(**fields):
 
 def test_a_face_comes_back_with_the_eyes_judged(monkeypatch):
     worker = load_worker(monkeypatch)
-    face = worker.answer(Landmarker(result()), object(), 1)
+    face = worker.answer(Landmarker(result()), object(), 1)[0]
     assert face["eyes"] is True and abs(face["size"] - 0.3) < 1e-9
 
 
 def test_closed_eyes_are_not_eye_contact(monkeypatch):
     worker = load_worker(monkeypatch)
     shut = [[types.SimpleNamespace(category_name=name, score=0.9) for name in ("eyeBlinkLeft", "eyeBlinkRight")]]
-    assert worker.answer(Landmarker(result(face_blendshapes=shut)), object(), 1)["eyes"] is False
+    assert worker.answer(Landmarker(result(face_blendshapes=shut)), object(), 1)[0]["eyes"] is False
 
 
 def test_no_face_is_none(monkeypatch):
     worker = load_worker(monkeypatch)
-    assert worker.answer(Landmarker(result(face_landmarks=[])), object(), 1) is None
+    assert worker.answer(Landmarker(result(face_landmarks=[])), object(), 1) == []
+
+
+def test_eyes_read_as_looking_down_still_count_because_the_robot_sits_below_the_face(monkeypatch):
+    """Measured on the robot 2026-12-21: a face 60 cm away read eyeLookDownLeft 0.99 and was turned away every time."""
+    worker = load_worker(monkeypatch)
+    down = [[types.SimpleNamespace(category_name=name, score=0.99) for name in ("eyeLookDownLeft", "eyeLookDownRight")]]
+    face = worker.answer(Landmarker(result(face_blendshapes=down)), object(), 1)[0]
+    assert face["eyes"] is True and "eyeLook" in face["read"]
+    aside = [[types.SimpleNamespace(category_name="eyeLookOutLeft", score=0.9)]]
+    assert worker.answer(Landmarker(result(face_blendshapes=aside)), object(), 1)[0]["eyes"] is False
+
+
+def test_every_face_in_the_picture_is_judged_alone(monkeypatch):
+    """Several people in the room: the worker reports each face with where it is, the largest first."""
+    worker = load_worker(monkeypatch)
+    point = lambda x: types.SimpleNamespace(x=x)
+    flat = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+    shape = [types.SimpleNamespace(category_name="eyeBlinkLeft", score=0.0)]
+    two = result(face_landmarks=[[point(0.10), point(0.20)], [point(0.50), point(0.80)]],
+                 face_blendshapes=[shape, shape], facial_transformation_matrixes=[flat, flat])
+    faces = worker.answer(Landmarker(two), object(), 1)
+    assert [round(face["x"], 2) for face in faces] == [0.65, 0.15] and faces[0]["size"] > faces[1]["size"]

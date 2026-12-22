@@ -613,7 +613,9 @@ def test_state_forwards_every_conversation_phase():
     body.state("thinking")
     body.state("idle")
     lines = list(body.lines.queue)
-    assert [json.loads(line)["command"] for line in lines if json.loads(line)["command"] != "scan"] == ["speak", "listening", "thinking"]
+    names = [json.loads(line)["command"] for line in lines]
+    assert [name for name in names if name != "scan" and not name.startswith("listen_")] == ["speak", "listening", "thinking"]
+    assert [name for name in names if name.startswith("listen_")] == ["listen_off", "listen_on", "listen_off"]   # the pose, beside them
 
 
 def test_state_is_dropped_when_the_helper_is_gone():

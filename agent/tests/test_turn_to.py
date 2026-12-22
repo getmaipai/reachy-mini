@@ -195,6 +195,7 @@ def test_thinking_state_without_enough_readings_sends_no_turn(monkeypatch):
     body.note_direction(time.monotonic(), 90.0)                  # two readings that disagree: no turn
     body.state("thinking")
     lines = [json.loads(line) for line in body.lines.queue]
+    lines = [line for line in lines if line["command"] != "listen_off"]       # the listening pose ends too; not this test's business
     assert lines == [{"command": "scan"}, {"command": "thinking"}]      # no turn; the voice is looked for instead
 
 

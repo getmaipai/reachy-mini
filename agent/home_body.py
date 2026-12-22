@@ -720,12 +720,47 @@ def calm_stock_breathing(moves=None):
 HEARD_EASE_S = 0.35         # and takes this long to come and go
 HEARD_ANTENNA = 0.25        # radians: right antenna here, left at its negative, up and tipped in
 HEARD_TILT_DEG = 6.0        # the head tilts to one side, as a person does (owner, 2026-12-20: not back)
+LISTEN_QUIET_S = 8.0       # listening and nobody speaks: the pose lets go by itself (owner, 2026-12-21: it got stuck)
+LISTEN_HEARD_S = 3.0       # speech still coming in keeps a pose that is already on this much longer
+LISTEN_MAX_S = 30.0        # and whatever is heard, one pose never lasts longer than this
 _listening = False         # the robot is listening to you (owner, 2026-12-21: the pose means that and nothing else)
+_listen_until = -math.inf  # when the pose ends if nothing ends it sooner
+_listen_cap = -math.inf
 
 
-def set_listening_pose(on):
-    global _listening
+def _pose_log(text):
+    print(f"{time.strftime('%H:%M:%S')} pose: {text}", file=sys.stderr, flush=True)
+
+
+def set_listening_pose(on, why=""):
+    """Home is listening (on) or stopped listening (off). On always carries its own end, so no lost message leaves it up."""
+    global _listening, _listen_until, _listen_cap
+    now = time.monotonic()
+    was = listening_pose(now)
     _listening = bool(on)
+    if on:
+        _listen_until, _listen_cap = now + LISTEN_QUIET_S, now + LISTEN_MAX_S
+    if bool(on) != was:
+        _pose_log(f"listening {'on' if on else 'off'}{' (' + why + ')' if why else ''}")
+
+
+def keep_listening_pose():
+    """Speech is still coming in. It never starts the pose; it only keeps one from ending in the middle of a sentence."""
+    global _listen_until
+    now = time.monotonic()
+    if listening_pose(now):
+        _listen_until = min(max(_listen_until, now + LISTEN_HEARD_S), _listen_cap)
+
+
+def listening_pose(now=None):
+    """True while the pose should show. It ends itself: nobody spoke, or it has been up for LISTEN_MAX_S."""
+    global _listening
+    now = time.monotonic() if now is None else now
+    if _listening and now >= _listen_until:
+        _listening = False
+        limit = now >= _listen_cap
+        _pose_log(f"listening off ({f'up for {LISTEN_MAX_S:g} s, the limit' if limit else 'nobody spoke'})")
+    return _listening
 
 
 _goal = None                 # (yaw, pitch) the playing idle move glides toward
@@ -789,7 +824,7 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             look_yaw, look_pitch = self._yaw.step(_goal[0], dt), self._pitch.step(_goal[1], dt)
             look_body = self._body.step(body_target_deg(_goal[0]), dt)
             env, u = self._envelope(t)
-            want = 1.0 if _listening else 0.0
+            want = 1.0 if listening_pose() else 0.0
             self._listen += max(-dt / HEARD_EASE_S, min(dt / HEARD_EASE_S, want - self._listen))
             hear = humane_move.min_jerk(self._listen)
             env *= 1.0 - hear                           # no looking about while somebody talks
@@ -1295,6 +1330,9 @@ def main():
                         commands.put(queued)
                 elif item.get("command") == "scan":
                     commands.put(("scan", item.get("yaw")))
+                elif item.get("command") in ("listen_on", "listen_off"):
+                    # Applied here, not in the movement loop: the pose starts the moment Home listens, whatever the head is doing.
+                    set_listening_pose(item["command"] == "listen_on", str(item.get("why") or ""))
                 elif item.get("command") in COMMANDS:
                     commands.put(item["command"])
                 elif item.get("command") == "audio":
@@ -1383,7 +1421,7 @@ def main():
                     return
                 try:
                     import stare_feed
-                    feed = stare_feed.StareFeed(camera.get_frame_jpeg, stare_feed.default_worker,
+                    feed = stare_feed.StareFeed(lambda: stare_feed.raw_picture(camera.get_frame()), stare_feed.default_worker,
                                                 lambda: tell_home(),
                                                 lambda: count_faces() > 0 and not searching.is_set())
                     feed.run(stare_on, lambda: stare_level[0], stopping)
@@ -1571,9 +1609,7 @@ def main():
                     continue
                 if name == "hearing":
                     note_presence()
-                    continue
-                if name in ("listen_on", "listen_off"):
-                    set_listening_pose(name == "listen_on")
+                    keep_listening_pose()
                     continue
                 if name not in ("look_up", "turn_to"):
                     apply_state(manager, name)

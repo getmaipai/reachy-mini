@@ -60,7 +60,48 @@ def test_the_pose_follows_what_home_says_and_nothing_else():
     for i in range(20):                                    # someone talks to a robot that is not listening yet
         body.on_poll(100.0 + i * 0.1, doa, {"head_pose": {"yaw": 0.0}}, False, False)
     assert not any("listen_" in line for line in sent)
-    for state, word in (("listening", "listen_on"), ("thinking", "listen_off"), ("speaking", "listen_off")):
+    for state, word in (("thinking", "listen_off"), ("speaking", "listen_off"), ("listening", "listen_on")):
         sent.clear()
         body.state(state)
         assert any(word in line for line in sent), (state, sent)
+
+
+def test_a_thought_with_no_answer_does_not_raise_the_pose_again():
+    """A TV makes Home think and go back to listening all evening; that kept the pose up (owner, 2026-12-21)."""
+    body = home_client.BodyFeatures()
+    body.proc = type("Alive", (), {"poll": lambda self: None})()
+    sent = []
+    body._enqueue = sent.append
+    for state in ("thinking", "listening", "listening", "thinking", "listening"):
+        body.state(state)
+    assert not any("listen_on" in line for line in sent), sent
+
+
+def test_the_pose_ends_by_itself_when_nobody_speaks(monkeypatch, capsys):
+    """No message from Home ends it (Home gone, a dropped socket, a wake with no speech): it still lets go."""
+    now = [50.0]
+    monkeypatch.setattr(home_body.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(home_body, "_listening", False)
+    home_body.set_listening_pose(True, "woke by antenna")
+    now[0] += home_body.LISTEN_QUIET_S - 0.1
+    assert home_body.listening_pose()
+    now[0] += 0.2
+    assert not home_body.listening_pose()
+    logged = capsys.readouterr().err
+    assert "listening on (woke by antenna)" in logged and "listening off (nobody spoke)" in logged
+
+
+def test_speech_keeps_the_pose_up_to_the_limit_and_never_starts_it(monkeypatch):
+    now = [50.0]
+    monkeypatch.setattr(home_body.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(home_body, "_listening", False)
+    home_body.keep_listening_pose()
+    assert not home_body.listening_pose()                         # speech alone is not listening
+    home_body.set_listening_pose(True)
+    for _ in range(int(home_body.LISTEN_MAX_S / 0.4) - 2):        # a person, or a TV, that never stops
+        now[0] += 0.4
+        home_body.keep_listening_pose()
+        assert home_body.listening_pose()
+    now[0] += 1.2
+    home_body.keep_listening_pose()
+    assert not home_body.listening_pose()

@@ -13,7 +13,7 @@ Choosing Stock on the brain page restores Pollen's behavior and turns off MaiPai
 
 ## Wakes when you call
 
-- **Shows it is listening.** Whenever it is listening to you, both antennas lift and tip toward each other and its head tilts to one side. When it is thinking or talking, they relax. Nothing else makes this pose.
+- **Shows it is listening.** Whenever it is listening to you, both antennas lift and tip toward each other and its head tilts to one side. When it is thinking or talking, they relax. If you say nothing for about 8 seconds they relax too, and one pose never lasts longer than 30 seconds. The robot still hears you after that. Nothing else makes this pose.
 - **Wakes when you say "Hey Reachy".** You can also touch an antenna. With MaiPai Home it hears you well under a second later, so keep talking.
 - **Tells you when it is ready.** A faint pulse plays and the eyes breathe very dimly while the robot wakes up, and one soft chime plays when it can hear you, about 8 seconds after you say "Hey Reachy".
 - **Starts quietly.** It does not say its usual hello. It waits for you to speak.

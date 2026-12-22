@@ -466,11 +466,20 @@ class BodyFeatures:
                     self.last_scan = now
                     self._enqueue(json.dumps({"command": "scan"} if heard is None else {"command": "scan", "yaw": round(heard, 1)}) + "\n")
             self._command(value)
-        # The antennas show one thing: the robot is listening to you. On while Home waits for you, off while it thinks or speaks.
-        if value == "listening":
-            self._command("listen_on")
+        # The antennas show one thing: the robot is listening to you. Off while Home thinks or speaks; on again when it has
+        # answered and waits for more. A thought that ended in no answer (a TV, talk meant for someone else) does not raise
+        # it: in a noisy room that kept the pose up for the whole conversation (owner, 2026-12-21).
+        if value == "speaking":
+            self._answered = True
+        if value == "listening" and getattr(self, "_answered", False):
+            self._answered = False
+            self.listen_pose(True, "Home answered and listens again")
         elif value in ("thinking", "speaking"):
-            self._command("listen_off")
+            self.listen_pose(False, f"Home is {value}")
+
+    def listen_pose(self, on, why):
+        """Ask the body for the listening pose, or to drop it. The body ends a pose by itself when nobody speaks."""
+        self._command("listen_on" if on else "listen_off", why)
 
     def _enqueue(self, line):
         """Queue one JSON line for the writer thread, dropping the oldest audio line when the queue is full."""
@@ -494,10 +503,10 @@ class BodyFeatures:
         except queue.Full:
             pass
 
-    def _command(self, value):
+    def _command(self, value, why=None):
         if not self.proc or self.proc.poll() is not None:
             return
-        self._enqueue(json.dumps({"command": value}) + "\n")
+        self._enqueue(json.dumps({"command": value} if why is None else {"command": value, "why": why}) + "\n")
 
     def audio(self, chunk, play_at_ns):
         """Offer PCM to the body helper without waiting for motion or its queue."""
@@ -1176,8 +1185,9 @@ class HomeVoice:
             await socket.send(json.dumps(dict(hello, woke=self.woke) if self.woke else hello))
             self.body.start(self.base, self.cookie)
             await self.body.face_wake_voice()
-            if getattr(self.body, "_command", None) is not None:
-                self.body._command("listen_on")        # the microphone is open and Home is hearing it: the listening pose
+            if getattr(self.body, "listen_pose", None) is not None:
+                # the microphone is open and Home is hearing it: the listening pose
+                self.body.listen_pose(True, f"woke by {self.woke or 'Home'}, Home hears the microphone")
             self.session_running = True
             self.check_in_soon()
             threading.Thread(target=self._play, args=(player, playback, stop, self.body), daemon=True).start()
@@ -1191,8 +1201,15 @@ class HomeVoice:
                     self.body.take_stare()      # a look from before this conversation counts for nothing
                     while True:
                         await asyncio.sleep(0.2)
-                        if self.body.take_stare() and player.drained():
-                            await send_stare(socket)
+                        if not self.body.take_stare():
+                            continue
+                        if not player.drained():
+                            print("look: held, not sent to Home (the robot is speaking)", file=sys.stderr, flush=True)
+                            continue
+                        await send_stare(socket)
+                        self.body.listen_pose(True, "a held look")
+                        print("look: held, wake sent to Home (woke stare)", file=sys.stderr, flush=True)
+                        emit("LOOK")
 
                 tasks.append(asyncio.create_task(watch_stare()))
             try:

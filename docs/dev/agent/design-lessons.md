@@ -487,6 +487,8 @@ The stock app freezes its antennas while it listens; the owner could not tell li
 
 Changed 2026-12-21 (owner): the pose is the one sign that the robot is listening, so nothing else drives it. It was tied to speech the microphone heard and to a held look, which made it unreliable as a sign. Now `listen_on` goes to the body when the session is open and Home is receiving the microphone, and whenever Home says `listening`; `listen_off` goes when Home says `thinking` or `speaking`. Speech heard still sends `hearing`, which only tells the body someone is present.
 
+Stuck pose (2026-12-21, owner report, seen on the robot): Home says `listening` for the whole open conversation, and in a room with a TV the conversation never goes quiet, so the pose stayed up for 11 minutes. Now every pose carries its own end in the body (`set_listening_pose` in `home_body.py`): 8 s with no speech, 3 s more for each `hearing` while someone talks, 30 s at most. So a lost `listen_off`, a dropped socket, Home gone or a wake with no speech cannot leave it up. The client raises it at three moments only: the conversation opens, Home goes back to `listening` after `speaking` (the follow-up), and a held look. `thinking` then `listening` with no answer in between (a TV, talk meant for someone else) does not raise it. Every change is one line in `home.log`: `pose: listening on (woke by antenna, Home hears the microphone)`, `pose: listening off (nobody spoke)`. Seen on the robot: on at the wake, off 8 s later with nobody speaking, after a kit restart and after the body helper was killed. Not yet seen with a person: off at `thinking`, back after an answer.
+
 ## Speed limit 120 degrees a second (2026-12-20)
 
 The owner found 60 too slow to look natural ("do whatever you need"). The daemon's governor is 120 deg/s and 700 deg/s2; planned turns peak at 90. The wake bar is 0.6 on this robot (near misses at 0.49 and 0.61 were real tries).
@@ -525,3 +527,17 @@ The agent receives Home's settings, but `home_client.py` is a separate process a
 ## The look detector read a field that does not exist
 
 mediapipe 0.10.18 names the blendshapes `face_blendshapes`. The worker asked for `facial_blendshapes`, raised on every frame that held a face, and look to wake never fired, though the camera and the setting were fine. The worker now logs the exception message and line, and `test_stare_worker_fields.py` fixes the field names. A detector change needs one real face frame on the robot before it counts as working.
+
+## Look to wake rejected every real look (2026-12-21, measured on the robot)
+
+The log said nothing about where a look stopped, so three faults hid behind one another. `stare_feed.py` now logs each stage to `home.log` (`look:` lines): watching, paused, each face with its numbers and the reason it does or does not count, a wake, and every 10 s how many pictures were read and how long they took. Read that first.
+
+- **Eyes.** The robot sits below the face, and from below the model reads eyes on the robot as looking down: `eyeLookDownLeft` 0.99 to 1.00 on a real face 60 cm away. The rule turned that away every time. Then the same face, turned to the robot, read blink 0.00 and 0.98 and "looking up" 0.99 and "looking out" 1.00 within seconds, in a dim room. The eye reading is noise at this angle, so it no longer decides (`EYES_DECIDE` in `stare_feed.py`); it is still logged. Head direction, size and the hold decide, which is what the shared gate calls a look.
+- **Head tilt.** A person looking at the robot keeps the head level and lowers the eyes. The camera sees that from below as pitch -7 to -27 degrees; the shared gate allows 20 either way around 0. `LOW_VIEW_DEG` (15) moves the reading before the gate judges it.
+- **Speed.** Two pictures a second, so one missed picture ended a look. Asking the camera for a JPEG took 350 to 500 ms in the busy body process (the robot's load was 7 on 4 cores) and the worker decoded it again. The feed now sends plain pixels already shrunk to 640 wide (`raw_picture`), and the loop waits only what is left of 0.2 s.
+- **Several people (owner, 2026-12-21).** The detector read one face a picture. It now reads up to four and the feed follows each by where it is in the picture, so two people glancing in turn never add up to one look, and one person turned away does not hide another who is looking. One wake per 10 s for the whole room.
+
+What did not help: more resolution, a crop around the face, brightening, a lower detector threshold. The face those were tried on was in profile (about 60 degrees to the side), which the landmarker rightly does not find. The shared five point `head_pose` solver took 0.4 to 2.5 s a face on the CM4 and did not converge on a profile; it is not usable in this loop.
+
+Open: a held look by a person waking the robot has still not been seen. The size limit (0.08 of the picture, about 1 m away) is the shared gate's and keeps a couch across the room from waking it; whether that is wanted needs a measured run with a person there. Resting (`stare_watch.py`) is reached only after a quiet spell, and a room with a TV never goes quiet.
+
