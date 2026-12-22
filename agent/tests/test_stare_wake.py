@@ -187,12 +187,12 @@ def test_every_stage_is_logged_so_a_break_is_visible(capsys):
 
 
 def test_a_level_face_seen_from_below_counts_as_a_look():
-    """On the robot a person looking at it read pitch -7 to -27: the robot sits below the face (2026-12-21)."""
-    for pitch in (-7.0, -27.0, -33.0):
+    """On the robot a person looking at it read pitch -27 to +9: the robot sits below the face (2026-12-21)."""
+    for pitch in (-7.0, -27.0, -29.0, 8.0):
         _, run, woke, _ = feed([dict(AT_ME, pitch=pitch)] * 20)
         run(3.0)
         assert woke == [0.6], pitch
-    for pitch in (-40.0, 10.0):                       # chin on the chest, or looking over the robot
+    for pitch in (-40.0, 12.0):                       # chin on the chest, or looking over the robot
         _, run, woke, _ = feed([dict(AT_ME, pitch=pitch)] * 20)
         run(3.0)
         assert woke == [], pitch
@@ -237,10 +237,11 @@ def test_pictures_cross_as_plain_pixels_at_the_reading_size():
 
 
 def test_a_part_turned_head_counts_only_when_the_eyes_come_back():
-    """The owner at his desk, looking at the robot: head yaw -16 to -27, eyes turned back 0.7 to 0.97 (2026-12-21)."""
+    """The owner at his desk, looking at the robot: head yaw -16 to -34, eyes turned back 0.7 to 0.97 (2026-12-21)."""
     for face, wakes in ((dict(AT_ME, yaw=-24.0, eye_turn=0.8), True), (dict(AT_ME, yaw=24.0, eye_turn=-0.8), True),
                         (dict(AT_ME, yaw=-24.0, eye_turn=0.0), False), (dict(AT_ME, yaw=-24.0, eye_turn=-0.8), False),
-                        (dict(AT_ME, yaw=-40.0, eye_turn=0.9), False)):
+                        (dict(AT_ME, yaw=-34.0, eye_turn=0.9), True), (dict(AT_ME, yaw=-50.0, eye_turn=0.9), False),
+                        (dict(AT_ME, pitch=8.0), True), (dict(AT_ME, pitch=14.0), False)):
         _, run, woke, _ = feed([face] * 20)
         run(3.0)
         assert bool(woke) is wakes, face

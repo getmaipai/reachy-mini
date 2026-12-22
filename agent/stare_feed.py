@@ -17,9 +17,9 @@ EVERY_S = 0.2          # one picture every 0.2 s while the setting is on
 RETRY_S = 600.0        # after a failure, wait ten minutes before trying again
 REPORT_S = 2.0         # while a face is in view, say what the detector reads this often
 # The robot sits on a table below the face. Someone looking at it keeps the head nearly level and lowers the eyes, so
-# the camera sees the face from below: -7 to -27 degrees on a real face looking at the robot (2026-12-21), where the
+# the camera sees the face from below: -27 to +9 degrees on a real face looking at the robot (2026-12-21), where the
 # shared gate allows 20 either way around 0. The reading is moved by this much before the gate judges it.
-LOW_VIEW_DEG = 15.0
+LOW_VIEW_DEG = 10.0
 SAME_FACE = 0.15       # of the picture width: a face this close to where one was is the same person
 FORGET_S = 2.0         # a person not seen this long is forgotten
 # The eye reading does not decide. On the robot (2026-12-21, a dim room, the face seen from below) one face turned to the
@@ -30,9 +30,9 @@ EYES_DECIDE = False
 # gate's holds (1.5, 1.0, 0.7 s) felt slow, so this robot holds for less. At about five pictures a second 0.5 s is three.
 HOLD_S = {"low": 1.0, "medium": 0.5, "high": 0.3}
 # A person at a desk turns the head part of the way and the eyes the rest. The owner looking at the robot read head yaw
-# -16 to -27 with the eyes turned back (0.7 to 0.97) and was turned away by the gate's 15 degrees. Up to this much head
+# -16 to -34 with the eyes turned back (0.7 to 0.97) and was turned away by the gate's 15 degrees. Up to this much head
 # turn counts when the eyes come back toward the camera; a turned head with eyes straight ahead still does not.
-SIDE_YAW_DEG = 30.0
+SIDE_YAW_DEG = 45.0
 EYES_BACK = 0.5
 CHECK_S = 1.0          # with a face being read, ask whether one is still in view only this often (the question costs a call)
 
