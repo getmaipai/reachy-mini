@@ -192,8 +192,9 @@ class Reporter:
     def _put(self, body):
         import home_pair
         cookie = self.session.cookie or self.session.sign_in()
-        request = urllib.request.Request(f"{self.session.base}/api/devices/me/state", data=body, method="PUT", headers={
-            "Content-Type": "application/json", "Origin": self.session.base, "Cookie": cookie})
+        target = self.session.ports.base_for("control")
+        request = urllib.request.Request(f"{target}/api/devices/me/state", data=body, method="PUT", headers={
+            "Content-Type": "application/json", "Origin": target, "Cookie": cookie})
         urllib.request.urlopen(request, timeout=8, context=home_pair.ssl_context()).close()
 
     def once(self):

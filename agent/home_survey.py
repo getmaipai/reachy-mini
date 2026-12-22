@@ -16,6 +16,7 @@ import urllib.request
 import handling_watch
 import head_control
 import home_pair
+import home_ports
 import motion_gate
 import survey
 
@@ -47,8 +48,10 @@ def post_frame(base, cookie, sid, jpeg, yaw, pitch, seen=None):
     seen["recognized"] is set when Home answers that it already knows this room."""
     query = urllib.parse.urlencode({"yaw": yaw, "pitch": pitch})
     url = f"{base}/api/devices/me/survey/{sid}/frame?{query}"
+    target = home_ports.HomePorts(base).base_for("vision")
+    url = f"{target}/api/devices/me/survey/{sid}/frame?{query}"
     request = urllib.request.Request(url, data=jpeg, method="POST",
-                                     headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": base})
+                                     headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
     try:
         with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_S, context=home_pair.ssl_context()) as response:
             body = response.read()
@@ -68,8 +71,10 @@ def post_frame(base, cookie, sid, jpeg, yaw, pitch, seen=None):
 def finish_survey(base, cookie, sid):
     """Ask Home what the pictures added up to: its reply dict, or None when it did not answer."""
     url = f"{base}/api/devices/me/survey/{sid}/finish"
+    target = home_ports.HomePorts(base).base_for("vision")
+    url = f"{target}/api/devices/me/survey/{sid}/finish"
     request = urllib.request.Request(url, data=json.dumps({}).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", "Cookie": cookie, "Origin": base})
+                                     headers={"Content-Type": "application/json", "Cookie": cookie, "Origin": target})
     try:
         with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_S, context=home_pair.ssl_context()) as response:
             return json.loads(response.read())

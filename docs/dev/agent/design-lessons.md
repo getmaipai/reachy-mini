@@ -2,8 +2,17 @@
 title: "the agent design lessons"
 type: reference
 audience: developer
+summary: "Lessons from testing the MaiPai Agent on Reachy Mini, including reliability findings and Home network routing."
 ---
 # the agent design lessons
+
+This page records reliability findings from testing the MaiPai Agent on Reachy Mini.
+
+## Home calls use the ports Home leased to this robot (2026-12-22)
+
+When `AGENT_HOME_URL` has a port from 62900 to 62999, it is the control address from **Add a robot**. Pairing, check-in, events, state, and assets use that control port. `home_ports.py` reads the role port map from `/api/devices/me/hub-endpoints`; voice traffic uses `voice`, and camera, hands, survey, and stream traffic use `vision`. Each request sends an `Origin` matching the called port's host. The role and route grants come from the vendored spec table, checked byte for byte against the pinned commons spec in tests. The endpoint map is cached under `~/maipai-agent` and fetched again after a refused connection. A normal LAN Home address such as port 8787 or 3000 keeps the original single-address behavior.
+
+Home closes port 3000 to the robot's tailnet tag. The leased ports expose only the routes allowed for each role, so every call must use the route table rather than an assumed service grouping. Assets are control-granted by the spec.
 
 Findings from building and testing MaiPai Agent on a real robot, written down because each one changes the final design. Each entry gives the symptom, the cause, what the kit does, and what the `host/` code must do. Dated 2026-12-09.
 

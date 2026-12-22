@@ -40,6 +40,7 @@ from maipai_bot_host import turn_clock
 import home_clips
 import head_control
 import home_pair
+import home_ports
 import motion_gate
 import owner_volume
 import speaker
@@ -1043,7 +1044,9 @@ class HomeVoice:
 
     def __init__(self):
         self.base = (os.environ.get("AGENT_HOME_URL", "").strip()).rstrip("/")
-        self.url = os.environ.get("AGENT_HOME_WS_URL", "").strip() or (ws_url(self.base) if self.base else "")
+        self.ports = home_ports.HomePorts(self.base) if self.base else None
+        self.voice_base = self.ports.base_for_known("voice") if self.ports else ""
+        self.url = os.environ.get("AGENT_HOME_WS_URL", "").strip() or (ws_url(self.voice_base) if self.voice_base else "")
         self.capture_cmd = shlex.split(os.environ.get("AGENT_HOME_CAPTURE", "").strip() or CAPTURE)
         self.playback_cmd = shlex.split(os.environ.get("AGENT_HOME_PLAYBACK", "").strip() or PLAYBACK)
         self.cookie = None
@@ -1096,8 +1099,9 @@ class HomeVoice:
         if rssi is not None:
             payload["rssi"] = rssi
         body = json.dumps(payload).encode()
-        request = urllib.request.Request(f"{self.base}/api/devices/me/checkin", data=body, method="PUT", headers={
-            "Content-Type": "application/json", "Origin": self.base, "Cookie": self.cookie or self.sign_in()})
+        target = self.ports.base_for("control")
+        request = urllib.request.Request(f"{target}/api/devices/me/checkin", data=body, method="PUT", headers={
+            "Content-Type": "application/json", "Origin": target, "Cookie": self.cookie or self.sign_in()})
         try:
             urllib.request.urlopen(request, timeout=8, context=home_pair.ssl_context()).close()
         except urllib.error.HTTPError as exc:
@@ -1119,16 +1123,18 @@ class HomeVoice:
 
     def _get_asset(self, path):
         """One file from Home with this robot's sign-in (blocking)."""
-        request = urllib.request.Request(self.base + path, method="GET", headers={"Origin": self.base, "Cookie": self.cookie or self.sign_in()})
+        target = self.ports.base_for(home_ports.role_for("GET", path))
+        request = urllib.request.Request(target + path, method="GET", headers={"Origin": target, "Cookie": self.cookie or self.sign_in()})
         with urllib.request.urlopen(request, timeout=20, context=home_pair.ssl_context()) as response:
             return response.read()
 
     def _post_clip(self, request_id, pcm):
         """Send one asked-for clip to Home (blocking). A failure is said in the log and the clip is gone."""
-        url = f"{self.base}/api/music/identify?kind=pcm16&rate={RATE}&request={request_id}"
+        target = self.ports.base_for("voice")
+        url = f"{target}/api/music/identify?kind=pcm16&rate={RATE}&request={request_id}"
         try:
             request = urllib.request.Request(url, data=pcm, method="POST", headers={
-                "Content-Type": "application/octet-stream", "Origin": self.base, "Cookie": self.cookie or self.sign_in()})
+                "Content-Type": "application/octet-stream", "Origin": target, "Cookie": self.cookie or self.sign_in()})
             urllib.request.urlopen(request, timeout=20, context=home_pair.ssl_context()).close()
         except Exception as exc:          # the ask times out in Home; the next one tries again
             print(f"could not send Home the clip it asked for ({type(exc).__name__}); check that Home is on", file=sys.stderr, flush=True)
@@ -1148,8 +1154,9 @@ class HomeVoice:
             return ""
         try:
             body = json.dumps({"event": event}).encode()
-            request = urllib.request.Request(f"{self.base}/api/devices/me/handling", data=body, method="POST",
-                                             headers={"Content-Type": "application/json", "Origin": self.base, "Cookie": self.cookie})
+            target = self.ports.base_for("control")
+            request = urllib.request.Request(f"{target}/api/devices/me/handling", data=body, method="POST",
+                                             headers={"Content-Type": "application/json", "Origin": target, "Cookie": self.cookie})
             with urllib.request.urlopen(request, timeout=1.0, context=home_pair.ssl_context()) as response:
                 data = b"" if response.status != 200 else response.read()
             if not data:
@@ -1169,11 +1176,13 @@ class HomeVoice:
         from websockets.exceptions import InvalidStatus
         loop = asyncio.get_running_loop()
         for attempt in (1, 2):
+            self.voice_base = self.ports.base_for("voice")
+            self.url = ws_url(self.voice_base)
             if self.cookie is None:
                 await loop.run_in_executor(None, self.sign_in)
             try:
                 trust = home_pair.ssl_context() if self.url.startswith("wss:") else None
-                return await connect(self.url, additional_headers={"Cookie": self.cookie, "Origin": self.base},
+                return await connect(self.url, additional_headers={"Cookie": self.cookie, "Origin": self.voice_base},
                                      compression=None, open_timeout=6, ping_interval=PING_S, ping_timeout=PING_S, **({"ssl": trust} if trust else {}))
             except InvalidStatus as exc:
                 status = exc.response.status_code
@@ -1185,6 +1194,8 @@ class HomeVoice:
                                 "settings, then say Hey Reachy again") from None
                 raise Fault(f"Home refused the voice connection ({status}); {PAIR_HINT}") from None
             except (OSError, asyncio.TimeoutError) as exc:
+                if self.ports.leased:
+                    await asyncio.get_running_loop().run_in_executor(None, self.ports.refresh)
                 raise Fault(f"could not reach MaiPai Home at {self.base} ({exc}); check AGENT_HOME_URL in "
                             "~/maipai-agent/agent.env and that Home is on, then say Hey Reachy again") from None
 

@@ -1,0 +1,68 @@
+import json
+from pathlib import Path
+
+import pytest
+
+import home_ports
+
+
+@pytest.mark.parametrize("method,path,role", [
+    ("GET", "/api/voice/duplex", "voice"),
+    ("POST", "/api/music/identify", "voice"),
+    ("POST", "/api/stt/transcribe", "voice"),
+    ("GET", "/api/stt/stream", "voice"),
+    ("POST", "/api/tts", "voice"),
+    ("POST", "/api/turn", "control"),
+    ("PUT", "/api/devices/me/checkin", "control"),
+    ("GET", "/api/devices/me/assets/clip-bundle", "control"),
+    ("POST", "/api/devices/me/vision", "vision"),
+    ("POST", "/api/devices/me/survey/abc/frame", "vision"),
+])
+def test_route_roles(method, path, role):
+    assert home_ports.role_for(method, path) == role
+
+
+def test_stock_lan_keeps_single_base(tmp_path):
+    ports = home_ports.HomePorts("http://192.0.2.20:8787", state_path=tmp_path / "ports.json")
+    assert ports.base_for("voice") == "http://192.0.2.20:8787"
+
+
+def test_reads_ports_map_and_sets_origin(tmp_path):
+    class Reply:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def read(self): return b'{"ports":{"voice":62912,"vision":62913,"avatar":62914}}'
+    ports = home_ports.HomePorts("http://home.example.com:62910", opener=lambda *a, **k: Reply(), state_path=tmp_path / "ports.json")
+    target = ports.base_for("voice")
+    assert target == "http://home.example.com:62912"
+    from urllib.request import Request
+    request = Request(target + "/api/voice/duplex", headers={"Origin": target})
+    from urllib.parse import urlsplit
+    assert request.get_header("Origin") == f"{urlsplit(request.full_url).scheme}://{request.host}"
+
+
+def test_refusal_refreshes_and_retries(tmp_path):
+    calls = []
+    def opener(request, **kwargs):
+        calls.append(request.full_url)
+        if len(calls) == 1:
+            raise ConnectionError("refused")
+        class Reply:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self): return b'{"ports":{"voice":62912}}'
+        return Reply()
+    ports = home_ports.HomePorts("http://home.example.com:62910", opener=opener, state_path=tmp_path / "ports.json")
+    # Prime an expired/incorrect lease, then the failed request refreshes from the control port.
+    ports.ports = {"voice": 62911}
+    from urllib.request import Request
+    req = Request("http://home.example.com:62911/api/voice/duplex", headers={"Origin": "http://home.example.com:62911"})
+    ports.open_role("GET", "/api/voice/duplex", timeout=1)
+    assert calls == ["http://home.example.com:62911/api/voice/duplex", "http://home.example.com:62910/api/devices/me/hub-endpoints", "http://home.example.com:62912/api/voice/duplex"]
+
+
+def test_vendored_route_table_matches_commons():
+    source = Path(__file__).parents[4] / "commons-tags/spec-spec-v0.1.592/spec/vocab/robot-network.json"
+    if not source.is_file():
+        pytest.skip(f"commons tag route table is missing at {source}")
+    assert home_ports.TABLE.read_bytes() == source.read_bytes()

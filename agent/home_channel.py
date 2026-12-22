@@ -21,6 +21,10 @@ def channel_url(base):
     return {"http": "ws", "https": "wss"}.get(scheme.lower(), scheme.lower()) + "://" + rest.split("/", 1)[0] + PATH
 
 
+def channel_for(ports):
+    return channel_url(ports.base_for("control"))
+
+
 class ChannelSession:
     """The channel's own sign-in. The voice client signs in inside its own process (home_client.py), so the agent process
     cannot borrow that cookie: it trades the saved device token for its own, the same way."""
@@ -41,7 +45,7 @@ class HomeChannel:
         self.voice = voice
         self.on_command = on_command
         self.log = log
-        self.url = url or channel_url(voice.base)
+        self.url = url or channel_for(voice.ports)
         self.heartbeat_s = heartbeat_s
         self.backoff = backoff
         self.last_id = None
@@ -74,7 +78,7 @@ class HomeChannel:
         while not self._stop.is_set():
             try:
                 cookie = self.voice.cookie or await asyncio.to_thread(self.voice.sign_in)
-                headers = {"Cookie": cookie, "Origin": self.voice.base}
+                headers = {"Cookie": cookie, "Origin": self.voice.ports.base_for("control")}
                 if self.last_id:
                     headers["Last-Event-ID"] = self.last_id
                 trust = home_pair.ssl_context() if self.url.startswith("wss:") else None     # the household certificate, as the voice client does

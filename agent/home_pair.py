@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+import home_ports
 
 URL_ENV = 'AGENT_HOME_URL'   # agent.env on the robot; HOME_URL is still read for the Mac bridge
 OLD_URL_ENV = 'HOME_URL'
@@ -107,15 +108,17 @@ def _request(request: urllib.request.Request, path: str, base: str) -> tuple[dic
 def _post(base: str, path: str, body: dict) -> tuple[dict, str]:
     """One POST carrying the Origin header Home's CSRF check reads."""
     payload = json.dumps(body).encode()
-    request = urllib.request.Request(f'{base}{path}', data=payload, method='POST',
-                                     headers={'Content-Type': 'application/json', 'Origin': base})
+    target = home_ports.HomePorts(base).base_for('control')
+    request = urllib.request.Request(f'{target}{path}', data=payload, method='POST',
+                                     headers={'Content-Type': 'application/json', 'Origin': target})
     return _request(request, path, base)
 
 
 def _get(base: str, path: str, query: dict[str, str]) -> dict:
     """One GET, answered as JSON."""
-    url = f'{base}{path}?{urllib.parse.urlencode(query)}'
-    body, _cookie = _request(urllib.request.Request(url), path, base)
+    target = home_ports.HomePorts(base).base_for('control')
+    url = f'{target}{path}?{urllib.parse.urlencode(query)}'
+    body, _cookie = _request(urllib.request.Request(url, headers={'Origin': target}), path, target)
     return body
 
 

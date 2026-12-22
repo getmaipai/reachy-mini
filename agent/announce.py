@@ -25,8 +25,9 @@ def fetch(session, text):
     import home_pair
     for attempt in (1, 2):
         cookie = session.cookie or session.sign_in()
-        request = urllib.request.Request(f"{session.base}/api/tts", data=json.dumps({"text": text}).encode(), method="POST",
-                                         headers={"Content-Type": "application/json", "Origin": session.base, "Cookie": cookie})
+        target = session.ports.base_for("voice")
+        request = urllib.request.Request(f"{target}/api/tts", data=json.dumps({"text": text}).encode(), method="POST",
+                                         headers={"Content-Type": "application/json", "Origin": target, "Cookie": cookie})
         try:
             with urllib.request.urlopen(request, timeout=30, context=home_pair.ssl_context()) as response:
                 return response.read()

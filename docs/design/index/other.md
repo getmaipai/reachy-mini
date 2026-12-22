@@ -24,7 +24,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `.github/ISSUE_TEMPLATE/feature_request.yml` (38): no header
 - `agent/README.md` (62): MaiPai Agent for Reachy Mini
 - `agent/agent*` (3 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
-- `agent/announce.py` (74): Home's `announce` command: speak a line in Home's voice for this robot (a notice, a weather alert, an arrival)
+- `agent/announce.py` (75): Home's `announce` command: speak a line in Home's voice for this robot (a notice, a weather alert, an arrival)
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `agent/brain-mode.sh` (131): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
 - `agent/camera-color.sh` (138): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and 

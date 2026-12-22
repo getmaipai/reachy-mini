@@ -15,6 +15,7 @@ import urllib.error
 import urllib.request
 
 import home_pair
+import home_ports
 import home_gestures
 import home_hold
 import head_control
@@ -1041,8 +1042,9 @@ def send_speaking_frames(camera, base, cookie, stopping):
         jpeg = camera.get_frame_jpeg()
         if not jpeg:
             return
-        request = urllib.request.Request(base + "/api/devices/me/vision?purpose=speaking", data=jpeg, method="POST",
-                                         headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": base})
+        target = home_ports.HomePorts(base).base_for("vision")
+        request = urllib.request.Request(target + "/api/devices/me/vision?purpose=speaking", data=jpeg, method="POST",
+                                         headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
         try:
             urllib.request.urlopen(request, timeout=10.0, context=home_pair.ssl_context()).close()
         except Exception:
@@ -1148,7 +1150,11 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
         kind, posted_at = ("ask" if asked else "scene"), time.perf_counter()
         held_s = posted_at - heard_at if asked else None      # speech start to the picture being taken
         try:
+            ports = home_ports.HomePorts(base)
             url = ask_url if asked else scene_url
+            parsed = urllib.parse.urlsplit(url)
+            target = ports.base_for(home_ports.role_for("POST", parsed.path))
+            url = target + parsed.path + (("?" + parsed.query) if parsed.query else "")
             people = None
             if count is not None:
                 try:
@@ -1157,7 +1163,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                     pass
             request = urllib.request.Request(
                 url if people is None else f"{url}&people={min(20, people)}", data=jpeg, method="POST",
-                headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": base})
+                headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
             with urllib.request.urlopen(request, timeout=30.0, context=home_pair.ssl_context()) as response:
                 body = response.read()
                 trace_frame(kind, response.status, posted_at, held_s)
@@ -1204,8 +1210,9 @@ def send_shared_look(camera, base, cookie, stopping, yaw, wait_s):
     if not jpeg:
         return
     try:
-        request = urllib.request.Request(f"{base}/api/devices/me/vision?purpose=shared_look&bearing_deg={yaw:.0f}", data=jpeg, method="POST",
-                                         headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": base})   # Origin as the scene upload sends it
+        target = home_ports.HomePorts(base).base_for("vision")
+        request = urllib.request.Request(f"{target}/api/devices/me/vision?purpose=shared_look&bearing_deg={yaw:.0f}", data=jpeg, method="POST",
+                                         headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})   # Origin as the scene upload sends it
         with urllib.request.urlopen(request, timeout=15, context=home_pair.ssl_context()):
             pass
     except (OSError, ValueError) as exc:
