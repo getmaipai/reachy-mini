@@ -40,7 +40,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/hand_gestures.py` (69): HUM-95: a wave greets back and an open palm holds the robot still. Off until Home turns on robot.hand_gestures
 - `agent/handling_watch.py` (568): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `agent/head_control.py` (102): The one owner of the head during a conversation: every move the body helper makes is asked here first.
-- `agent/home*` (9 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
+- `agent/home*` (10 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (199): The shape of the robot's own moves: a turn that reads as something alive turning, and the breathing between mo
 - `agent/install.sh` (131): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
@@ -65,6 +65,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/survey.py` (175): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
 - `agent/wake*` (2 files, .py): Where the voice that said the wake word came from. (first: `wake_bearing.py`)
 - `agent/clips/manifest.json` (320): no header
+- `agent/data/robot-network.json` (37): no header
 - `agent/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske
 - `agent/route-a/pins.env` (17): Interim front for Pollen's conversation app (slice 10). Labeled exception: it is retired when Local Mini moves
 - `agent/route-a/serve.sh` (80): run the interim front that lets Pollen's conversation app talk to Local Mini, on loopback, and reach the robot
