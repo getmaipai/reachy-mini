@@ -64,3 +64,11 @@ def test_off_until_home_says_and_no_picture_when_on_demand():
     assert command({"robot.vision": "on_demand"})["picture"] is False
     assert command({"robot.vision": "none"})["on"] is False
     runner._known.clear()
+
+
+def test_default_policy_uses_the_quick_pacing():
+    from maipai_bot_host.presence import shared_look
+    import shared_look_runner as slr
+    slr.SharedLookRunner(cues=None)
+    assert shared_look.HOLD_MAX_S <= 0.5 and shared_look.DELAY_MAX_S <= 0.25
+    assert shared_look.QUALIFY_SHARE >= 0.9

@@ -68,13 +68,21 @@ def head_turn(face, width):
     return math.atan(off * 64.0 / 30.0) + bearing, bearing
 
 
+# The shared policy's own pacing turns about two seconds after the person does; on the robot the
+# glance should read as a quick, natural follow, so the hold and pause are shorter and most holds count.
+QUICK_PACING = {"HOLD_MIN_S": 0.3, "HOLD_MAX_S": 0.5, "DELAY_MIN_S": 0.1, "DELAY_MAX_S": 0.25,
+                "QUALIFY_SHARE": 0.9, "QUALIFY_SHARE_COMPANY": 1.0}
+
+
 class SharedLookRunner:
     """Feed the shared policy and glance when it says so. post(yaw_deg) sends the picture once the head is there."""
 
     def __init__(self, cues, policy=None):
         if policy is None:
-            from maipai_bot_host.presence.shared_look import SharedLook
-            policy = SharedLook()
+            from maipai_bot_host.presence import shared_look
+            for name, value in QUICK_PACING.items():
+                setattr(shared_look, name, value)
+            policy = shared_look.SharedLook()
         self.cues, self.policy = cues, policy
         self.next_at = -math.inf
 
