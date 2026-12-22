@@ -51,6 +51,16 @@ Limits to state plainly:
 - Client isolation on the guest side is the router's job. Our input drop covers it for the robot, and the robot cannot be used to reach the guest LAN because output to it is blocked.
 - A hostile guest network can only deny service, never read or alter anything, because all payload rides inside the tunnel.
 
+## Robot baseline (measured 2026-12-21, before any Tailscale)
+
+- Raspberry Pi CM4, aarch64, Debian 13 trixie, 4 cores, 3.8 GB RAM (2.9 GB available, 897 MB used, no swap in use), 3.0 GB free on a 14 GB card (78 percent full).
+- **CPU is the scarce resource, not memory.** Load average was 6.7 on 4 cores (7.6 hours up). Two agent Python processes ran at about 125 to 145 percent each, plus about 15 percent and 8 percent for two more. The largest processes hold 300 MB, 235 MB and 172 MB.
+- Wi-Fi: SKYNET (home, priority 100), phone-hotspot (priority 10), the robot's own Hotspot profile (does not autoconnect). wlan0 only; eth0 down.
+- `/dev/net/tun` exists. The `wireguard` kernel module is not loaded. The Tailscale trixie repo answers (HTTP 200).
+- `pollen` has passwordless root only for a short list (`nmcli`, `maipai-system`, daemon restarts). It has no passwordless `apt` or `nft`, so installing `tailscaled` needs a new narrow grant added to `maipai-system` by the owner, or a one-time owner-approved install.
+
+What this changes: the budget is mostly CPU. A WireGuard data path at hotspot speeds is a few percent of one core, so the caps stand (`CPUWeight=20`, `Nice=10`), and the check that matters most is that agent frame time and audio do not slip while the tunnel carries a stream. Memory (under 64 MB capped) is about 2 percent of RAM and is not the risk. Disk: the 30 MB binary is fine at 3.0 GB free.
+
 ## Keeping it slim (owner ask 2026-12-21)
 
 Choice: stock `tailscaled` in kernel TUN mode, capped by systemd, measured before and after. It is the only option that gives a tailnet node, direct LAN paths, hotspot traversal and relay fallback with no router changes. Plain kernel WireGuard is lighter (no daemon) but needs a port forward at the hub's router and breaks "turn on the hotspot anywhere", which StackChan already rejected.
