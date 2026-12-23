@@ -69,7 +69,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske
 - `agent/route-a/pins.env` (17): Interim front for Pollen's conversation app (slice 10). Labeled exception: it is retired when Local Mini moves
 - `agent/route-a/serve.sh` (80): run the interim front that lets Pollen's conversation app talk to Local Mini, on loopback, and reach the robot
-- `agent/system/10-telemetry-off.sh` (24): turn Pollen's usage telemetry (PostHog) off through the daemon's own API, and confirm it in daemon_config.json
+- `agent/system/10-telemetry-off.sh` (27): turn Pollen's usage telemetry (PostHog) off through the daemon's own API, and confirm it in daemon_config.json
 - `agent/system/15-user-audio-off.sh` (21): stop the pollen user's own PipeWire and WirePlumber, which reset the speaker volume when an SSH login starts t
 - `agent/system/20-ports.sh` (74): let only the hub and the owner's computers reach the robot's SSH (22), daemon API (8000) and app page (7860).
 - `agent/system/30-journal.sh` (20): keep the robot's system journal across reboots, capped, so a power cut or a crash leaves logs to read (N07, CR
