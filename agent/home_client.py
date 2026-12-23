@@ -43,6 +43,7 @@ import home_pair
 import home_ports
 import motion_gate
 import owner_volume
+import self_voice
 import speaker
 
 RATE = 16000
@@ -354,6 +355,8 @@ class BodyFeatures:
         self._writer = None
         self.turn_samples = []          # (monotonic time, target degrees) from the direction poller
         self.speech_onset = SpeechOnset()
+        self.voice_guard = self_voice.SelfVoiceGuard()   # remembers what the robot played, to tell its own voice from a person
+        self.loudspeaker = False        # a loudspeaker-like source is flagged (a screen or a speaker playing sound): speech with no face is not confirmed
         self.mic = MicActivity()        # fed by the microphone loop, read by the direction loop
         self.turned = False             # one early turn per stretch of speech
         self._why = None                # the last reason logged for no turn
@@ -953,7 +956,7 @@ class SourceEvidence:
         self.last_face = None       # (monotonic time, bearing in degrees) of the last face seen
         self.live = head_control.LiveFace()
 
-    def sample(self, doa, full, face, now, settled, t_ns=None):
+    def sample(self, doa, full, face, now, settled, t_ns=None, self_voice=False, loudspeaker=False):
         if not isinstance(doa, dict) or not isinstance(full, dict) or not doa.get("speech_detected"):
             return None
         try:
@@ -977,9 +980,15 @@ class SourceEvidence:
             faces = [{"bearing_deg": round(bearing, 2), "age_ms": round((now - seen_at) * 1000, 1)}]
         looked = (self.finder_works and settled and face is not None
                   and abs(wrap(voice - head)) <= EVIDENCE_HALF_VIEW_DEG)
-        return {"v": 1, "t_ns": time.time_ns() if t_ns is None else t_ns, "speech": True,
-                "voice_bearing_deg": round(voice, 2), "align_ms": 0.0 if face is not None else 60000.0,
-                "faces": faces, "head_yaw_deg": round(head, 2), "looked": bool(looked)}
+        out = {"v": 1, "t_ns": time.time_ns() if t_ns is None else t_ns, "speech": True,
+               "voice_bearing_deg": round(voice, 2), "align_ms": 0.0 if face is not None else 60000.0,
+               "faces": faces, "head_yaw_deg": round(head, 2), "looked": bool(looked)}
+        if self_voice:
+            # the robot's own voice or a replay of it: never a person, so no face and no look; Home gets a plain "no"
+            out.update(faces=[], looked=False, self_voice=True)
+        elif loudspeaker and not faces:
+            out.update(looked=False, replay_suspect=True)    # a loudspeaker is flagged and no face sits at the voice
+        return out
 
 
 def idle_seconds():
@@ -1331,10 +1340,18 @@ class HomeVoice:
                 emit(f"MIC {round((time.monotonic() - woke_at) * 1000)}")
             if held.qsize() >= HELD_BLOCKS:
                 held.get_nowait()           # Home is slow to answer: keep the newest 5 s
-            block = mic_channel(raw)
+            block = self.guard_block(mic_channel(raw), time.monotonic())
             self.body.mic.update(np.frombuffer(block, "<i2"), time.monotonic())
             self.clip.block(block)
             held.put_nowait(block)
+
+    def guard_block(self, block, now):
+        """The robot's own voice, or a replay of it, is sent to Home as silence, so it can never be an ask."""
+        guard = getattr(self.body, "voice_guard", None)
+        if guard is None:
+            return block
+        guard.heard(np.frombuffer(block, "<i2"), now)
+        return bytes(len(block)) if guard.active(now) else block
 
     async def _send(self, held, socket, woke_at):
         """Pass the microphone blocks to Home in order, starting with what was said while it connected."""
@@ -1520,11 +1537,18 @@ class HomeVoice:
                 mic_active = self.body.mic.speech_like(time.monotonic())
                 self.body.on_poll(time.monotonic(), doa, full, mic_active, player.ahead_s() > 0, loud=self.body.mic.active(time.monotonic()))
                 direction = room_direction(doa, full)
-                if direction is not None and player.ahead_s() <= 0:
+                own = self.body.voice_guard.active(time.monotonic())
+                if direction is not None and player.ahead_s() <= 0 and not own:
                     await socket.send(json.dumps({"type": "direction", "rad": direction}))
+                if own and self.evidence_on and player.ahead_s() <= 0:
+                    sample = self.evidence.sample(doa, full, face, time.monotonic(), False, self_voice=True)
+                    if sample is not None:
+                        await socket.send(json.dumps({"type": "evidence", "source": sample}))
+                elif direction is not None and player.ahead_s() <= 0:
                     if self.evidence_on:
                         sample = self.evidence.sample(doa, full, face, time.monotonic(),
-                                                      time.monotonic() >= self.body.turning_until)
+                                                      time.monotonic() >= self.body.turning_until,
+                                                      loudspeaker=self.body.loudspeaker)
                         if sample is not None:
                             await socket.send(json.dumps({"type": "evidence", "source": sample}))
                 if not (direction is not None and player.ahead_s() <= 0) and self.evidence_on:
@@ -1569,6 +1593,9 @@ class HomeVoice:
             try:
                 play_at_ns = time.monotonic_ns() + int(player.ahead_s() * 1_000_000_000)
                 body.audio(chunk, play_at_ns)
+                guard = getattr(body, "voice_guard", None)
+                if guard is not None:
+                    guard.played(chunk, play_at_ns / 1e9)
                 if lease is not None:       # without the speaker this block is skipped, but the clock and the body's mouth go on
                     playback.stdin.write(np.repeat(chunk, 2).tobytes())   # the sink takes two channels
                     playback.stdin.flush()
