@@ -1615,6 +1615,7 @@ class Companion:
         talking = bool(self.home is not None and self.home.active and not self.last_asleep)
         doing = home_report.activity(AGENT_STATE.get("asleep"), self.reconnecting(), talking, self.voice_state)
         health = home_report.health_record(power, SYSTEM.read(), list(GUARD.motors), time.time())
+        self.last_health = health           # the pulse reads this, so it never measures the system a second time
         return home_report.frame(doing, talking, power, health)
 
     def battery_tick(self, now):
@@ -1629,6 +1630,23 @@ class Companion:
     def start_home_report(self):
         self.reporter = home_report.Reporter(home_channel.ChannelSession(), self.state_frame, log=log)
         self.reporter.start()
+        try:
+            self.start_home_pulse()
+        except Exception as exc:        # the pulse is extra: it must never stop the robot from starting
+            log(f"the pulse for MaiPai Home did not start ({exc}); the state report still runs. Check agent/home_pulse.py.")
+
+    def start_home_pulse(self):
+        """The shared pulse (home_pulse.py): one small record for Home, full on a change and a keepalive otherwise."""
+        import home_pulse
+        robot_seams = home_pulse.seams(
+            power_record=lambda: home_report.power_record(read_power(), time.time()),
+            health_record=lambda: getattr(self, "last_health", None),
+            handling=lambda: self.handling,
+            asleep=lambda: bool(AGENT_STATE.get("asleep")),
+            talking=lambda: bool(self.home is not None and self.home.active and not self.last_asleep),
+        )
+        self.pulse_stop = threading.Event()
+        self.pulse = home_pulse.start(home_channel.ChannelSession(), robot_seams, self.pulse_stop)
 
     def start_home_channel(self):
         """Open the channel Home sends commands down (offers, setting changes). It reconnects by itself."""

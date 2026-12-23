@@ -524,6 +524,14 @@ Now: poll every 40 ms and count a reading once, by its `ts`; keep following with
 
 On the robot (2026-12-20): Home accepted the full frame, an announcement played in Home's voice, and `battery_urgent.wav` played from the offline rule fed a 6.0 V reading. A real unplugged run down to 6.1 V with Home away has not been done.
 
+## The pulse: one small record for Home (2026-12-23)
+
+`home_pulse.py` fills the seams of the shared `maipai_bot_host.pulse` and puts each record on `PUT /api/devices/me/pulse` with the robot's own sign-in: a full pulse on connect and when something changes, a keepalive (`seq` and `ts`) every 30 s, every 60 s on a low battery. It sends power (volts in tenths, with low and critical from `warn_volts` and `urgent_volts`), posture from the last handling report, asleep, awake or talking, a signal word from `/proc/net/wireless` (the starting limits are -60 and -72 dBm) and the health verdict with the names of the checks that are not ok. Every reader is a file or a value already in memory, so nothing is measured twice. The state frame above is still sent.
+
+Not sent: a place (the robot does not know its room and has no dock), the motion conditions (they live in the daemon's process), and a last gasp before the battery runs flat or a shutdown. A Home without the pulse route answers 404 and is asked again every ten minutes.
+
+Not run on the robot yet: only the offline tests (`agent/tests/test_home_pulse.py`).
+
 ## "It did not answer me"
 
 Turn on Home's turn trace first (`diagnostics.turn_trace`, off by default; Home's `docs/dev/robot-turn-trace.md`), then repeat the question. Home's `diagnostics/robot-turns.txt` shows where the turn stopped. While the switch is on and Home allows it, the robot also keeps the last 100 lines heard and said in `/tmp/maipai-turns.log` (memory only). Home never allows it for a child or teen. While the switch is off the robot keeps none and deletes what it had at the next line it hears.
