@@ -162,8 +162,8 @@ wheels = [
 
 [[package]]
 name = "maipai-bot-host"
-version = "0.61.4"
-source = { git = "https://github.com/getmaipai/commons?subdirectory=bot-host&rev=8ec550378a2fcd40af5598600dd141b6d3b2d02e#8ec550378a2fcd40af5598600dd141b6d3b2d02e" }
+version = "0.63.0"
+source = { git = "https://github.com/getmaipai/commons?subdirectory=bot-host&rev=65bb997e1373490f9f33b079739c9dfe3fe10711#65bb997e1373490f9f33b079739c9dfe3fe10711" }
 dependencies = [
     { name = "numpy" },
     { name = "pydantic" },
@@ -182,7 +182,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "maipai-bot-host", git = "https://github.com/getmaipai/commons?subdirectory=bot-host&rev=8ec550378a2fcd40af5598600dd141b6d3b2d02e" }]
+requires-dist = [{ name = "maipai-bot-host", git = "https://github.com/getmaipai/commons?subdirectory=bot-host&rev=65bb997e1373490f9f33b079739c9dfe3fe10711" }]
 
 [[package]]
 name = "numpy"
