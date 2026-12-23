@@ -53,3 +53,54 @@ def test_egress_counter_ignores_lan_and_close_wait():
         "ESTAB 0 0 [fe80::1]:22 [fe80::2]:64280",
     ])
     assert mod.peers_from_ss(text) == ["8.8.8.8"]
+
+
+def test_telemetry_off_waits_for_a_daemon_that_is_still_restarting(tmp_path):
+    """The installer restarts the daemon just before this hook; the hook waits for it and does not fail the install."""
+    import http.server
+    import json
+    import socket
+    import threading
+
+    state = {"enabled": True}
+    config = tmp_path / ".config" / "reachy_mini" / "daemon_config.json"
+    config.parent.mkdir(parents=True)
+
+    class Daemon(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self):
+            body = json.dumps(state).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            self._send()
+
+        def do_PUT(self):
+            state["enabled"] = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["enabled"]
+            config.write_text(json.dumps({"telemetry_enabled": state["enabled"]}))
+            self._send()
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+
+    def late():
+        server = http.server.HTTPServer(("127.0.0.1", port), Daemon)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    threading.Timer(2.5, late).start()     # the daemon answers only after the hook has started
+    env = dict(os.environ, HOME=str(tmp_path), TELEMETRY_API=f"http://127.0.0.1:{port}/api/telemetry", TELEMETRY_WAIT_S="20")
+    r = subprocess.run(["bash", str(SYSTEM / "10-telemetry-off.sh"), "apply"], capture_output=True, text=True, env=env)
+    assert r.returncode == 0, r.stderr
+    assert "telemetry: off" in r.stdout and state["enabled"] is False
+
+
+def test_telemetry_off_says_what_to_do_when_the_daemon_never_answers(tmp_path):
+    env = dict(os.environ, HOME=str(tmp_path), TELEMETRY_API="http://127.0.0.1:9/api/telemetry", TELEMETRY_WAIT_S="2")
+    r = subprocess.run(["bash", str(SYSTEM / "10-telemetry-off.sh"), "apply"], capture_output=True, text=True, env=env)
+    assert r.returncode == 1 and "did not answer" in r.stderr and "run the install again" in r.stderr
