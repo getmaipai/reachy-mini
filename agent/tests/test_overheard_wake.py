@@ -1,0 +1,99 @@
+"""Overheard: a held look hands what was said just before it to the Home voice connection."""
+import asyncio
+import json
+
+import pytest
+
+import home_client
+import overheard_keeper as ok
+from test_stare_rest import look_on, rig  # noqa: F401  (the fixture and the rig)
+
+
+class Alive:
+    pid = 4242
+
+    def poll(self):
+        return None
+
+
+def serve_with(monkeypatch, tmp_path, meta, pcm):
+    for name, value in (("REQUEST", tmp_path / "req.json"), ("CLIP", tmp_path / "clip.pcm"), ("META", tmp_path / "meta.json")):
+        monkeypatch.setattr(ok, name, str(value))
+
+    def kill(pid, sig):
+        (tmp_path / "meta.json").write_text(json.dumps(meta))
+        if pcm:
+            (tmp_path / "clip.pcm").write_bytes(pcm)
+
+    monkeypatch.setattr("agent_service.os.kill", kill)
+
+
+def test_a_look_takes_the_clip_and_the_wake_hands_it_to_home(monkeypatch, tmp_path):
+    service, events = rig(monkeypatch)
+    service.listener = Alive()
+    pcm = b"\x01\x00" * 32000
+    serve_with(monkeypatch, tmp_path, {"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 1200}, pcm)
+    service._quiet("no one talked", 0.3)
+    service.stare_seen()
+    assert service.home.overheard == ({"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 1200}, pcm)
+    assert service.pending_overheard is None
+
+
+def test_nothing_said_wakes_as_before(monkeypatch, tmp_path):
+    service, events = rig(monkeypatch)
+    service.listener = Alive()
+    serve_with(monkeypatch, tmp_path, {"ok": False}, b"")
+    service._quiet("no one talked", 0.3)
+    service.stare_seen()
+    assert service.home.overheard is None and service.home.woke_by == "stare"
+
+
+def test_off_takes_nothing(monkeypatch, tmp_path):
+    service, events = rig(monkeypatch)
+    service.listener = Alive()
+    serve_with(monkeypatch, tmp_path, {"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 1200}, b"\x01\x00" * 100)
+    service.overheard_settings({"robot.overheard.enabled": False})
+    service._quiet("no one talked", 0.3)
+    service.stare_seen()
+    assert service.home.overheard is None
+
+
+def test_it_is_on_until_home_says_off(monkeypatch):
+    service, events = rig(monkeypatch)
+    assert service.overheard_on is True and service.overheard_window == 4.0
+
+
+def test_the_window_setting_is_kept_within_one_to_ten(monkeypatch):
+    service, events = rig(monkeypatch)
+    service.overheard_settings({"robot.overheard.window_seconds": 6})
+    assert service.overheard_window == 6.0
+    service.overheard_settings({"robot.overheard.window_seconds": 60})
+    assert service.overheard_window == 6.0
+
+
+def test_the_wire_sends_the_message_then_the_clip_in_microphone_blocks():
+    sent = []
+
+    class Socket:
+        async def send(self, data):
+            sent.append(data)
+
+    voice = home_client.HomeVoice()
+    voice.overheard = ({"started_ms_ago": 60, "ended_ms_ago": 0}, b"\x01\x00" * 2000)   # 60 ms is 960 samples, three blocks
+    asyncio.run(voice.send_overheard(Socket()))
+    assert json.loads(sent[0]) == {"type": "overheard", "started_ms_ago": 60, "ended_ms_ago": 0}
+    assert [len(b) for b in sent[1:]] == [home_client.FRAMES * 2] * 3
+    assert sum(len(b) for b in sent[1:]) == 960 * 2        # exactly the samples the two times say
+    assert voice.overheard is None
+
+
+def test_without_a_clip_nothing_is_sent():
+    sent = []
+
+    class Socket:
+        async def send(self, data):
+            sent.append(data)
+
+    voice = home_client.HomeVoice()
+    asyncio.run(voice.send_overheard(Socket()))
+    assert sent == []

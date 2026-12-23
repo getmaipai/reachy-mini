@@ -1038,6 +1038,10 @@ class Companion:
     reconnect_until = None            # monotonic deadline while a dropped Home connection is retried
     retry_at = 0.0                    # next reconnect attempt (monotonic)
     listener_retry_at = 0.0           # no listener restart before this wall-clock time
+    overheard_on = True               # robot.overheard.enabled: on unless Home turns it off
+    overheard_window = 4.0            # robot.overheard.window_seconds
+    quiet_values = None               # household.quiet_hours.* as Home last sent them
+    pending_overheard = None          # (meta, pcm) the look wake hands to the Home voice connection
     sway = None                       # [yaw, pitch, side] of the gentle movement while reconnecting
     reconnect_since = 0.0             # when the last failed wake or drop started the retries
     told_away = False                 # we said Home is unreachable and have not yet said it is back
@@ -1139,6 +1143,7 @@ class Companion:
                 log("wake word came from " + ("no clear direction" if bearing is None else f"{bearing:.0f} degrees (left is positive)"))
             since = self.heard_at if why == "wake word" else None
             self.home.woke_by = WOKE_BY.get(why)
+            self.home.overheard, self.pending_overheard = (self.pending_overheard if why == "look" else None), None
             self.home.wake(since) if bearing is None else self.home.wake(since, bearing)   # hearing starts now; it does not wait for the head
             self.app_running = True
         threading.Thread(target=self._camera_back, daemon=True).start()
@@ -1307,7 +1312,60 @@ class Companion:
             return
         self._end_rest()
         self.cooldown = 0
+        self.pending_overheard = self.take_overheard()
         self._wake_home("look")
+
+    def overheard_settings(self, values):
+        """robot.overheard.* and the quiet hours, as Home set them. The feature is on until Home says off."""
+        if not isinstance(values, dict):
+            return
+        on, window = values.get("robot.overheard.enabled"), values.get("robot.overheard.window_seconds")
+        if isinstance(on, bool):
+            self.overheard_on = on
+        if isinstance(window, (int, float)) and not isinstance(window, bool) and 1 <= window <= 10:
+            self.overheard_window = float(window)
+        quiet = {k: v for k, v in values.items() if isinstance(k, str) and k.startswith("household.quiet_hours.")}
+        if quiet:
+            self.quiet_values = quiet
+
+    def take_overheard(self, wait_s=0.4):
+        """What the person said just before the look, from the wake listener's memory: (meta, pcm) or None. Never raises."""
+        import overheard_keeper
+        import shared_look_runner
+
+        try:
+            if not self.overheard_on or not (self.listener and self.listener.poll() is None):
+                return None
+            if self.quiet_values and shared_look_runner.quiet_now(self.quiet_values):
+                return None
+            for path in (overheard_keeper.META, overheard_keeper.CLIP):
+                if os.path.exists(path):
+                    os.remove(path)
+            with open(overheard_keeper.REQUEST, "w") as f:
+                json.dump({"look_started_s": time.monotonic() - 0.5, "window_s": self.overheard_window, "quiet": False}, f)
+            os.kill(self.listener.pid, signal.SIGUSR1)
+            end = time.monotonic() + wait_s
+            while time.monotonic() < end and not os.path.exists(overheard_keeper.META):
+                time.sleep(0.02)
+            if not os.path.exists(overheard_keeper.META):
+                return None
+            with open(overheard_keeper.META) as f:
+                meta = json.load(f)
+            pcm = b""
+            if meta.get("ok") and os.path.exists(overheard_keeper.CLIP):
+                with open(overheard_keeper.CLIP, "rb") as f:
+                    pcm = f.read()
+            for path in (overheard_keeper.META, overheard_keeper.CLIP, overheard_keeper.REQUEST):
+                if os.path.exists(path):
+                    os.remove(path)
+            if not meta.get("ok") or not pcm:
+                log("overheard: nothing said just before the look")
+                return None
+            log(f"overheard: {len(pcm) / 32000:.1f} s said {meta['ended_ms_ago'] / 1000:.1f} s before the look goes to Home")
+            return meta, pcm
+        except Exception as ex:
+            log(f"overheard failed, waking without it: {type(ex).__name__}: {ex}")
+            return None
 
     def start_watcher(self):
         if self.watcher and self.watcher.poll() is None:
@@ -1501,6 +1559,7 @@ class Companion:
                 if self.home is not None:
                     self.home.features({"hand_gestures": hands})
             self.stare_settings(values)
+            self.overheard_settings(values)
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
             if isinstance(on, bool):
                 import home_client

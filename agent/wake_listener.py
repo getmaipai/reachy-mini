@@ -82,6 +82,14 @@ def main():
             sys.exit(f"Wake word model {name} is missing from {args.models}. Run install.sh again to download it.")
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # run the cleanup below
+    asked = []
+    try:                       # overheard: a failure here must never cost the wake word
+        import overheard_keeper
+        keeper = overheard_keeper.Keeper()
+        signal.signal(signal.SIGUSR1, lambda *_: asked.append(1))
+    except Exception as exc:
+        keeper = None
+        print(f"overheard is off: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
     det = Detector(args.models)
     words = media_words.Words()      # HUM-97, off unless Home turned it on
     rec = subprocess.Popen(
@@ -100,6 +108,14 @@ def main():
                 sys.exit(f"The microphone stopped ({args.device}). The kit service restarts the listener.")
             block = np.frombuffer(raw, dtype=np.int16)
             words.block(block)
+            if keeper is not None:
+                try:
+                    keeper.add(block, time.monotonic())
+                    if asked:
+                        asked.clear()
+                        keeper.serve()
+                except Exception as exc:
+                    print(f"overheard failed: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
             score = det.feed(block)
             if 0.2 <= score < args.threshold and time.time() - near > 10:
                 near = time.time()   # a near miss: logged (at most every 10 s) so the threshold can be tuned

@@ -1171,6 +1171,23 @@ class HomeVoice:
         except Exception:
             return ""
 
+    overheard = None      # (meta, pcm) said just before a look woke the robot; sent once, before the live microphone
+
+    async def send_overheard(self, socket):
+        """The clip of what was said just before the look, then its audio in the microphone's own block size."""
+        clip, self.overheard = self.overheard, None
+        if not clip:
+            return
+        meta, pcm = clip
+        await socket.send(json.dumps({"type": "overheard", "started_ms_ago": int(meta["started_ms_ago"]),
+                                      "ended_ms_ago": int(meta["ended_ms_ago"])}))
+        # Home counts the clip's frames from the two times: exactly this many samples, so it knows where live audio starts.
+        want = max(0, int(meta["started_ms_ago"]) - int(meta["ended_ms_ago"])) * RATE // 1000 * 2
+        pcm = (pcm[-want:] if len(pcm) >= want else pcm + b"\x00" * (want - len(pcm))) if want else b""
+        step = FRAMES * 2
+        for i in range(0, len(pcm), step):
+            await socket.send(pcm[i:i + step])
+
     async def connect(self):
         from websockets.asyncio.client import connect
         from websockets.exceptions import InvalidStatus
@@ -1232,6 +1249,7 @@ class HomeVoice:
             socket = await self.connect()
             hello = {"type": "hello", "endpoint": ENDPOINT, "device": device_name()}
             await socket.send(json.dumps(dict(hello, woke=self.woke) if self.woke else hello))
+            await self.send_overheard(socket)
             self.body.start(self.base, self.cookie)
             await self.body.face_wake_voice()
             if getattr(self.body, "listen_pose", None) is not None:
