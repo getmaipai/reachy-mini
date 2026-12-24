@@ -45,7 +45,7 @@ for name in names:
 mac_posthog = {ip for name in names for ip in __import__("socket").gethostbyname_ex(name)[2]}
 closed, stock = False, False
 try:
-    deploy = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"closed","AGENT_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
+    deploy = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"closed","AGENT_SKIP_TESTS":"1","AGENT_EGRESS_LIFT_S":"420"}, capture_output=True, text=True, timeout=300)
     if deploy.returncode:
         watch = "closed_deploy_failed"
     else:
@@ -58,16 +58,19 @@ try:
         until = time.monotonic() + 30
         closed = https1.stdout.strip().endswith("0") is False and https2.stdout.strip().endswith("0") is False and dns.stdout.strip().endswith("0") and api and macssh
         lan_ok = dns.stdout.strip().endswith("0") and api and macssh
+        probe = " probe[https1=%s https2=%s dns=%s api=%d ssh=%d]" % (https1.stdout.strip()[-3:], https2.stdout.strip()[-3:], dns.stdout.strip()[-3:], int(api), int(macssh))
         while time.monotonic() < until:
             # a dropped attempt waits in SYN-SENT for good: judge closed by connections that were made (see egress_watch.py)
-            w = subprocess.run([sys.executable, "-I", "scripts/robot/egress_watch.py", "1", target], capture_output=True, text=True,
-                               env={**__import__("os").environ, "EGRESS_ESTAB_ONLY": "1"})
+            # A connection opened before the rules loaded stays ESTAB for minutes while its packets are dropped, so closed means no
+            # outside socket's acknowledged bytes grew over the sample (egress_watch.py EGRESS_ACKED), not that none is listed.
+            w = subprocess.run([sys.executable, "-I", "scripts/robot/egress_watch.py", "5", target], capture_output=True, text=True,
+                               env={**__import__("os").environ, "EGRESS_ACKED": "1"})
             if "non_lan=0" in w.stdout:
                 closed = closed and True; break
             time.sleep(2)
         else: closed = False
 finally:
-    restore = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"stock","AGENT_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=100)
+    restore = subprocess.run(["bash", "scripts/agent-deploy.sh", robot], env={**__import__("os").environ, "AGENT_EGRESS_MODE":"stock","AGENT_SKIP_TESTS":"1"}, capture_output=True, text=True, timeout=300)
     if restore.returncode == 0:
         restored = remote("curl -s -m8 https://huggingface.co >/dev/null; echo $?")     # Stock reaches Pollen's hosted names again
         stock = restored.returncode == 0 and restored.stdout.split()[:1] == ["0"]
@@ -81,6 +84,7 @@ posthog = allips & (robot_posthog | mac_posthog)
 owner = remote("ss -tnp state established | tail -n +2")
 stock_peers = len(allips)
 watch = "telemetry=%s posthog_peers=%d closed_blocks=%d lan_ok=%d restored=%d stock_peers=%d owners=%s" % (telemetry, len(posthog), int(closed), int(lan_ok if 'lan_ok' in locals() else False), int(stock), stock_peers, "_".join(owner.stdout.split())[:100])
+watch += globals().get("probe", "")
 v = "PASS" if telemetry == "false" and not posthog and closed and stock else "FAIL"
 text = result.line(v, "robot-egress", 4, "none", "agent",
                    [(k, val) for k, val in (item.split("=",1) for item in watch.split() if "=" in item)],

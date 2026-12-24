@@ -16,6 +16,7 @@ OFF="$HKIT/maipai-egress-off.rules"
 [ -f "$KIT/agent.env" ] && . "$KIT/agent.env"
 HUB="${MAIPAI_REACHY_HUB_ADDRESS:-}"
 ROUTER="${MAIPAI_REACHY_ROUTER_ADDRESS:-}"
+LIFT="${AGENT_EGRESS_LIFT_S:-180}"; case "$LIFT" in ""|*[!0-9]*) LIFT=180 ;; esac   # the self-lift delay; only the outbound check lengthens it
 MODE="${AGENT_EGRESS_MODE:-stock}"   # stock until the owner opts in to closed: a deploy must not cut Stock off
 
 elements() {  # elements FAMILY ADDRESSES... : the nft elements text for the addresses of that family, or nothing
@@ -74,8 +75,8 @@ case "${1:-}" in
     sys nft-load "$RULES" || { echo "egress: nft rejected the rules (see above); nothing was changed." >&2; exit 1; }
     ( crontab -l 2>/dev/null | grep -v 'maipai-egress.rules'; echo "@reboot [ -f $KIT/.egress-confirmed ] && sudo -n $HELPER nft-load $RULES" ) | crontab -
     if [ ! -f "$KIT/.egress-confirmed" ]; then
-      setsid nohup bash -c "sleep 180; [ -f '$KIT/.egress-confirmed' ] || sudo -n $HELPER nft-load $OFF" >/dev/null 2>&1 < /dev/null &
-      echo "egress: rules loaded ($MODE); they lift themselves in 180 s unless scripts/verify-robot-egress.sh confirms them"
+      setsid nohup bash -c "sleep $LIFT; [ -f '$KIT/.egress-confirmed' ] || sudo -n $HELPER nft-load $OFF" >/dev/null 2>&1 < /dev/null &
+      echo "egress: rules loaded ($MODE); they lift themselves in $LIFT s unless scripts/verify-robot-egress.sh confirms them"
     else
       echo "egress: rules loaded ($MODE)"
     fi

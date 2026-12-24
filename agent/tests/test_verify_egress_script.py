@@ -8,8 +8,9 @@ import pathlib
 SCRIPT = (pathlib.Path(__file__).resolve().parents[2] / "scripts" / "verify-robot-egress.sh").read_text()
 
 
-def test_dropped_attempts_do_not_count_as_connections_when_judging_closed():
-    assert 'EGRESS_ESTAB_ONLY' in SCRIPT
+def test_closed_is_judged_by_traffic_that_got_through_not_by_listed_sockets():
+    # Seen 2026-12-24: the daemon's connections opened before the rules loaded stay ESTAB for minutes while their packets are dropped.
+    assert 'EGRESS_ACKED' in SCRIPT and 'EGRESS_ESTAB_ONLY' not in SCRIPT
 
 
 def test_restored_does_not_depend_on_settings_a_home_mode_robot_lacks():

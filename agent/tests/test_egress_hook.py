@@ -125,3 +125,11 @@ def test_template_has_no_meta_l4proto_dport(tmp_path):
         assert any(re.match(r"\s*set dns4\b", line) for line in lines)
         assert any(re.match(r"\s*set ntp4\b", line) for line in lines)
 
+
+
+def test_the_self_lift_delay_can_be_lengthened_for_the_outbound_check_and_falls_back_to_180(tmp_path):
+    # Seen 2026-12-24: a closed deploy takes about 140 s, so a 180 s timer lifted the rules while the check was still testing.
+    long, _ = hook(tmp_path, "apply", MAIPAI_REACHY_HUB_ADDRESS="192.0.2.20", MAIPAI_REACHY_ROUTER_ADDRESS="192.0.2.1", AGENT_EGRESS_LIFT_S="420")
+    assert "420 s" in long.stdout and "180 s" not in long.stdout
+    odd, _ = hook(tmp_path, "apply", MAIPAI_REACHY_HUB_ADDRESS="192.0.2.20", MAIPAI_REACHY_ROUTER_ADDRESS="192.0.2.1", AGENT_EGRESS_LIFT_S="soon")
+    assert "180 s" in odd.stdout
