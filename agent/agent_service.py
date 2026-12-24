@@ -1625,7 +1625,7 @@ class Companion:
             self.last_talk = time.monotonic()
             self._wake_and_chat("announce")
         self.last_talk = time.monotonic()             # the idle clock restarts: no auto-sleep while it is about to speak
-        result = wake_first.speak(say, asleep=lambda: AGENT_STATE.get("asleep") is True, wake=wake, wait_s=WAKE_CONFIRM_S, log=log)
+        result = wake_first.speak(say, asleep=lambda: AGENT_STATE.get("asleep") is True, wake=wake, tucked=lambda: bool(self.handled or GUARD.faulted), wait_s=WAKE_CONFIRM_S, log=log)
         self.last_talk = time.monotonic()             # and again after the last word, so it returns to its normal sleep rules from here
         return result
 

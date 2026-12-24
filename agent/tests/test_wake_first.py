@@ -100,3 +100,36 @@ def test_the_channel_puts_the_commands_answer_in_the_ack():
         assert ack == {"type": "ack", "id": "1:0:ab:u", "result": "refused:wake_failed", "heard_by_someone": False}
     finally:
         channel.stop()
+
+
+def test_a_carried_or_fallen_sleeper_speaks_without_any_wake_motion():
+    body = Body(asleep=True)
+    now = [0.0]
+    out = wake_first.speak(body.say, asleep=body.is_asleep, wake=body.wake, tucked=lambda: True, wait_s=1.0,
+                           sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0])
+    assert out == "said" and body.log == ["say-asleep"]      # spoke, and wake (the head raise) was never commanded
+
+
+def test_an_unreadable_carried_state_counts_as_carried():
+    body = Body(asleep=True)
+    out = wake_first.speak(body.say, asleep=body.is_asleep, wake=body.wake, tucked=lambda: 1 / 0)
+    assert out == "said" and "wake" not in body.log
+
+
+def test_the_announce_command_never_wakes_a_handled_body(monkeypatch):
+    c = companion()
+    monkeypatch.setattr(agent_service.Companion, "handled", True)
+    monkeypatch.setitem(agent_service.AGENT_STATE, "asleep", True)
+    monkeypatch.setattr(c, "_wake_and_chat", lambda why: (_ for _ in ()).throw(AssertionError("moved the head")), raising=False)
+    monkeypatch.setattr(agent_service.announce, "run", lambda *a, **k: True)
+    assert c.home_command("announce", {"text": "Flood warning.", "urgent": True}) == {"result": "said"}
+
+
+def test_a_body_that_is_set_down_asleep_wakes_first_again(monkeypatch):
+    c = companion()
+    monkeypatch.setattr(agent_service.Companion, "handled", False)
+    monkeypatch.setitem(agent_service.AGENT_STATE, "asleep", True)
+    woke = []
+    monkeypatch.setattr(c, "_wake_and_chat", lambda why: (woke.append(why), monkeypatch.setitem(agent_service.AGENT_STATE, "asleep", False)), raising=False)
+    monkeypatch.setattr(agent_service.announce, "run", lambda *a, **k: True)
+    assert c.home_command("announce", {"text": "Hi."}) == {"result": "said"} and woke == ["announce"]
