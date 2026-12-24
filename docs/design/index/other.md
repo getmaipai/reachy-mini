@@ -55,7 +55,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/overheard_keeper.py` (86): Overheard: while the robot waits for its wake word, the listener keeps the last seconds of sound in memory onl
 - `agent/owner_volume.py` (4): The owner's speaker volume, set by a spoken command. The rule is shared by every bot: maipai_bot_host.speech.v
 - `agent/run.sh` (16): Start the kit service on the robot. cron calls this at boot and every
-- `agent/self_voice.py` (95): Item 8 of the bot defense list: the robot never takes its own voice, or a replay of it, for a person.
+- `agent/self_voice.py` (17): The robot never takes its own voice, or a replay of it, for a person. The guard is shared by every bot:
 - `agent/shared_look_runner.py` (50): HUM-84: when the person keeps looking off to one side, glance that way and back.
 - `agent/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `agent/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
