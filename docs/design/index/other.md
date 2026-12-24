@@ -43,7 +43,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/home*` (11 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (199): The shape of the robot's own moves: a turn that reads as something alive turning, and the breathing between mo
 - `agent/install.sh` (131): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
-- `agent/link_watchdog.py` (112): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
+- `agent/link_watchdog.py` (56): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/local*` (2 files, .py, .sh): what offline commands (time, timer, volume, stop) need on the robot: packages and the keyword model. (first: `local-commands-setup.sh`)
 - `agent/media_words.py` (135): HUM-97: while a television plays and the robot is not in a conversation, send Home short clips of what a perso
 - `agent/mic-firmware.sh` (181): no header
