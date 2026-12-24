@@ -39,7 +39,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_body/link/__init__.py` (1): Brain link utilities.
 - `host/maipai_body/measure/` (package, 16 files): Bench measurement tooling for the design's section 12 rows (M-R1 to M-R5).. Modules: battery, bench, cue_motion, kws, link_loss, loop_bench, motion, netcapture, report, run_header, stamps, stand_in_hub, turn_driver, wake_doa, ...
 - `host/maipai_body/moves/` (package, 12 files): MOVES-01: the recorded moves package (design record section 11).. Modules: allowlist, library, pinning, player, react, recorded_move, recorder, service, store, teach
-- `host/maipai_body/people/__init__.py` (13): People and sources (HP1 of docs/design/reachy-experience/people-and-sources-design.md).
+- `host/maipai_body/people/__init__.py` (12): People and sources (HP1 of docs/design/reachy-experience/people-and-sources-design.md).
 - `host/maipai_body/people/replay.py` (90): Replay a recorded scene into the host's turn path against a Home dev hub (HP1, proof line `people-gate-v0`).
 - `host/maipai_body/people/source_evidence.py` (106): Turn face boxes and the array's direction angle into the `source_evidence` Home's turn route reads (gate v0).
 - `host/maipai_body/people/turn_session.py` (28): Carries `source_evidence` on the turn stream without touching the shared TurnClient (commons stays unedited; p
