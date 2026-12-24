@@ -76,7 +76,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/20-ports.sh` (74): let only the hub and the owner's computers reach the robot's SSH (22), daemon API (8000) and app page (7860).
 - `agent/system/30-journal.sh` (20): keep the robot's system journal across reboots, capped, so a power cut or a crash leaves logs to read (N07, CR
 - `agent/system/40-wifi-powersave.sh` (29): turn Wi-Fi power save off for the robot's wlan0 (brcmfmac logs "power save enabled" at boot; L-02-37 saw 3 to 
-- `agent/system/50-egress.sh` (92): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
+- `agent/system/50-egress.sh` (93): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
 - `agent/system/60-local-commands.sh` (8): a deploy installs what offline commands need before the kit restarts, when they are switched on.
 - `agent/system/70-tailscale.sh` (18): install the Tailscale client on the robot, capped small, so it can reach Home from any Wi-Fi. Off until agent.
 - `agent/system/90-root-helper.sh` (49): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
