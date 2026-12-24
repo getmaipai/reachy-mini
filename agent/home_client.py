@@ -1055,7 +1055,8 @@ class HomeVoice:
         self.base = (os.environ.get("AGENT_HOME_URL", "").strip()).rstrip("/")
         self.ports = home_ports.HomePorts(self.base) if self.base else None
         self.voice_base = self.ports.base_for_known("voice") if self.ports else ""
-        self.url = os.environ.get("AGENT_HOME_WS_URL", "").strip() or (ws_url(self.voice_base) if self.voice_base else "")
+        self.url_override = os.environ.get("AGENT_HOME_WS_URL", "").strip()   # a fixed socket address (tests, bench rigs) wins over the leased voice port
+        self.url = self.url_override or (ws_url(self.voice_base) if self.voice_base else "")
         self.capture_cmd = shlex.split(os.environ.get("AGENT_HOME_CAPTURE", "").strip() or CAPTURE)
         self.playback_cmd = shlex.split(os.environ.get("AGENT_HOME_PLAYBACK", "").strip() or PLAYBACK)
         self.cookie = None
@@ -1203,7 +1204,7 @@ class HomeVoice:
         loop = asyncio.get_running_loop()
         for attempt in (1, 2):
             self.voice_base = self.ports.base_for("voice")
-            self.url = ws_url(self.voice_base)
+            self.url = self.url_override or ws_url(self.voice_base)
             if self.cookie is None:
                 await loop.run_in_executor(None, self.sign_in)
             try:

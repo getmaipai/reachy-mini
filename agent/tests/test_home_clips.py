@@ -166,6 +166,8 @@ def test_home_mode_syncs_the_set_with_the_signed_in_session(monkeypatch):
     seen = []
     voice = home_client.HomeVoice()
     voice.base, voice.cookie = "http://192.0.2.20:8787", "session=abc"
+    import home_ports
+    voice.ports = home_ports.HomePorts(voice.base)    # the address is set after construction here, so the role lookup needs its table
 
     class Reply:
         def read(self):
