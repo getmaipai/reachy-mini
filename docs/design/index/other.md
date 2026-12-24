@@ -24,7 +24,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `.github/ISSUE_TEMPLATE/feature_request.yml` (38): no header
 - `agent/README.md` (62): MaiPai Agent for Reachy Mini
 - `agent/agent*` (3 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
-- `agent/announce.py` (75): Home's `announce` command: speak a line in Home's voice for this robot (a notice, a weather alert, an arrival)
+- `agent/announce.py` (82): Home's `announce` command: speak a line in Home's voice for this robot (a notice, a weather alert, an arrival)
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `agent/brain-mode.sh` (131): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
 - `agent/camera-color.sh` (138): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and 
@@ -65,7 +65,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/stare*` (4 files, .py, .sh): Set up look to wake on the robot: a small Python venv with mediapipe and the face landmarker model. (first: `stare-setup.sh`)
 - `agent/startup_lockout.py` (73): Keep Pollen's chat app from ever starting in a MaiPai mode (Home, Mini, your own AI).
 - `agent/survey.py` (175): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
-- `agent/wake*` (2 files, .py): Where the voice that said the wake word came from. (first: `wake_bearing.py`)
+- `agent/wake*` (3 files, .py): Where the voice that said the wake word came from. (first: `wake_bearing.py`)
 - `agent/clips/manifest.json` (320): no header
 - `agent/data/robot-network.json` (37): no header
 - `agent/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske
@@ -105,6 +105,6 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
-- `agent/tests/test*` (117 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (118 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header
