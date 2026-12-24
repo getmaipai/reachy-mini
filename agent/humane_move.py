@@ -15,10 +15,11 @@ Pure arithmetic: degrees in, degrees out, no robot library, so it is tested as i
 """
 import math
 
+from maipai_bot_host.expression.curves import RAMP  # a move spends this share of its time speeding up, the same slowing down
+
 GOVERNOR_DEG_S = 120.0
 PLAN_PEAK_DEG_S = 0.75 * GOVERNOR_DEG_S     # a planned move peaks here; the governor is the net under it
 PLAN_ACCEL_DEG_S2 = 500.0                   # ... and speeds up no harder than this (the governor allows 700)
-RAMP = 0.3                      # a move spends this share of its time speeding up, the same slowing down, and cruises between
 MIN_TURN_S = 0.5
 HEAD_SHARE = 0.7                # on a small turn the head arrives at this share of the whole move ...
 BODY_START = 0.2                # ... and the body sets off at this share
@@ -35,54 +36,22 @@ TIRED_RATE = 0.5                            # tiredness changes no faster than t
 BREATH_EASE_S = 1.0
 
 
-def min_jerk(s):
-    """Progress 0..1 at fraction s: starts and ends at rest with no jump in acceleration. Peaks at 1.875 times the average speed."""
-    s = max(0.0, min(1.0, s))
-    return s ** 3 * (10.0 - 15.0 * s + 6.0 * s * s)
-
-
-GLIDE_PEAK = 1.0 / (1.0 - RAMP)             # a glide's fastest speed, as a multiple of its average
-GLIDE_ACCEL = GLIDE_PEAK * 1.875 / RAMP     # and its hardest acceleration, as a multiple of distance over time squared
-
-
-def _ramp_area(x):
-    """The distance covered along a minimum-jerk speed ramp, up to fraction x of it (0.5 at x = 1)."""
-    return x ** 6 - 3.0 * x ** 5 + 2.5 * x ** 4
-
-
-def glide(s):
-    """Progress 0..1 at fraction s of a move from rest to rest: a smooth ramp up, a steady cruise, a smooth ramp down."""
-    s = max(0.0, min(1.0, s))
-    if s < RAMP:
-        return GLIDE_PEAK * RAMP * _ramp_area(s / RAMP)
-    if s > 1.0 - RAMP:
-        return 1.0 - GLIDE_PEAK * RAMP * _ramp_area((1.0 - s) / RAMP)
-    return GLIDE_PEAK * (s - RAMP / 2.0)
-
-
-def glide_speed(s):
-    """The slope of glide: speed as a multiple of the average speed."""
-    s = max(0.0, min(1.0, s))
-    x = min(1.0, s / RAMP, (1.0 - s) / RAMP)
-    return GLIDE_PEAK * min_jerk(x)
+# The curves are shared by every bot: maipai_bot_host.expression.curves. The robot's own limits are the defaults of glide_seconds.
+from maipai_bot_host.expression import curves as _curves
+from maipai_bot_host.expression.curves import (  # noqa: F401  (the agent and its tests read these here)
+    GLIDE_ACCEL,
+    GLIDE_PEAK,
+    carried,
+    carried_speed,
+    glide,
+    glide_speed,
+    min_jerk,
+)
 
 
 def glide_seconds(degrees, peak=PLAN_PEAK_DEG_S, accel=PLAN_ACCEL_DEG_S2):
     """The shortest glide over this many degrees that stays under the planned speed and acceleration."""
-    degrees = abs(degrees)
-    return max(GLIDE_PEAK * degrees / peak, math.sqrt(GLIDE_ACCEL * degrees / accel))
-
-
-def carried(s, m0=0.0):
-    """Like min_jerk, but setting off at m0 times the average speed (a new target while the head is already moving that way)."""
-    s = max(0.0, min(1.0, s))
-    return m0 * s + (10.0 - 6.0 * m0) * s ** 3 + (8.0 * m0 - 15.0) * s ** 4 + (6.0 - 3.0 * m0) * s ** 5
-
-
-def carried_speed(s, m0=0.0):
-    """The slope of carried: speed as a multiple of the average speed."""
-    s = max(0.0, min(1.0, s))
-    return m0 + 3.0 * (10.0 - 6.0 * m0) * s ** 2 + 4.0 * (8.0 * m0 - 15.0) * s ** 3 + 5.0 * (6.0 - 3.0 * m0) * s ** 4
+    return _curves.glide_seconds(degrees, peak, accel)
 
 
 def _hump(s):
