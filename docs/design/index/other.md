@@ -64,7 +64,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/speaker.py` (140): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
 - `agent/stare*` (4 files, .py, .sh): Set up look to wake on the robot: a small Python venv with mediapipe and the face landmarker model. (first: `stare-setup.sh`)
 - `agent/startup_lockout.py` (73): Keep Pollen's chat app from ever starting in a MaiPai mode (Home, Mini, your own AI).
-- `agent/survey.py` (175): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
+- `agent/survey.py` (16): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
 - `agent/wake*` (3 files, .py): Where the voice that said the wake word came from. (first: `wake_bearing.py`)
 - `agent/clips/manifest.json` (320): no header
 - `agent/data/robot-network.json` (37): no header
