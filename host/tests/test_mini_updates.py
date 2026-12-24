@@ -287,6 +287,8 @@ def _setup(tmp_path, monkeypatch, up=True):
     by_url = _fake_items(monkeypatch)
     answers = [True]  # the install's own test turn needs the server to answer; the test flips it afterwards
     monkeypatch.setattr(runner, "wait_until_up", lambda url, **k: answers[0])
+    monkeypatch.setattr(runner, "time_speech", lambda paths: {})  # the install's test turn times speech and one reply: no real server here
+    monkeypatch.setattr(runner, "time_one_turn", lambda base, model, **k: {})
     installer = Installer(tmp_path / "stack", platform_id="linux-x64", downloader=_downloader(by_url), free_disk=lambda p: 10**12, memory=lambda: 16000, speech_runtime=lambda: True)
     setup = BrainSetup(tmp_path / "robot.toml", tmp_path / "stack", installer=installer, llama=_Llama())
     installer.start("small", wait=True)

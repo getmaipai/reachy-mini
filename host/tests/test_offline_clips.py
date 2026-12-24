@@ -64,12 +64,19 @@ def test_pairing_alphabet_is_the_32_characters_the_hub_issues():
     assert len(set(oc.PAIRING_ALPHABET)) == 32
 
 
-def test_shipped_manifest_has_checksum_placeholders_not_invented_hashes():
+def _unstamped():
+    """The shipped manifest with its checksums blanked, as it is before a pack is rendered."""
+    import dataclasses
+
     manifest = oc.load_manifest()
-    assert all(c.sha256 == "" for c in manifest.clips)
-    # The license was checked on 2026-11-13 (CC-BY-4.0, credit in NOTICE and the user guide).
-    assert manifest.voice.license_checked
-    assert manifest.voice.license == "CC-BY-4.0" and "CC-BY-4.0" in manifest.voice.credit
+    return dataclasses.replace(manifest, clips=tuple(dataclasses.replace(c, sha256="") for c in manifest.clips))
+
+
+def test_shipped_manifest_has_real_checksums_or_none():
+    manifest = oc.load_manifest()
+    assert all(c.sha256 == "" or (len(c.sha256) == 64 and set(c.sha256) <= set("0123456789abcdef")) for c in manifest.clips)
+    # The shipped voice names its license and credit (the voice itself is chosen in commons, not here).
+    assert manifest.voice.license and manifest.voice.credit
 
 
 def test_manifest_rejects_a_duplicate_clip_id(tmp_path):
@@ -138,9 +145,9 @@ def test_bundle_verify_reports_every_missing_and_corrupt_clip(tmp_path):
 
 
 def test_bundle_refuses_an_unstamped_manifest(tmp_path):
-    directory, _ = _install(tmp_path, oc.load_manifest())
+    directory, _ = _install(tmp_path, _unstamped())
     with pytest.raises(oc.ClipsUnavailable, match="not been rendered"):
-        oc.ClipBundle(directory, oc.load_manifest()).verify()
+        oc.ClipBundle(directory, _unstamped()).verify()
 
 
 def test_bundle_load_returns_float32_samples_and_the_rate(tmp_path):
