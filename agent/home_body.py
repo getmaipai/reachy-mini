@@ -464,7 +464,6 @@ SCAN_AFTER_WAKE_S = 0.5          # starting this helper takes seconds, so the he
 SCAN_PITCH_DEG = HOME_PITCH_DEG  # the robot sits below people
 SCAN_DWELL_S = 0.3               # let the picture go still before looking at it
 HALF_WIDTH_DEG, HALF_HEIGHT_DEG = 45.0, 30.0
-SCAN_CLOSE_SIZE = 0.006          # a face this much of the picture is someone near: stop looking and stay with them
 
 
 class WakeScan:
@@ -525,18 +524,6 @@ def facing(pose):
             math.degrees(math.asin(max(-1.0, min(1.0, -pose[2][0])))))
 
 
-def turned_to(pose, yaw, pitch):
-    """The same head pose (position and roll kept) facing yaw and pitch, in degrees."""
-    roll = math.atan2(pose[2][1], pose[2][2])
-    y, p = math.radians(yaw), math.radians(pitch)
-    cy, sy, cp, sp, cr, sr = math.cos(y), math.sin(y), math.cos(p), math.sin(p), math.cos(roll), math.sin(roll)
-    out = np.array(pose, dtype=float)
-    out[:3, :3] = [[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
-                   [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
-                   [-sp, cp * sr, cp * cr]]
-    return out
-
-
 def cap_set_target(robot, clock=time.monotonic, stopped=None):
     """Hold every target of this helper while a hand is on the robot. It is the one call the movement manager sends through.
 
@@ -575,12 +562,6 @@ def hermite(s, m0=0.0):
     m0 = 0 is the smoothstep (soft start); up to 1.5 the peak stays at 1.5 times the average, which plan_duration allows for; above that the peak is the start speed itself."""
     s = max(0.0, min(1.0, s))
     return (s ** 3 - 2 * s ** 2 + s) * m0 + (3 * s ** 2 - 2 * s ** 3)
-
-
-def hermite_speed(s, m0=0.0):
-    """Speed at fraction s, as a multiple of the average speed (the slope of hermite)."""
-    s = max(0.0, min(1.0, s))
-    return (3 * s ** 2 - 4 * s + 1) * m0 + (6 * s - 6 * s ** 2)
 
 
 def eased(move_class, m0=0.0):

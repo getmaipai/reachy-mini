@@ -32,7 +32,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/clip_rules.py` (97): Canned clips for the moments the brain is down: pure rules, no audio and no network.
 - `agent/default-volume.sh` (14): Set the speaker volume once the Reachy daemon is up after boot.
 - `agent/deploy-remote.sh` (161): the robot-side half of scripts/agent-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
-- `agent/discovery.py` (90): The robot finds the brain computer again after its address changes (Slice 25).
+- `agent/discovery.py` (86): The robot finds the brain computer again after its address changes (Slice 25).
 - `agent/expression_model.py` (40): HUM-72: the on-robot expression model (EmotiEffLib enet_b0_8, Apache-2.0). It only answers "is this face smili
 - `agent/gaze.py` (38): Natural looking about while awake and idle: now and then a slow glance to one side or back to where someone wa
 - `agent/governed_daemon.py` (374): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.

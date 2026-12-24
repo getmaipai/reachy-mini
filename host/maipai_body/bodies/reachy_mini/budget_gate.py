@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 
 # Untuned guesses from the attention design. Every number below is a proposal
 # that still needs robot measurements before it counts as a limit.
-DEFAULT_IDLE_RSS_MB = 96.0
 DEFAULT_PEAK_RSS_MB = 128.0
 DEFAULT_PEAK_PSS_MB = 128.0
 DEFAULT_CPU_FRACTION_MAX = 0.85

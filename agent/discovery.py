@@ -75,10 +75,6 @@ class Rediscovery:
         return events
 
 
-def send_announcement(sock, ip, port, instance):
-    sock.sendto(make_announcement(ip, port, instance), (GROUP, PORT))
-
-
 def listen_once(sock, rediscovery):
     """Read one datagram if one is waiting (the socket has a short timeout); returns True when it was an announcement."""
     try:
