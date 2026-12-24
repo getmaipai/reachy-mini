@@ -124,9 +124,17 @@ class HomeChannel:
         command_id = message.get("id")
         if not isinstance(command_id, str):
             return
+        answer = None
         try:
-            await asyncio.to_thread(self.on_command, str(message.get("kind", "")), message.get("payload") or {})
+            answer = await asyncio.to_thread(self.on_command, str(message.get("kind", "")), message.get("payload") or {})
         except Exception as exc:        # a command the agent cannot use never closes the channel
             self.log(f"Home channel: command {message.get('kind')} failed: {exc}")
-        await ws.send(json.dumps({"type": "ack", "id": command_id}))
+        ack = {"type": "ack", "id": command_id}
+        if isinstance(answer, dict):    # a spoken command says what happened: `said` or `refused:<reason>`
+            if isinstance(answer.get("result"), str):
+                ack["result"] = answer["result"][:40]
+            for key in ("heard_by_someone", "self_voice", "replay_suspect"):
+                if isinstance(answer.get(key), bool):
+                    ack[key] = answer[key]
+        await ws.send(json.dumps(ack))
         self.last_id = command_id

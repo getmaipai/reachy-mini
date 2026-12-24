@@ -7,7 +7,7 @@ from test_home_notify import companion
 
 def test_announce_hands_the_text_to_the_speaker(monkeypatch):
     got = []
-    monkeypatch.setattr(agent_service.announce, "start", lambda text, urgent, **kw: got.append((text, urgent)))
+    monkeypatch.setattr(agent_service.announce, "run", lambda text, urgent, **kw: got.append((text, urgent)) or True)
     c = companion()
     c.home_command("announce", {"text": " The battery is low. ", "urgent": True})
     assert got == [("The battery is low.", True)] and c.home.woke == 0

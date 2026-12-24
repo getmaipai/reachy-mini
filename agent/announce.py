@@ -18,6 +18,7 @@ import speaker
 TRY_S = 0.5
 WAIT_S = 30.0               # after this a line that still cannot be said is dropped
 MAX_S = 45.0
+ACK_WAIT_S = 12.0           # an announce that is answered waits this long for the floor; Home waits 20 s for the answer
 
 
 def fetch(session, text):
@@ -47,7 +48,7 @@ def seconds_of(data):
     return min(MAX_S, len(data) / float(per_second) + 0.3)
 
 
-def say(text, urgent, fetch, sound, spk=None, talking=lambda: False, log=print, sleep=time.sleep):
+def say(text, urgent, fetch, sound, spk=None, talking=lambda: False, log=print, sleep=time.sleep, wait_s=WAIT_S):
     """Fetch the line and play it when the floor is free. sound(path, seconds) plays one file. True when it was said."""
     spk = spk or speaker.DEFAULT
     try:
@@ -59,7 +60,7 @@ def say(text, urgent, fetch, sound, spk=None, talking=lambda: False, log=print, 
     with tempfile.NamedTemporaryFile(prefix="maipai-announce-", suffix=".wav", delete=False) as f:
         f.write(data)
     try:
-        for _ in range(int(WAIT_S / TRY_S)):
+        for _ in range(int(wait_s / TRY_S)):
             if not talking() and spk.play(speaker.CUT_IN if urgent else speaker.OTHER, "announce",
                                           lambda: sound(f.name, seconds), ttl=seconds + 6):
                 return True
@@ -68,6 +69,12 @@ def say(text, urgent, fetch, sound, spk=None, talking=lambda: False, log=print, 
         return False
     finally:
         os.remove(f.name)
+
+
+def run(text, urgent, **kw):
+    """say() on the calling thread, so the command can be answered with what happened. True when it was said."""
+    kw.setdefault("wait_s", ACK_WAIT_S)
+    return say(text, urgent, **kw)
 
 
 def start(text, urgent, **kw):

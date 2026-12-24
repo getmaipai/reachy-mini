@@ -44,6 +44,7 @@ def setting(name, default):
     return type(default)(v) if v else default
 
 
+WAKE_CONFIRM_S = 12.0          # how long a body gets to confirm it is awake before it refuses to speak (wake_failed)
 AUTO_SLEEP_MIN = setting("AGENT_AUTO_SLEEP_MIN", 10.0)   # 0 turns auto-sleep off
 STARE_REST_MIN = setting("AGENT_WAKE_STARE_REST_MIN", 30.0)   # with look to wake on: minutes it rests head up before sleeping
 REST_SWAY_S = 4.0                                             # resting, it still breathes: a head that never moves looks dead
@@ -65,6 +66,7 @@ ANTENNA_APPSTART_WINDOW = 30.0                          # seconds an antenna tou
 from motor_guard import BackendGuard, MotorGuard, StockAppGuard
 import handling_watch
 import announce
+import wake_first
 import home_report
 import offline_alerts
 import head_control
@@ -1127,7 +1129,7 @@ class Companion:
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
         self._end_rest()
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
-        self.quiet_ready = why in ("revive", "resume", "look")       # a look wakes it softly: no chime
+        self.quiet_ready = why in ("revive", "resume", "look", "announce")       # a look wakes it softly: no chime
         log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
         self.asked = not offline
         move = not (GUARD.faulted or self.handled)   # stuck, held or fallen: it still hears and answers, without moving
@@ -1544,9 +1546,9 @@ class Companion:
         log(f"Home command: {kind}")
         if kind == "announce":
             said = payload.get("text") if isinstance(payload, dict) else None
-            if isinstance(said, str) and said.strip():
-                self.announce(said.strip(), payload.get("urgent") is True)
-            return
+            if not (isinstance(said, str) and said.strip()):
+                return {"result": "refused:empty"}
+            return self.announce(said.strip(), payload.get("urgent") is True)
         if kind == "settings_changed":
             values = payload.get("values") if isinstance(payload, dict) else None
             follow = values.get("robot.follow_reactions") if isinstance(values, dict) else None
@@ -1601,10 +1603,31 @@ class Companion:
         self.last_talk = time.time()
 
     def announce(self, text, urgent):
-        """Say a line Home sent, in Home's voice for this robot."""
-        announce.start(text, urgent, fetch=lambda words: announce.fetch(self.channel.voice, words),
-                       sound=lambda path, seconds: sound_out.play(path, post, log, seconds, sleep=time.sleep),
-                       talking=self.someone_talking, log=log)
+        """Say a line Home sent, in Home's voice for this robot, and answer with what happened. A sleeping body wakes first."""
+        said = {}
+
+        def say():
+            ok = announce.run(text, urgent, fetch=lambda words: announce.fetch(self.channel.voice, words),
+                              sound=lambda path, seconds: sound_out.play(path, post, log, seconds, sleep=time.sleep),
+                              talking=self.someone_talking, log=log)
+            said["heard"] = bool(ok and self.someone_talking())
+            return ok
+
+        result = self.speak_awake(say)
+        answer = {"result": result}
+        if result == "said" and said.get("heard"):
+            answer["heard_by_someone"] = True     # only a yes is sent: a body that cannot tell stays silent on it
+        return answer
+
+    def speak_awake(self, say):
+        """The one gate in this body's speech path (wake_first.py): awake before any word, and not back to sleep mid-sentence."""
+        def wake():
+            self.last_talk = time.monotonic()
+            self._wake_and_chat("announce")
+        self.last_talk = time.monotonic()             # the idle clock restarts: no auto-sleep while it is about to speak
+        result = wake_first.speak(say, asleep=lambda: AGENT_STATE.get("asleep") is True, wake=wake, wait_s=WAKE_CONFIRM_S, log=log)
+        self.last_talk = time.monotonic()             # and again after the last word, so it returns to its normal sleep rules from here
+        return result
 
     def someone_talking(self):
         return BEARINGS.spoke_within(time.monotonic(), SPEECH_QUIET_S)
