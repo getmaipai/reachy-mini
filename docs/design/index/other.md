@@ -29,7 +29,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/brain-mode.sh` (131): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
 - `agent/camera-color.sh` (138): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and 
 - `agent/check.sh` (77): Read-only status checks for a Reachy Mini robot. Every check prints one verdict line.
-- `agent/clip_rules.py` (97): Canned clips for the moments the brain is down: pure rules, no audio and no network.
+- `agent/clip_rules.py` (25): Canned clips for the moments the brain is down. The rules are shared by every bot: maipai_bot_host.speech.offl
 - `agent/default-volume.sh` (14): Set the speaker volume once the Reachy daemon is up after boot.
 - `agent/deploy-remote.sh` (161): the robot-side half of scripts/agent-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
 - `agent/discovery.py` (86): The robot finds the brain computer again after its address changes (Slice 25).
@@ -51,9 +51,9 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/motion_gate.py` (191): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
 - `agent/motor_guard.py` (157): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
 - `agent/move-clock.sh` (52): Pollen's play_move reads the clock twice, so a goto's last step (or a clock step) can ask for a time outside t
-- `agent/offline_alerts.py` (48): What the robot says by itself when MaiPai Home is away: a low battery.
+- `agent/offline_alerts.py` (10): What the robot says by itself when MaiPai Home is away: a low battery. The rule is shared by every bot:
 - `agent/overheard_keeper.py` (86): Overheard: while the robot waits for its wake word, the listener keeps the last seconds of sound in memory onl
-- `agent/owner_volume.py` (34): The owner's speaker volume, set by a spoken command: validated here and stored in the kit settings (agent.env,
+- `agent/owner_volume.py` (4): The owner's speaker volume, set by a spoken command. The rule is shared by every bot: maipai_bot_host.speech.v
 - `agent/run.sh` (16): Start the kit service on the robot. cron calls this at boot and every
 - `agent/self_voice.py` (95): Item 8 of the bot defense list: the robot never takes its own voice, or a replay of it, for a person.
 - `agent/shared_look_runner.py` (50): HUM-84: when the person keeps looking off to one side, glance that way and back.

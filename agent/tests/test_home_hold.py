@@ -126,9 +126,9 @@ def test_a_voice_from_near_the_held_face_still_turns_the_head(monkeypatch):
 
 
 def test_the_head_turns_again_once_the_face_has_been_gone_long_enough(monkeypatch):
-    import home_hold
+    from maipai_bot_host.presence import face_hold   # the rule lives in commons; the agent's home_hold re-exports it
 
-    monkeypatch.setattr(home_hold, "HOLD_LOST_S", 0.5)
+    monkeypatch.setattr(face_hold, "HOLD_LOST_S", 0.5)
     manager, stdin, seen = start(monkeypatch, FACE)
     seen["face"] = None
     time.sleep(1.0)
