@@ -4,7 +4,6 @@ Imported only when the Home brain is active: `people_memory` is a MaiPai Home fe
 """
 from __future__ import annotations
 
-PEOPLE_MEMORY = "people_memory"
 HOME_BRAIN_KIND = "home"
 
 
