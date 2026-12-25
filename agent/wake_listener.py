@@ -23,51 +23,18 @@ import sys
 import time
 
 import numpy as np
-import onnxruntime as ort
+from maipai_bot_host.speech import onnx_wake
 
 import media_words
 
-FRAME = 1280          # 80 ms at 16 kHz, the size openWakeWord expects
+FRAME = onnx_wake.FRAME          # 80 ms at 16 kHz, the size openWakeWord expects
 
 
-class Detector:
-    """openWakeWord-compatible pipeline using only numpy and onnxruntime.
-
-    16 kHz int16 audio -> melspectrogram (mel/10 + 2) -> embedding on the last
-    76 mel frames -> wake head on the last 16 embeddings. Checked against the
-    openwakeword 0.6.0 package: identical scores on test clips.
-    """
+class Detector(onnx_wake.Detector):
+    """The shared openWakeWord pipeline (commons speech/onnx_wake.py) with the "Hey Reachy" head."""
 
     def __init__(self, models):
-        o = ort.SessionOptions()
-        o.intra_op_num_threads = 1
-        o.inter_op_num_threads = 1
-
-        def load(name):
-            return ort.InferenceSession(os.path.join(models, name), o, providers=["CPUExecutionProvider"])
-
-        self.mel = load("melspectrogram.onnx")
-        self.emb = load("embedding_model.onnx")
-        self.head = load("hey_reachy.onnx")
-        self.n_emb = self.head.get_inputs()[0].shape[1]
-        self.reset()
-
-    def reset(self):
-        self.tail = np.zeros(0, dtype=np.float32)
-        self.mels = np.ones((76, 32), dtype=np.float32)
-        self.embs = np.zeros((self.n_emb, 96), dtype=np.float32)
-
-    def feed(self, frame):
-        x = frame.astype(np.float32)
-        buf = np.concatenate([self.tail[-480:], x]) if self.tail.size else x
-        self.tail = buf
-        mel = self.mel.run(None, {self.mel.get_inputs()[0].name: buf[None, :]})[0]
-        mel = np.squeeze(mel) / 10.0 + 2.0
-        self.mels = np.vstack([self.mels, mel[-8:]])[-76:]
-        e = self.emb.run(None, {self.emb.get_inputs()[0].name: self.mels[None, :, :, None]})[0]
-        self.embs = np.vstack([self.embs, np.squeeze(e)[None, :]])[-self.n_emb:]
-        s = self.head.run(None, {self.head.get_inputs()[0].name: self.embs[None, :, :]})[0]
-        return float(np.squeeze(s))
+        super().__init__(models, "hey_reachy.onnx")
 
 
 NAME_FLOOR = 0.4        # the name head reports from here; the service applies robot.wake.soft_word_sensitivity
@@ -75,23 +42,12 @@ NAME_GAP_S = 3.0
 NAME_MODEL = "reachy_name.onnx"
 
 
-class NameHead:
-    """A second small head on the embeddings the wake word already computes (soft wake word: the name said in a sentence).
-
-    It adds one tiny model run per 80 ms block and no feature work. The model is trained on the name alone; without the file the
-    soft wake word is off and nothing is loaded."""
+class NameHead(onnx_wake.NameHead):
+    """A second small head on the embeddings the wake word already computes (soft wake word: the name said in a sentence); the shared
+    head (commons speech/onnx_wake.py) with this robot's model file. Without the file the soft wake word is off and nothing is loaded."""
 
     def __init__(self, models):
-        o = ort.SessionOptions()
-        o.intra_op_num_threads = 1
-        o.inter_op_num_threads = 1
-        self.head = ort.InferenceSession(os.path.join(models, NAME_MODEL), o, providers=["CPUExecutionProvider"])
-        self.n_emb = self.head.get_inputs()[0].shape[1]
-
-    def score(self, embs):
-        window = embs[-self.n_emb:]
-        s = self.head.run(None, {self.head.get_inputs()[0].name: window[None, :, :]})[0]
-        return float(np.squeeze(s))
+        super().__init__(models, NAME_MODEL)
 
 
 def main():
