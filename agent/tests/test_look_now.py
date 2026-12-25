@@ -702,7 +702,7 @@ def test_home_asking_for_a_picture_takes_one_at_once(monkeypatch):
 
     root = pathlib.Path(__file__).resolve().parents[1]
     client = root.joinpath("home_client.py").read_text()
-    assert 'kind == "look"' in client                       # Home's request reaches the body helper
+    assert "def look(self)" in client and "voice.body.look_now()" in client   # Home's request reaches the body helper
     assert "a fresh picture the moment someone starts talking" not in client     # and no guess at speech start gets in its way
     body = root.joinpath("home_body.py").read_text()
     assert "turned.set()\n                    look_now.set()" in body     # no hold-back delay, no rate limit

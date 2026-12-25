@@ -36,7 +36,7 @@ import urllib.request
 
 import numpy as np
 from maipai_bot_host import turn_clock
-from maipai_bot_host.speech.duplex import DuplexPlayer, hold, ws_url  # noqa: F401  (the agent and its tests read ws_url here)
+from maipai_bot_host.speech.duplex import DuplexClient, DuplexFault, DuplexHandler, DuplexPlayer, hold, ws_url  # noqa: F401  (the agent and its tests read ws_url here)
 
 from maipai_bot_host.presence.overheard_wire import OverheardClip, send as send_overheard
 
@@ -1141,33 +1141,26 @@ class HomeVoice:
             clip = OverheardClip(int(meta["started_ms_ago"]), int(meta["ended_ms_ago"]), pcm)
         await send_overheard(socket, clip, rate=RATE, block_bytes=FRAMES * 2)
 
-    async def connect(self):
-        from websockets.asyncio.client import connect
-        from websockets.exceptions import InvalidStatus
-        loop = asyncio.get_running_loop()
-        for attempt in (1, 2):
+    def duplex_client(self):
+        """The shared two-way voice client, wired to this robot's leased ports, sign-in and household certificate."""
+        def sign_in():
+            self.sign_in()
+            return self.cookie
+
+        def refresh():
+            if self.ports.leased:
+                return asyncio.get_running_loop().run_in_executor(None, self.ports.refresh)
+
+        def base_source():
             self.voice_base = self.ports.base_for("voice")
             self.url = self.url_override or ws_url(self.voice_base)
-            if self.cookie is None:
-                await loop.run_in_executor(None, self.sign_in)
-            try:
-                trust = home_pair.ssl_context() if self.url.startswith("wss:") else None
-                return await connect(self.url, additional_headers={"Cookie": self.cookie, "Origin": self.voice_base},
-                                     compression=None, open_timeout=6, ping_interval=PING_S, ping_timeout=PING_S, **({"ssl": trust} if trust else {}))
-            except InvalidStatus as exc:
-                status = exc.response.status_code
-                if status in (401, 403) and attempt == 1:
-                    self.cookie = None          # the sign-in ran out: do it again once
-                    continue
-                if status == 404:
-                    raise Fault("Home answered 404: full duplex voice is off there; turn it on in Home's voice "
-                                "settings, then say Hey Reachy again") from None
-                raise Fault(f"Home refused the voice connection ({status}); {PAIR_HINT}") from None
-            except (OSError, asyncio.TimeoutError) as exc:
-                if self.ports.leased:
-                    await asyncio.get_running_loop().run_in_executor(None, self.ports.refresh)
-                raise Fault(f"could not reach MaiPai Home at {self.base} ({exc}); check AGENT_HOME_URL in "
-                            "~/maipai-agent/agent.env and that Home is on, then say Hey Reachy again") from None
+            return self.voice_base
+
+        client = DuplexClient(self.base, sign_in, endpoint=ENDPOINT, device=device_name(), url=self.url_override,
+                              ssl_context=home_pair.ssl_context(), base_source=base_source, on_unreachable=refresh,
+                              off_hint="turn it on in Home's voice settings, then say Hey Reachy again")
+        client.cookie = self.cookie
+        return client
 
     woke = None              # who woke it for this session, told to Home in the hello
     trace_id = None          # ROBOT-TRACE-01: the turn Home is tracing, None while its switch is off
@@ -1199,29 +1192,43 @@ class HomeVoice:
             playback = subprocess.Popen(self.playback_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
             held = asyncio.Queue()
             tasks = [asyncio.create_task(self._microphone(capture, held, woke_at))]   # listen while Home connects
-            socket = await self.connect()
-            hello = {"type": "hello", "endpoint": ENDPOINT, "device": device_name()}
-            await socket.send(json.dumps(dict(hello, woke=self.woke) if self.woke else hello))
-            await self.send_overheard(socket)
-            self.body.start(self.base, self.cookie)
-            await self.body.face_wake_voice()
-            if getattr(self.body, "listen_pose", None) is not None:
-                # the microphone is open and Home is hearing it: the listening pose
-                self.body.listen_pose(True, f"woke by {self.woke or 'Home'}, Home hears the microphone")
-            self.session_running = True
-            try:
-                care_mood_unit.DEFAULT.care("talk")        # a conversation counts as care when Home's rule says so
-            except Exception:
-                pass
-            self.check_in_soon()
-            threading.Thread(target=self._play, args=(player, playback, stop, self.body), daemon=True).start()
-            tasks += [asyncio.create_task(self._send(held, socket, woke_at)),
-                      asyncio.create_task(self._listen(socket, player, idle)),
-                      asyncio.create_task(self._report(socket, player)),
-                      asyncio.create_task(self._idle_watch(player, idle)),
-                      asyncio.create_task(self._direction(socket, player))]
+            client = self.duplex_client()
+            handler = self.reply_handler(client, player, idle)
+
+            async def opened():
+                socket = client.socket
+                self.cookie = client.cookie or self.cookie
+                await self.send_overheard(socket)
+                self.body.start(self.base, self.cookie)
+                await self.body.face_wake_voice()
+                if getattr(self.body, "listen_pose", None) is not None:
+                    # the microphone is open and Home is hearing it: the listening pose
+                    self.body.listen_pose(True, f"woke by {self.woke or 'Home'}, Home hears the microphone")
+                self.session_running = True
+                try:
+                    care_mood_unit.DEFAULT.care("talk")        # a conversation counts as care when Home's rule says so
+                except Exception:
+                    pass
+                self.check_in_soon()
+                threading.Thread(target=self._play, args=(player, playback, stop, self.body), daemon=True).start()
+
+            async def microphone_ended(_socket):
+                await tasks[0]                   # a stopped microphone raises its Fault and ends the session
+
+            async def idle_watch(_socket):
+                await self._idle_watch(player, idle)
+
+            async def direction(socket):
+                await self._direction(socket, player)
+
+            async def trace_play(socket):
+                while True:
+                    await self._trace_play(socket, player)
+                    await asyncio.sleep(REPORT_S)
+
+            extra = [microphone_ended, idle_watch, direction, trace_play]
             if getattr(self.body, "take_stare", None) is not None:
-                async def watch_stare():
+                async def watch_stare(socket):
                     self.body.take_stare()      # a look from before this conversation counts for nothing
                     while True:
                         await asyncio.sleep(STARE_POLL_S)
@@ -1235,18 +1242,24 @@ class HomeVoice:
                         print("look: held, wake sent to Home (woke stare)", file=sys.stderr, flush=True)
                         emit("LOOK")
 
-                tasks.append(asyncio.create_task(watch_stare()))
+                extra.append(watch_stare)
+            hello = {"woke": self.woke} if self.woke else None
             try:
-                done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-                if self.sleep_requested.is_set():
-                    return
-                for task in done:
-                    task.result()
-                raise Fault("Home closed the voice connection; say Hey Reachy to start again")
-            finally:
-                for task in tasks:
-                    task.cancel()
-                await asyncio.gather(*tasks, return_exceptions=True)
+                outcome = await client.run(held, handler, player, hello=hello, on_open=opened, tasks=extra,
+                                           on_first_block=lambda: emit(f"HEARING {round((time.monotonic() - woke_at) * 1000)}"))
+            except DuplexFault as exc:
+                message = str(exc)
+                if message.endswith("check that Home is on"):     # the robot's own settings file is where the address lives
+                    message = message[:-len("check that Home is on")] + ("check AGENT_HOME_URL in ~/maipai-agent/agent.env "
+                                                                         "and that Home is on, then say Hey Reachy again")
+                raise Fault(message) from None
+            self.cookie = client.cookie or self.cookie
+            if outcome == "sleep":
+                self.sleep_requested.set()
+                self.sleep_reason = ""
+            if self.sleep_requested.is_set():
+                return
+            raise Fault("Home closed the voice connection; say Hey Reachy to start again")
         finally:
             stop.set()
             self.clip.reset()
@@ -1298,15 +1311,6 @@ class HomeVoice:
             return block
         guard.heard(np.frombuffer(block, "<i2"), now)
         return bytes(len(block)) if guard.active(now) else block
-
-    async def _send(self, held, socket, woke_at):
-        """Pass the microphone blocks to Home in order, starting with what was said while it connected."""
-        first = True
-        while True:
-            await socket.send(await held.get())
-            if first:
-                first = False
-                emit(f"HEARING {round((time.monotonic() - woke_at) * 1000)}")
 
     engagement = None
 
@@ -1396,65 +1400,83 @@ class HomeVoice:
             return self.body.command({"command": "hold_still", "seconds": seconds})
         return False
 
+    def reply_handler(self, client, player, idle):
+        """What this robot does with each message Home sends (the shared client reads the socket and calls these)."""
+        voice = self
+
+        class Reply(DuplexHandler):
+            socket = None
+
+            def _socket(self):
+                return self.socket or client.socket
+
+            def audio(self, data):
+                player.push(data)
+
+            async def audio_start(self, generation):
+                voice.engage({"type": "audio"})          # a soft wake Home answers is taken up
+                player.start(generation or player.generation + 1)
+                voice.reply_trace = voice.trace_id
+                voice.reply_started = voice.reply_all_sent = False
+                await voice._trace(self._socket(), "robot_received")
+
+            def flush(self, fade_ms):
+                voice.reply_trace = None
+                player.flush(fade_ms)
+                voice.body.flush()
+
+            async def command(self, payload):
+                if voice.perform_command(payload):
+                    idle.touch()
+                    await voice._trace(self._socket(), "robot_action", payload.get("name"))
+                elif payload.get("name") == "look_at_speaker":
+                    voice.body.turn_to_speaker(time.monotonic())
+                elif payload.get("name") == "send_clip":
+                    if voice.clip.ask(payload):
+                        idle.touch()            # the person is waiting for this answer
+                elif payload.get("name") == "send_evidence":
+                    voice.evidence_on = True
+
+            def look(self):
+                voice.body.look_now()          # you finished asking: the picture that goes with it, taken now
+
+            async def cue(self, payload):
+                voice.engage(payload)
+                voice.body.cue(payload.get("cue"), payload.get("bearing_rad"), time.monotonic())
+                await voice._trace(self._socket(), "robot_action", payload.get("cue"))
+
+            def state(self, value):
+                voice.engage({"type": "state", "value": value})
+                if value == "listening":
+                    voice.reply_all_sent = True     # Home says this once it has sent the whole reply
+                emit(f"STATE {value}")
+                voice.body.state(value)
+                idle.touch()
+
+            def transcript(self, role, text):
+                emit(f"{'USER' if role == 'user' else 'ASSISTANT'} {text}")
+                idle.touch()
+
+            def other(self, kind, payload):
+                if kind == "trace":
+                    voice.trace_id = str(payload.get("id") or "") or None if payload.get("on") else None
+                    if voice.trace_id is None:
+                        voice.reply_trace = None
+                    # "words" is Home's say on whether this turn's lines may be written down (never for a child or teen).
+                    emit(f"TRACE {('on words' if payload.get('words') is True else 'on') if payload.get('on') else 'off'}")
+
+            def drained(self):
+                return player.drained()
+
+        return Reply()
+
     async def _listen(self, socket, player, idle):
-        """Apply what Home sends: reply audio, cuts, transcripts and states."""
-        async for message in socket:
-            if isinstance(message, (bytes, bytearray)):
-                player.push(bytes(message))
-                continue
-            try:
-                payload = json.loads(message)
-            except ValueError:
-                continue
-            kind = payload.get("type") if isinstance(payload, dict) else None
-            self.engage(payload)
-            if kind == "trace":
-                self.trace_id = str(payload.get("id") or "") or None if payload.get("on") else None
-                if self.trace_id is None:
-                    self.reply_trace = None
-                # "words" is Home's say on whether this turn's lines may be written down (never for a child or teen).
-                emit(f"TRACE {('on words' if payload.get('words') is True else 'on') if payload.get('on') else 'off'}")
-            elif kind == "audio":
-                player.start(int(payload.get("generation", player.generation + 1)))
-                self.reply_trace = self.trace_id
-                self.reply_started = self.reply_all_sent = False
-                await self._trace(socket, "robot_received")
-            elif kind == "flush":
-                self.reply_trace = None
-                player.flush(int(payload.get("fade_ms", 120)))
-                self.body.flush()
-            elif kind == "command" and payload.get("name") == "sleep":
-                while not player.drained():
-                    await asyncio.sleep(0.02)
-                await asyncio.sleep(PLAYOUT_DRAIN_S)
-                self.sleep_requested.set()
-                self.sleep_reason = ""
-                return
-            elif kind == "command" and self.perform_command(payload):
-                idle.touch()
-                await self._trace(socket, "robot_action", payload.get("name"))
-            elif kind == "command" and payload.get("name") == "look_at_speaker":
-                self.body.turn_to_speaker(time.monotonic())
-            elif kind == "command" and payload.get("name") == "send_clip":
-                if self.clip.ask(payload):
-                    idle.touch()            # the person is waiting for this answer
-            elif kind == "command" and payload.get("name") == "send_evidence":
-                self.evidence_on = True
-            elif kind == "look":
-                self.body.look_now()          # you finished asking: the picture that goes with it, taken now
-            elif kind == "cue":
-                self.body.cue(payload.get("cue"), payload.get("bearing_rad"), time.monotonic())
-                await self._trace(socket, "robot_action", payload.get("cue"))
-            elif kind == "state":
-                if payload.get("value") == "listening":
-                    self.reply_all_sent = True     # Home says this once it has sent the whole reply
-                emit(f"STATE {payload.get('value', '')}")
-                self.body.state(payload.get("value", ""))
-                idle.touch()
-            elif kind == "transcript" and payload.get("final", True):
-                role = "USER" if payload.get("role") == "user" else "ASSISTANT"
-                emit(f"{role} {' '.join(str(payload.get('text', '')).split())}")
-                idle.touch()
+        """Apply what Home sends on one socket (the session itself runs the same handler through the shared client)."""
+        handler = self.reply_handler(None, player, idle)
+        handler.socket = socket
+        if await DuplexClient._listen(socket, handler) == "sleep":
+            self.sleep_requested.set()
+            self.sleep_reason = ""
 
     async def _trace(self, socket, stage, reason=None):
         """Tell Home one stage of the traced reply. Does nothing while the trace is off."""
@@ -1475,14 +1497,6 @@ class HomeVoice:
         if self.reply_started and self.reply_all_sent and player.drained():
             await self._trace(socket, "robot_play_finished")
             self.reply_trace = None
-
-    async def _report(self, socket, player):
-        """Tell Home how far the reply got, ten times a second."""
-        while True:
-            await socket.send(json.dumps({"type": "played", "generation": player.generation,
-                                          "ms": math.ceil(player.position_ms())}))
-            await self._trace_play(socket, player)
-            await asyncio.sleep(REPORT_S)
 
     async def _direction(self, socket, player):
         """Forward local speech direction without blocking audio or owning session health."""
