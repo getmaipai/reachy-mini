@@ -55,3 +55,56 @@ def test_the_service_says_why_a_listener_died_and_comes_back_in_seconds(monkeypa
     comp.start_listener()
     assert "onnx_wake" in logged[-1] and "retrying in 3 s" in logged[-1]
     assert comp.listener_retry_at - agent_service.time.time() < 4
+
+
+def _comp(monkeypatch, cooldown, app_running=False):
+    import agent_service
+    logged, ran = [], []
+    monkeypatch.setattr(agent_service, "log", logged.append)
+    comp = object.__new__(agent_service.Companion)
+    comp.name_q = agent_service.queue.Queue()
+    comp.cooldown, comp.app_running = cooldown, app_running
+    monkeypatch.setattr(comp, "_run", lambda fn, *a: ran.append(a))
+    return comp, logged, ran
+
+
+def test_a_name_inside_the_cooldown_is_logged_and_counted_not_dropped_silently(monkeypatch):
+    comp, logged, ran = _comp(monkeypatch, cooldown=110.0)
+    comp.name_q.put("NAME 0.81")
+    comp.take_names(100.0, waiting=True)
+    assert ran == [] and any("0.81" in m and "10 s too soon" in m for m in logged)
+    assert comp.stats().dropped == {("name", "cooldown"): 1}
+
+
+def test_a_name_in_an_open_conversation_is_counted_and_a_name_when_free_is_acted_on(monkeypatch):
+    comp, logged, ran = _comp(monkeypatch, cooldown=0.0, app_running=True)
+    comp.name_q.put("NAME 0.70")
+    comp.take_names(100.0, waiting=True)
+    assert ran == [] and comp.stats().dropped == {("name", "conversation"): 1}
+    comp.app_running = False
+    comp.name_q.put("NAME 0.90")
+    comp.take_names(100.0, waiting=True)
+    assert ran == [("NAME 0.90",)]
+
+
+def test_the_hourly_line_counts_name_wakes_apart_and_says_what_was_ignored():
+    st = wake_stats.WakeStats(now=0.0)
+    st.wake()
+    st.name_wake()
+    st.name_wake()
+    st.ignored("name", "cooldown")
+    line = st.report(3600.0)
+    assert "wakes 1;" in line and "name wakes 2" in line and "name in cooldown 1" in line
+
+
+def test_speech_bursts_are_counted_by_length_and_a_click_is_not():
+    b = wake_stats.Bursts()
+    done = [b.feed(v) for v in [True] * 10 + [False] + [True] * 2 + [False]]
+    assert done[10] == 0.8 and done[13] is None
+
+
+def test_the_hourly_line_counts_bursts():
+    st = wake_stats.WakeStats(now=0.0)
+    st.burst(1.5)
+    st.burst(0.8)
+    assert "speech bursts 2 (2 s)" in st.report(3600.0)

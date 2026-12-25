@@ -1449,6 +1449,7 @@ class Companion:
         if wake is None:
             return False
         log(f"heard its name ({score:.2f}): waking quietly, Home decides whether it was meant for it")
+        self.stats().name_wake()
         if wake.clip is not None:
             self.pending_overheard = ({"ok": True, "started_ms_ago": wake.clip.started_ms_ago, "ended_ms_ago": wake.clip.ended_ms_ago}, wake.clip.pcm)
         self.cooldown = time.time() + 15
@@ -1976,8 +1977,31 @@ class Companion:
                     self.stats().near(float(line.split()[1]))
                 except (IndexError, ValueError):
                     pass
+            elif line.startswith("BURST"):
+                try:
+                    self.stats().burst(float(line.split()[1]))
+                except (IndexError, ValueError):
+                    pass
             elif line.startswith("BUSY"):
                 self.stats().busy_open()
+
+    def take_names(self, now, waiting):
+        """Soft wake word lines from the listener (NAME <score>): act on one when the robot waits, and count and log each one it drops.
+
+        A conversation open means the microphone is Home's and Home judges the words, so a name then is rightly not acted on here.
+        The cooldown after a wake (15 s) keeps the robot from waking on its own chime or voice; a name heard inside it is logged with
+        the time left, so the next measurement can say whether the cooldown costs real names.
+        """
+        names = getattr(self, "name_q", None)
+        while names is not None and not names.empty():
+            line = names.get()
+            if not waiting or self.app_running:
+                self.stats().ignored("name", "conversation")
+            elif now < self.cooldown:
+                self.stats().ignored("name", "cooldown")
+                log(f"heard its name ({line}) {self.cooldown - now:.0f} s too soon after the last wake: ignored")
+            else:
+                self._run(self.name_heard, line)
 
     def stats(self):
         if self.wstats is None:
@@ -2113,13 +2137,11 @@ class Companion:
             if not busy:
                 self.return_mic()
         if not self.looking:
-            names = getattr(self, "name_q", None)      # a soft wake word line from the listener
-            while names is not None and not names.empty():
-                line = names.get()
-                if waiting and not self.app_running and now >= self.cooldown:
-                    self._run(self.name_heard, line)
+            self.take_names(now, waiting)
             while not self.wake_q.empty():
                 heard = self.wake_q.get()
+                if not (waiting and not self.app_running):
+                    self.stats().ignored("wake word", "conversation")        # counted, never silent
                 if waiting and not self.app_running:
                     log(f"heard the wake word ({heard})")
                     self.stats().wake()

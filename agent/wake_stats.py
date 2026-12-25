@@ -7,6 +7,24 @@ is the wake listener holding the microphone. Once an hour it returns one log lin
 MAX_TICK_S = 60.0       # one tick counts at most this long, so a stalled loop cannot claim an hour it did not watch
 
 
+class Bursts:
+    """Counts bursts of speech-like sound from a per-block voiced flag (80 ms blocks); keeps no audio. Returns a burst's length in
+    seconds on the block that ends it. Bursts under MIN_BURST_S are coughs and clicks and are not reported."""
+
+    MIN_BURST_S = 0.5
+    BLOCK_S = 0.08
+
+    def __init__(self):
+        self.blocks = 0
+
+    def feed(self, voiced):
+        if voiced:
+            self.blocks += 1
+            return None
+        done, self.blocks = self.blocks * self.BLOCK_S, 0
+        return done if done >= self.MIN_BURST_S else None
+
+
 class WakeStats:
     def __init__(self, now, hour_s=3600.0):
         self.hour_s = hour_s
@@ -16,7 +34,11 @@ class WakeStats:
     def _reset(self):
         self.waiting_s = 0.0      # seconds the robot should have been listening
         self.up_s = 0.0           # of those, seconds the listener held the microphone
-        self.wakes = 0
+        self.wakes = 0            # wake-word wakes
+        self.bursts = 0           # speech-like bursts of 0.5 s or more the room made while the robot listened
+        self.burst_s = 0.0
+        self.name_wakes = 0       # soft word (the name in a sentence) wakes
+        self.dropped = {}         # (what, why) -> count: words heard and not acted on
         self.busy = 0
         self.near_scores = []
         self.ready_ms = []
@@ -31,6 +53,16 @@ class WakeStats:
 
     def wake(self):
         self.wakes += 1
+
+    def burst(self, seconds):
+        self.bursts += 1
+        self.burst_s += seconds
+
+    def name_wake(self):
+        self.name_wakes += 1
+
+    def ignored(self, what, why):
+        self.dropped[(what, why)] = self.dropped.get((what, why), 0) + 1
 
     def near(self, score):
         self.near_scores.append(score)
@@ -47,9 +79,10 @@ class WakeStats:
             return None
         pct = 100.0 * self.up_s / self.waiting_s if self.waiting_s > 0 else 100.0
         best = f" (best {max(self.near_scores):.2f})" if self.near_scores else ""
+        drops = ", ".join(f"{what} in {why} {n}" for (what, why), n in sorted(self.dropped.items())) or "none"
         ready = ", ".join(f"{m} ms" for m in self.ready_ms) if self.ready_ms else "none"
-        line = (f"wake stats, last hour: listener up {pct:.0f}% of {self.waiting_s:.0f} s it should listen; wakes {self.wakes}; "
-                f"near misses {len(self.near_scores)}{best}; busy microphone opens {self.busy}; word to ready {ready}")
+        line = (f"wake stats, last hour: listener up {pct:.0f}% of {self.waiting_s:.0f} s it should listen; wakes {self.wakes}; name wakes {self.name_wakes}; "
+                f"ignored {drops}; speech bursts {self.bursts} ({self.burst_s:.0f} s); near misses {len(self.near_scores)}{best}; busy microphone opens {self.busy}; word to ready {ready}")
         self.began = now
         self._reset()
         return line

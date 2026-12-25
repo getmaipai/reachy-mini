@@ -26,6 +26,7 @@ import numpy as np
 from maipai_bot_host.speech import onnx_wake
 
 import media_words
+import wake_stats
 
 FRAME = onnx_wake.FRAME          # 80 ms at 16 kHz, the size openWakeWord expects
 
@@ -104,6 +105,12 @@ def main():
     stats = os.environ.get("AGENT_LISTENER_STATS") == "1"
     blocks, stats_at, name_at = 0, time.monotonic(), 0.0
     words = media_words.Words()      # HUM-97, off unless Home turned it on
+    voiced, bursts = None, wake_stats.Bursts()      # counts speech-like bursts for the hourly stats; keeps no audio
+    try:
+        import overheard_keeper as _ok
+        voiced = _ok.Voiced()
+    except Exception:
+        pass
     parent = os.getppid()
     wait_s = float(os.environ.get("AGENT_MIC_OPEN_WAIT_S", "20"))
     retry_s = float(os.environ.get("AGENT_MIC_RETRY_S", "0.5"))
@@ -125,6 +132,10 @@ def main():
             frame, raw = raw, None
             block = np.frombuffer(frame, dtype=np.int16)
             words.block(block)
+            if voiced is not None:
+                length = bursts.feed(voiced(block))
+                if length is not None:
+                    print(f"BURST {length:.1f}", flush=True)
             if keeper is not None:
                 try:
                     keeper.add(block, time.monotonic())
