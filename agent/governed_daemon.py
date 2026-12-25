@@ -30,6 +30,9 @@ MAX_DEG_PER_S = joint_limits.HEAD_TURN_DEG_PER_S     # the head as a whole; ever
 ACCEL_DEG_S2 = joint_limits.HEAD.accel
 MAX_STEP_S = 0.03               # the motor loop ticks every 0.02 s; a later tick moves no further than this much time allows
 STALE_S = 0.5                   # no write for this long: the last position may be wrong, start again from the measured one
+STUCK_POLLS = 50               # of 20 ms: a goto stops waiting when the command has moved less than STUCK_DEG in this long (a held or dead motor)
+STUCK_DEG = 1.0
+STUCK_COMMANDED_DEG_S, STUCK_MEASURED_DEG_S, STUCK_OTHERS_DEG_S = 30.0, 3.0, 15.0     # a motor asked for this, that did not move, beside two that did
 SETTLE_POLLS = 400              # of 20 ms: how long a Pollen goto waits for the motors to arrive
 LOG_EVERY_S = 5.0
 MEASURE_S = 0.06                # the measured speed in the log is an average over at least this long
@@ -436,6 +439,8 @@ class GovernedController:
         self._peak = {}
         self._logged_at = clock()
         self._rebased = {}
+        self._last_out = None
+        self.travelled = 0.0                    # degrees the command has moved in all, so a goto can tell a move that goes on from one that is stuck
         self.trace = MoveTrace(clock)
 
     def __getattr__(self, name):
@@ -554,6 +559,9 @@ class GovernedController:
             return
         out = self._governor.step(pending, measured)
         self.lagging = not self._governor.settled
+        if self._last_out is not None:
+            self.travelled += sum(abs(value - self._last_out.get(name, value)) for name, value in out.items())
+        self._last_out = dict(out)
         acted = self._governor.take_rebased()
         for name, gap in acted.items():
             self._rebased[name] = max(self._rebased.get(name, 0.0), gap)
@@ -585,11 +593,20 @@ class GovernedController:
             for name, (asked, limit) in sorted(self._governor.take_limited().items()):
                 log.info("governor: stretched %s: asked %.0f deg/s, limit %.0f deg/s; it takes longer, it is not dropped", name, asked, limit)
             rebased, self._rebased = self._rebased, {}
-            for name, gap in sorted(rebased.items()):
-                log.info("governor: %s is held or pushed %.0f deg off its command; the command follows it, so it cannot whip when let go", name, gap)
             commanded = {name: round(speed, 1) for name, speed in self._governor.take_peaks().items() if speed > 1.0}
             read = {name: round(speed, 1) for name, speed in self._peak.items()}
             self._peak = {}
+            # One motor commanded fast that did not move while the others did is not a hand and not a speed limit: a servo in error,
+            # unpowered or jammed (stewart_2 after a carry, 2026-12-25). Say so, and do not call it "held or pushed".
+            others_moved = sum(1 for speed in read.values() if speed >= STUCK_OTHERS_DEG_S) >= 2
+            dead = sorted(n for n, gap in rebased.items() if others_moved and commanded.get(n, 0.0) >= STUCK_COMMANDED_DEG_S
+                          and read.get(n, 0.0) < STUCK_MEASURED_DEG_S)
+            for name in dead:
+                log.warning("governor: %s is not responding: it was commanded up to %.0f deg/s and moved %.1f deg/s while other motors moved; "
+                            "check it for a hardware error or a jam, and turn the robot off and on", name, commanded[name], read.get(name, 0.0))
+            for name, gap in sorted(rebased.items()):
+                if name not in dead:
+                    log.info("governor: %s is held or pushed %.0f deg off its command; the command follows it, so it cannot whip when let go", name, gap)
             if commanded or read:
                 log.info("governor: commanded peak deg/s %s; measured peak deg/s %s", commanded, read)
 
@@ -652,10 +669,15 @@ def apply(cls, clock=time.monotonic):
 
     async def goto_target(self, *args, **kwargs):
         await original_goto(self, *args, **kwargs)
-        for _ in range(SETTLE_POLLS):           # goto_sleep turns the motors off after this: arrive first
+        mark = self.c.travelled
+        for poll in range(1, SETTLE_POLLS + 1):  # goto_sleep turns the motors off after this: arrive first
             await asyncio.sleep(0.02)
             if not self.c.lagging:
                 return
+            if poll % STUCK_POLLS == 0:          # one motor that never arrives must not hold every move for the full wait
+                if self.c.travelled - mark < STUCK_DEG:
+                    return
+                mark = self.c.travelled
 
     cls.__init__ = __init__
     cls._update = lambda self: update(self, original_update)

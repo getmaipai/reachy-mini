@@ -567,6 +567,44 @@ def test_a_motor_switch_from_another_thread_never_stops_the_motor_loop(monkeypat
     run(backend, clock, 0.5)                                 # and the loop goes on afterwards
 
 
+def test_a_goto_does_not_wait_the_full_time_for_a_motor_that_never_arrives():
+    """One held or dead motor kept the governor from settling, so every goto waited the full 8 s and Pollen dropped the moves meanwhile."""
+    import asyncio
+    backend, clock = awake()
+    bus(backend).hand["stewart_2"] = 0.0                     # stewart_2 is held where it is
+    backend.want = [0.0] + [math.radians(15)] * 6
+
+    async def go():
+        task = asyncio.ensure_future(backend.goto_target())
+        for _ in range(gd.SETTLE_POLLS):
+            await asyncio.sleep(0)
+            clock.now += TICK
+            backend._update()
+            bus(backend).advance(TICK)
+            if task.done():
+                return _
+        return None
+
+    async def fast_sleep(_):
+        await real_sleep(0)
+    real_sleep = asyncio.sleep
+    import unittest.mock as mock
+    with mock.patch.object(gd.asyncio, "sleep", fast_sleep):
+        polls = asyncio.run(go())
+    assert polls is not None and polls < gd.SETTLE_POLLS / 2
+
+
+def test_one_motor_that_does_not_move_while_the_others_do_is_named_not_responding(caplog):
+    backend, clock = awake()
+    bus(backend).hand["stewart_2"] = 0.0
+    backend.want = [0.0] + [math.radians(25)] * 6
+    with caplog.at_level(logging.INFO, logger="maipai.governor"):
+        run(backend, clock, 8.0)
+    text = "\n".join(r.getMessage() for r in caplog.records)
+    assert "stewart_2 is not responding" in text and "hardware error" in text
+    assert "stewart_2 is held or pushed" not in text
+
+
 def test_the_caps_file_says_each_motors_state_without_the_journal(tmp_path, monkeypatch):
     """The journal dropped or hid the left_antenna line twice; this file is read with a plain cat and does not depend on log lines."""
     monkeypatch.setattr(gd, "CAPS_FILE", str(tmp_path / "caps.json"))
