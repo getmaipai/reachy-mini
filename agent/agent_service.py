@@ -22,6 +22,7 @@ import signal
 import subprocess
 import sys
 import threading
+import types
 import time
 import urllib.request
 import datetime
@@ -1031,6 +1032,9 @@ class HomeVoice:
 
 RECONNECT_S = 120.0          # how long a dropped Home connection is retried before the robot lies down
 RECONNECT_FIRST_S, RECONNECT_EVERY_S = 5.0, 8.0
+REST_NOD_RAD = math.radians(9.0)       # a resting nod dips the head this far and returns (the body's own nod is the same size)
+REST_TILT_RAD = math.radians(8.0)      # a resting perk tilts the head this far and returns
+REST_GESTURE_S = 0.4                   # each half of a resting gesture
 SWAY_S = 3.0                 # one slow look to the side while retrying
 LIFT_S = 10.0                # a wake's head lift takes this long to show in the pose
 DROPPED = ("the voice session stopped (Connection", "Home closed the voice connection")
@@ -1726,7 +1730,8 @@ class Companion:
             import shared_look_runner
             quiet = bool(self.quiet_values and shared_look_runner.quiet_now(self.quiet_values))
             return notify_gesture.handle(payload, (self.home.body.command if self.home is not None else None), asleep=bool(AGENT_STATE.get("asleep")),
-                                         handled=bool(getattr(self, "handled", False)), faulted=bool(GUARD.faulted), quiet=quiet, log=log)
+                                         handled=bool(getattr(self, "handled", False)), faulted=bool(GUARD.faulted), quiet=quiet, log=log,
+                                         rest=types.SimpleNamespace(flags=self.rest_gesture_flags, play=self.rest_gesture_play))
         if kind == "settings_changed":
             values = payload.get("values") if isinstance(payload, dict) else None
             follow = values.get("robot.follow_reactions") if isinstance(values, dict) else None
@@ -1911,6 +1916,42 @@ class Companion:
             self.swayed_until = time.monotonic() + SWAY_S + 0.2
         except Exception as ex:
             log(f"could not move while reconnecting: {ex}")
+
+    rest_gesture_at = None            # monotonic time of the last gesture played at rest (the shared rule spaces them)
+    rest_gesture_thread = None
+
+    def rest_gesture_flags(self):
+        """How the agent stands for Home's nod or perk when no body helper is running: the inputs of the shared rest rule."""
+        now = time.monotonic()
+        return {"resting": self.resting is not None and not (self.home is not None and self.home.active),
+                "speaking": speaker.DEFAULT.holder_prio() is not None,
+                "waking": bool((self.busy and self.busy.is_alive()) or getattr(self, "looking", False) or self.reconnecting()),
+                "since_last_s": None if self.rest_gesture_at is None else now - self.rest_gesture_at}
+
+    def rest_gesture_play(self, cue):
+        """A nod (the head dips and returns) or a perk (a small tilt and back), from where the head is now, through the one head owner
+        and the daemon's governed motion: the same path as the rest sway."""
+        self.rest_gesture_at = time.monotonic()
+
+        def play():
+            try:
+                pose = get_json("/api/state/full")["head_pose"]
+                yaw, pitch, roll = pose.get("yaw", 0.0), pose.get("pitch", 0.0), pose.get("roll", 0.0)
+                dip, tilt = (REST_NOD_RAD, 0.0) if cue == "nod" else (0.0, REST_TILT_RAD)
+
+                def goto(pitch_to, roll_to, seconds):
+                    def move():
+                        post("/api/move/goto", {"head_pose": {"x": 0, "y": 0, "z": 0, "roll": roll_to, "pitch": pitch_to, "yaw": yaw},
+                                                "duration": seconds, "interpolation": "minjerk"})
+                        return yaw, pitch_to
+                    self.head.run("cue", move)
+                goto(pitch + dip, roll + tilt, REST_GESTURE_S)
+                time.sleep(REST_GESTURE_S + 0.1)
+                goto(pitch, roll, REST_GESTURE_S)
+            except Exception as ex:
+                log(f"gesture: {cue} at rest failed: {type(ex).__name__}: {ex}")
+        self.rest_gesture_thread = threading.Thread(target=play, daemon=True)
+        self.rest_gesture_thread.start()
 
     def _sleep(self):
         if self.home is not None and self.home.active:

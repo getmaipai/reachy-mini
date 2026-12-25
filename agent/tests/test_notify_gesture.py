@@ -96,6 +96,92 @@ def test_no_body_running_is_held_not_reported_as_ran(monkeypatch):
     c = ready(monkeypatch)
     c.home.body = home_client.BodyFeatures(enabled=True)          # the real one, with no process
     assert c.home.body.proc is None
-    assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "held:no body"}
-    assert "gesture: nod held, no body" in LOG
+    assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "held:not resting"}      # awake, not resting: no motion
+    assert "gesture: nod held, not resting" in LOG
     assert not any("asked of the body" in line for line in LOG)
+
+
+# Gestures at rest: no body helper, head up, no conversation. The agent's own head control plays them.
+
+def resting_robot(monkeypatch, quiet=False):
+    import time
+    import home_client
+    c = ready(monkeypatch, quiet=quiet)
+    c.home.body = home_client.BodyFeatures(enabled=True)        # the real one, no process: command() is False
+    c.resting, c.busy, c.looking, c.rest_gesture_at = time.monotonic(), None, False, None
+    c.sway, c.swayed_until = None, 0.0
+    posts = []
+    monkeypatch.setattr(agent_service, "get_json", lambda path, timeout=2: {"head_pose": {"yaw": 0.1, "pitch": 0.02, "roll": 0.0}})
+    monkeypatch.setattr(agent_service, "post", lambda path, body=None, timeout=30: posts.append((path, body)))
+    monkeypatch.setattr(agent_service.speaker.DEFAULT, "holder_prio", lambda: None)
+    c.home.active = False
+    return c, posts
+
+
+def played(c):
+    if getattr(c, "rest_gesture_thread", None) is not None:
+        c.rest_gesture_thread.join(5)
+
+
+def test_resting_robot_nods_and_home_is_told_ran(monkeypatch):
+    c, posts = resting_robot(monkeypatch)
+    assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "ran"}
+    played(c)
+    assert "gesture: nod played at rest (arrival)" in LOG
+    assert len(posts) == 2 and all(p[0] == "/api/move/goto" for p in posts)
+    down, back = (p[1]["head_pose"] for p in posts)
+    assert down["pitch"] > 0.02 and back["pitch"] == 0.02 and back["yaw"] == 0.1      # dips, then returns to where it was
+
+
+def test_resting_robot_perk_tilts_and_returns(monkeypatch):
+    c, posts = resting_robot(monkeypatch)
+    assert c.home_command("notify_gesture", {"gesture": "perk"}) == {"result": "ran"}
+    played(c)
+    tilt, back = (p[1]["head_pose"] for p in posts)
+    assert tilt["roll"] != 0.0 and back["roll"] == 0.0 and back["pitch"] == 0.02
+
+
+def test_each_rest_reason_gives_an_honest_hold_and_no_motion(monkeypatch):
+    cases = (("asleep", lambda c: agent_service.AGENT_STATE.update(asleep=True)),
+             ("being handled", lambda c: setattr(c, "handling", types.SimpleNamespace(handled=True))),
+             ("stuck or fallen", lambda c: setattr(agent_service.GUARD, "faulted", True)),
+             ("not resting", lambda c: setattr(c, "resting", None)),
+             ("speaking", lambda c: monkeypatch.setattr(agent_service.speaker.DEFAULT, "holder_prio", lambda: 1)),
+             ("waking", lambda c: setattr(c, "looking", True)),
+             ("too soon", lambda c: setattr(c, "rest_gesture_at", __import__("time").monotonic() - 3.0)))
+    for reason, setup in cases:
+        c, posts = resting_robot(monkeypatch)
+        setup(c)
+        assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": f"held:{reason}"}, reason
+        played(c)
+        assert posts == [], reason
+        assert f"gesture: nod held, {reason}" in LOG
+    c, posts = resting_robot(monkeypatch, quiet=True)
+    assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "held:quiet hours"}
+    assert posts == []
+
+
+def test_a_busy_wake_thread_is_waking(monkeypatch):
+    import threading
+    c, posts = resting_robot(monkeypatch)
+    gate = threading.Event()
+    c.busy = threading.Thread(target=gate.wait, daemon=True)
+    c.busy.start()
+    assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "held:waking"}
+    gate.set()
+    assert posts == []
+
+
+def test_a_second_gesture_inside_the_gap_is_held_too_soon(monkeypatch):
+    c, posts = resting_robot(monkeypatch)
+    assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "ran"}
+    played(c)
+    assert c.home_command("notify_gesture", {"gesture": "perk"}) == {"result": "held:too soon"}
+    assert len(posts) == 2
+
+
+def test_no_home_client_at_all_still_says_no_body(monkeypatch):
+    c, posts = resting_robot(monkeypatch)
+    c.home = None
+    assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "held:no body"}
+    assert posts == []
