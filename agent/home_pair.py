@@ -189,7 +189,7 @@ def read_token(path: Path | None = None) -> str:
 
 
 def leased_url(address: str, control_port: int) -> str:
-    """The control address Add a robot hands out: https, the hub's tailnet address and a port from 62900 to 62999."""
+    """The control address Add a robot hands out: plain http (the tailnet encrypts it), the hub's tailnet address and a port from 62900 to 62999."""
     host = address.strip().removeprefix('https://').removeprefix('http://').rstrip('/')
     if not host or '/' in host or ':' in host:
         raise RuntimeError(f'--address wants the bare address from Add a robot, such as 100.64.0.1, not {address!r}; '
@@ -197,7 +197,7 @@ def leased_url(address: str, control_port: int) -> str:
     if not 62900 <= control_port <= 62999:
         raise RuntimeError(f'--control-port {control_port} is outside 62900 to 62999; copy the control port from Add a '
                            'robot and retry')
-    return f'https://{host}:{control_port}'
+    return f'http://{host}:{control_port}'
 
 
 def save_home_url(url: str, path: Path | None = None) -> Path:

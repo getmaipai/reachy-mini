@@ -259,9 +259,9 @@ class PairTests(unittest.TestCase):
             self.pair.main(['--code', '-'])
         self.assertEqual(FakeHub.code_body_seen['pairing_secret'], 'from-stdin')
 
-    def test_leased_url_is_https_on_the_control_port(self):
-        self.assertEqual(self.pair.leased_url('100.64.0.1', 62923), 'https://100.64.0.1:62923')
-        self.assertEqual(self.pair.leased_url('https://100.64.0.1/', 62900), 'https://100.64.0.1:62900')
+    def test_leased_url_is_http_on_the_control_port(self):
+        self.assertEqual(self.pair.leased_url('100.64.0.1', 62923), 'http://100.64.0.1:62923')
+        self.assertEqual(self.pair.leased_url('https://100.64.0.1/', 62900), 'http://100.64.0.1:62900')
 
     def test_leased_url_refuses_a_port_outside_the_range_and_a_bad_address(self):
         with self.assertRaises(RuntimeError) as port:
@@ -279,8 +279,8 @@ class PairTests(unittest.TestCase):
     def test_save_home_url_replaces_the_old_line_and_keeps_the_rest(self):
         env = self.home / 'agent.env'
         env.write_text('A=1\nAGENT_HOME_URL=https://192.0.2.9:3000\nB=2\n')
-        self.pair.save_home_url('https://100.64.0.1:62910', env)
-        self.assertEqual(env.read_text(), 'A=1\nB=2\nAGENT_HOME_URL=https://100.64.0.1:62910\n')
+        self.pair.save_home_url('http://100.64.0.1:62910', env)
+        self.assertEqual(env.read_text(), 'A=1\nB=2\nAGENT_HOME_URL=http://100.64.0.1:62910\n')
 
 
 class Clock:
