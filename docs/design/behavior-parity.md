@@ -2,7 +2,7 @@
 
 # Bot behavior parity
 
-This table lists 171 bot behaviors; Reachy implements 87 and StackChan 120. Each row names the commons module and capability that define it, then how each bot stands: implemented, partial, not-possible (with the hardware reason) or not-yet. Rows marked `proposed:` still need a commons definition.
+This table lists 171 bot behaviors; Reachy implements 90 and StackChan 129. Each row names the commons module and capability that define it, then how each bot stands: implemented, partial, not-possible (with the hardware reason) or not-yet. Rows marked `proposed:` still need a commons definition.
 
 Built from code reading on 2026-12-24 (origin/main of each repo). A row is implemented only where code is wired; nothing here was seen on a robot unless a row says so. Where the other bot's code could not be proven, the row says not-yet.
 
@@ -13,14 +13,14 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Behavior | Commons (module, capability) | Reachy | StackChan |
 |---|---|---|---|
 | Head follows the nearest face (`face-follow-gaze`) | `expression/gaze.py`, `motion`, seam GazeController | implemented | implemented |
-| Idle breathing and micro-poses (`idle-breathing`) | `expression/idle.py`, `motion`, seam IdlePolicy | implemented | partial: head micro-motion and sleepy face only, no antennas |
+| Idle breathing and micro-poses (`idle-breathing`) | `expression/idle.py`, `motion`, seam IdlePolicy | implemented | partial: head micro-motion and sleepy face only: the unit has no antennas, and the head holds still when idle by owner rule |
 | One speed and acceleration cap on every actuator (`motion-governor`) | `motion_governor.py`, `motion`, seam motion_governor.step | implemented | implemented |
 | Targets outside the body's axis range are refused (`hal-envelope-clamp`) | `hal/envelope.py`, `motion`, seam BodyProfile axes | implemented | implemented |
 | Tell a sound in front from its mirror behind (`doa-front-back`) | `presence/doa.py`, `motion` | implemented | not-possible: one microphone cannot give sound direction |
 | Head turns toward whoever is talking (`turn-to-speaker`) | `presence/interest.py`, `motion` | implemented | implemented |
 | Glance where a person keeps looking (`shared-look-glance`) | `presence/shared_look_runner.py`, `shared_look` | implemented | implemented |
 | A held look wakes the bot with no wake word (`stare-wake`) | `presence/stare_wake_runner.py`, `wake_stare` | implemented | implemented |
-| Answer a held smile with a happy look (`smile-reflex`) | `presence/smile_reflex.py`, `camera` | partial: wired to the shared gate, but no expression model is pinned yet | partial: wired to the shared gate, but no expression model is pinned yet |
+| Answer a held smile with a happy look (`smile-reflex`) | `presence/smile_reflex.py`, `camera` | implemented | partial: wired to the shared gate, but no expression model is pinned yet |
 | Greet back a wave (`hand-wave-greet`) | `presence/hand_feed.py`, `hand_gestures` | implemented | implemented |
 | Open palm makes the bot hold still (`open-palm-hold`) | `presence/hand_gestures.py`, `hand_gestures` | implemented | implemented |
 | Look around the room after being set down (`room-survey`) | `presence/room_survey.py`, `camera` | implemented | implemented |
@@ -29,7 +29,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Lifted, carried and put down read from the IMU (`lift-carry-putdown`) | `presence/motion_state.py`, `motion` | implemented | implemented |
 | Look and line while carried, line when set down (`carry-reaction`) | `presence/carry_reaction.py`, `motion` | implemented | implemented |
 | Posture, fallen state and motor condition from IMU (`handling-monitor`) | `presence/handling.py`, `motion` | implemented | partial: pick-up and orientation only |
-| Double knock on the body wakes the bot (`knock-detect`) | `presence/knock.py`, `wake_physical` | partial: knock-to-sleep failed on this IMU, not relied on | implemented |
+| Double knock on the body wakes the bot (`knock-detect`) | `presence/knock.py`, `wake_physical` | not-yet: a detector was built and removed: the robot's own head moves jolt the IMU and read as knocks (docs/dev/agent/design-lessons.md, lesson 5) | implemented |
 | Touch on an antenna wakes the bot (`antenna-touch`) | `presence/touch.py`, `wake_physical` | implemented | not-possible: no antennas |
 | Battery warns, degrades, docks and sleeps by level (`battery-ladder`) | `presence/power.py`, `power` | partial: plugged or battery from motor voltage, no percentage | implemented |
 | Dashboard shows plugged in, on battery or low (`power-panel`) | `power_panel.py`, `power` | partial: voltage class only, no percentage | implemented |
@@ -50,7 +50,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Detect faces with the pinned model (`face-detect`) | `vision/yunet.py`, `camera` | implemented | implemented |
 | Pair with the hub by code and keep a sealed token (`hub-pairing`) | `link/client.py`, `-` | implemented | implemented |
 | On link loss settle and breathe, no speech (`offline-rung0-cues`) | `link/rung0.py`, `motion` | implemented | implemented |
-| Watch gateway and brain computer, recover the network (`link-watchdog`) | `link/watchdog.py`, `link_watchdog` | implemented | partial: reconnect guards only, no gateway ping |
+| Watch gateway and brain computer, recover the network (`link-watchdog`) | `link/watchdog.py`, `link_watchdog` | implemented | not-possible: the shared module acts on the host computer network, which is the Home hub; the unit recovers its own link in firmware (SF49, SF64, RM01) |
 | Pulse record to the hub, full on change, keepalive otherwise (`pulse`) | `pulse.py`, `pulse` | implemented | implemented |
 | One plain-words health document per part (`health-document`) | `health.py`, `health_panel` | implemented | implemented |
 | Settings dashboard with behavior, voice and installed pages (`settings-dashboard`) | `dashboard_shell.py`, `-`, seam DashboardShell | implemented | implemented |
@@ -59,9 +59,9 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 
 | Behavior | Commons (module, capability) | Reachy | StackChan |
 |---|---|---|---|
-| A found face keeps the head against other cues (`face-hold`) | `presence/face_hold.py`, `motion` | implemented | not-yet |
+| A found face keeps the head against other cues (`face-hold`) | `presence/face_hold.py`, `motion` | implemented | not-possible: the unit has no voice bearing, so no voice pulls the head off a face (stackchan docs/dev/hardware-fit.md, item 3) |
 | Jerk-limited rest-to-rest move curves (`motion-curves`) | `expression/curves.py`, `motion` | implemented | not-yet |
-| One shared expression vocabulary rendered per body (`expression-primitives`) | `expression/primitives.py`, `-`, seam PrimitiveRenderer | not-yet | not-yet |
+| One shared expression vocabulary rendered per body (`expression-primitives`) | `expression/primitives.py`, `-`, seam PrimitiveRenderer | not-yet | implemented |
 | Home cue mapped to one expression primitive (`cue-to-primitive`) | `cue.py`, `-`, seam ExpressionHooks | not-yet | implemented |
 | Expression withheld by a reason (hand near, dock, child) (`expression-suppression`) | `expression/suppression.py`, `-`, seam SuppressionContext | not-yet | not-yet |
 | Motion priority: reflex above tracking above idle (`motion-arbitration`) | `presence/arbitration.py`, `motion` | not-yet | not-yet |
@@ -71,7 +71,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Look back and nod once when a person faces the bot (`mutual-gaze-acknowledge`) | `presence/mutual_gaze.py`, `camera` | not-yet | implemented |
 | Speech just before a wake is kept and sent with it (`overheard-then-addressed`) | `presence/overheard.py`, `overheard` | implemented | not-yet |
 | Sense a hand on the body early from IMU (`first-sign-of-hand`) | `presence/first_sign.py`, `motion` | implemented | not-yet |
-| A stuck servo is detected and recovered (`motor-health-watchdog`) | `presence/motor_health.py`, `motion` | implemented | not-yet |
+| A stuck servo is detected and recovered (`motor-health-watchdog`) | `presence/motor_health.py`, `motion` | implemented | not-possible: the servos report position, load and temperature but no fault flag; a load threshold would be a guess (hardware-fit.md, item 9) |
 | Spoken low-battery line while Home is away (`battery-lines`) | `presence/battery_lines.py`, `power` | implemented | not-yet |
 | Heat drops vision rate, then gestures, then voice (`thermal-load-shed`) | `presence/thermal.py`, `resource_guard` | partial: temperature reported, no load shedding | not-yet |
 | Saying stop ends the turn (`stop-word`) | `speech/barge.py`, `-` | not-yet | implemented |
@@ -89,14 +89,15 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Speak and listen through local servers with no Home (`local-speech-no-home`) | `speech/local_speech.py`, `own_brain` | not-yet | implemented |
 | Answer from an owner-configured model over HTTP (`own-llm-brain`) | `brain/own_llm.py`, `own_brain` | not-yet | implemented |
 | Built-in model: clock, math, units, timers, personality, gated search and notes (`local-tools`) | `brain/local_tools.py`, `own_brain` | not-yet | not-yet |
-| Hold consequential commands while a child is near (`child-present-hold`) | `child_gate.py`, `child_gate` | partial: Home gates it in Home mode; required for own-AI (host/) | not-yet |
-| Resting mood follows how the bot is cared for (`care-mood`) | `care_mood.py`, `care_mood` | partial: mood in the check-in (agent/care_mood_unit.py); eyes half follows | implemented |
-| Hub alarm command plays a deterministic alarm (`safety-alarm`) | `initiative/alarm.py`, `-` | not-yet | not-yet |
+| Hold consequential commands while a child is near (`child-present-hold`) | `child_gate.py`, `child_gate` | partial: Home gates it in Home mode; required for own-AI (host/) | implemented |
+| Resting mood follows how the bot is cared for (`care-mood`) | `care_mood.py`, `care_mood` | implemented | implemented |
+| Hub alarm command plays a deterministic alarm (`safety-alarm`) | `initiative/alarm.py`, `-` | partial: chime, Home's recorded alarm line, the volume floor and amber eyes (agent/safety_alarm.py); no alarm pose yet, and not yet proven on a robot | not-yet |
 | Visible cue whenever mic or camera is live (`live-capture-cue`) | `indicator/live.py`, `camera` | not-yet | implemented |
 | Local gallery of enrolled faces (`face-gallery`) | `vision/gallery.py`, `camera` | not-yet | implemented |
 | Offline status spoken from a template over real values (`offline-status-line`) | `link/status.py`, `-` | implemented | not-yet |
 | Read-only Linux vitals, services and logs (`linux-health`) | `linux_health.py`, `health_panel` | implemented | not-possible: firmware runs no Linux shell or services |
 | Crash-safe journal readable after a restart (`persistent-journal`) | none, `persistent_journal` | implemented | partial: crash notes and core dump, not a journal |
+| Motors disable when held or lying down (`motors-off-when-held`) | `presence/handling_reaction.py`, `motors_off_held`, seam motors_off, motors_on, wake, stop_moves, choices, play | implemented | not-yet |
 | Dashboard page of what is installed (`installed-page`) | `dashboard_shell.py`, `-` | implemented | implemented |
 
 ## C. Hardware or body specific (a seam, not a shared body)
@@ -107,7 +108,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Eyes blink at uneven intervals, not while listening (`eyes-natural-blink`) | none, `-`, seam IndicatorRenderer | implemented | implemented |
 | Frozen LED eyes board is detected and power-cycled (`eyes-frozen-recovery`) | none, `-`, seam IndicatorRenderer | implemented | not-possible: no LED eyes board |
 | 12-pixel ring shows state looks (`light-ring`) | none, `-`, seam IndicatorRenderer | not-possible: no LED ring, eyes board shows state | implemented |
-| Wake plays the head-lift move and enables motors (`wake-head-lift`) | none, `motion` | implemented | not-yet |
+| Wake plays the head-lift move and enables motors (`wake-head-lift`) | none, `motion` | implemented | implemented |
 | Use the echo-canceled mic channel (`mic-echo-clean-channel`) | none, `-` | implemented | implemented |
 | Camera focus, exposure and white balance tuned (`camera-color`) | none, `camera` | implemented | not-yet |
 | Vendor usage telemetry switched off (`telemetry-off`) | none, `-` | implemented | implemented |
@@ -116,7 +117,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Closed mode limits outbound traffic to the LAN (`egress-closed-mode`) | none, `egress_guard` | implemented | not-possible: no nft firewall on the unit |
 | Default-drop firewall on untrusted Wi-Fi (`guest-network-lockdown`) | none, `egress_guard` | implemented | not-possible: no nft firewall on the unit |
 | One narrow root helper with a fixed command list (`root-helper`) | none, `-` | implemented | not-possible: firmware has no root user |
-| Awake but motionless head restarts the move loop (`frozen-awake-revive`) | none, `motion` | implemented | not-yet |
+| Awake but motionless head restarts the move loop (`frozen-awake-revive`) | none, `motion` | implemented | not-possible: does not apply: the unit has no separate move loop to restart; a stuck firmware task reboots the unit (patch SF291), counted under self-heal |
 | Flash the robot over USB from a signed image (`install-over-usb`) | none, `-` | not-possible: installs over SSH, no USB flashing | implemented |
 | Signed firmware update with anti-rollback (`firmware-update`) | none, `-` | not-possible: no firmware, software updates over SSH | implemented |
 | Lab serves a signed dev image to one robot (`dev-ota`) | none, `-` | not-possible: no firmware image | implemented |
@@ -134,20 +135,19 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 |---|---|---|---|
 | Head turns toward the wake-word direction (`wake-bearing`) | none, `proposed:wake_bearing`, seam WakeBearingSource | implemented | not-possible: one microphone cannot give direction |
 | Head glances toward a non-speech sound (`sound-glance`) | none, `proposed:sound_glance`, seam SoundBearingSource | implemented | not-possible: one microphone cannot give direction |
-| Sweep left and right to find a speaker with no face (`voice-search-sweep`) | none, `proposed:voice_search_sweep`, seam SweepPolicy | implemented | not-yet |
-| Soft chime when Home starts hearing (`wake-chime`) | none, `proposed:wake_chime`, seam EarconPlayer | implemented | not-yet |
-| Never speak asleep: wake first, then speak (`wake-first-speech`) | none, `proposed:wake_before_speech`, seam WakePolicy | implemented | not-yet |
+| Sweep left and right to find a speaker with no face (`voice-search-sweep`) | none, `proposed:voice_search_sweep`, seam SweepPolicy | implemented | implemented |
+| Soft chime when Home starts hearing (`wake-chime`) | none, `proposed:wake_chime`, seam EarconPlayer | implemented | implemented |
+| Never speak asleep: wake first, then speak (`wake-first-speech`) | none, `proposed:wake_before_speech`, seam WakePolicy | implemented | implemented |
 | Boot silent and asleep by default (`boot-asleep`) | none, `proposed:boot_asleep`, seam BootPolicy | implemented | not-yet |
 | Home's sleep command ends the session and sleeps (`sleep-on-home-request`) | none, `proposed:sleep_command`, seam SleepHook | implemented | not-yet |
-| Hold a listening pose while Home listens (`listening-pose`) | none, `proposed:listening_pose`, seam PrimitiveRenderer | implemented | partial: face cue only, no head pose |
+| Hold a listening pose while Home listens (`listening-pose`) | none, `proposed:listening_pose`, seam PrimitiveRenderer | implemented | implemented |
 | Droop slowly with no face or word for minutes (`idle-tiredness`) | none, `proposed:idle_tiredness`, seam IdlePolicy | implemented | implemented |
 | Glance about now and then while awake and idle (`idle-lookabout`) | none, `proposed:idle_lookabout`, seam IdlePolicy | implemented | implemented |
 | Spoken turn, look, face-front and hold-still commands (`spoken-head-commands`) | none, `proposed:spoken_head_commands`, seam CommandHandler | implemented | implemented |
 | Look around once after wake and settle on a face (`look-around-on-wake`) | none, `proposed:wake_look_around`, seam WakeLookPolicy | implemented | implemented |
-| Connecting pulse, then a signal that it can hear you (`ready-to-talk`) | none, `proposed:ready_cue`, seam EarconPlayer | implemented | not-yet |
+| Connecting pulse, then a signal that it can hear you (`ready-to-talk`) | none, `proposed:ready_cue`, seam EarconPlayer | implemented | implemented |
 | Low power slows every motor (`low-battery-slowdown`) | none, `proposed:power_slowdown`, seam MotionGovernor | implemented | not-yet |
-| Motors disable when held or lying down (`motors-off-when-held`) | none, `proposed:motors_off_held`, seam HandlingHook | implemented | not-yet |
-| One owner of the speaker with a priority order (`speaker-owner`) | none, `proposed:speaker_owner`, seam SpeakerArbiter | implemented | not-yet |
+| One owner of the speaker with a priority order (`speaker-owner`) | none, `proposed:speaker_owner`, seam SpeakerArbiter | implemented | implemented |
 | Heard and said text shown while Home's trace is on (`turn-trace`) | none, `proposed:turn_trace`, seam TraceSink | implemented | not-yet |
 | Camera pictures sent to Home at the right moments (`camera-to-home`) | none, `proposed:camera_to_home`, seam FrameSource | implemented | implemented |
 | Find the brain computer by multicast announce (`brain-discovery`) | none, `proposed:brain_discovery`, seam DiscoveryAdapter | implemented | implemented |
@@ -170,7 +170,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Gentle random expression changes while idle (`idle-faces`) | none, `proposed:idle_faces`, seam FaceRenderer | not-possible: no screen face | implemented |
 | Short dance on request (`dance`) | none, `proposed:dance`, seam DanceMoves | partial: stock dance moves, no nods inside a dance | implemented |
 | Clear music triggers a liking face and dance (`music-dance`) | none, `proposed:music_dance`, seam DanceMoves | not-yet | implemented |
-| Capture and name a playing song (`music-identify`) | none, `proposed:music_identify`, seam ClipSource | not-yet | implemented |
+| Capture and name a playing song (`music-identify`) | none, `proposed:music_identify`, seam ClipSource | implemented | implemented |
 | Policy decides when to start and stop dancing (`auto-dance-policy`) | none, `proposed:auto_dance`, seam DancePolicy | not-yet | implemented |
 | On-unit timers with presets and countdown (`timers`) | none, `proposed:timers`, seam TimerStore | partial: offline timers spoken only, no countdown display | implemented |
 | Voice alarms at a set time (`alarms`) | none, `proposed:alarms`, seam AlarmStore | not-yet | implemented |
@@ -181,7 +181,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Stream-deck style shortcut grid (`shortcuts-page`) | none, `proposed:shortcuts_page`, seam PageRenderer | not-possible: no screen | implemented |
 | Swipe pages, control sheet and quick actions (`swipe-pages-sheet`) | none, `proposed:swipe_pages`, seam PageRenderer | not-possible: no screen or touch | implemented |
 | Passcode lock with keypad and lockout (`lock-passcode`) | none, `proposed:lock_passcode`, seam LockStore | not-possible: no screen keypad | implemented |
-| Say lock to lock the robot that heard it (`lock-by-voice`) | none, `proposed:lock_voice`, seam LockStore | not-yet | implemented |
+| Say lock to lock the robot that heard it (`lock-by-voice`) | none, `proposed:lock_voice`, seam LockStore | not-possible: no screen or keypad to unlock with; the passcode lock (lock-passcode) is not possible on this body either | implemented |
 | Dashboard pages set, change or remove the passcode (`passcode-pages`) | none, `proposed:passcode_pages`, seam SettingsPage | not-possible: no passcode lock without a keypad | implemented |
 | Mute, vision off and full quiet switches (`privacy-mute`) | none, `proposed:privacy_mute`, seam PrivacySwitch | not-yet | implemented |
 | Face colors, pictures and scenes, per unit and person (`face-styles-and-looks`) | none, `proposed:face_looks`, seam FaceRenderer | not-possible: no screen face | implemented |
@@ -202,16 +202,16 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Stream camera frames and receive avatar commands (`avatar-channel`) | none, `proposed:avatar_channel`, seam FrameSource | not-yet | implemented |
 | Support bundle and crash notes kept until acknowledged (`diagnostics-bundle`) | none, `proposed:diagnostics_bundle`, seam BundleWriter | not-yet | implemented |
 | Seven part checks from one self-test (`self-test`) | none, `proposed:self_test`, seam SelfTest | not-yet | implemented |
-| Robot link uses TLS-PSK key exchange (`link-encryption`) | none, `proposed:link_encryption`, seam LinkAdapter | not-yet | implemented |
+| Robot link is encrypted (TLS, or TLS-PSK on a microcontroller) (`link-encryption`) | none, `proposed:link_encryption`, seam LinkAdapter | partial: TLS with the household certificate when Home is reached over https (agent/home_pair.py); plain http otherwise | implemented |
 
 ## Counts
 
 | Status | Reachy | StackChan |
 |---|---|---|
-| implemented | 87 | 120 |
-| partial | 17 | 7 |
-| not-possible | 24 | 12 |
-| not-yet | 43 | 32 |
+| implemented | 90 | 129 |
+| partial | 16 | 5 |
+| not-possible | 25 | 16 |
+| not-yet | 40 | 21 |
 
 ## E notes: shared definitions needed
 
@@ -231,7 +231,6 @@ Commons defines none of the rows below yet. Each line gives the id, the proposed
 - `look-around-on-wake` (group D): commons defines it: no. Proposed capability `wake_look_around`, seam `WakeLookPolicy`.
 - `ready-to-talk` (group D): commons defines it: no. Proposed capability `ready_cue`, seam `EarconPlayer`.
 - `low-battery-slowdown` (group D): commons defines it: no. Proposed capability `power_slowdown`, seam `MotionGovernor`.
-- `motors-off-when-held` (group D): commons defines it: no. Proposed capability `motors_off_held`, seam `HandlingHook`.
 - `speaker-owner` (group D): commons defines it: no. Proposed capability `speaker_owner`, seam `SpeakerArbiter`.
 - `turn-trace` (group D): commons defines it: no. Proposed capability `turn_trace`, seam `TraceSink`.
 - `camera-to-home` (group D): commons defines it: no. Proposed capability `camera_to_home`, seam `FrameSource`.
