@@ -7,7 +7,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/robot.example.toml` (108): Select "llm" to run without Home, or "home" to use the Home adapter.
 - `host/bench/replay_endpoint.py` (130): Replay recorded turns through the real LocalSttClient end-of-turn logic on a virtual clock (no robot, no wall 
 - `host/bench/script-20.json` (107): no header
-- `host/maipai_body/__init__.py` (72): MaiPai Reachy Mini's Python host: everything that touches the robot, behind the HAL seam in ``maipai_bot_host.
+- `host/maipai_body/__init__.py` (74): MaiPai Reachy Mini's Python host: everything that touches the robot, behind the HAL seam in ``maipai_bot_host.
 - `host/maipai_body/app.py` (1544): MaiPai Reachy Mini's host app: the daemon's one running app, and a fake-body mode for development.
 - `host/maipai_body/brain_adapters.py` (90): Lazy Reachy services for the shared brain and setup framework.
 - `host/maipai_body/captions.py` (10): Caption rows: a reply cut into short lines, and the reply type that says how many characters a row holds and w

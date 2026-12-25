@@ -51,7 +51,7 @@ def test_home_shows_the_robot_card_and_no_links_to_other_pages(pages) -> None:
     page.wait_for("document.querySelector('.hero')")
     assert page.text(".hero .hn") == "Reachy Mini"
     assert _labels(page) == []  # the sidebar is the one way to another page
-    assert page.eval("[...document.querySelectorAll('[data-nav]')].filter(a=>a.closest('.side')).map(a=>a.dataset.nav).join()") == "home,control,robot,ai,voice,health,system"
+    assert page.eval("[...document.querySelectorAll('[data-nav]')].filter(a=>a.closest('.side')).map(a=>a.dataset.nav).join()") == "home,control,robot,ai,voice,health,network,system"
     assert page.eval("!!document.querySelector('.side .find input')"), "the search box sits in the sidebar once the script has run"
     assert page.eval("window.__errs") == []
 

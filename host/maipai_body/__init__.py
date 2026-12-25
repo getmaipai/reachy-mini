@@ -23,7 +23,7 @@ _identity.configure(
         product_name="Reachy",
         repo="getmaipai/reachy-mini",
         service_task="MaiPai Reachy Mini",
-        capabilities=frozenset({"motion", "camera", "health_panel"}),
+        capabilities=frozenset({"motion", "camera", "health_panel", "network_page"}),
         brand_icon="/assets/brand/maipai-brand-icon.png",
         brand_title="MaiPai for Reachy Mini",
         persona_text=_brain_adapters.persona_text,
@@ -39,6 +39,7 @@ _identity.configure(
             ("ai", "AI", "/settings/ai", "M9 4a3 3 0 00-3 3 3 3 0 00-2 5 3 3 0 002 5 3 3 0 003 3h1V4zM15 4a3 3 0 013 3 3 3 0 012 5 3 3 0 01-2 5 3 3 0 01-3 3h-1V4z"),
             ("voice", "Voice", "/settings/voice", "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M19 6a8 8 0 010 12"),
             ("health", "Health", "/health", "M3 12h4l2-6 4 12 2-6h6"),
+            ("network", "Network", "/settings/network", "M2 9a15 15 0 0120 0M5 13a10 10 0 0114 0M8.5 16.5a5 5 0 017 0M12 20h.01"),
             ("system", "System", "/settings/system", "M12 8a4 4 0 100 8 4 4 0 000-8zM3 12h2M19 12h2M12 3v2M12 19v2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"),
         ),
     )
@@ -70,3 +71,4 @@ def _settings_table():
 
 # The settings page (maipai_bot_host.settings_ui) reads its page table from here on every render; the table is built on first use.
 _host_seams.set_settings_table(_settings_table)
+_host_seams.set_network_facts(lambda: __import__("maipai_body.network_facts", fromlist=["read"]).read(), None)

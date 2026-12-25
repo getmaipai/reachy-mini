@@ -31,6 +31,12 @@ FRONT = {
         "controls": ["Listening engine", "Speaking engine", "Wake word"],
         "groups": [[None, ["listening", "speaking"]], [None, ["wakeword"]]],
     },
+    "network": {
+        "title": "Network",
+        "help": "",
+        "rows": ["netrobots", "netcheck", "netaway"],
+        "controls": ["Robots", "Run a check", "Away from home"],
+    },
     "system": {
         "title": "System",
         "help": "",
@@ -56,7 +62,7 @@ def build() -> settings_ui.SettingsTable:
         routes={},
         wrapped=WRAPPED,
         page_modules=(
-            *settings_ui.shared("qr", "system", "dashlang", "web_search", "interpreter", "language_coach", "brainwiz", "aipaths"),
+            *settings_ui.shared("qr", "system", "dashlang", "web_search", "interpreter", "language_coach", "brainwiz", "aipaths", "network"),
             settings_ui_p_home,
             settings_ui_p_voice,
             settings_ui_p_system,
