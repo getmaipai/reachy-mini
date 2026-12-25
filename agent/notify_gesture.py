@@ -13,6 +13,8 @@ def handle(payload, send, asleep, handled, faulted, quiet, log):
     if why is not None:
         log(f"gesture: {cue} held, {why}")
         return {"result": f"held:{why}"}
-    send({"command": "gesture", "name": cue})
+    if not send({"command": "gesture", "name": cue}):        # the body helper runs only inside a Home session: at rest it says False
+        log(f"gesture: {cue} held, no body")
+        return {"result": "held:no body"}
     log(f"gesture: {cue} asked of the body ({payload.get('gesture')})")
     return {"result": "ran"}

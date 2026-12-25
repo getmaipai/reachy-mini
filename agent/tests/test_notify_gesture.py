@@ -88,3 +88,14 @@ def test_body_start_line_lists_the_cues_it_will_play():
     assert line.startswith("cues ready: ")
     for name in ("startle", "sound", "nod", "perk", "greet"):
         assert name in line
+
+
+def test_no_body_running_is_held_not_reported_as_ran(monkeypatch):
+    """At rest (before any wake, or after a session) the body helper is not up: its command() says False. Home was told "ran" (2026-12-25)."""
+    import home_client
+    c = ready(monkeypatch)
+    c.home.body = home_client.BodyFeatures(enabled=True)          # the real one, with no process
+    assert c.home.body.proc is None
+    assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "held:no body"}
+    assert "gesture: nod held, no body" in LOG
+    assert not any("asked of the body" in line for line in LOG)
