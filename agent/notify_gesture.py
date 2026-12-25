@@ -1,23 +1,18 @@
-"""Home's wordless gesture command (notify_gesture), the robot half: which cue the body runs, and the reasons it holds still.
+"""Home's wordless gesture command (notify_gesture), the robot seam: ask the body for the cue the shared rule picked, and log one line.
 
-Home names a gesture ("arrival": a face it cannot name or someone seen a while ago; "perk": something worth a glance). The body runs
-a short cue for it. A sleeping, handled, fallen or quiet-hours robot holds still. One log line per gesture.
+The names and the hold reasons are commons `maipai_bot_host.presence.notify_gesture` (capability motion). Here only the facts about this
+robot go in (asleep, handled, fallen, quiet hours) and the body gets the cue by name; home_body plays it and logs `gesture: <cue> ran`."""
+from maipai_bot_host.presence import notify_gesture as _shared
 
-TODO(commons): the name map and the hold rule are bot-neutral and belong in bot-host behind the `motion` capability, so StackChan
-shares them; only the cue the body runs stays here."""
-CUES = {"arrival": "nod", "nod": "nod", "perk": "perk"}       # Home's gesture name -> the body's cue name
+CUES = _shared.CUES
 
 
 def handle(payload, send, asleep, handled, faulted, quiet, log):
     """Answer a notify_gesture: {"result": "ran"} when the body was asked, else {"result": "held:<why>"}. Never raises."""
-    name = payload.get("gesture") if isinstance(payload, dict) else None
-    cue = CUES.get(name) if isinstance(name, str) else None
-    why = ("unknown gesture" if cue is None else "no body" if send is None else "asleep" if asleep else "being handled" if handled
-           else "stuck or fallen" if faulted else "quiet hours" if quiet else None)
-    shown = cue or (name if isinstance(name, str) else "?")
+    cue, why = _shared.decide(payload, has_body=send is not None, asleep=asleep, handled=handled, faulted=faulted, quiet_hours=quiet)
     if why is not None:
-        log(f"gesture: {shown} held, {why}")
+        log(f"gesture: {cue} held, {why}")
         return {"result": f"held:{why}"}
     send({"command": "gesture", "name": cue})
-    log(f"gesture: {cue} asked of the body ({name})")
+    log(f"gesture: {cue} asked of the body ({payload.get('gesture')})")
     return {"result": "ran"}

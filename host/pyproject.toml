@@ -7,7 +7,7 @@ version = "0.2.105"
 description = "MaiPai Reachy Mini: the Python host that runs a Reachy Mini robot behind the HAL seam."
 requires-python = ">=3.12"
 dependencies = [
-    "maipai-bot-host @ git+https://github.com/getmaipai/commons@c5d2e8d19a0accbb70af2b8cc7106ccf72b924dc#subdirectory=bot-host",  # the shared host framework, pinned to the commit of tag bot-host-v0.93.2 (a tag can move, a commit cannot)
+    "maipai-bot-host @ git+https://github.com/getmaipai/commons@d823ab88ef60607610c3a644406cd72b6ce2d1ac#subdirectory=bot-host",  # the shared host framework, pinned to the commit of tag bot-host-v0.99.0 (a tag can move, a commit cannot)
     "pydantic>=2.13,<3",
     "zeroconf>=0.130,<1",  # the host advertises itself on the home network (discovery_advert.py)
     "websockets>=15.0,<16",
