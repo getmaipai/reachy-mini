@@ -45,6 +45,7 @@ from maipai_bot_host.presence.source_feed import CLIP_MAX_S, CLIPS_PER_SESSION  
 
 import home_clips
 import care_mood_unit
+import dashboard_link
 import head_control
 import home_pair
 import home_ports
@@ -1006,6 +1007,9 @@ class HomeVoice:
         mood = checkin_mood()
         if mood:
             payload["mood"] = mood
+        dashboard = dashboard_link.read()
+        if dashboard:
+            payload["dashboard_url"] = dashboard
         ip = local_ip(self.base)
         if ip:
             payload["ip"] = ip

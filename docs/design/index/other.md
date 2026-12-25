@@ -31,6 +31,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/care_mood_unit.py` (73): Care mood on this robot: only the counting. The rule and the record are commons `maipai_bot_host.care_mood` (c
 - `agent/check.sh` (77): Read-only status checks for a Reachy Mini robot. Every check prints one verdict line.
 - `agent/clip_rules.py` (25): Canned clips for the moments the brain is down. The rules are shared by every bot: maipai_bot_host.speech.offl
+- `agent/dashboard_link.py` (38): Where this robot's server dashboard is, for the check-in.
 - `agent/default-volume.sh` (14): Set the speaker volume once the Reachy daemon is up after boot.
 - `agent/deploy-remote.sh` (161): the robot-side half of scripts/agent-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
 - `agent/discovery.py` (12): Brain rediscovery, Reachy's seam: the multicast announcement and the lost, found and repoint events are common
@@ -107,6 +108,6 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
-- `agent/tests/test*` (123 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (124 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header
