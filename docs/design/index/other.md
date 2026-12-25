@@ -69,7 +69,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/survey.py` (16): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
 - `agent/wake*` (3 files, .py): Where the wake word came from, on this robot: only the read. The history and the pick are commons (first: `wake_bearing.py`)
 - `agent/clips/manifest.json` (320): no header
-- `agent/data/robot-network.json` (37): no header
+- `agent/data/robot-network.json` (42): no header
 - `agent/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske
 - `agent/route-a/pins.env` (17): Interim front for Pollen's conversation app (slice 10). Labeled exception: it is retired when Local Mini moves
 - `agent/route-a/serve.sh` (80): run the interim front that lets Pollen's conversation app talk to Local Mini, on loopback, and reach the robot
