@@ -79,6 +79,8 @@ class Words:
         self.checked = 0.0
         self.jobs = queue.Queue(maxsize=1)
         self.busy = False
+        self.down_since = None      # monotonic time of the first failed call of an outage
+        self.missed = 0
 
     def block(self, samples, rate=16000):
         now = time.monotonic()
@@ -121,15 +123,26 @@ class Words:
             self.run_one(self.jobs.get())
 
     def run_one(self, wav):
+        """One call to Home. A failure is logged once per outage (with the time and how long the call waited), and the end of it once."""
+        began = time.monotonic()
         try:
             status, body = self.home.call(wav)
             if wav is None:
                 self.sender.asked(status == 200 and json.loads(body).get("listen") is True, time.monotonic())
             else:
                 self.sender.answered(status, time.monotonic())
+            if self.down_since is not None:
+                print(f"{time.strftime('%H:%M:%S')} Home answered again after {time.monotonic() - self.down_since:.0f} s; "
+                      f"{self.missed} asks were missed", file=sys.stderr, flush=True)
+                self.down_since, self.missed = None, 0
         except Exception as exc:
             if wav is None:
                 self.sender.asked(False, time.monotonic())
-            print(f"could not reach Home to follow a reaction ({type(exc).__name__}); check that Home is on", file=sys.stderr, flush=True)
+            self.missed += 1
+            if self.down_since is None:
+                self.down_since = began
+                print(f"{time.strftime('%H:%M:%S')} could not reach Home to follow a reaction ({type(exc).__name__} after "
+                      f"{time.monotonic() - began:.1f} s); check that Home is on. This is logged once until Home answers again.",
+                      file=sys.stderr, flush=True)
         finally:
             self.busy = False

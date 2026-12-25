@@ -93,3 +93,28 @@ def test_unreachable_home_means_no_listening():
     w.home.call = fail
     w.run_one(w.jobs.get_nowait())
     assert w.sender.answers == [False]
+
+
+def test_an_outage_is_logged_once_with_the_time_and_the_end_once(capsys, monkeypatch):
+    w = words()
+    media_words.set_enabled(True)
+    block(w)
+    clock = [100.0]
+    monkeypatch.setattr(media_words.time, "monotonic", lambda: clock[0])
+
+    def slow_fail(wav=None):
+        clock[0] += 5.0
+        raise TimeoutError("timed out")
+
+    w.home.call = slow_fail
+    for _ in range(3):
+        w.run_one(None)
+        clock[0] += 10.0
+    err = capsys.readouterr().err.strip().splitlines()
+    assert len(err) == 1                                        # three failed asks, one line
+    assert "TimeoutError after 5.0 s" in err[0] and err[0][2] == ":" and "once until Home answers again" in err[0]
+    w.home.call = lambda wav=None: (200, b'{"listen": false}')
+    w.run_one(None)
+    w.run_one(None)
+    again = capsys.readouterr().err.strip().splitlines()
+    assert len(again) == 1 and "Home answered again after" in again[0] and "3 asks were missed" in again[0]
