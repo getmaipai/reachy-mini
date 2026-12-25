@@ -458,6 +458,65 @@ def test_the_daemon_records_which_governor_code_it_loaded(tmp_path, monkeypatch)
         assert lines[name] == hashlib.sha256((pathlib.Path(gd.__file__).parent / name).read_bytes()).hexdigest()
 
 
+def _ticks(backend, clock, seconds):
+    for _ in range(int(seconds / TICK)):
+        clock.now += TICK
+        backend._update()
+        bus(backend).advance(TICK)
+
+
+def test_a_failed_read_of_one_motor_is_logged_even_when_another_complaint_came_just_before(caplog):
+    """2026-12-25: left_antenna had no read-back line and no error line. One shared 5 s throttle could hide the second of two complaints."""
+    backend, clock = awake()
+    caplog.set_level(logging.INFO, logger="maipai.governor")
+    raw, real_read = bus(backend), bus(backend).async_read_raw_bytes
+
+    def read(motor_id, addr, length):
+        if motor_id in (10, 18):                            # body_rotation and left_antenna do not answer
+            raise RuntimeError("Motor communication error!")
+        return real_read(motor_id, addr, length)
+
+    raw.async_read_raw_bytes = read
+    _ticks(backend, clock, 12)
+    lines = [r.getMessage() for r in caplog.records]
+    assert any("could not check the speed cap of left_antenna" in m for m in lines)
+    assert any("could not check the speed cap of body_yaw" in m for m in lines)
+
+
+def test_a_motor_that_failed_to_answer_is_asked_again_at_once_and_confirmed_when_it_does(caplog):
+    backend, clock = awake()
+    caplog.set_level(logging.INFO, logger="maipai.governor")
+    raw, real_read = bus(backend), bus(backend).async_read_raw_bytes
+    fails = {"n": 2}
+
+    def read(motor_id, addr, length):
+        if motor_id == 18 and fails["n"]:
+            fails["n"] -= 1
+            raise RuntimeError("Motor communication error!")
+        return real_read(motor_id, addr, length)
+
+    raw.async_read_raw_bytes = read
+    _ticks(backend, clock, 4.5)                             # well before the round-robin comes back to left_antenna
+    lines = [r.getMessage() for r in caplog.records]
+    assert any("read back from the motor of left_antenna" in m for m in lines)
+
+
+def test_a_motor_never_confirmed_is_named_in_the_log(caplog):
+    backend, clock = awake()
+    caplog.set_level(logging.INFO, logger="maipai.governor")
+    raw, real_read = bus(backend), bus(backend).async_read_raw_bytes
+
+    def read(motor_id, addr, length):
+        if motor_id == 18:
+            raise RuntimeError("Motor communication error!")
+        return real_read(motor_id, addr, length)
+
+    raw.async_read_raw_bytes = read
+    _ticks(backend, clock, 40)
+    assert [r.getMessage() for r in caplog.records if "left_antenna" in r.getMessage() and "not been confirmed" in r.getMessage()]
+    assert not [r for r in caplog.records if "not been confirmed" in r.getMessage() and "right_antenna" in r.getMessage()]
+
+
 def test_a_motor_that_does_not_answer_does_not_stop_the_loop(caplog):
     backend, clock = awake()
 

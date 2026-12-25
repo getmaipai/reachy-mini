@@ -67,6 +67,8 @@ BEAT_EVERY_S = 1.0
 # What this daemon process loaded, written once at start: its pid and the hash of governed_daemon.py and joint_limits.py as read then. governor.sh
 # compares it with the files on disk, so a kit update (or a rollback that kept old file times) restarts the daemon exactly when its code is stale.
 LOADED_FILE = os.environ.get("AGENT_GOVERNOR_LOADED", "/tmp/maipai-governor-loaded")
+PROFILE_RETRIES = 3                         # a motor whose read failed or differed is read again on the next ticks, this many times
+UNCONFIRMED_AFTER_S, UNCONFIRMED_EVERY_S = 20.0, 30.0       # a motor never read back as written is named after this long, then this often
 PROFILE_EVERY_S = 1.0                       # one motor is read back each time, so every motor is checked every nine seconds, never nine reads in one tick
 POWER_HISTORY = os.path.expanduser("~/maipai-agent/power-history.csv")   # one row a minute, kept across restarts: a discharge curve
 POWER_REGISTER, POWER_BYTES = 144, 2
@@ -184,8 +186,12 @@ class MotorProfile:
     def __init__(self, controller, clock=time.monotonic):
         self._c, self._clock = controller, clock
         self._due = -math.inf
-        self._failed_at = -math.inf
+        self._failed_at = {}                                                       # per message: one motor's complaint never hides another's
         self._next = 0
+        self._again = None                                                         # a motor whose read failed or differed is read again on the next tick
+        self._tries = 0
+        self._started = None
+        self._unconfirmed_at = -math.inf
         self._seen = set()                                                         # joints whose read-back has been logged once
 
     def _ids(self):
@@ -210,7 +216,7 @@ class MotorProfile:
                 self._c.async_write_raw_bytes(motor_id, joint_limits.PROFILE_ACCELERATION_ADDR, list(self._wanted(joint)))
             except Exception as ex:
                 ok = False
-                self._complain(f"could not set the speed cap of {joint}: {ex}")
+                self._complain(f"could not set the speed cap of {joint}: {ex}", key=joint + " set")
         if ok and ids:
             log.info("governor: speed caps written to %d motors (%s)", len(ids), ", ".join(sorted(ids)))
         return ok
@@ -220,19 +226,27 @@ class MotorProfile:
         if now < self._due:
             return
         self._due = now + PROFILE_EVERY_S
+        if self._started is None:
+            self._started = now
         try:
             ids = self._ids()
         except Exception as ex:
             self._complain(f"could not look up the motors to check their speed cap: {ex}")
             return
         order = sorted(ids)
-        joint = order[self._next % len(order)] if order else None
-        self._next += 1
+        if self._again in ids and self._tries < PROFILE_RETRIES:
+            joint, self._tries = self._again, self._tries + 1        # the motor that failed or differed: ask again now, not nine seconds from now
+        else:
+            joint = order[self._next % len(order)] if order else None
+            self._next += 1
+            self._again, self._tries = None, 0
+        self._warn_unconfirmed(now, ids)
         for joint, motor_id in ([(joint, ids[joint])] if joint else []):
             want = self._wanted(joint)
             try:
                 have = bytes(self._c.async_read_raw_bytes(motor_id, joint_limits.PROFILE_ACCELERATION_ADDR, 8))
                 if have != want:
+                    self._again = joint
                     self._c.async_write_raw_bytes(motor_id, joint_limits.PROFILE_ACCELERATION_ADDR, list(want))
                     log.warning("governor: the motor of %s had speed cap %s (acceleration, velocity units), not %s; set it again",
                                 joint, (int.from_bytes(have[:4], "little"), int.from_bytes(have[4:], "little")),
@@ -242,12 +256,23 @@ class MotorProfile:
                     log.info("governor: read back from the motor of %s: speed cap %s (acceleration, velocity units) as written",
                              joint, (int.from_bytes(have[:4], "little"), int.from_bytes(have[4:], "little")))
             except Exception as ex:
-                self._complain(f"could not check the speed cap of {joint}: {ex}")
+                self._again = joint
+                self._complain(f"could not check the speed cap of {joint}: {ex}", key=joint)
 
-    def _complain(self, what):
+    def _warn_unconfirmed(self, now, ids):
+        """A motor whose speed cap has not once been read back as written is named every UNCONFIRMED_EVERY_S, so one silent motor cannot hide."""
+        if now - self._started < UNCONFIRMED_AFTER_S or now - self._unconfirmed_at < UNCONFIRMED_EVERY_S:
+            return
+        missing = sorted(set(ids) - self._seen)
+        if missing:
+            self._unconfirmed_at = now
+            log.warning("governor: the speed cap of %s has not been confirmed by a read back from the motor", ", ".join(missing))
+
+    def _complain(self, what, key=None):
         now = self._clock()
-        if now - self._failed_at >= LOG_EVERY_S:
-            self._failed_at = now
+        key = key or what
+        if now - self._failed_at.get(key, -math.inf) >= LOG_EVERY_S:
+            self._failed_at[key] = now
             log.warning("governor: %s", what)
 
 
