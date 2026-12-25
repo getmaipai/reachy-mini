@@ -45,6 +45,7 @@ class Bus:
             regs[144:146] = (74).to_bytes(2, "little")      # 7.4 V on the input, so the power watch sees a plugged-in robot
         self.log = []                                       # (time, joint, position) after every advance
         self.t = 0.0
+        self.lag = 0.0                                      # seconds the motor trails its goal (a first-order lag); 0: it chases at full speed
 
     def get_last_position(self):
         return SimpleNamespace(body_yaw=math.radians(self.pos["body_yaw"]), stewart=[math.radians(self.pos[f"stewart_{n}"]) for n in range(1, 7)],
@@ -108,7 +109,9 @@ class Bus:
                 self.pos[name] = self.hand[name]
             elif self.torque[name]:
                 top = min(MOTOR_TOP_DEG_S, self._profile_deg_s(name) or MOTOR_TOP_DEG_S)
-                step = max(-top * dt, min(top * dt, self.goal[name] - self.pos[name]))
+                want = self.goal[name] - self.pos[name]
+                want = want * min(1.0, dt / self.lag) if self.lag else want
+                step = max(-top * dt, min(top * dt, want))
                 self.pos[name] += step
             self.log.append((self.t, name, self.pos[name]))
 
@@ -300,6 +303,23 @@ def test_an_over_fast_request_from_any_path_is_stretched_and_the_log_says_so(joi
     lines = [r.getMessage() for r in caplog.records if "stretched" in r.getMessage() and joint in r.getMessage()]
     assert lines, "no log line said the move was stretched"
     assert f"{antenna_limit():.0f} deg/s" in lines[0] and "asked" in lines[0]
+
+
+def test_a_sleep_sized_move_is_not_slowed_to_a_crawl_by_the_motor_trailing_its_command(caplog):
+    """2026-12-25: the stop-time sleep (165 degrees) took 26 s, not 3: tracking lag beat the 4 degree lead, so the command was reset every tick."""
+    backend, clock = awake()
+    bus(backend).lag = 0.25
+    run(backend, clock, 0.2)
+    caplog.set_level(logging.INFO, logger="maipai.governor")
+    backend.want_antennas = [math.radians(165), math.radians(-165)]
+    arrived = None
+    for i in range(int(8.0 / TICK)):
+        run(backend, clock, TICK)
+        if arrived is None and abs(bus(backend).pos["right_antenna"] - 165.0) < 3.0:
+            arrived = i * TICK
+    assert arrived is not None and arrived < 5.0, f"arrived after {arrived}"
+    assert not [r for r in caplog.records if "held or pushed" in r.getMessage()]
+    assert bus(backend).worst_speed("right_antenna", window=0.5) <= antenna_limit() * 1.05
 
 
 def test_the_head_and_body_keep_their_own_limits():

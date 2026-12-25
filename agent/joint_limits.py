@@ -21,7 +21,8 @@ from dataclasses import dataclass
 class JointLimit:
     speed: float        # degrees a second
     accel: float        # degrees a second squared
-    lead: float         # degrees the command may run ahead of the measured position
+    lead: float         # degrees the command may run ahead of the measured position when it is still, a hand being the cause
+    lag: float = 0.4    # seconds a healthy motor trails its moving command; the allowed lead grows by speed times this (not a hand)
 
 
 HEAD = JointLimit(speed=120.0, accel=700.0, lead=10.0)
