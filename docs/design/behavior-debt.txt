@@ -1,34 +1,27 @@
-# count: 32
+# count: 25
 # Known behavior offenders (python -m maipai_bot_host.behavior_guard). Only shrinks; see that module.
-capability duplex_voice undeclared  # x
-capability hand_gestures undeclared  # x
-capability link_watchdog undeclared  # x
-capability overheard undeclared  # x
-capability pulse undeclared  # x
-capability self_voice_guard undeclared  # x
-capability shared_look undeclared  # x
-module agent_api.py  # x
-module announce.py  # x
-module app_status.py  # x
-module discovery.py  # x
-module expression_model.py  # x
-module gaze.py  # x
-module home_channel.py  # x
-module home_gestures.py  # x
-module home_pair.py  # x
-module home_ports.py  # x
-module home_report.py  # x
-module home_survey.py  # x
-module motion_gate.py  # x
-module motor_guard.py  # x
-module route-a/mini_shape.py  # x
-module sleep_sound.py  # x
-module smile_reflex.py  # x
-module sound_out.py  # x
-module speaker.py  # x
-module stare_watch.py  # x
-module stare_worker.py  # x
-module startup_lockout.py  # x
-module wake_bearing.py  # x
-module wake_first.py  # x
-module wake_listener.py  # x
+module agent_api.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module announce.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module app_status.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module discovery.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module expression_model.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module gaze.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module home_channel.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module home_gestures.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module home_pair.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module home_ports.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module home_report.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module home_survey.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module motion_gate.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module motor_guard.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module route-a/mini_shape.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module sleep_sound.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module smile_reflex.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module sound_out.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module speaker.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module stare_watch.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module stare_worker.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module startup_lockout.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module wake_bearing.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module wake_first.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
+module wake_listener.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
