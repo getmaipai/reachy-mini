@@ -1040,8 +1040,21 @@ class Companion:
     reconnect_until = None            # monotonic deadline while a dropped Home connection is retried
     retry_at = 0.0                    # next reconnect attempt (monotonic)
     listener_retry_at = 0.0           # no listener restart before this wall-clock time
-    overheard_on = True               # robot.overheard.enabled: on unless Home turns it off
-    overheard_window = 4.0            # robot.overheard.window_seconds
+    overheard_cfg = None              # OverheardSettings (commons presence/overheard_wire): robot.overheard.*, on unless Home turns it off
+
+    @property
+    def overheard_on(self):
+        return self._overheard().enabled
+
+    @property
+    def overheard_window(self):
+        return self._overheard().window_s
+
+    def _overheard(self):
+        if self.overheard_cfg is None:
+            from maipai_bot_host.presence.overheard_wire import OverheardSettings
+            self.overheard_cfg = OverheardSettings()
+        return self.overheard_cfg
     quiet_values = None               # household.quiet_hours.* as Home last sent them
     pending_overheard = None          # (meta, pcm) the look wake hands to the Home voice connection
     sway = None                       # [yaw, pitch, side] of the gentle movement while reconnecting
@@ -1321,11 +1334,7 @@ class Companion:
         """robot.overheard.* and the quiet hours, as Home set them. The feature is on until Home says off."""
         if not isinstance(values, dict):
             return
-        on, window = values.get("robot.overheard.enabled"), values.get("robot.overheard.window_seconds")
-        if isinstance(on, bool):
-            self.overheard_on = on
-        if isinstance(window, (int, float)) and not isinstance(window, bool) and 1 <= window <= 10:
-            self.overheard_window = float(window)
+        self._overheard().apply(values)
         quiet = {k: v for k, v in values.items() if isinstance(k, str) and k.startswith("household.quiet_hours.")}
         if quiet:
             self.quiet_values = quiet
