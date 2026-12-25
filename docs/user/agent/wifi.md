@@ -39,6 +39,18 @@ You will see `HOME` at 100 and `phone-hotspot` at 10.
 - A robot already on the hotspot stays there until that link drops, even when home Wi-Fi comes back. Turn the robot off and on to move it home.
 - The robot does not move to a closer access point on its own. If it holds a far one, the fix is on your router. See the [developer notes](../../dev/agent/wifi.md).
 
+## Guest networks: locked down
+
+On Wi-Fi you do not own (a friend's house, an office), the robot locks itself down. It closes every door except Tailscale, so nobody on that network can open a connection to it, and a port scan from that network finds nothing open. You still reach it, and it still reaches Home, through Tailscale.
+
+1. In `agent.env`, set `AGENT_TRUSTED_NETWORKS` to the saved Wi-Fi names you trust, for example `"HomeWifi MyPhone"`. Empty means the lockdown is off.
+2. Deploy the kit. The robot now treats any other saved or new Wi-Fi as a guest network.
+3. Tailscale must be joined first. On a guest network it is the only way in.
+
+What still works on a guest network: Home over Tailscale, SSH over Tailscale, and everything that runs on the robot alone (faces, sounds, saved phrases). What does not: a page that asks you to log in first (hotels, airports). Use the phone hotspot there. The owner of that network can still see that a Tailscale connection exists, but not what is inside it.
+
+The lockdown lifts when the robot joins a trusted network. A guest network never loosens it. To check it, run `55-guest.sh status` from the kit's `system` folder on the robot.
+
 ## If it does not connect
 
 - **"The Wi-Fi network could not be found."** The name does not match, or the phone is not broadcasting. Open Personal Hotspot on the phone, then run `nmcli device wifi list` and copy the name from there.

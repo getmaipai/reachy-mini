@@ -1,7 +1,7 @@
 #!/bin/bash
 # Intent: the one root program the kit needs on the robot, with a short fixed list of subcommands and checked arguments.
 # Installed as /usr/local/sbin/maipai-system by 05-root-helper.sh; /etc/sudoers.d/maipai lets the pollen user run only this path with no password.
-# Usage (through sudo): maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | tailscale-install | tailscale-up FILE | tailscale-down | units-reload | reboot | detach-grant | restore-aside | restore-grant
+# Usage (through sudo): maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | tailscale-install | tailscale-up FILE | tailscale-down | guest-install | guest-remove | units-reload | reboot | detach-grant | restore-aside | restore-grant
 #   nft-load FILE   load nft rules from FILE, which must be a regular file (no symlink) directly in /home/pollen/maipai-kit
 #   nft-drop        delete the table inet maipai_input
 #   journal         make the system journal persistent and capped (apply) or put Pollen's setting back (undo)
@@ -14,6 +14,7 @@
 #   tailscale-install  add the Tailscale apt repo (fixed address), install tailscaled, cap it with a systemd drop-in (64 MB, low CPU weight), enable it
 #   tailscale-up FILE  join the tailnet with the auth key in FILE (a regular file directly in the kit folder); the key never appears on a command line or in output
 #   tailscale-down     leave the tailnet and log out
+#   guest-install   install the guest-network lockdown (rules, trusted list, dispatcher) from three fixed files in the kit folder into root-owned places; guest-remove takes it out
 #   detach-grant    move the broad password-free grant to /root/pollen-nopasswd.removed after checking sudo still parses (the last step of slice 6; helper version 1 only)
 #   restore-aside   put the broad grant back from /etc/sudoers.d/pollen-nopasswd.aside (used only by the slice 6 proof, which moves the grant aside for one run)
 #   restore-grant   put back the broad password-free grant from /root/pollen-nopasswd.removed (exists only in helper version 1)
@@ -97,6 +98,22 @@ case "${1:-}" in
     run tailscale up --auth-key=file:"$f" --operator=pollen --ssh=false --accept-dns=false --accept-routes=false --advertise-tags=tag:robot --hostname=reachy-mini
     ;;
   tailscale-down) run tailscale logout ;;
+  guest-install)
+    # the guest lockdown: copy three kit files to root-owned places so the NetworkManager dispatcher (which runs as root) cannot be changed by the pollen user
+    for n in maipai-guest.nft maipai-guest-dispatch maipai-guest-trusted; do
+      { [ -f "$KITDIR/$n" ] && [ ! -L "$KITDIR/$n" ]; } || { [ -n "${MAIPAI_SYSTEM_DRY:-}" ] || die "$KITDIR/$n is not a regular file"; }
+    done
+    run nft -c -f "$KITDIR/maipai-guest.nft" || die "nft rejected the guest rules; nothing was changed"
+    run install -d -m 0755 -o root -g root /etc/maipai-guest
+    run install -m 0644 -o root -g root "$KITDIR/maipai-guest.nft" /etc/maipai-guest/guest.nft
+    run install -m 0644 -o root -g root "$KITDIR/maipai-guest-trusted" /etc/maipai-guest/trusted
+    run install -m 0755 -o root -g root "$KITDIR/maipai-guest-dispatch" /etc/NetworkManager/dispatcher.d/90-maipai-guest
+    ;;
+  guest-remove)
+    run rm -f /etc/NetworkManager/dispatcher.d/90-maipai-guest /etc/maipai-guest/guest.nft /etc/maipai-guest/trusted
+    run rmdir /etc/maipai-guest
+    run nft delete table inet maipai_guest
+    ;;
   units-reload) run systemctl daemon-reload ;;
   nft-list) run nft list ruleset ;;
   journal-status)

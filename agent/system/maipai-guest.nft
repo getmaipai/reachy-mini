@@ -1,0 +1,33 @@
+# MaiPai Reachy guest-network lockdown. Loaded by maipai-guest-dispatch when the robot joins a Wi-Fi that is not on the trusted list.
+# Default drop in and out. Only tailscaled (WireGuard, DERP, the control server), DNS, DHCP, NTP and IPv6 neighbor discovery leave the robot;
+# only the tailnet interface can start a connection to it (SSH and the hub's leased ports 62900-62999). Nothing listens to the guest LAN.
+# Runs before the maipai_input and maipai_egress tables (priority -20). The first two lines make loading replace any older copy.
+table inet maipai_guest
+delete table inet maipai_guest
+table inet maipai_guest {
+  chain input {
+    type filter hook input priority -20; policy drop;
+    iifname "lo" accept
+    ct state established,related accept
+    iifname "tailscale0" tcp dport { 22, 62900-62999 } accept
+    iifname != "tailscale0" udp sport 67 udp dport 68 accept comment "DHCP reply"
+    iifname != "tailscale0" icmpv6 type { nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+    counter drop
+  }
+  chain forward {
+    type filter hook forward priority -20; policy drop;
+  }
+  chain output {
+    type filter hook output priority -20; policy drop;
+    oifname "lo" accept
+    oifname "tailscale0" accept
+    ct state established,related accept
+    socket cgroupv2 level 2 "system.slice/tailscaled.service" accept
+    udp dport 53 accept comment "DNS"
+    tcp dport 53 accept comment "DNS"
+    udp sport 68 udp dport 67 accept comment "DHCP"
+    udp dport 123 accept comment "NTP, so the clock is right for the tunnel"
+    icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept
+    counter drop
+  }
+}

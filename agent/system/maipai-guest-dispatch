@@ -1,0 +1,19 @@
+#!/bin/bash
+# Intent: switch the robot between trusted-network rules and the locked guest rules each time Wi-Fi connects.
+# Usage: installed as /etc/NetworkManager/dispatcher.d/90-maipai-guest (root-owned) by `maipai-system guest-install`; NetworkManager runs it as `IFACE EVENT` with CONNECTION_ID set.
+# A Wi-Fi connection named in /etc/maipai-guest/trusted (one name per line) removes the guest table; any other Wi-Fi connection loads it.
+# No trusted file means the feature is not set up, so nothing changes (it never locks an unconfigured robot). A disconnect changes nothing: the guest rules stay until a trusted network connects.
+# Tests point MAIPAI_GUEST_DIR and MAIPAI_NFT elsewhere. Placement: Reachy-only body hook. Upstream: none.
+DIR="${MAIPAI_GUEST_DIR:-/etc/maipai-guest}"
+NFT="${MAIPAI_NFT:-nft}"
+IFACE="${1:-}"; EVENT="${2:-}"
+case "$EVENT" in up|dhcp4-change|dhcp6-change|reapply) ;; *) exit 0 ;; esac
+case "$IFACE" in wl*|wlan*) ;; *) exit 0 ;; esac   # only Wi-Fi decides; the tailnet, loopback and a cable do not
+[ -s "$DIR/trusted" ] && [ -f "$DIR/guest.nft" ] || exit 0
+note() { logger -t maipai-guest "$*" 2>/dev/null || echo "maipai-guest: $*" >&2; }
+if grep -Fxq -- "${CONNECTION_ID:-}" "$DIR/trusted" && [ -n "${CONNECTION_ID:-}" ]; then
+  printf 'table inet maipai_guest\ndelete table inet maipai_guest\n' | "$NFT" -f - && note "trusted network '$CONNECTION_ID': guest rules off"
+else
+  if "$NFT" -f "$DIR/guest.nft"; then note "guest network '${CONNECTION_ID:-unknown}': guest rules on"
+  else note "guest rules failed to load on '${CONNECTION_ID:-unknown}'; the robot is NOT locked down"; exit 1; fi
+fi
