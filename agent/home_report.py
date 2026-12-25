@@ -41,13 +41,16 @@ def health_record(power, system, motors, now):
     return _health.record_from(raw, power, now, power_measured=False, **_LIMITS)
 
 
-def frame(asleep, reconnecting, talking, voice, power, health):
+AGENT_VERSION = "1.0.0"     # the MaiPai Agent kit's own release; bump it when the kit changes in a way a person would notice
+
+
+def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=None):
     """One state frame. muted: this robot has no mute. tracking: it follows a face only during a conversation.
     asleep None means still starting; a talking robot with no known voice state is listening. A part not measured is left out."""
     body = state_frame.build_frame(
         connected=asleep is not None, resting=bool(asleep), in_turn=bool(talking), turn_state=voice, muted=False, tracking=bool(talking),
         reconnecting=bool(reconnecting), default_turn="listening", power=power or {"state": "unknown"}, health=health or {},
-        null_battery=False)
+        null_battery=False, app_version=AGENT_VERSION, daemon_version=daemon_version)
     for missing, keys in ((not power, ("power", "on_battery", "battery_level")), (not health, ("health",))):
         if missing:
             for key in keys:

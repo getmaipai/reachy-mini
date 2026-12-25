@@ -1773,7 +1773,19 @@ class Companion:
         talking = bool(self.home is not None and self.home.active and not self.last_asleep)
         health = home_report.health_record(power, SYSTEM.read(), list(GUARD.motors), time.time())
         self.last_health = health           # the pulse reads this, so it never measures the system a second time
-        return home_report.frame(AGENT_STATE.get("asleep"), self.reconnecting(), talking, self.voice_state, power, health)
+        return home_report.frame(AGENT_STATE.get("asleep"), self.reconnecting(), talking, self.voice_state, power, health,
+                                 daemon_version=self.daemon_version())
+
+    def daemon_version(self):
+        """Pollen's daemon version for the state report, read again every ten minutes; None when the daemon does not answer."""
+        now = time.time()
+        if now - getattr(self, "_daemon_version_at", 0) > 600:
+            self._daemon_version_at = now
+            try:
+                self._daemon_version = str(get_json("/api/daemon/status").get("version") or "") or None
+            except (OSError, ValueError):
+                pass                    # keep the last one; the report simply omits it until the daemon answers
+        return getattr(self, "_daemon_version", None)
 
     def battery_tick(self, now):
         """Home away: say a low battery on the robot, once, and never over a person."""
@@ -1803,7 +1815,7 @@ class Companion:
             talking=lambda: bool(self.home is not None and self.home.active and not self.last_asleep),
         )
         self.pulse_stop = threading.Event()
-        self.pulse = home_pulse.start(home_channel.ChannelSession(), robot_seams, self.pulse_stop)
+        self.pulse = home_pulse.start(home_channel.ChannelSession(), robot_seams, self.pulse_stop, log=log)
 
     def start_home_channel(self):
         """Open the channel Home sends commands down (offers, setting changes). It reconnects by itself."""

@@ -99,8 +99,9 @@ def seams(*, power_record, health_record, handling, asleep, talking, wireless=la
 class Sender:
     """Puts each record on Home's pulse route with the robot's own sign-in (the same session rules as home_report.Reporter)."""
 
-    def __init__(self, session, put=None):
+    def __init__(self, session, put=None, log=print):
         self.session = session
+        self.log = log
         self._put = put or self._request
 
     def _request(self, body):
@@ -114,19 +115,28 @@ class Sender:
     def __call__(self, record):
         try:
             self._put(json.dumps(record).encode())
+            self._said = False
             return True
-        except urllib.error.HTTPError as exc:
-            if exc.code in (401, 403):
-                self.session.cookie = None          # sign in again on the next try
-            if exc.code in (403, 404):
-                # A Home from before the pulse refuses the route for a robot (403) or does not have it (404): ask rarely.
-                raise shared.NoPulseRoute(f"this Home answered {exc.code} for the pulse route") from exc
-            return False                            # 409: Home wants a full pulse, which the shared sender sends next
+        except (urllib.error.URLError, OSError) as exc:     # HTTPError is a URLError: it is handled below
+            if isinstance(exc, urllib.error.HTTPError):
+                return self._http_error(exc)
+            if not getattr(self, "_said", False):
+                self._said = True
+                self.log("could not reach MaiPai Home for the pulse (it may be restarting); it is tried again, nothing to do.")
+            return False
+
+    def _http_error(self, exc):
+        if exc.code in (401, 403):
+            self.session.cookie = None              # sign in again on the next try
+        if exc.code in (403, 404):
+            # A Home from before the pulse refuses the route for a robot (403) or does not have it (404): ask rarely.
+            raise shared.NoPulseRoute(f"this Home answered {exc.code} for the pulse route") from exc
+        return False                                # 409: Home wants a full pulse, which the shared sender sends next
 
 
-def start(session, robot_seams, stop_event, version=None, thread=None):
+def start(session, robot_seams, stop_event, version=None, thread=None, log=print):
     """Run the shared sender on its own thread. Returns it, so a shutdown path can call ``last_gasp``."""
     import threading
-    sender = shared.PulseSender(shared.Pulse(robot_seams, version=version), Sender(session), stop_event)
+    sender = shared.PulseSender(shared.Pulse(robot_seams, version=version), Sender(session, log=log), stop_event)
     (thread or threading.Thread)(target=sender.run, daemon=True, name="home-pulse").start()
     return sender

@@ -46,8 +46,14 @@ def test_the_frame_follows_what_the_robot_is_doing():
     assert home_report.frame(False, False, True, "thinking", None, None)["activity"] == "thinking"
     assert home_report.frame(False, False, True, None, None, None)["activity"] == "listening"
     bare = home_report.frame(True, False, False, None, None, None)
-    assert set(bare) == {"activity", "muted", "tracking"}
+    assert set(bare) == {"activity", "muted", "tracking", "app_version"}
 
 
 def test_the_reporter_beats_faster_than_every_15_seconds():
     assert home_report.EVERY_S <= 15
+
+
+def test_the_frame_names_the_agent_and_the_daemon_versions():
+    body = home_report.frame(False, False, False, None, None, None, daemon_version="1.16.0")
+    assert body["app_version"] == home_report.AGENT_VERSION and body["daemon_version"] == "1.16.0"
+    assert "daemon_version" not in home_report.frame(False, False, False, None, None, None)

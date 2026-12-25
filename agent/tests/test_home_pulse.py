@@ -99,3 +99,14 @@ def test_start_runs_the_shared_sender_and_returns_it_for_a_last_gasp():
     body = {"power": None, "watch": None, "asleep": False}
     sender = home_pulse.start(type("Session", (), {"cookie": "c"})(), make(body), threading.Event(), version="1", thread=Thread)
     assert started == ["home-pulse"] and isinstance(sender, shared.PulseSender)
+
+
+def test_a_home_that_is_restarting_is_one_plain_line_not_a_traceback():
+    said = []
+
+    def put(body):
+        raise urllib.error.URLError("connection refused")
+
+    sender = home_pulse.Sender(session=None, put=put, log=said.append)
+    assert sender({"a": 1}) is False and sender({"a": 1}) is False
+    assert len(said) == 1 and "Traceback" not in said[0] and "tried again" in said[0]
