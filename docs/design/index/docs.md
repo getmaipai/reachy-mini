@@ -68,7 +68,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/contributing.md` (27): Contribute to MaiPai for Reachy Mini
 - `docs/dev/index.md` (42): MaiPai for Reachy Mini: developer guide
 - `docs/dev/local-ai/design-reachy-mini-2026-09-27.md` (704): Design record: Reachy Mini as a MaiPai Bot body (2026-09-27)
-- `docs/dev/local-ai/index.md` (32): Local AI without MaiPai Home: developer notes
+- `docs/dev/local-ai/index.md` (36): Local AI without MaiPai Home: developer notes
 - `docs/dev/local-ai/reachy-mini-gap-audit-2026-09-27.md` (809): Reachy Mini gap audit (2026-09-27)
 - `docs/dev/local-ai/reachy-mini-media-stack-2026-10-05.md` (14): Reachy Mini media stack, 2026-10-05
 - `docs/dev/local-ai/research-minicpm5-reachy-mini-2026-09-27.md` (175): Research note: MiniCPM5-1B and Reachy Mini Wireless (2026-09-27)
