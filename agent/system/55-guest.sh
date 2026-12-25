@@ -34,7 +34,7 @@ case "${1:-}" in
     setsid nohup bash -c "sleep $SECS; [ -f '$KIT/.guest-confirmed' ] || sudo -n $HELPER nft-load $OFF" >/dev/null 2>&1 < /dev/null &
     sys nft-load "$HKIT/maipai-guest.nft" || { echo "guest: nft rejected the rules; nothing was changed." >&2; exit 1; }
     echo "guest: rules loaded; they lift themselves in $SECS s unless you run: 55-guest.sh confirm" ;;
-  confirm) touch "$KIT/.guest-confirmed"; echo "guest: confirmed, the timed revert is cancelled (remove with undo or by connecting a trusted network)" ;;
+  confirm) touch "$KIT/.guest-confirmed"; echo "guest: confirmed, the timed revert is canceled (remove with undo or by connecting a trusted network)" ;;
   status) sys nft-list 2>&1 | grep -A40 'table inet maipai_guest' | head -45 || echo "guest: no guest table loaded" ;;
   *) echo "usage: 55-guest.sh apply|undo|try [SECS]|confirm|status|pre-deploy|post-deploy" >&2; exit 2 ;;
 esac
