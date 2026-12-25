@@ -62,6 +62,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/agent/index.md` (66): MaiPai Agent: developer notes
 - `docs/dev/agent/name-head.md` (38): Train and ship the Reachy name head
 - `docs/dev/agent/perception-benches.md` (29): Before you start
+- `docs/dev/agent/robot-net-proof-2026-12-25.md` (46): Robot network proof, 2026-12-25
 - `docs/dev/agent/setup.md` (79): Set up a computer to manage the robot
 - `docs/dev/agent/updating.md` (23): Updating Pollen software and audio firmware with Spark
 - `docs/dev/agent/wifi.md` (59): How the robot handles several Wi-Fi networks and access points
