@@ -56,7 +56,7 @@ def build() -> settings_ui.SettingsTable:
         routes={},
         wrapped=WRAPPED,
         page_modules=(
-            *settings_ui.shared("qr", "system", "dashlang", "web_search", "interpreter", "language_coach", "brainwiz", "aipaths", "network", "time"),
+            *settings_ui.shared("qr", "system", "dashlang", "web_search", "interpreter", "language_coach", "brainwiz", "aipaths", "network", "time", "voice"),
             settings_ui_p_home,
             settings_ui_p_voice,
             settings_ui_p_system,

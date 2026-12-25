@@ -17,8 +17,10 @@ from maipai_bot_host.settings_ui import render_page
 def test_the_voice_page_has_a_voice_list_and_a_wakeword_view() -> None:
     js = settings_ui_p_voice.JS
     assert "PAGE2.voice=async v=>" in js
-    assert "DETAIL['voice/wakeword']=" in js
-    assert "/api/reachy-mini/voices" in js
+    assert "DETAIL['voice/wakeword']=wakeMakerView('voice')" in js
+    from maipai_bot_host import settings_ui
+
+    assert "__API__/voices" in settings_ui.shared("voice")[0].JS  # the voice list is the shared frame
 
 
 def test_the_script_parses_in_every_language() -> None:
@@ -34,7 +36,9 @@ def test_the_script_parses_in_every_language() -> None:
 
 
 def test_every_word_the_voice_page_asks_for_exists() -> None:
-    asked = set(re.findall(r"\bT\('([a-z0-9_]+\.[a-z0-9_.]+)'\)", settings_ui_p_voice.JS))
+    from maipai_bot_host import settings_ui
+
+    asked = set(re.findall(r"\bT\('([a-z0-9_]+\.[a-z0-9_.]+)'\)", settings_ui_p_voice.JS + settings_ui.shared("voice")[0].JS))  # this page and the shared frame
     assert asked
     for code in i18n.SUPPORTED:
         for key in asked:
