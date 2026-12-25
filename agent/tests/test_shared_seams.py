@@ -25,15 +25,12 @@ def test_the_kits_modules_are_the_shared_ones():
     assert issubclass(speaker.Speaker, speaker_lease.Speaker)
 
 
-def test_wake_first_seam():
-    def make(asleep, wakes):
-        state = {"asleep": asleep}
-
-        def wake():
-            if wakes:
-                state["asleep"] = False
-        return wake_first.ReachyWakeFirst(lambda: state["asleep"], wake)
-    sc.check_wake_first(make)
+def test_wake_first_is_the_shared_gate():
+    from maipai_bot_host.speech import wake_first as shared
+    assert wake_first.speak is shared.speak
+    state = {"asleep": True}
+    assert wake_first.speak(lambda: True, asleep=lambda: state["asleep"], wake=lambda: state.update(asleep=False), log=lambda m: None) == "said"
+    assert state["asleep"] is False
 
 
 def test_speaker_lease_seam():

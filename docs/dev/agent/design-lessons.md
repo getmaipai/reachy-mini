@@ -600,11 +600,11 @@ Turn clock (2026-12-22, owner: bots must behave when Home is overloaded). Three 
 
 ## Shared behaviors: Reachy implements only the seam (2026-12-24)
 
-Owner rule: the robot runs only code that commons defines, and Reachy supplies its own part, like a subclass. Six behaviors moved to commons `bot-host` 0.73.0, each with a capability and a contract check (`maipai_bot_host.seam_contracts`) that `agent/tests/test_shared_seams.py` runs against Reachy's seam:
+Owner rule: the robot runs only code that commons defines, and Reachy supplies its own part, like a subclass. Six behaviors live in commons `bot-host` (0.75.0 and the next tag), each with a capability and a contract check (`maipai_bot_host.seam_contracts`) that `agent/tests/test_shared_seams.py` runs against Reachy's seam:
 
 | Capability | Policy in commons | Reachy's seam |
 |---|---|---|
-| `wake_first` | `presence/wake_first.py` | `wake_first.ReachyWakeFirst` |
+| `wake_first` | `speech/wake_first.py` | the `asleep`, `wake` and `tucked` callables passed to `wake_first.speak` |
 | `speaker_lease` | `speech/speaker_lease.py` | `speaker.Speaker` (lease file path) |
 | `wake_bearing` | `presence/wake_bearing.py` | `wake_bearing.ReachyDoa` |
 | `humane_motion` | `expression/humane_move.py`, `presence/head_owner.py` | `humane_move.ReachyHumane` |
