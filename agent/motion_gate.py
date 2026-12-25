@@ -140,6 +140,8 @@ class Gate:
 
     def call(self, path, body=None, timeout=30):
         if path == DISABLE:
+            self._spacing.clear("enable")               # motors off ends the window of motors on: a wake right after a lift must be able to enable
+            self._spacing.clear("wake_up")
             return self.send(path, body, timeout)
         if path in (GOTO, WAKE_UP, SLEEP, ENABLE) and not self.governed():
             raise MoveRefused(f"{path} refused: the motion governor is not running in the daemon (no fresh beat in {BEAT_FILE}), so its speed would not be limited and nothing is sent. Run install.sh again; if the daemon was only just restarted, try again in a few seconds.")

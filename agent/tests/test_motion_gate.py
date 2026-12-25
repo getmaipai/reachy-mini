@@ -60,6 +60,20 @@ def test_motors_on_and_wake_up_have_a_minimum_gap():
     gate.call("/api/motors/set_mode/enabled")
 
 
+def test_a_wake_right_after_a_lift_can_enable_so_the_robot_never_sits_limp():
+    """Set down: motors on. Lifted 3 s later: motors off. A wake at 7 s must enable them, not be refused for 10 s (2026-12-25)."""
+    gate, clock, sent, _ = make()
+    gate.call("/api/motors/set_mode/enabled")
+    clock.t += 3
+    gate.call("/api/motors/set_mode/disabled")
+    clock.t += 4
+    gate.call("/api/motors/set_mode/enabled")
+    assert [p for p, _ in sent].count("/api/motors/set_mode/enabled") == 2
+    clock.t += 3                                           # and two enables with no off between are still spaced
+    with pytest.raises(motion_gate.MoveRefused):
+        gate.call("/api/motors/set_mode/enabled")
+
+
 def test_other_paths_pass_through_untouched():
     gate, clock, sent, _ = make(blocked=True)
     gate.call("/api/volume/set", {"volume": 5})
