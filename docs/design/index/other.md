@@ -23,7 +23,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `.github/ISSUE_TEMPLATE/config.yml` (5): no header
 - `.github/ISSUE_TEMPLATE/feature_request.yml` (38): no header
 - `agent/README.md` (62): MaiPai Agent for Reachy Mini
-- `agent/agent*` (5 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
+- `agent/agent*` (3 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
 - `agent/announce.py` (82): Home's `announce` command: speak a line in Home's voice for this robot (a notice, a weather alert, an arrival)
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `agent/brain-mode.sh` (131): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
