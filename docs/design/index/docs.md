@@ -64,7 +64,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/agent/name-head.md` (57): Train and ship the Reachy name head
 - `docs/dev/agent/perception-benches.md` (29): Before you start
 - `docs/dev/agent/setup.md` (79): Set up a computer to manage the robot
-- `docs/dev/agent/soft-word-words-route.md` (12): Soft wake word without a name model: the words route
+- `docs/dev/agent/soft-word-words-route.md` (14): Soft wake word without a name model: the words route
 - `docs/dev/agent/updating.md` (23): Updating Pollen software and audio firmware with Spark
 - `docs/dev/agent/wifi.md` (59): How the robot handles several Wi-Fi networks and access points
 - `docs/dev/benches/humanism-bench.md` (11): Humanism bench

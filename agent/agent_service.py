@@ -79,7 +79,8 @@ import home_report
 SOFT_WORD_MODE = home_report.soft_word_mode(setting("AGENT_SOFT_WORD_MODE", ""), SOFT_WORD_HEAD, os.path.join(KIT, "models"))
 SOFT_WORD_RUNS = SOFT_WORD_MODE in ("shadow", "on")   # the listener runs the name head (it needs the model file)
 SOFT_WORD_ON = SOFT_WORD_MODE in ("on", "words")      # only then does the name wake the robot and Home hear the wake_soft_word capability
-WORDS_MIN_S = setting("AGENT_SOFT_WORDS_MIN_S", 0.5)      # words route: a speech burst this long or longer is a wake candidate (a lone "Reachy" is half a second)
+WORDS_MIN_S = setting("AGENT_SOFT_WORDS_MIN_S", 0.9)      # words route: a burst this long or longer is a wake candidate; a burst counts 0.4 s of hang, so 0.5 s is a single click
+WORDS_MIN_CLIP_S = 0.4                                      # words route: the kept clip must hold this much sound, or there is nothing for Home to read
 SOFT_WINDOW_S = 8.0       # a quiet wake waits this long for Home (it drops after 6 s of silence); the wake listener stays on meanwhile
 WORDS_PER_HOUR = setting("AGENT_SOFT_WORDS_PER_HOUR", 120)  # words route: most quiet wakes in an hour, so a television costs the hub a bounded number of transcriptions
 import offline_alerts
@@ -1256,7 +1257,10 @@ class Companion:
         self._end_rest()
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
         self.quiet_ready = why in ("revive", "resume", "look", "announce", "soft word")       # a look wakes it softly: no chime
-        log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
+        if why == "soft word":
+            log("waking up (soft word): quiet, no sound and no head move, until MaiPai Home says the words were for the robot")
+        else:
+            log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
         self.asked = not offline
         move = not (GUARD.faulted or self.handled or why == "soft word")   # stuck, held or fallen: it still hears and answers, without moving; a soft word lifts the head only once Home takes it up
         if move:
@@ -1536,8 +1540,14 @@ class Companion:
         wake = soft.on_block(b"")
         if wake is None:
             return False
-        if "words" in str(line):
-            log("heard speech while asleep: waking quietly, Home reads the words and decides whether its name was said to it")
+        words = "words" in str(line)
+        if words and (wake.clip is None or len(wake.clip.pcm) < WORDS_MIN_CLIP_S * 32000):
+            soft.quiet_until = 0.0                                  # a click must not shut out the real words that follow it
+            self.stats().ignored("name", "no speech to send")      # a click or a cough: nothing for Home to read, so nobody is woken
+            return False
+        if words:
+            self.words_used(time.time())
+            log("quiet check: heard speech while asleep, sending the last seconds to MaiPai Home, which decides whether its name was said to the robot")
         else:
             log(f"heard its name ({score:.2f}): waking quietly, Home decides whether it was meant for it")
         self.stats().name_wake()
@@ -1579,8 +1589,10 @@ class Companion:
 
         try:
             if not self.overheard_on or not (self.listener and self.listener.poll() is None):
+                log("overheard: off, or the wake listener is not running: nothing to send")
                 return None
             if self.quiet_values and shared_look_runner.quiet_now(self.quiet_values):
+                log("overheard: quiet hours: nothing kept")
                 return None
             for path in (overheard_keeper.META, overheard_keeper.CLIP):
                 if os.path.exists(path):
@@ -1592,6 +1604,7 @@ class Companion:
             while time.monotonic() < end and not os.path.exists(overheard_keeper.META):
                 time.sleep(0.02)
             if not os.path.exists(overheard_keeper.META):
+                log(f"overheard: the wake listener did not answer within {wait_s:.1f} s")
                 return None
             with open(overheard_keeper.META) as f:
                 meta = json.load(f)
@@ -2185,8 +2198,13 @@ class Companion:
                 log(f"the words route reached its hourly limit ({WORDS_PER_HOUR} quiet wakes): speech is ignored until an hour has passed since the first. Raise AGENT_SOFT_WORDS_PER_HOUR if this was real talk.")
             return False
         self.words_capped = False
-        self.words_times.append(now)
         return True
+
+    def words_used(self, now):
+        """One quiet wake of the hour is spent (only a wake that really sent a clip to Home)."""
+        if self.words_times is None:
+            self.words_times = []
+        self.words_times.append(now)
 
     def shadow(self):
         if getattr(self, "shadow_log", None) is None:

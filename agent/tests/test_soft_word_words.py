@@ -54,7 +54,8 @@ def test_a_burst_from_the_listener_becomes_a_quiet_wake_candidate_only_in_words_
         comp, _ = _comp(monkeypatch, mode)
         comp._read_listener(_listener("BURST 1.4"))
         assert comp.name_q.empty(), mode
-    assert agent_service.WORDS_MIN_S <= 0.5      # a lone "Reachy" is half a second
+    # the listener counts the 0.4 s hang after speech in a burst: 0.5 s is one click. A lone "Reachy" is about 0.5 s of voice.
+    assert 0.8 <= agent_service.WORDS_MIN_S <= 1.0
 
 
 def test_a_burst_wakes_quietly_with_its_clip_and_home_decides(monkeypatch):
@@ -65,7 +66,7 @@ def test_a_burst_wakes_quietly_with_its_clip_and_home_decides(monkeypatch):
     service.cooldown = 0.0
     asleep(service)
     on(service)
-    clip = ({"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 900}, b"\x01\x00" * 10)
+    clip = ({"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 900}, b"\x01\x00" * 16000)
     monkeypatch.setattr(service, "take_overheard", lambda: clip)
     monkeypatch.setattr(service, "_run", lambda fn, *a: fn(*a))
     service._read_listener(_listener("BURST 1.4"))
@@ -103,6 +104,8 @@ def test_the_hourly_cap_keeps_a_television_from_costing_the_hub_a_transcription_
     for i in range(5):
         comp.name_q.put("NAME 1.00 words")
         comp.take_names(1000.0 + 20 * i, waiting=True)
+        if len(ran) > i:
+            comp.words_used(1000.0 + 20 * i)                   # name_heard does this when it really wakes
     assert len(ran) == 3
     comp.name_q.put("NAME 1.00 words")
     comp.take_names(1000.0 + 3700.0, waiting=True)           # an hour on, the count starts over
@@ -114,3 +117,36 @@ def test_the_capability_is_declared_for_the_words_route_too():
     src = (pathlib.Path(__file__).resolve().parents[1] / "agent_service.py").read_text()
     assert 'SOFT_WORD_ON = SOFT_WORD_MODE in ("on", "words")' in src
     assert 'SOFT_WORD_RUNS = SOFT_WORD_MODE in ("shadow", "on")' in src
+
+
+def _words_wake(monkeypatch, clip):
+    service, events = rig(monkeypatch)
+    asleep(service)
+    on(service)
+    import agent_service
+    monkeypatch.setattr(agent_service, "SOFT_WORD_MODE", "words")
+    monkeypatch.setattr(service, "take_overheard", lambda: clip)
+    return service, events
+
+
+def test_a_burst_with_nothing_to_send_does_not_wake_the_robot_or_use_the_hour(monkeypatch):
+    service, _ = _words_wake(monkeypatch, None)             # the keeper had no speech: Home could only drop it
+    assert service.name_heard("NAME 1.00 words") is False
+    assert getattr(service.home, "woke_by", None) is None and not service.words_times
+
+
+def test_a_click_is_not_speech_a_clip_under_four_tenths_of_a_second_wakes_nothing(monkeypatch):
+    clip = ({"ok": True, "started_ms_ago": 300, "ended_ms_ago": 0}, b"\x01\x00" * 1600)    # 0.1 s
+    service, _ = _words_wake(monkeypatch, clip)
+    assert service.name_heard("NAME 1.00 words") is False and getattr(service.home, "woke_by", None) is None
+
+
+def test_a_real_clip_wakes_and_uses_one_of_the_hour_and_the_log_says_it_is_a_quiet_check(monkeypatch):
+    import agent_service
+    clip = ({"ok": True, "started_ms_ago": 2000, "ended_ms_ago": 0}, b"\x01\x00" * 16000)    # 1 s
+    service, _ = _words_wake(monkeypatch, clip)
+    logged = []
+    monkeypatch.setattr(agent_service, "log", logged.append)
+    assert service.name_heard("NAME 1.00 words") is True and len(service.words_times) == 1
+    text = " ".join(logged)
+    assert "waking up (soft word), MaiPai Home answers" not in text and "quiet check" in text
