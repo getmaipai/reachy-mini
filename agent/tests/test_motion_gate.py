@@ -94,8 +94,6 @@ def test_the_governor_is_looked_for_in_pollens_backend(tmp_path):
     assert motion_gate.governed(str(backend), str(beat))
 
 
-
-
 def test_the_held_refusal_comes_from_the_shared_motion_policy():
     """Golden: Reachy supplies only Facts.held = blocked() (held, lying down or being felt); every other fact stays off."""
     assert motion_gate._motion_policy.__name__ == "maipai_bot_host.motion_policy"
