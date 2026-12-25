@@ -4,6 +4,7 @@ import http.server
 import io
 import json
 import os
+import sys
 import tempfile
 import threading
 import unittest
@@ -229,6 +230,57 @@ class PairTests(unittest.TestCase):
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
             self.pair.main(['--cookie'])
         self.assertIn('pair.py', out.getvalue())
+
+    def test_request_code_sends_the_enrollment_code_as_pairing_secret(self):
+        self.pair.request_code(self.base, 'enroll-secret')
+        self.assertEqual(FakeHub.code_body_seen['pairing_secret'], 'enroll-secret')
+        self.assertEqual(FakeHub.code_body_seen['kind'], 'robot')
+
+    def test_request_code_without_an_enrollment_code_sends_no_pairing_secret(self):
+        self.pair.request_code(self.base)
+        self.assertNotIn('pairing_secret', FakeHub.code_body_seen)
+
+    def test_main_with_a_code_pairs_without_showing_a_code_or_the_secret(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.pair.main(['--code', 'enroll-secret'])
+        text = out.getvalue()
+        self.assertNotIn('approve it in Home', text)
+        self.assertNotIn('enroll-secret', text)
+        self.assertNotIn('tok-123', text)
+        self.assertEqual(self.pair.read_token(), 'tok-123')
+        self.assertEqual(FakeHub.code_body_seen['pairing_secret'], 'enroll-secret')
+
+    def test_main_reads_the_code_from_stdin_when_given_a_dash(self):
+        saved = sys.stdin
+        sys.stdin = io.StringIO('from-stdin\n')
+        self.addCleanup(setattr, sys, 'stdin', saved)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pair.main(['--code', '-'])
+        self.assertEqual(FakeHub.code_body_seen['pairing_secret'], 'from-stdin')
+
+    def test_leased_url_is_https_on_the_control_port(self):
+        self.assertEqual(self.pair.leased_url('100.64.0.1', 62923), 'https://100.64.0.1:62923')
+        self.assertEqual(self.pair.leased_url('https://100.64.0.1/', 62900), 'https://100.64.0.1:62900')
+
+    def test_leased_url_refuses_a_port_outside_the_range_and_a_bad_address(self):
+        with self.assertRaises(RuntimeError) as port:
+            self.pair.leased_url('100.64.0.1', 3000)
+        self.assertIn('62900 to 62999', str(port.exception))
+        with self.assertRaises(RuntimeError):
+            self.pair.leased_url('100.64.0.1:62910', 62910)
+
+    def test_address_without_the_other_two_says_what_to_copy(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            self.pair.main(['--address', '100.64.0.1'])
+        self.assertIn('go together', out.getvalue())
+
+    def test_save_home_url_replaces_the_old_line_and_keeps_the_rest(self):
+        env = self.home / 'agent.env'
+        env.write_text('A=1\nAGENT_HOME_URL=https://192.0.2.9:3000\nB=2\n')
+        self.pair.save_home_url('https://100.64.0.1:62910', env)
+        self.assertEqual(env.read_text(), 'A=1\nB=2\nAGENT_HOME_URL=https://100.64.0.1:62910\n')
 
 
 class Clock:

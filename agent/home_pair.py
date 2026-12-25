@@ -127,11 +127,14 @@ def _get(base: str, path: str, query: dict[str, str]) -> dict:
 CAPABILITIES = ['mic', 'speaker', 'camera']
 
 
-def request_code(base: str | None = None) -> dict:
-    """Ask Home for a pairing code: {'code', 'poll_token'}."""
+def request_code(base: str | None = None, enrollment_code: str = '') -> dict:
+    """Ask Home for a pairing code: {'code', 'poll_token'}. An enrollment code from Add a robot rides along as
+    pairing_secret, which Home matches to the hosted robot it made, so no one has to approve the request."""
     target = base or home_url()
-    body, _cookie = _post(target, '/api/auth/quick-connect/code',
-                          {'label': LABEL, 'kind': KIND, 'capabilities': CAPABILITIES})
+    payload = {'label': LABEL, 'kind': KIND, 'capabilities': CAPABILITIES}
+    if enrollment_code:
+        payload['pairing_secret'] = enrollment_code
+    body, _cookie = _post(target, '/api/auth/quick-connect/code', payload)
     return {'code': body['code'], 'poll_token': body['poll_token']}
 
 
@@ -185,23 +188,60 @@ def read_token(path: Path | None = None) -> str:
     return value
 
 
+def leased_url(address: str, control_port: int) -> str:
+    """The control address Add a robot hands out: https, the hub's tailnet address and a port from 62900 to 62999."""
+    host = address.strip().removeprefix('https://').removeprefix('http://').rstrip('/')
+    if not host or '/' in host or ':' in host:
+        raise RuntimeError(f'--address wants the bare address from Add a robot, such as 100.64.0.1, not {address!r}; '
+                           'copy it again and retry')
+    if not 62900 <= control_port <= 62999:
+        raise RuntimeError(f'--control-port {control_port} is outside 62900 to 62999; copy the control port from Add a '
+                           'robot and retry')
+    return f'https://{host}:{control_port}'
+
+
+def save_home_url(url: str, path: Path | None = None) -> Path:
+    """Put AGENT_HOME_URL=<url> in agent.env (replacing the old line), so the Agent talks to the leased address."""
+    target = path or AGENT_ENV
+    lines = target.read_text().splitlines() if target.is_file() else []
+    kept = [line for line in lines if line.partition('=')[0].strip() != URL_ENV]
+    target.write_text('\n'.join(kept + [f'{URL_ENV}={url}']) + '\n')
+    return target
+
+
 def main(argv: list[str] | None = None) -> int:
     """Print the code, wait for approval, save the token; --cookie redeems it and prints the cookie line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cookie', action='store_true',
                         help='redeem the saved token and print only the cookie line')
+    parser.add_argument('--code', help="the one-time enrollment code from Add a robot ('-' reads it from stdin, so it "
+                                       'stays out of the process list)')
+    parser.add_argument('--address', help='the hub address from Add a robot (needs --code and --control-port)')
+    parser.add_argument('--control-port', type=int, help='the control port from Add a robot (needs --address)')
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
-    base = home_url()
     try:
+        enrollment = (sys.stdin.readline().strip() if args.code == '-' else (args.code or '').strip())
+        if args.address or args.control_port:
+            if not (args.address and args.control_port and enrollment):
+                raise RuntimeError('--address, --control-port and --code go together; copy all three from Add a robot '
+                                   'and retry')
+            base = leased_url(args.address, args.control_port)
+        else:
+            base = home_url()
         if args.cookie:
             print(session_cookie(base, read_token()), flush=True)
             return 0
-        issued = request_code(base)
-        print(f"code {issued['code']}", flush=True)
-        print('approve it in Home', flush=True)
+        issued = request_code(base, enrollment)
+        if enrollment:
+            print('enrollment code accepted; Home pairs this robot without an approval', flush=True)
+        else:
+            print(f"code {issued['code']}", flush=True)
+            print('approve it in Home', flush=True)
         device_token = wait_for_approval(base, issued['poll_token'])
         path = save_token(device_token)
         print(f'token saved to {path}', flush=True)
+        if args.address:
+            print(f'address saved to {save_home_url(base)}; restart the Agent to use it', flush=True)
     except RuntimeError as exc:
         print(str(exc), flush=True)
         raise SystemExit(1) from exc

@@ -47,8 +47,9 @@ If "Hey Reachy" needs several tries, the robot logs each near miss with its scor
 
 With `home`, the robot does not start Pollen's chat app. It listens for "Hey Reachy", sends what it hears to your MaiPai Home and plays the answer. The robot hears you well under a second after the wake word, instead of about 8 seconds.
 
-1. In Home, choose **Add a robot** and copy the address and control port it shows. Put them together in `~/maipai-agent/agent.env`, for example `AGENT_HOME_URL=http://192.0.2.20:62910`.
-2. Run `~/maipai-agent/.venv/bin/python ~/maipai-agent/home_pair.py` on the robot. Enter the one-time code from **Add a robot** when prompted, or approve the code shown by the robot in Home.
+1. In Home, choose **Add a robot** and copy the address, the control port and the one-time code it shows. The code is shown once.
+2. On the robot, run `~/maipai-agent/.venv/bin/python ~/maipai-agent/home_pair.py --address <address> --control-port <port> --code -`, then paste the code and press Return. The robot pairs with no approval, saves its token and writes `AGENT_HOME_URL` into `agent.env`. Restart the Agent afterward.
+   Without Add a robot, put your Home address in `AGENT_HOME_URL` (for example `http://192.0.2.20:8787`), run `home_pair.py` with no options and approve the code it prints in Home.
 3. Run `~/maipai-agent/brain-mode.sh home`.
 
 You'll know it worked when `~/maipai-agent/agent.log` shows "ready to talk (Home hears you ...)" after you say "Hey Reachy". If Home is off or the robot is not paired, the log says why and the robot goes back to sleep.
