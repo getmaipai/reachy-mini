@@ -13,3 +13,4 @@ wake_soft_word
 care_mood
 announce_speech
 brain_rediscovery
+state_report
