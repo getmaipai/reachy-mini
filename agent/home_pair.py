@@ -17,8 +17,7 @@ from maipai_bot_host.link import pairing_flow, plain_sender
 URL_ENV = 'AGENT_HOME_URL'   # agent.env on the robot; HOME_URL is still read for the Mac bridge
 OLD_URL_ENV = 'HOME_URL'
 LABEL = 'Reachy'
-KIND = 'robot'
-POLL_INTERVAL_S = 2
+POLL_INTERVAL_S = pairing_flow.POLL_INTERVAL_S
 TIMEOUT_S = 600
 HTTP_TIMEOUT_S = 10
 TOKEN_NAME = 'reachy-duplex-token'
@@ -55,8 +54,7 @@ def ssl_context() -> ssl.SSLContext | None:
 
 
 # What a fault says when Home itself is gone (not a pairing or settings mistake): no connection, or a 5xx from a half-up Home.
-UNREACHABLE = ('could not reach MaiPai Home at', 'could not reach Home at', 'Home answered 5', 'Home refused the voice connection (5',
-               'Home refused the check-in (5')
+UNREACHABLE = (*pairing_flow.UNREACHABLE_PREFIXES, 'Home refused the voice connection (5', 'Home refused the check-in (5')
 
 
 def unreachable(why: str) -> bool:

@@ -38,7 +38,7 @@ It defines no client, so it is not a second definition of the same thing; it is 
   the flow's paths, its poll query and its body sizes stay inside the gateway's limits, so a change on either side fails a test.
 - A robot paired through the gateway uses leased `http://<address>:<control port>` addresses; `pairing_flow.leased_url` is that check.
 
-## Decision (proposed)
+## Decision (done in commons `1dcb7ea7a`, bot-host 0.90.0; the Reachy seam lands only with the pin to that tag)
 
 1. Commons gets one transport-free definition, `link/pairing_flow.py` (capability `hub_pairing`): the routes, the request body
    (`label`, `kind`, `capabilities`, optional `pairing_secret`, taken as a string: reading a secret file, with its 0600 and owner check, stays in `client.py`), `poll` until approved or expired with an injected clock and
