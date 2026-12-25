@@ -7,3 +7,6 @@ overheard
 pulse
 self_voice_guard
 shared_look
+speaker_evidence_feed
+wake_first
+wake_soft_word
