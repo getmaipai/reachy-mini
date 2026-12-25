@@ -1,14 +1,14 @@
-"""The command channel a robot opens to MaiPai Home: /api/devices/me/events.
+"""The command channel a robot opens to MaiPai Home: /api/devices/me/events. The channel itself is commons
+(maipai_bot_host.link.channel.CommandChannel); this file is Reachy's seam: its sign-in, its address and what an ack says.
 
 Home pushes typed commands here (an offer to say something, a setting change, a volume change). The robot
 acknowledges each one, answers Home's heartbeat, and hands the command to the agent. It reconnects with a
 growing wait, and tells Home the id of the last command it handled so nothing is sent twice. Home keeps a
 command until it is acknowledged, so a robot that was off hears it when it comes back.
 """
-import asyncio
-import json
 import threading
-import time
+
+from maipai_bot_host.link.channel import CommandChannel
 
 PATH = "/api/devices/me/events"
 HEARTBEAT_S = 20.0
@@ -42,7 +42,30 @@ class ChannelSession:
         return self.cookie
 
 
+# What an ack may carry back from a spoken command (`said` or `refused:<reason>` and three checks); anything else is dropped.
+_ACK_FLAGS = ("heard_by_someone", "self_voice", "replay_suspect")
+# Commons answers these two kinds itself; this robot's agent handles them, so they are handed to it like every other kind.
+_AGENT_KINDS = ("time", "settings_changed")
+
+
+def _ack_fields(answer):
+    fields = {}
+    if isinstance(answer, dict):
+        if isinstance(answer.get("result"), str):
+            fields["result"] = answer["result"][:40]
+        fields.update({key: answer[key] for key in _ACK_FLAGS if isinstance(answer.get(key), bool)})
+    return fields
+
+
+def _base_of(url):
+    """The http address behind a channel socket address (ws becomes http, wss becomes https; the path goes)."""
+    scheme, _, rest = url.partition("://")
+    return {"ws": "http", "wss": "https"}.get(scheme.lower(), scheme.lower()) + "://" + rest.split("/", 1)[0]
+
+
 class HomeChannel:
+    """Starts the shared command channel on its own thread. `voice` is a ChannelSession (or the voice client): it holds the sign-in."""
+
     def __init__(self, voice, on_command, log=print, url=None, heartbeat_s=HEARTBEAT_S, backoff=BACKOFF_S):
         self.voice = voice
         self.on_command = on_command
@@ -50,91 +73,48 @@ class HomeChannel:
         self.url = url or channel_for(voice.ports)
         self.heartbeat_s = heartbeat_s
         self.backoff = backoff
-        self.last_id = None
-        self.connected = False
         self._stop = threading.Event()
-        self._loop = None
+        control = voice.ports.base_for("control")
+        self._channel = CommandChannel(
+            _base_of(self.url), "",
+            handlers={kind: (lambda payload, kind=kind: self._handle(kind, payload)) for kind in _AGENT_KINDS},
+            default_handler=self._handle,
+            ack_fields=_ack_fields,
+            ack_on_error=True,       # a command the agent cannot use never closes the channel and is still acknowledged
+            credentials=lambda: (_base_of(self.url), self.voice.cookie or self.voice.sign_in()),
+            header_hook=lambda headers: {**headers, "Cookie": self.voice.cookie, "Origin": control},
+            ssl_context=self._trust(),
+            heartbeat_s=heartbeat_s,
+            reconnect_delay_s=backoff[0],
+            on_auth_failure=self._sign_in_again,
+        )
+
+    def _trust(self):
+        if not self.url.startswith("wss:"):
+            return None
+        import home_pair
+        return home_pair.ssl_context()      # the household certificate, as the voice client does
+
+    def _handle(self, kind, payload):
+        try:
+            return self.on_command(str(kind), payload or {})
+        except Exception as exc:
+            self.log(f"Home channel: command {kind} failed: {exc}")
+            return None
+
+    def _sign_in_again(self):
+        self.voice.cookie = None        # the sign-in ran out: sign in again
+
+    @property
+    def connected(self):
+        return self._channel.connected
+
+    @property
+    def last_id(self):
+        return self._channel.last_event_id
 
     def start(self):
-        threading.Thread(target=self._thread, daemon=True, name="home-channel").start()
+        threading.Thread(target=self._channel.run, args=(self._stop,), daemon=True, name="home-channel").start()
 
     def stop(self):
         self._stop.set()
-        loop = self._loop
-        if loop is not None:
-            loop.call_soon_threadsafe(lambda: [t.cancel() for t in asyncio.all_tasks(loop)])
-
-    def _thread(self):
-        self._loop = asyncio.new_event_loop()
-        try:
-            self._loop.run_until_complete(self.run())
-        except asyncio.CancelledError:
-            pass
-        finally:
-            self._loop.close()
-
-    async def run(self):
-        from websockets.asyncio.client import connect
-        import home_pair
-        failures = 0
-        while not self._stop.is_set():
-            try:
-                cookie = self.voice.cookie or await asyncio.to_thread(self.voice.sign_in)
-                headers = {"Cookie": cookie, "Origin": self.voice.ports.base_for("control")}
-                if self.last_id:
-                    headers["Last-Event-ID"] = self.last_id
-                trust = home_pair.ssl_context() if self.url.startswith("wss:") else None     # the household certificate, as the voice client does
-                async with connect(self.url, additional_headers=headers, open_timeout=10, **({"ssl": trust} if trust else {})) as ws:
-                    failures = 0
-                    self.connected = True
-                    await self.serve(ws)
-            except asyncio.CancelledError:
-                raise
-            except Exception as exc:
-                self.log(f"Home channel: {exc}")
-                if "401" in str(exc) or "403" in str(exc):
-                    self.voice.cookie = None        # the sign-in ran out: sign in again
-            finally:
-                self.connected = False
-            if self._stop.is_set():
-                return
-            await asyncio.sleep(self.backoff[min(failures, len(self.backoff) - 1)])
-            failures += 1
-
-    async def serve(self, ws):
-        beat = asyncio.create_task(self.heartbeats(ws))
-        try:
-            async for raw in ws:
-                await self.handle(ws, raw)
-        finally:
-            beat.cancel()
-
-    async def heartbeats(self, ws):
-        while True:
-            await ws.send(json.dumps({"type": "heartbeat", "device_time": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())}))
-            await asyncio.sleep(self.heartbeat_s)
-
-    async def handle(self, ws, raw):
-        try:
-            message = json.loads(raw)
-        except (TypeError, ValueError):
-            return
-        if not isinstance(message, dict) or message.get("type") != "device-command":
-            return
-        command_id = message.get("id")
-        if not isinstance(command_id, str):
-            return
-        answer = None
-        try:
-            answer = await asyncio.to_thread(self.on_command, str(message.get("kind", "")), message.get("payload") or {})
-        except Exception as exc:        # a command the agent cannot use never closes the channel
-            self.log(f"Home channel: command {message.get('kind')} failed: {exc}")
-        ack = {"type": "ack", "id": command_id}
-        if isinstance(answer, dict):    # a spoken command says what happened: `said` or `refused:<reason>`
-            if isinstance(answer.get("result"), str):
-                ack["result"] = answer["result"][:40]
-            for key in ("heard_by_someone", "self_voice", "replay_suspect"):
-                if isinstance(answer.get(key), bool):
-                    ack[key] = answer[key]
-        await ws.send(json.dumps(ack))
-        self.last_id = command_id

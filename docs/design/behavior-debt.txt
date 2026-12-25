@@ -1,8 +1,7 @@
-# count: 15
+# count: 14
 # Known behavior offenders (python -m maipai_bot_host.behavior_guard). Only shrinks; see that module.
 module agent_api.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
 module expression_model.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
-module home_channel.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
 module home_gestures.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
 module home_pair.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
 module home_ports.py  # found 2026-12-24 by the first run: move its definition to commons bot-host and keep only the body seam, or list it in body-seams.txt as hardware glue
