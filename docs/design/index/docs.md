@@ -25,8 +25,10 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/bot-host-findings.md` (26): Where to read more
 - `docs/design/reachy-experience/build-and-prove-plan.md` (385): Build and prove plan: each Reachy function, with a test a script can run
 - `docs/design/reachy-experience/code-review.md` (112): Code review of host and spark against the Reachy experience
+- `docs/design/reachy-experience/continual-learning-design.md` (487): Continual learning: how a MaiPai robot and Home keep picking up facts without fooling themselves
 - `docs/design/reachy-experience/daily-plan.md` (719): Daily plan: a fully local Reachy that matches the stock one, one slice at a time
 - `docs/design/reachy-experience/dashboard*` (2 files, .md): Dashboard feed stall (first: `dashboard-feed-stall.md`)
+- `docs/design/reachy-experience/discretion-design.md` (331): Discretion: how a MaiPai robot and Home decide what to say, to whom and in front of whom
 - `docs/design/reachy-experience/experience-map.md` (680): Experience map: every behavior of the stock Reachy Mini
 - `docs/design/reachy-experience/full-duplex-turn-taking-design.md` (428): Full-duplex conversation that feels human
 - `docs/design/reachy-experience/home-platform-features.md` (355): MaiPai Home platform features that the Reachy plan implies

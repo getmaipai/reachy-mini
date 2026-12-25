@@ -382,7 +382,7 @@ Each command works from the room and from the far side of a call.
 |---|---|---|
 | "Forget me" | Anyone bound to an identity | Delete that identity's exemplars, thumbnail, encounters and counters now, and overwrite the freed pages. Mark its facts deleted by the existing forget path and add the identity to the forget ledger. Say "Done. I have forgotten you." The next visit starts a new trace |
 | "Who do you remember" | A confirmed household adult | Alone: the count and the names. With anyone else present or on a call: the count only; the names are on the People page |
-| "What do you know about me" | Anyone bound to an identity | The name always. The facts only when voice and face both match at the update score, in the room, in this encounter, with nobody else present. Otherwise the number of facts and an offer to forget |
+| "What do you know about me" | Anyone bound to an identity | The name always. Ordinary facts only when voice and face both match at the update score, in the room, in this encounter, with nobody else present. Otherwise the number of facts and an offer to forget. A discretion item is never read aloud: it is in the person's signed-in log ([discretion design](discretion-design.md), decision D18, owner ruling 2026-12-24) |
 | "Forget everyone" or the page button | A confirmed admin | Delete every observed identity and trace |
 | "Stop remembering people" | A confirmed adult, or the page | Pause mode: traces only, nothing saved, until turned back on |
 
