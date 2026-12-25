@@ -223,3 +223,52 @@ def test_a_persons_wake_still_listens_while_home_connects(monkeypatch):
     voice.connect_first = False
     asyncio.run(voice.session(0.0))
     assert order.index("capture") < order.index("connected")       # the first words are kept
+
+
+# ---------------------------------------------------------------- a wake during the outage
+
+
+def test_a_wake_during_the_outage_reaches_the_local_commands_and_says_one_plain_line(monkeypatch):
+    """Time, timer, volume and stop are answered on the robot, and the outage is said once, in plain words, with what happens next."""
+    import datetime
+    import json
+    import os
+
+    import local_commands
+
+    service, clock = rig(monkeypatch)
+    service.home = Home()
+    level = [60]
+    heard = []
+    local = local_commands.LocalCommands(get_volume=lambda: level[0], set_volume=lambda v: level.__setitem__(0, v),
+                                         clock=lambda: clock[0],
+                                         wall_clock=lambda: datetime.datetime(2026, 5, 1, 14, 5).timestamp())
+    monkeypatch.setattr(local, "warm", lambda: None)
+    monkeypatch.setattr(local, "close", lambda: None)
+    monkeypatch.setattr(local, "listen", lambda: heard.pop(0))
+    service.local = local
+    said = []
+    monkeypatch.setattr(service, "say_clips", said.extend)
+    service.home_status("away")                      # the check-in found Home gone; nobody was told yet
+
+    for phrase, name in (("what time is it", "cmd.time_prefix"), ("timer", "cmd.timer_set"), ("louder", "cmd.louder")):
+        heard.append(phrase)
+        clock[0] += 20
+        service._wake_and_chat("wake word")
+        assert name in said, f"'{phrase}' was not answered on the robot while Home was away"
+        assert service.reconnecting()                # it keeps trying in the background
+    assert level[0] == 70 and not local.timer_due()
+    assert said.count("brain.lost") == 1 and said[0] == "brain.lost"      # said once, before the first answer
+    assert "wake" not in service.home.said           # a command is never sent to a Home that is not there
+    clock[0] += 301
+    assert local.timer_due()                         # the timer set during the outage rings
+    heard.append("stop")
+    service._wake_and_chat("wake word")
+    assert "cmd.stopped" in said and "sleep" in service.home.said and not service.reconnecting()
+
+    manifest = json.load(open(os.path.join(os.path.dirname(agent_service.__file__), "clips", "manifest.json")))
+    lines = [clip["text"] for clip in manifest["clips"] if clip["id"].split(".")[:2] == ["brain", "lost"]]
+    assert lines, "the outage line is missing from the installed pack"
+    for line in lines:      # what is wrong, then what happens next
+        assert any(w in line.lower() for w in ("can't reach", "can't connect", "lost my connection")), line
+        assert any(w in line.lower() for w in ("keep trying", "give me a moment")), line
