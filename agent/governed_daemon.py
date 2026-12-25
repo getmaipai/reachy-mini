@@ -18,8 +18,14 @@ import numpy as np
 
 from maipai_bot_host.motion_governor import Actuator, Coupled, MotionGovernor
 
-MAX_DEG_PER_S = 120.0           # every motor, antennas included, and the head as a whole (owner, 2026-12-20: whatever reads as natural)
-ACCEL_DEG_S2 = 700.0
+import joint_limits
+
+if "max_lead" not in Actuator.__dataclass_fields__:       # a daemon venv with an older shared package must not start unlimited, nor half-limited
+    raise RuntimeError("The shared package maipai-bot-host in the daemon's Python is older than 0.94.0, so the hand-hold limit is missing and "
+                       "the motors are not governed. Run agent/install.sh again, which installs the pinned version, then restart the daemon.")
+
+MAX_DEG_PER_S = joint_limits.HEAD_TURN_DEG_PER_S     # the head as a whole; every joint's own limit is in joint_limits.py
+ACCEL_DEG_S2 = joint_limits.HEAD.accel
 MAX_STEP_S = 0.03               # the motor loop ticks every 0.02 s; a later tick moves no further than this much time allows
 STALE_S = 0.5                   # no write for this long: the last position may be wrong, start again from the measured one
 SETTLE_POLLS = 400              # of 20 ms: how long a Pollen goto waits for the motors to arrive
@@ -27,15 +33,17 @@ LOG_EVERY_S = 5.0
 MEASURE_S = 0.06                # the measured speed in the log is an average over at least this long
 
 HEAD = ("body_yaw",) + tuple(f"stewart_{n}" for n in range(1, 7))
-ACTUATORS = tuple(Actuator(name, group="head") for name in HEAD) + (Actuator("right_antenna"), Actuator("left_antenna"))
-# A per-motor override goes in ACTUATORS above. A temporary exception is a Profile here, with when it applies and how long it
+ACTUATORS = tuple(
+    Actuator(name, joint_limits.LIMITS[name].speed, joint_limits.LIMITS[name].accel, "head" if name in HEAD else None, joint_limits.LIMITS[name].lead)
+    for name in HEAD + ("right_antenna", "left_antenna"))
+# Every joint's numbers are in joint_limits.py. A temporary exception is a Profile here, with when it applies and how long it
 # may last. Nothing turns one on today: there is no sensor that could tell the robot it is, say, riding in a car.
 PROFILES = ()
 
-# What the daemon may ask of the controller besides positions: reading, torque and modes. Nothing here moves a motor to a place.
+# What the daemon may ask of the controller besides positions: reading, torque off and modes. Nothing here moves a motor to a place.
+# Switching torque ON is not here: it is a method of GovernedController that first pins every goal to where the motor is.
 ALLOWED = frozenset({
-    "async_read_raw_bytes", "async_write_pid_gains", "close", "disable_torque", "disable_torque_on_ids", "enable_antennas",
-    "enable_body_rotation", "enable_stewart_platform", "enable_torque", "enable_torque_on_ids", "is_torque_enabled",
+    "async_read_raw_bytes", "async_write_pid_gains", "close", "disable_torque", "disable_torque_on_ids", "is_torque_enabled",
     "set_antennas_operating_mode", "set_stewart_platform_operating_mode", "set_body_rotation_operating_mode",
     "set_antennas_goal_current", "set_stewart_platform_goal_current", "set_body_rotation_goal_current",
     "get_stats", "get_motor_name_id", "get_last_position", "get_stewart_platform_operating_mode",
@@ -52,6 +60,10 @@ log = logging.getLogger("maipai.governor")
 POWER_EVERY_S = 10.0
 POWER_LOG_S = 60.0
 POWER_FILE = "/tmp/maipai-power.json"
+# The governor's own heartbeat, written every BEAT_EVERY_S by the motor loop. The agent (motion_gate.governed) sends no move unless it is
+# fresh: a governor that crashed or a daemon that came up without it leaves no beat, so nothing is sent.
+BEAT_FILE = os.environ.get("AGENT_GOVERNOR_BEAT", "/tmp/maipai-governor.json")
+BEAT_EVERY_S = 1.0
 POWER_HISTORY = os.path.expanduser("~/maipai-agent/power-history.csv")   # one row a minute, kept across restarts: a discharge curve
 POWER_REGISTER, POWER_BYTES = 144, 2
 PLUGGED_V, UNPLUGGED_V = 7.0, 6.8       # plugged in from 7.0 up; battery once it falls under 6.8
@@ -159,6 +171,27 @@ class ConditionWatch:
         self._c.condition("held", os.path.exists(self._flag))
 
 
+class Beat:
+    """Says, in BEAT_FILE, that the governor is running: the agent sends no move without a fresh one. Never raises."""
+
+    def __init__(self, clock=time.monotonic, wall=time.time, path=None):
+        self._clock, self._wall, self._path = clock, wall, path
+        self._due = -math.inf
+
+    def tick(self):
+        now = self._clock()
+        if now < self._due:
+            return
+        self._due = now + BEAT_EVERY_S
+        path = self._path or BEAT_FILE
+        try:
+            with open(f"{path}.new", "w") as f:
+                json.dump({"at": self._wall(), "pid": os.getpid()}, f)
+            os.replace(f"{path}.new", path)
+        except OSError as ex:
+            log.warning("could not write %s: %s", path, ex)
+
+
 class Refused(RuntimeError):
     pass
 
@@ -227,6 +260,36 @@ class GovernedController:
         if name in ALLOWED:
             return getattr(self._real, name)
         raise Refused(f"{name} was refused: the motion governor cannot limit it. Add it to agent/governed_daemon.py with its limit.")
+
+    def _pin(self):
+        """Set every goal register to where its motor is now, and start the governor again from there. Torque on with a goal that is not
+        the present position makes the motor race to it at its own top speed: a hand-turned antenna snapped back to the goal it had before
+        it was turned. Pollen pins on most paths but not on a per-motor torque call, so the pin is made here, once, for every path."""
+        at = self._real.get_last_position()
+        self._real.set_stewart_platform_position(list(at.stewart))
+        self._real.set_body_rotation(at.body_yaw)
+        self._real.set_antennas_positions(list(at.antennas))
+        self._governor.reset()
+        self._pending = {}
+
+    def _torque_on(self, name, *args):
+        self._pin()
+        return getattr(self._real, name)(*args)
+
+    def enable_torque(self):
+        return self._torque_on("enable_torque")
+
+    def enable_torque_on_ids(self, ids):
+        return self._torque_on("enable_torque_on_ids", ids)
+
+    def enable_antennas(self, on=True):
+        return self._torque_on("enable_antennas", on) if on else self._real.enable_antennas(on)
+
+    def enable_body_rotation(self, on=True):
+        return self._torque_on("enable_body_rotation", on) if on else self._real.enable_body_rotation(on)
+
+    def enable_stewart_platform(self, on=True):
+        return self._torque_on("enable_stewart_platform", on) if on else self._real.enable_stewart_platform(on)
 
     def set_stewart_platform_position(self, values):
         self._ask({f"stewart_{n}": value for n, value in enumerate(values, 1)})
@@ -322,6 +385,10 @@ class GovernedController:
             self._seen = (now, measured)
         if now - self._logged_at >= LOG_EVERY_S:
             self._logged_at = now
+            for name, (asked, limit) in sorted(self._governor.take_limited().items()):
+                log.info("governor: stretched %s: asked %.0f deg/s, limit %.0f deg/s; it takes longer, it is not dropped", name, asked, limit)
+            for name, gap in sorted(self._governor.take_rebased().items()):
+                log.info("governor: %s is held or pushed %.0f deg off its command; the command follows it, so it cannot whip when let go", name, gap)
             commanded = {name: round(speed, 1) for name, speed in self._governor.take_peaks().items() if speed > 1.0}
             read = {name: round(speed, 1) for name, speed in self._peak.items()}
             self._peak = {}
@@ -331,9 +398,12 @@ class GovernedController:
 
 def apply(cls, clock=time.monotonic):
     """Put the governor on Pollen's RobotBackend class. A daemon this does not recognize is refused, so it cannot start unlimited."""
+    if getattr(cls, "_maipai_governed", False):
+        return                                  # Pollen's backend file can carry the patch twice (an old kit name and the agent name): once is enough
     missing = [name for name in NEEDED if not hasattr(cls, name)]
     if missing:
         raise Refused(f"Pollen's RobotBackend has no {', '.join(missing)}, so motion cannot be limited. Update the kit for this daemon version.")
+    cls._maipai_governed = True
     original_init = cls.__init__
 
     def __init__(self, *args, **kwargs):
@@ -341,6 +411,7 @@ def apply(cls, clock=time.monotonic):
         self.c = GovernedController(self.c, clock)
         self.power = PowerWatch(self.c._real, clock, history=POWER_HISTORY)
         self.conditions = ConditionWatch(self.c, self.power, clock)
+        self.beat = Beat(clock)
 
     def update(self, original):
         self.c.in_tick = True
@@ -350,6 +421,7 @@ def apply(cls, clock=time.monotonic):
             self.c.in_tick = False
             self.conditions.tick()              # before the write, so a hold takes effect on this tick
             self.c.flush()
+            self.beat.tick()                    # only after a flush that did not raise: a governor that crashes leaves no beat
             self.power.tick()
 
     def restarting(original):

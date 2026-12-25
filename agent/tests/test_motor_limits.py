@@ -1,0 +1,332 @@
+"""The hard motor limit, proved on a fake motor bus that records where every motor is against time.
+
+The bus moves a motor toward its goal register at the motor's own top speed (600 degrees a second, far above any limit here) unless a
+hand holds it, and keeps the goal register apart from the position, as the real motors do. So a snap to a stale goal, a command that ran
+on while a hand held the antenna, and a move done in one tick all show up as a measured speed over the limit."""
+import json
+import logging
+import math
+import os
+import time
+from types import SimpleNamespace
+
+import pytest
+
+import governed_daemon as gd
+import joint_limits
+import motion_gate
+
+MOTOR_TOP_DEG_S = 600.0
+TICK = 0.02
+JOINTS = ("body_yaw", "stewart_1", "stewart_2", "stewart_3", "stewart_4", "stewart_5", "stewart_6", "right_antenna", "left_antenna")
+
+
+class Clock:
+    def __init__(self):
+        self.now = 50.0
+
+    def __call__(self):
+        return self.now
+
+
+class Bus:
+    """Pollen's motor controller as the motors behave: a goal register, a position that chases it, torque, and a hand."""
+
+    def __init__(self):
+        self.pos = {name: 0.0 for name in JOINTS}          # degrees
+        self.goal = dict(self.pos)
+        self.torque = {name: False for name in JOINTS}
+        self.hand = {}                                      # joint -> degrees a hand holds it at
+        self.writes = []                                    # (joint, degrees) of every goal write, in order
+        self.log = []                                       # (time, joint, position) after every advance
+        self.t = 0.0
+
+    def get_last_position(self):
+        return SimpleNamespace(body_yaw=math.radians(self.pos["body_yaw"]), stewart=[math.radians(self.pos[f"stewart_{n}"]) for n in range(1, 7)],
+                               antennas=[math.radians(self.pos["right_antenna"]), math.radians(self.pos["left_antenna"])])
+
+    def _set(self, name, radians):
+        self.goal[name] = math.degrees(radians)
+        self.writes.append((name, self.goal[name]))
+
+    def set_stewart_platform_position(self, values):
+        for n, value in enumerate(values, 1):
+            self._set(f"stewart_{n}", value)
+
+    def set_body_rotation(self, value):
+        self._set("body_yaw", value)
+
+    def set_antennas_positions(self, values):
+        self._set("right_antenna", values[0])
+        self._set("left_antenna", values[1])
+
+    def enable_torque(self):
+        self.torque = {name: True for name in JOINTS}
+
+    def disable_torque(self):
+        self.torque = {name: False for name in JOINTS}
+
+    def enable_antennas(self, on):
+        self.torque["right_antenna"] = self.torque["left_antenna"] = bool(on)
+
+    def enable_torque_on_ids(self, ids):
+        for name in ids:
+            self.torque[name] = True
+
+    def disable_torque_on_ids(self, ids):
+        for name in ids:
+            self.torque[name] = False
+
+    def advance(self, dt):
+        self.t += dt
+        for name in JOINTS:
+            if name in self.hand:
+                self.pos[name] = self.hand[name]
+            elif self.torque[name]:
+                step = max(-MOTOR_TOP_DEG_S * dt, min(MOTOR_TOP_DEG_S * dt, self.goal[name] - self.pos[name]))
+                self.pos[name] += step
+            self.log.append((self.t, name, self.pos[name]))
+
+    def worst_speed(self, name, since=0.0, window=0.0):
+        """The fastest the motor moved: tick to tick, or (window > 0) the average over that many seconds, which is what an eye sees."""
+        rows = [(t, p) for t, n, p in self.log if n == name and t >= since]
+        gap = max(1, round(window / TICK))
+        return max((abs(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(rows, rows[gap:])), default=0.0)
+
+
+class Backend:
+    """The parts of Pollen's RobotBackend the governor wraps, with Pollen's own order of calls."""
+
+    def __init__(self):
+        self.c = Bus()
+        self.want = [0.0] * 7                               # body, stewart 1..6 (radians): what an app asks
+        self.want_antennas = [0.0, 0.0]
+
+    def _update(self):
+        self.c.set_stewart_platform_position(self.want[1:])
+        self.c.set_body_rotation(self.want[0])
+        self.c.set_antennas_positions(self.want_antennas)
+
+    def enable_motors(self):                                # Pollen pins the goals to the present pose, then enables
+        present = self.c.get_last_position()
+        self.c.set_stewart_platform_position(present.stewart)
+        self.c.set_body_rotation(present.body_yaw)
+        self.c.set_antennas_positions(present.antennas)
+        self.c.enable_torque()
+
+    def disable_motors(self):
+        self.c.disable_torque()
+
+    def set_motor_torque_ids(self, ids, on):               # Pollen does NOT pin here
+        (self.c.enable_torque_on_ids if on else self.c.disable_torque_on_ids)(ids)
+
+    def set_head_operation_mode(self, mode):
+        pass
+
+    def set_antennas_operation_mode(self, mode):
+        if mode != 0:
+            self.c.enable_antennas(True)                    # Pollen pins first here; the test proves the layer below does not need it
+        else:
+            self.c.enable_antennas(False)
+
+    async def goto_target(self, *args, **kwargs):
+        pass
+
+
+@pytest.fixture(autouse=True)
+def fakes(monkeypatch, tmp_path):
+    monkeypatch.setattr(gd, "HANDLED_FLAG", str(tmp_path / "handled"))
+    monkeypatch.setattr(gd, "BEAT_FILE", str(tmp_path / "beat.json"))
+    monkeypatch.setattr(gd, "head_turn", lambda: (lambda before, after: max(abs(after[n] - before[n]) for n in gd.HEAD)))
+
+
+def make():
+    clock = Clock()
+
+    class Wired(Backend):
+        pass
+
+    gd.apply(Wired, clock=clock)
+    return Wired(), clock
+
+
+def awake():
+    """A robot with its torque on and at rest, as after a wake."""
+    backend, clock = make()
+    backend._update()
+    backend.enable_motors()
+    return backend, clock
+
+
+def run(backend, clock, seconds, ask=None):
+    for _ in range(int(seconds / TICK)):
+        if ask:
+            ask(backend)
+        clock.now += TICK
+        backend._update()
+        backend.c._real.advance(TICK) if hasattr(backend.c, "_real") else backend.c.advance(TICK)
+
+
+def bus(backend):
+    return backend.c._real
+
+
+def antenna_limit():
+    return joint_limits.LIMITS["right_antenna"].speed
+
+
+def test_the_antennas_have_the_most_conservative_limit_of_any_joint():
+    antenna, head = joint_limits.LIMITS["right_antenna"], joint_limits.LIMITS["stewart_1"]
+    assert joint_limits.LIMITS["left_antenna"] == antenna
+    assert antenna.speed < head.speed and antenna.accel < head.accel and antenna.speed <= 60.0
+    assert set(joint_limits.LIMITS) == set(JOINTS)
+
+
+def test_an_antenna_held_by_a_hand_cannot_whip_when_the_hand_lets_go():
+    """The owner turns the antenna to wake the robot: torque is on, the app wants it at rest, the hand holds it at 80 degrees."""
+    backend, clock = make()
+    backend._update()
+    bus(backend).advance(TICK)
+    backend.enable_motors()
+    hand_at = 80.0
+    bus(backend).hand["right_antenna"] = hand_at
+    bus(backend).pos["right_antenna"] = hand_at
+    bus(backend).advance(TICK)
+    since = bus(backend).t                                  # the hand arriving is the person's move, not the motor's
+    run(backend, clock, 3.0)                                # three seconds of the app asking for 0 while the hand holds it
+    del bus(backend).hand["right_antenna"]                  # the hand lets go
+    run(backend, clock, 4.0)
+    # tick to tick, the motor may catch up the few degrees the command was ahead (the antenna's lead) in one step; over any quarter second,
+    # which is what an eye sees, it never goes faster than the limit
+    assert bus(backend).worst_speed("right_antenna", since, window=0.25) <= antenna_limit() * 1.05
+    assert bus(backend).worst_speed("right_antenna", since) * TICK <= joint_limits.ANTENNA.lead + 1.0
+    assert abs(bus(backend).pos["right_antenna"]) < 1.0     # and it came home
+
+
+def test_torque_on_for_one_antenna_never_snaps_to_the_goal_it_had_before_it_was_turned_by_hand():
+    """Pollen's per-motor torque call does not pin the goal to the present position. The layer under it must."""
+    backend, clock = make()
+    backend._update()
+    run(backend, clock, 0.2)
+    backend.c.disable_torque()
+    bus(backend).pos["right_antenna"] = 90.0                # turned by hand with no torque: the goal register still says 0
+    bus(backend).advance(TICK)
+    backend.set_motor_torque_ids(["right_antenna"], True)
+    run(backend, clock, 0.5)
+    assert bus(backend).pos["right_antenna"] == pytest.approx(90.0, abs=antenna_limit() * 0.5 * 1.05)
+    assert bus(backend).worst_speed("right_antenna", since=bus(backend).t - 0.5) <= antenna_limit() * 1.05
+
+
+@pytest.mark.parametrize("enable", [lambda b: b.c.enable_torque(), lambda b: b.c.enable_antennas(True)])
+def test_every_way_to_switch_torque_on_pins_the_goal_to_where_the_motor_is(enable):
+    backend, clock = make()
+    backend._update()
+    backend.c.disable_torque()
+    bus(backend).pos["left_antenna"] = -70.0
+    bus(backend).advance(TICK)
+    enable(backend)
+    run(backend, clock, 0.5)
+    assert abs(bus(backend).pos["left_antenna"] - (-70.0)) <= antenna_limit() * 0.5 * 1.05
+    assert bus(backend).worst_speed("left_antenna", since=bus(backend).t - 0.5) <= antenna_limit() * 1.05
+
+
+def test_a_governor_that_crashes_sends_nothing_to_the_motors(monkeypatch):
+    backend, clock = awake()
+    run(backend, clock, 0.2)
+    sent = len(bus(backend).writes)
+
+    def broken(self, *args, **kwargs):
+        raise AttributeError("'MotionGovernor' object has no attribute 'conditions'")
+
+    monkeypatch.setattr(gd.MotionGovernor, "step", broken)
+    backend.want_antennas = [math.radians(170), math.radians(-170)]
+    backend.want = [math.radians(40)] * 7
+    for _ in range(25):
+        clock.now += TICK
+        with pytest.raises(AttributeError):
+            backend._update()
+    with pytest.raises(AttributeError):
+        backend.c.set_antennas_positions([math.radians(170), 0.0])
+    assert len(bus(backend).writes) == sent
+
+
+def test_a_clock_that_jumps_cannot_shorten_a_move():
+    backend, clock = awake()
+    run(backend, clock, 0.2)
+    backend.want_antennas = [math.radians(170), math.radians(-170)]
+    run(backend, clock, 0.1)
+    clock.now += 3600.0                                     # the system clock jumps an hour between two ticks
+    run(backend, clock, 0.1)
+    clock.now -= 7200.0                                     # and back two
+    run(backend, clock, 3.0)
+    assert bus(backend).worst_speed("right_antenna") <= antenna_limit() * 1.05
+    assert bus(backend).worst_speed("left_antenna") <= antenna_limit() * 1.05
+
+
+@pytest.mark.parametrize("joint,index", [("right_antenna", 7), ("left_antenna", 8)])
+def test_an_over_fast_request_from_any_path_is_stretched_and_the_log_says_so(joint, index, caplog):
+    backend, clock = awake()
+    run(backend, clock, 0.2)
+    caplog.set_level(logging.INFO, logger="maipai.governor")
+    backend.want_antennas = [math.radians(170), math.radians(-170)]      # 170 degrees in one tick
+    run(backend, clock, 8.0)
+    assert bus(backend).worst_speed(joint) <= antenna_limit() * 1.05
+    assert abs(bus(backend).pos[joint]) == pytest.approx(170.0, abs=1.0)           # it got there: stretched, not dropped
+    lines = [r.getMessage() for r in caplog.records if "stretched" in r.getMessage() and joint in r.getMessage()]
+    assert lines, "no log line said the move was stretched"
+    assert f"{antenna_limit():.0f} deg/s" in lines[0] and "asked" in lines[0]
+
+
+def test_the_head_and_body_keep_their_own_limits():
+    backend, clock = awake()
+    run(backend, clock, 0.2)
+    backend.want = [math.radians(60)] + [math.radians(30)] * 6
+    run(backend, clock, 3.0)
+    assert bus(backend).worst_speed("body_yaw") <= joint_limits.LIMITS["body_yaw"].speed * 1.05
+    assert bus(backend).worst_speed("stewart_1") <= joint_limits.LIMITS["stewart_1"].speed * 1.05
+
+
+def test_applying_the_governor_twice_wraps_the_motors_once():
+    """Pollen's backend file on the robot carries the patch twice (an old kit name and the agent name): it must still be one governor."""
+    clock = Clock()
+
+    class Wired(Backend):
+        pass
+
+    gd.apply(Wired, clock=clock)
+    gd.apply(Wired, clock=clock)
+    backend = Wired()
+    assert type(backend.c).__name__ == "GovernedController" and type(backend.c._real).__name__ == "Bus"
+
+
+def beat_file(tmp_path, age):
+    path = tmp_path / "gate-beat.json"
+    path.write_text(json.dumps({"at": time.time() - age, "pid": os.getpid()}))
+    return str(path)
+
+
+def test_the_agent_sends_no_move_when_the_governor_is_not_beating(tmp_path):
+    backend_file = tmp_path / "backend.py"
+    backend_file.write_text(motion_gate.GOVERNOR_MARK)
+    assert motion_gate.governed(str(backend_file), beat_file(tmp_path, 0.5)) is True
+    assert motion_gate.governed(str(backend_file), beat_file(tmp_path, 60.0)) is False      # the loop stopped: stale
+    assert motion_gate.governed(str(backend_file), str(tmp_path / "missing.json")) is False  # never started
+    backend_file.write_text("no mark")
+    assert motion_gate.governed(str(backend_file), beat_file(tmp_path, 0.5)) is False      # not even installed
+    sent = []
+    gate = motion_gate.Gate(lambda *a: sent.append(a), governed=lambda: False)
+    for path in (motion_gate.GOTO, motion_gate.WAKE_UP, motion_gate.SLEEP, motion_gate.ENABLE):
+        with pytest.raises(motion_gate.MoveRefused):
+            gate.call(path, {"duration": 1.0})
+    assert sent == []
+    gate.call(motion_gate.DISABLE)                                                          # torque off is always allowed
+    assert len(sent) == 1
+
+
+def test_the_daemon_writes_a_beat_the_gate_can_read(tmp_path):
+    backend, clock = make()
+    for _ in range(5):
+        clock.now += TICK
+        backend._update()
+    beat = json.load(open(gd.BEAT_FILE))
+    assert abs(beat["at"] - time.time()) < 5 and beat["pid"] == os.getpid()

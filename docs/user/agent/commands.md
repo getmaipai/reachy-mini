@@ -15,4 +15,4 @@ When MaiPai Home is answering, you can say a few movement and volume phrases and
 | "Face front" | Returns the body and head to the front, slowly. |
 | "Hold still" | Stops idle moves, tracking and turning toward voices for up to 2 minutes, or until your next movement command. |
 
-Nothing here is faster than 120 degrees a second, and every move passes the robot's motion limits. A phrase the robot does not know is ignored. Sleep has its own phrase.
+Nothing here is faster than 120 degrees a second (the antennas, 60), and every move passes the robot's motion limits. A phrase the robot does not know is ignored. Sleep has its own phrase.

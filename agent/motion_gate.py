@@ -8,6 +8,7 @@ MoveRefused. Motors off is always allowed (it is the safe direction). Motors on 
 The hard limit on every actuator is not here: it is governed_daemon.py inside Pollen's daemon, which every program's motor write
 passes (governor.sh installs it). This gate times the kit's own moves to fit it, and refuses to move when it is missing.
 """
+import json
 import math
 import os
 import subprocess
@@ -46,12 +47,23 @@ def plan_duration(start_deg, end_deg, duration):
     return _plan.plan_duration(start_deg, end_deg, duration, max_deg_per_s=MAX_DEG_PER_S, max_accel_deg_s2=MAX_ACCEL_DEG_S2)
 
 
-def governed(path=BACKEND):
-    """True when the daemon carries the motion governor. A computer with no daemon installed has nothing to check."""
+BEAT_FILE = os.environ.get("AGENT_GOVERNOR_BEAT", "/tmp/maipai-governor.json")
+BEAT_MAX_AGE_S = 5.0            # the daemon's motor loop writes it every second
+
+
+def governed(path=BACKEND, beat=BEAT_FILE, wall=time.time):
+    """True only when the daemon carries the motion governor AND the governor is running now (a beat no older than BEAT_MAX_AGE_S).
+    Fail closed: no beat, a stale one or a daemon without the file means no move is sent. A computer with no daemon has nothing to check."""
     if not os.path.exists(path):
         return True
     with open(path, encoding="utf-8") as f:
-        return GOVERNOR_MARK in f.read()
+        if GOVERNOR_MARK not in f.read():
+            return False
+    try:
+        with open(beat, encoding="utf-8") as f:
+            return abs(wall() - float(json.load(f)["at"])) <= BEAT_MAX_AGE_S
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def clamp(yaw, pitch):
@@ -129,7 +141,7 @@ class Gate:
         if path == DISABLE:
             return self.send(path, body, timeout)
         if path in (GOTO, WAKE_UP, SLEEP, ENABLE) and not self.governed():
-            raise MoveRefused(f"{path} refused: the motion governor is not in the daemon, so its speed is not limited. Run install.sh again.")
+            raise MoveRefused(f"{path} refused: the motion governor is not running in the daemon (no fresh beat in {BEAT_FILE}), so its speed would not be limited and nothing is sent. Run install.sh again; if the daemon was only just restarted, try again in a few seconds.")
         if path in (GOTO, WAKE_UP, SLEEP, ENABLE) and self.blocked():
             raise MoveRefused(f"{path} refused: the robot is held or lying down. It moves again when it is set down.")
         if path == ENABLE:

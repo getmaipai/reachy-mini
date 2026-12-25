@@ -48,9 +48,11 @@ It sleeps after 10 quiet minutes. Any speech or a loud room restarts the clock. 
 
 ## It moves more slowly than it used to
 
-That is on purpose. Every motor is held to 120 degrees a second, whichever app is moving it, so wake, sleep and dance moves take longer. Pollen's own apps are slowed too.
+That is on purpose. The head and body are held to 120 degrees a second, whichever app is moving them, so wake, sleep and dance moves take longer. The antennas are held to 60 degrees a second, half as fast, because your fingers are on them when you turn one to wake the robot. Pollen's own apps are slowed too. When a move is made slower than it asked for, the daemon log says so ("stretched right_antenna").
 
-If it will not move at all and `~/maipai-agent/agent.log` says the motion governor is not in the daemon, run the MaiPai install again.
+If you hold an antenna while the robot is awake, it does not fight you and does not jump when you let go: it stays where your hand left it, then eases back at the same limit.
+
+If it will not move at all and `~/maipai-agent/agent.log` says the motion governor is not running in the daemon, run the MaiPai install again. The robot sends no move without that check, on purpose.
 
 ## It plays three falling notes and stops moving
 

@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 import governed_daemon as gd
+import joint_limits
 
 if importlib.util.find_spec("reachy_mini") is None:
     pytest.skip("Pollen's library is not installed here", allow_module_level=True)
@@ -125,8 +126,9 @@ def speeds(backend, before, dt):
 def test_the_declaration_covers_every_joint_and_nothing_else():
     assert [a.name for a in gd.ACTUATORS] == ["body_yaw", "stewart_1", "stewart_2", "stewart_3", "stewart_4", "stewart_5",
                                               "stewart_6", "right_antenna", "left_antenna"]
-    assert all(a.max_speed is None and a.max_accel is None for a in gd.ACTUATORS)     # all get the one maximum
-    assert gd.MAX_DEG_PER_S == 120.0 and gd.PROFILES == ()                               # and no exception exists today
+    assert {a.name: (a.max_speed, a.max_accel, a.max_lead) for a in gd.ACTUATORS} == {
+        n: (l.speed, l.accel, l.lead) for n, l in joint_limits.LIMITS.items()}           # every limit is the joint table's
+    assert gd.MAX_DEG_PER_S == 120.0 and gd.PROFILES == ()                               # the head as a whole; no exception exists today
 
 
 @pytest.mark.parametrize("seed", range(5))
@@ -303,11 +305,11 @@ def test_a_stalled_loop_does_not_buy_a_big_step_and_does_not_stop_the_move():
     clock.now += 0.1                            # the loop stalls for five ticks
     backend._update()
     jolt = math.degrees(real.antennas[0]) - before
-    assert jolt <= gd.MAX_DEG_PER_S * 0.03 * 1.05          # 1.9 degrees, not the 6 a 0.1 s stall used to buy
+    assert jolt <= joint_limits.ANTENNA.speed * 0.03 * 1.05          # about 1.9 degrees at the old 120, not the 6 a 0.1 s stall used to buy
     before = math.degrees(real.antennas[0])
     clock.now += 0.02
     backend._update()
-    assert math.degrees(real.antennas[0]) - before >= 0.9 * gd.MAX_DEG_PER_S * 0.02     # still at speed, not started again from rest
+    assert math.degrees(real.antennas[0]) - before >= 0.9 * joint_limits.ANTENNA.speed * 0.02     # still at speed, not started again from rest
 
 
 def test_the_logged_measured_speed_is_not_inflated_by_two_writes_close_together(caplog):
@@ -345,13 +347,13 @@ def test_a_low_battery_halves_every_motor_speed_until_it_recovers(caplog):
     _, at = run(backend, clock, 10, [0.0] * 9)             # the condition watch looks five times a second
     backend.want_antennas = [math.radians(170), math.radians(-170)]
     top, at = run(backend, clock, 100, at)
-    assert top == pytest.approx(gd.MAX_DEG_PER_S / 2, abs=0.5)
+    assert top == pytest.approx(joint_limits.ANTENNA.speed / 2, abs=0.5)
     assert backend.c._governor.conditions() == {"low_battery": 0.5}
     backend.power.state = "battery"
     _, at = run(backend, clock, 10, at)
     backend.want_antennas = [math.radians(-170), math.radians(170)]
     top, _ = run(backend, clock, 100, at)
-    assert top == pytest.approx(gd.MAX_DEG_PER_S, abs=0.5)
+    assert top == pytest.approx(joint_limits.ANTENNA.speed, abs=0.5)
     assert backend.c._governor.conditions() == {}
     lines = [r.getMessage() for r in caplog.records if "condition" in r.getMessage()]
     assert len(lines) == 2 and "low_battery on" in lines[0] and "50%" in lines[0] and "low_battery off" in lines[1]
