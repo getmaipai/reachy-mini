@@ -18,6 +18,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/dashboard-review-2026-12-16.md` (20): Dashboard review, 2026-12-16
 - `docs/design/decisions.md` (40): Design decisions
 - `docs/design/home-pair-commons.md` (79): home_pair: one pairing definition in commons
+- `docs/design/hotspot-proof-2026-12-25.md` (49): Hotspot proof, 2026-12-25
 - `docs/design/name-wake-any-name.md` (40): Waking to a companion's own name
 - `docs/design/reachy*` (2 files, .md): Soft wake word on Reachy: hardware fit (first: `reachy-soft-word-fit.md`)
 - `docs/design/robot-net-proof-2026-12-25.md` (43): Robot network proof, 2026-12-25
@@ -59,7 +60,6 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
 - `docs/dev/agent/design-lessons.md` (807): the agent design lessons
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
-- `docs/dev/agent/hotspot-proof-2026-12-25.md` (49): Hotspot proof, 2026-12-25
 - `docs/dev/agent/index.md` (66): MaiPai Agent: developer notes
 - `docs/dev/agent/name-head.md` (57): Train and ship the Reachy name head
 - `docs/dev/agent/perception-benches.md` (29): Before you start

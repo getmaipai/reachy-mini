@@ -45,5 +45,5 @@ At 07:09 the robot was on the home network again and the log showed "Home check-
 
 ## Where to read more
 
-- [Tailnet design](../../design/reachy-tailnet-2026-12-21.md)
-- [How the robot handles several Wi-Fi networks](wifi.md)
+- [Tailnet design](reachy-tailnet-2026-12-21.md)
+- [How the robot handles several Wi-Fi networks](../dev/agent/wifi.md)

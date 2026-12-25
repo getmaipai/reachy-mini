@@ -39,5 +39,5 @@ Undo: copy `reachy-duplex-token.bak` and `agent.env.bak` back, then restart the 
 
 ## Where to read more
 
-- [Hotspot proof](../dev/agent/hotspot-proof-2026-12-25.md)
+- [Hotspot proof](hotspot-proof-2026-12-25.md)
 - [Tailnet design](reachy-tailnet-2026-12-21.md)
