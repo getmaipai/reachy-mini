@@ -16,10 +16,6 @@ CSS = """
 .hero .hs{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--mut);font-size:15px;line-height:1.5;overflow-wrap:anywhere}
 .dotl{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}.dotl.on{background:var(--ok)}
 .hero .hm{margin-top:8px}
-.mchip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 12px;border:0;border-radius:99px;background:var(--hover);color:var(--fg);font:500 14px/1 var(--font);cursor:pointer;transition:background .15s;max-width:100%}
-.mchip:hover{background:color-mix(in srgb,var(--hover) 70%,var(--ac))}.mchip:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
-.mchip .dotl{background:var(--ok)}.mchip.update_available .dotl{background:var(--warn)}.mchip.downloading .dotl{background:var(--ac)}.mchip.failed .dotl{background:var(--bad)}
-.mchip .mct{color:var(--mut)}
 .banner{border-radius:14px;padding:12px 16px;margin:0 0 16px;background:color-mix(in srgb,var(--warn) 14%,var(--grp))}
 .banner.bad{background:color-mix(in srgb,var(--bad) 12%,var(--grp))}
 .srh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -29,11 +25,6 @@ CSS = """
 JS = r"""
 /* ---- Home (settings_ui_p_home.py) ---- */
 /* the Mini AI chip (the shared aipaths module has the Updates block it opens): the tier name and one dot; green is current, amber an update, blue with the percent while it downloads, red a failed update. It shows only while MaiPai Mini AI is installed on this computer. */
-function miniChipEl(k){const txt=k.state==='downloading'?T('Updating')+' '+(k.percent||0)+'%':T(k.text);
-  const el=h('button',{type:'button',class:'mchip '+k.state,'data-state':k.state,'aria-label':T('Mini AI')+': '+T(k.label)+', '+txt,onclick:()=>{AIP.sel='setup';AIP.focus='updates';nav('ai','')}},h('span',{class:'dotl'}),h('span',{class:'mcl'},T('Mini AI')+' \u00b7 '+T(k.label)),h('span',{class:'mct'},txt));
-  if(k.state==='downloading')setTimeout(async()=>{if(!el.isConnected)return;const r=await api('/api/reachy-mini/brain/mini-ai'),n=r.ok&&r.d&&r.d.chip;if(n&&n.show&&el.isConnected)el.replaceWith(miniChipEl(n))},2000);
-  return el}
-function miniChip(b){const k=b&&b.chip;return k&&k.show?h('div',{class:'hm'},miniChipEl(k)):null}
 function robotCard(rb,b){const on=!!rb.connected;
  return h('div',{class:'hero'},h('div',{class:'av'},SVG(IC.face)),h('div',{class:'hi'},h('div',{class:'hn'},rb.name||'Reachy Mini'),
   h('div',{class:'hs',role:'status'},h('span',{class:'dotl'+(on?' on':'')}),on?T('Connected'):T('Not connected')),

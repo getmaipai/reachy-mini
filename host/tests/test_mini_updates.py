@@ -363,12 +363,13 @@ def test_the_view_and_the_routes_carry_the_update_state(tmp_path, monkeypatch):
 
 def test_the_home_hero_script_has_the_chip_and_its_four_dots() -> None:
     from maipai_body import settings_ui_p_home as home
-    from tests.settings_page_js import shared_js
+    from tests.settings_page_js import shared_js, shared_module
 
     aipaths = shared_js("aipaths")
-    assert "miniChip(b)" in home.JS and "AIP.focus='updates'" in home.JS and "/api/reachy-mini/brain/mini-ai" in home.JS
+    chip = shared_js("minichip")  # the chip is the shared module now
+    assert "miniChip(b)" in home.JS and "AIP.focus='updates'" in chip and "/api/reachy-mini/brain/mini-ai" in chip
     for state in ("update_available", "downloading", "failed"):
-        assert f".mchip.{state} .dotl" in home.CSS
+        assert f".mchip.{state} .dotl" in shared_module("minichip").CSS
     assert "id:'aipupdates'" in aipaths and "'/api/reachy-mini/brain/update'" in aipaths and "'/api/reachy-mini/brain/check-updates'" in aipaths
     assert "Update all" in aipaths and "Check for updates" in aipaths
 
