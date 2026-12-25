@@ -37,6 +37,9 @@ case "${1:-}" in
       exit 0
     fi
     grep -Eq '^(ssh-|ecdsa-|sk-)' "$AUTH" 2>/dev/null || { echo "ssh: $AUTH has no key, so turning passwords off would lock everyone out. Add your public key (ssh-copy-id), then deploy again." >&2; exit 1; }
+    HAVE="$(sys version 2>/dev/null)"
+    case "$HAVE" in ""|*[!0-9]*) HAVE=0 ;; esac
+    [ "$HAVE" -ge 4 ] || { echo "ssh: waiting for the owner. Password login stays on until the root helper is version 4 (the robot has version $HAVE); see the root helper line above for the one step the owner takes."; exit 0; }
     TMP="$(mktemp -d)"; trap cleanup EXIT
     ssh-keygen -q -t ed25519 -N "" -C "$MARK" -f "$TMP/k" || { echo "ssh: could not make the check key. Nothing was changed." >&2; exit 1; }
     cat "$TMP/k.pub" >> "$AUTH"

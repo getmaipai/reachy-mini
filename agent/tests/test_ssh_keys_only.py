@@ -78,12 +78,12 @@ def test_helper_takes_no_other_argument_and_is_version_4(tmp_path):
     assert dry.returncode == 0 and "would write" in dry.stdout and "00-maipai-keys-only.conf" in dry.stdout
 
 
-def run_hook(tmp_path, action="apply", key_rc=0, pw_out="pollen@127.0.0.1: Permission denied (publickey).", env_on=True, keys=EXISTING_KEY, **extra):
+def run_hook(tmp_path, action="apply", key_rc=0, helper_version="4", pw_out="pollen@127.0.0.1: Permission denied (publickey).", env_on=True, keys=EXISTING_KEY, **extra):
     """The hook with a fake sudo (records the helper calls), a fake ssh (key login and password probe) and a real ssh-keygen."""
     b = tmp_path / "hbin"
     b.mkdir(exist_ok=True)
     sudo_log = tmp_path / "sudo.log"
-    script(b / "sudo", f'printf "%s\\n" "$*" >> {sudo_log}\nexit 0\n')
+    script(b / "sudo", f'case "$*" in *" version") echo {helper_version}; exit 0 ;; esac\nprintf "%s\\n" "$*" >> {sudo_log}\nexit 0\n')
     script(b / "ssh", f'case "$*" in *PubkeyAuthentication=no*) echo "{pw_out}"; exit 255 ;; *) exit {key_rc} ;; esac\n')
     kit = tmp_path / "kit"
     (kit / "system").mkdir(parents=True, exist_ok=True)
@@ -149,3 +149,9 @@ def test_hook_reverts_when_a_password_is_still_offered(tmp_path):
 def test_hook_undo_asks_the_helper_to_remove_it(tmp_path):
     r, calls, _ = run_hook(tmp_path, "undo", env_on=False)
     assert r.returncode == 0 and calls == ["ssh-keys-only undo"]
+
+
+def test_hook_waits_instead_of_failing_while_the_helper_is_older_than_version_4(tmp_path):
+    r, calls, auth = run_hook(tmp_path, helper_version="3")
+    assert r.returncode == 0, r.stderr                  # a failing hook would roll the whole deploy back
+    assert "waiting for the owner" in r.stdout and calls == [] and auth.read_text() == EXISTING_KEY

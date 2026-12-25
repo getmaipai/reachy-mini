@@ -103,6 +103,11 @@ The camera returned frames every time the chat app was running (about 21 KB each
 - **Inert by default (deployer's request 2026-12-25):** the hook changes nothing and writes no drop-in unless `AGENT_SSH_KEYS_ONLY=1`. If the flag was set earlier and is now unset or 0, the next deploy removes the drop-in, so unsetting the flag is the undo.
 - **Not applied:** nothing on the robot changed. Applying it needs the owner's approval, helper version 4 installed through the grant route that put version 3 in, and a deploy by the one robot deployer.
 
+## A newer root helper waits for the owner instead of failing the deploy (2026-12-25)
+
+- **Symptom:** after helper version 3 went in, the repo moved to version 4. The robot has no passwordless root, so `90-root-helper.sh apply` hit `sudo -n install ... || exit 1`, `deploy-remote.sh` rolled the whole deploy back, and the robot restarted twice, on every deploy until the owner typed the password.
+- **Rule now:** when the install is refused and the installed helper still answers `version`, the hook prints one line (installed version, kit version, the exact `sudo install` the owner runs on the robot) and exits 0. With no helper installed, a refused install still fails. Hook 58 (SSH keys only) does the same when the helper is older than version 4. `scripts/robot-drift.sh` prints a `wait` line for a pending helper and does not count it as a difference. Proved by `agent/tests/test_deploy.py::test_deploy_with_an_older_helper_installed_and_no_root_waits_for_the_owner`, which failed before the change.
+
 ## 8. Operational notes
 
 - The kit log can contain stray binary bytes after a power loss. Read it with `grep -a`.

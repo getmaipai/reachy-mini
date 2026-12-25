@@ -25,14 +25,15 @@ def make_src(tmp, marker="one", hook=False):
     return src
 
 
-def deploy(home, src, *args):
+def deploy(home, src, *args, **extra_env):
     # fake crontab and pkill, so a test never touches this computer's own jobs or programs
     fakebin = home.parent / "fakebin"
     fakebin.mkdir(exist_ok=True)
     for name in ("crontab", "pkill"):
         (fakebin / name).write_text("#!/bin/bash\nexit 0\n")
         (fakebin / name).chmod(0o755)
-    env = dict(os.environ, AGENT_SRC=str(src), PATH=f"{fakebin}:{os.environ['PATH']}")
+    extra_path = extra_env.pop("PATH", os.environ["PATH"])
+    env = dict(os.environ, AGENT_SRC=str(src), PATH=f"{fakebin}:{extra_path}", **extra_env)
     return subprocess.run(["bash", str(ROOT / "scripts/agent-deploy.sh"), "--local", str(home), *args],
                           capture_output=True, text=True, cwd=ROOT, env=env)
 
@@ -137,3 +138,22 @@ def test_deploy_installs_the_shared_package_into_the_agent_venv_too(tmp_path, mo
     assert result.returncode == 0, result.stdout + result.stderr
     lines = log.read_text().splitlines()
     assert [l.split()[0] for l in lines] == ["daemon-python", "kit-python"]
+
+
+def test_deploy_with_an_older_helper_installed_and_no_root_waits_for_the_owner(tmp_path):
+    """The robot after helper v3: the helper answers, `sudo -n install` is refused. The deploy must finish and name the one waiting step, not roll back."""
+    home = tmp_path / "home"; home.mkdir()
+    src = make_src(tmp_path, "one")
+    (src / "system").mkdir(exist_ok=True)
+    for name in ("90-root-helper.sh", "lib-root.sh", "maipai-system"):
+        shutil.copy(ROOT / "agent" / "system" / name, src / "system" / name)
+    installed = tmp_path / "installed-helper"
+    installed.write_text("#!/bin/bash\nVERSION=3\n")
+    sudo = tmp_path / "sudobin"; sudo.mkdir()
+    (sudo / "sudo").write_text('#!/bin/bash\ncase "$3" in version) echo 3; exit 0 ;; esac\ncase "$2" in install|visudo) echo "sudo: a password is required" >&2; exit 1 ;; esac\nexit 0\n')
+    (sudo / "sudo").chmod(0o755)
+    r = deploy(home, src, MAIPAI_HELPER_PATH=str(installed), PATH=f"{sudo}:{os.environ['PATH']}")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "waiting for the owner" in r.stdout + r.stderr
+    assert "rolling back" not in r.stdout + r.stderr
+    assert "commit=" in (home / "maipai-agent" / "DEPLOYED").read_text()

@@ -17,11 +17,19 @@ case "${1:-}" in
     [ -f "$SRC" ] || { echo "root helper: $SRC is missing from the kit. Deploy again with: bash scripts/agent-deploy.sh" >&2; exit 1; }
     bash -n "$SRC" || { echo "root helper: the helper file has a syntax error; nothing was installed." >&2; exit 1; }
     # Already installed and identical: nothing to do, and no root needed. A changed helper is a new version the owner approves; it is
-    # installed through the broad grant by hand, never by the helper itself (a helper that installs files from the kit would be full root).
+    # installed through the broad grant by hand, never by the helper itself. With no broad grant and an older helper still installed, the hook says it is waiting and exits 0. (a helper that installs files from the kit would be full root).
     if cmp -s "$SRC" "$HELPER" && sudo -n "$HELPER" version >/dev/null 2>&1; then
       echo "root helper: version $(sudo -n "$HELPER" version) already installed"; exit 0
     fi
-    sudo -n install -m 0755 -o root -g root "$SRC" "$HELPER" || exit 1
+    if ! sudo -n install -m 0755 -o root -g root "$SRC" "$HELPER"; then
+      # An installed helper still answers: keep it, say what waits and exit 0, so a deploy is not rolled back for want of the owner's password.
+      if HAVE="$(sudo -n "$HELPER" version 2>/dev/null)" && [ -n "$HAVE" ]; then
+        WANT="$(sed -n 's/^VERSION=\([0-9]*\).*/\1/p' "$SRC" | head -1)"
+        echo "root helper: waiting for the owner. Version $HAVE stays installed; the kit has version ${WANT:-newer}, which needs the pollen password. Sign in to the robot and run once: sudo install -m 0755 -o root -g root $SRC $HELPER"
+        exit 0
+      fi
+      exit 1
+    fi
     TMP="$(mktemp)"; printf '%s ALL=(root) NOPASSWD: %s\n' "$USER_NAME" "$HELPER" > "$TMP"
     sudo -n visudo -cf "$TMP" >/dev/null || { rm -f "$TMP"; echo "root helper: visudo rejected the sudoers file; it was not installed." >&2; exit 1; }
     sudo -n install -m 0440 -o root -g root "$TMP" "$SUDOERS"; rm -f "$TMP"

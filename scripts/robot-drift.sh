@@ -43,5 +43,11 @@ if [ "$KEYS_ON" = 1 ]; then
 elif "${SSH[@]}" "pollen@$HOST" "test -e $DROPIN" 2>/dev/null; then
   echo "DIFF  $DROPIN exists but agent.env does not set AGENT_SSH_KEYS_ONLY=1 (set it, or run: bash scripts/agent-deploy.sh --undo 58-ssh-keys-only)"; bad=1
 fi
+# Root helper: a newer helper in the repo that only the owner can install is waiting, not drift.
+WANT_H="$(sed -n 's/^VERSION=\([0-9]*\).*/\1/p' "$ROOT/agent/system/maipai-system" | head -1)"
+HAVE_H="$("${SSH[@]}" "pollen@$HOST" "sudo -n /usr/local/sbin/maipai-system version" 2>/dev/null)"
+if [ -n "$WANT_H" ] && [ -n "$HAVE_H" ] && [ "$HAVE_H" != "$WANT_H" ]; then
+  echo "wait  root helper: the robot has version $HAVE_H, the repo has version $WANT_H. Waiting for the owner to install it (one sudo line; see the deploy output). Not counted as a difference."
+fi
 [ "$bad" = 0 ] && echo "robot matches the repo" || echo "robot and repo differ: fix before you finish"
 exit "$bad"

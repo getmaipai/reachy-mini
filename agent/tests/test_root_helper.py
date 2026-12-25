@@ -163,3 +163,32 @@ def test_helper_v3_install_restarts_the_daemon_so_the_drop_in_applies():
     lines = [l for l in r.stdout.splitlines() if "systemctl" in l]
     assert any("enable --now tailscaled" in l for l in lines)
     assert lines[-1].endswith("systemctl restart tailscaled")
+
+
+def _apply_with_password_sudo(tmp_path, installed_text):
+    """The robot's state after v3: the helper answers, but any other root command (install) is refused for want of a password."""
+    bindir, log, kit = fake_sudo(tmp_path)
+    installed = tmp_path / "installed-helper"
+    if installed_text is not None:
+        installed.write_text(installed_text)
+    (bindir / "sudo").write_text(
+        '#!/bin/bash\nprintf "%s\\n" "$*" >> ' + str(log) + '\n'
+        'case "$3" in version) [ -f "' + str(installed) + '" ] && echo 3 && exit 0; exit 1 ;; esac\n'
+        'case "$1 $2" in "-n install"|"-n visudo") echo "sudo: a password is required" >&2; exit 1 ;; esac\nexit 0\n')
+    env = dict(os.environ, KIT=str(kit), PATH=f"{bindir}:{os.environ['PATH']}", MAIPAI_HELPER_PATH=str(installed))
+    r = subprocess.run(["bash", str(kit / "system" / "90-root-helper.sh"), "apply"], capture_output=True, text=True, env=env)
+    return r, log.read_text().splitlines()
+
+
+def test_a_newer_kit_helper_waits_for_the_owner_and_does_not_fail_the_deploy(tmp_path):
+    r, calls = _apply_with_password_sudo(tmp_path, "#!/bin/bash\nVERSION=3\n")
+    assert r.returncode == 0, r.stderr                      # a failing hook would roll the whole deploy back
+    out = r.stdout + r.stderr
+    assert "waiting for the owner" in out and "Version 3 stays" in out and "version 4" in out
+    assert "password" in out and "reachy-helper" not in out
+    assert not any("visudo" in c for c in calls)            # nothing past the refused install ran
+
+
+def test_no_installed_helper_and_no_root_still_fails_the_hook(tmp_path):
+    r, _ = _apply_with_password_sudo(tmp_path, None)
+    assert r.returncode == 1
