@@ -29,6 +29,19 @@ python -m maipai_bot_host.tools.name_head_run --name Reachy \
 - False reject rate on held-out name clips, asks and mentions separately. Firing on a mention is fine: Home decides.
 - Listener CPU on the robot with the model installed and `AGENT_LISTENER_STATS=1`, against `AGENT_SOFT_WORD_HEAD=0` (the steps are in `design-lessons.md`).
 
+## Score a head before it ships
+
+`scripts/score-name-head.py` judges any `reachy_name.onnx` against the switch-on bar. Run it niced with the python of the training venv (it needs `maipai-bot-host`, `onnx`, `sherpa-onnx` and `ffmpeg`):
+
+```sh
+nice -n 10 ~/scratch/maipai-weights/name-head/venv/bin/python -I scripts/score-name-head.py \
+  --head out/reachy_name.onnx --label final --max-real 700 --max-noise 400 --out final.json
+```
+
+It scores only audio the run did not train on: LibriSpeech files past the run's first `--max-real` training files plus every held-out file, and MUSAN noise past the first `--max-noise` training files plus held-out. It reports false accepts per hour at 0.65 and 0.8, and false rejects on held-out name clips (held-out voices and sentences, local Kokoro). Embeddings are cached, so a second head is scored in seconds. Pass the same `--max-real` and `--max-noise` the run used, or the scorer may count training files as unseen.
+
+Bar for a switch-on at 0.8: at least 10 hours of unseen audio, at most 0.5 false accepts per hour, false reject under 10 percent. The bar is necessary, not sufficient: read speech and noise stand in for a family room (no TV, music or children's speech is on disk), and the name clips are synthetic voices. After the bar, a log-only shadow mode on the robot (scores logged, nobody woken; not built yet) for a day would close the gap before the head wakes anyone.
+
 ## Ship
 
 1. Publish `reachy_name.onnx` and `recipe.json` as assets of a GitHub release of this repo.
