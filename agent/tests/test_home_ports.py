@@ -62,9 +62,9 @@ def test_refusal_refreshes_and_retries(tmp_path):
 
 
 def test_vendored_route_table_matches_commons():
-    source = next((parent / "commons-tags/spec-spec-v0.1.611/spec/vocab/robot-network.json" for parent in Path(__file__).resolve().parents
-                   if (parent / "commons-tags/spec-spec-v0.1.611/spec/vocab/robot-network.json").is_file()),
-                  Path("commons-tags/spec-spec-v0.1.611/spec/vocab/robot-network.json"))
+    source = next((parent / "commons-tags/spec-spec-v0.1.612/spec/vocab/robot-network.json" for parent in Path(__file__).resolve().parents
+                   if (parent / "commons-tags/spec-spec-v0.1.612/spec/vocab/robot-network.json").is_file()),
+                  Path("commons-tags/spec-spec-v0.1.612/spec/vocab/robot-network.json"))
     if not source.is_file():
         pytest.skip(f"commons tag route table is missing at {source}")
     assert home_ports.TABLE.read_bytes() == source.read_bytes()

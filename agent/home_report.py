@@ -42,6 +42,7 @@ def health_record(power, system, motors, now):
     return _health.record_from(raw, power, now, power_measured=False, **_LIMITS)
 
 
+CAPABILITIES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "capabilities.txt")   # one name per line; the check reads the same file
 DEPLOYED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "DEPLOYED")   # the stamp scripts/agent-deploy.sh writes beside the kit
 
 
@@ -59,13 +60,27 @@ def agent_version(path=None):
     return commit + ("-dirty" if fields.get("dirty") == "1" else "")
 
 
-def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=None):
+def declared_capabilities(eyes_ok, path=None):
+    """The capability names this robot declares to Home: the kit list, plus face_display only while the eyes board answers (it is
+    optional hardware). None when the list cannot be read: Home then treats the robot's capabilities as unknown, never as none."""
+    try:
+        with open(path or CAPABILITIES) as handle:
+            names = {line.split("#", 1)[0].strip() for line in handle}
+    except OSError:
+        return None
+    names.discard("")
+    if eyes_ok:
+        names.add("face_display")
+    return sorted(names)
+
+
+def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=None, capabilities=None):
     """One state frame. muted: this robot has no mute. tracking: it follows a face only during a conversation.
     asleep None means still starting; a talking robot with no known voice state is listening. A part not measured is left out."""
     body = state_frame.build_frame(
         connected=asleep is not None, resting=bool(asleep), in_turn=bool(talking), turn_state=voice, muted=False, tracking=bool(talking),
         reconnecting=bool(reconnecting), default_turn="listening", power=power or {"state": "unknown"}, health=health or {},
-        null_battery=False, app_version=agent_version(), daemon_version=daemon_version)
+        null_battery=False, app_version=agent_version(), daemon_version=daemon_version, capabilities=capabilities)
     for missing, keys in ((not power, ("power", "on_battery", "battery_level")), (not health, ("health",))):
         if missing:
             for key in keys:

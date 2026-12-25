@@ -73,3 +73,52 @@ def test_the_frame_sends_the_versions_it_knows_and_nothing_else(tmp_path, monkey
     monkeypatch.setattr(home_report, "DEPLOYED", str(tmp_path / "missing"))
     body = home_report.frame(False, False, False, None, None, None)
     assert "app_version" not in body and "daemon_version" not in body
+
+
+def test_declared_capabilities_come_from_the_kit_list_and_add_the_face_only_when_the_eyes_board_answers(tmp_path):
+    listed = tmp_path / "capabilities.txt"
+    listed.write_text("# what this robot has\ncamera\n\nmotion  # head and body\npower\n")
+    assert home_report.declared_capabilities(False, str(listed)) == ["camera", "motion", "power"]
+    assert home_report.declared_capabilities(True, str(listed)) == ["camera", "face_display", "motion", "power"]
+    assert home_report.declared_capabilities(True, str(tmp_path / "missing.txt")) is None     # unknown is sent as unknown, never as none
+
+
+def test_the_kit_list_is_all_known_names_and_names_the_body_abilities_this_robot_has():
+    from maipai_bot_host import capabilities
+    names = home_report.declared_capabilities(False)
+    assert names is not None and capabilities.validate(names)
+    assert {"camera", "motion", "touch", "power", "state_report"} <= set(names)
+    assert "face_display" not in names                  # only when the eyes board is really there
+
+
+def test_the_frame_carries_the_declared_capabilities_and_leaves_them_out_when_unknown():
+    body = home_report.frame(False, False, False, None, None, None, capabilities=["camera", "power"])
+    assert body["capabilities"] == ["camera", "power"]
+    assert "capabilities" not in home_report.frame(False, False, False, None, None, None)
+    assert "capabilities" not in home_report.frame(False, False, False, None, None, None, capabilities=None)
+
+
+def test_the_check_reads_the_same_list_the_robot_sends():
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[2]
+    check = (root / "scripts" / "check-extra.sh").read_text()
+    assert "agent/capabilities.txt" in check and not (root / "docs" / "design" / "agent-capabilities.txt").exists()
+
+
+def test_the_running_agents_state_frame_carries_the_capabilities_and_adds_the_face_with_the_eyes(monkeypatch):
+    import types
+
+    import agent_service as service
+
+    stub = types.SimpleNamespace(home=None, last_asleep=False, voice_state=None, reconnecting=lambda: False, daemon_version=lambda: "1.16.0")
+    monkeypatch.setattr(service, "read_power", lambda *a, **k: None)
+    monkeypatch.setattr(service, "SYSTEM", types.SimpleNamespace(read=lambda: {}))
+    monkeypatch.setattr(service, "GUARD", types.SimpleNamespace(motors=[]))
+    monkeypatch.setattr(service, "EYES_DEVICE", [])
+    without = service.Companion.state_frame(stub)
+    assert "face_display" not in without["capabilities"] and {"camera", "motion", "touch", "power"} <= set(without["capabilities"])
+    assert without["daemon_version"] == "1.16.0"
+    monkeypatch.setattr(service, "EYES_DEVICE", [types.SimpleNamespace(ok=True)])
+    assert "face_display" in service.Companion.state_frame(stub)["capabilities"]
+    monkeypatch.setattr(service, "EYES_DEVICE", [types.SimpleNamespace(ok=False)])
+    assert "face_display" not in service.Companion.state_frame(stub)["capabilities"]

@@ -28,6 +28,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `agent/brain-mode.sh` (131): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
 - `agent/camera*` (2 files, .py, .sh): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and  (first: `camera-color.sh`)
+- `agent/capabilities.txt` (25): What this robot has and runs (capability names in maipai_bot_host.capabilities.KNOWN). One name per line.
 - `agent/care_mood_unit.py` (73): Care mood on this robot: only the counting. The rule and the record are commons `maipai_bot_host.care_mood` (c
 - `agent/check.sh` (77): Read-only status checks for a Reachy Mini robot. Every check prints one verdict line.
 - `agent/clip_rules.py` (25): Canned clips for the moments the brain is down. The rules are shared by every bot: maipai_bot_host.speech.offl

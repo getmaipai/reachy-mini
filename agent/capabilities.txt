@@ -1,0 +1,25 @@
+# What this robot has and runs (capability names in maipai_bot_host.capabilities.KNOWN). One name per line.
+# Two readers, one list: scripts/check-extra.sh (behavior_guard: the agent has no BotIdentity) and home_report.py, which sends
+# these names to Home in every state report so Home writes the body block of the companion prompt from what the robot has.
+# face_display is not listed: it is added only while the eyes board answers (home_report.declared_capabilities).
+duplex_voice
+hand_gestures
+link_watchdog
+overheard
+pulse
+self_voice_guard
+shared_look
+speaker_evidence_feed
+wake_first
+wake_soft_word
+care_mood
+announce_speech
+brain_rediscovery
+state_report
+hub_pairing
+motors_off_held
+canned_clips
+camera
+motion
+touch
+power

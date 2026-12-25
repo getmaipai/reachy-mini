@@ -727,6 +727,7 @@ class ClipMonitor:
 AGENT_OBJ = None
 AGENT_LOOKS = queue.Queue()
 AGENT_STATE = {"asleep": None, "eyes": False}
+EYES_DEVICE = []     # the eyes board object once main() has made it, so the state report can say whether the face is really there
 
 
 def start_agent(eyes, clip_pack):
@@ -1786,7 +1787,8 @@ class Companion:
         health = home_report.health_record(power, SYSTEM.read(), list(GUARD.motors), time.time())
         self.last_health = health           # the pulse reads this, so it never measures the system a second time
         return home_report.frame(AGENT_STATE.get("asleep"), self.reconnecting(), talking, self.voice_state, power, health,
-                                 daemon_version=self.daemon_version())
+                                 daemon_version=self.daemon_version(),
+                                 capabilities=home_report.declared_capabilities(bool(EYES_DEVICE and EYES_DEVICE[0].ok)))
 
     def daemon_version(self):
         """Pollen's daemon version for the state report, read again every ten minutes; None when the daemon does not answer."""
@@ -2339,6 +2341,7 @@ def main():
     subprocess.run(["pkill", "-f", "maipai-agent/wake_listener.py"], check=False)
     subprocess.run(["pkill", "-f", "maipai-agent/stare_watch.py"], check=False)
     eyes = Eyes()
+    EYES_DEVICE[:] = [eyes]
     comp = Companion()
 
     def live_handling_line(event):

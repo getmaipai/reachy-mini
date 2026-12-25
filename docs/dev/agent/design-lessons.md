@@ -676,3 +676,10 @@ Home's `alarm` command is played by commons `initiative/alarm.py` (`AlarmControl
 - **Do not add the shared `speech/follow_up.py` or `speech/barge.py` here.** They serve a bot that takes turns and listens for the stop word itself. On this wire they would be a second copy of a decision Home already makes.
 - **Open:** `robot.follow_up.seconds` is not read. The session stays open until its idle time (`AGENT_HOME_IDLE_S`, else the auto-sleep minutes), which is much longer than the 8 second default of that setting.
 - **Tests:** `agent/tests/test_follow_up_and_stop.py` drives both through the real client against a stand-in Home. The stop test fails when the `flush` frame is left out.
+
+## What the robot says it can do
+
+- **One list, two readers.** `agent/capabilities.txt` is read by the behavior check (the agent has no `BotIdentity`) and by `home_report.declared_capabilities`, which puts the names in every state report. Home writes the body block of the companion prompt from them (commons `spec/vocab/bot-capabilities.json`), and a robot that never reports gets no block, so unknown is never read as absent.
+- **The face is measured, not listed.** The eyes board is optional and freezes ([reachy-eyes#3](https://github.com/brainwavecollective/reachy-eyes/issues/3)), so `face_display` is added only while `Eyes.ok` is true. Camera, motion, touch and power are listed because this body always has them.
+- **Not declared: `speaker_id`.** Home tells voices apart from the audio and the evidence this robot sends; the body does not. The owner decides whether that counts as the robot's own ability.
+- **Rule:** a new name goes into the list only after the hardware is confirmed on this robot, and into commons `KNOWN` first.
