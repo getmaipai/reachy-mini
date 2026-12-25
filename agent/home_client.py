@@ -7,7 +7,8 @@ costs no program start: the libraries are loaded and the sign-in is already done
 owns speech recognition, the model, the voice and the talk-over rules; this file only
 moves audio and reports how much of a reply reached the speaker.
 
-Commands, one per line on stdin:   wake [degrees to face] | sleep | quit   (end of input also quits)
+Commands, one per line on stdin:   wake [degrees to face] | reconnect | mic | sleep | quit   (end of input also quits)
+  reconnect is the kit's retry while Home is away: connect first; the microphone opens only after Home answered and "mic" came
 Events, one per line on stdout:
   UP paired|unpaired        started; whether a pairing token is saved
   MIC <ms>                  the microphone is open, ms after "wake"; what is said from here on is kept for Home
@@ -19,6 +20,7 @@ Events, one per line on stdout:
   SLEEP quiet               the idle clock ended the session because no one talked
   CLOSED <reason>           the session ended; the reason says what to do when it is a fault
   HOME away|back            the check-in found Home unreachable, or reachable again
+  ANSWERED                  a "reconnect" reached Home; the client waits for "mic" before it opens the microphone
 """
 import asyncio
 import json
@@ -62,6 +64,7 @@ CAPTURE_CHANNELS = 2
 MIC_CHANNEL = 1          # the processed (echo canceled) tap of the Reachy Mini Audio card
 LEAD_S = 0.06            # audio kept ahead of the speaker; a cut or a slow-down lands within this plus one block
 REPORT_S = 0.1
+MIC_RELEASE_S = 3.0     # after a retry reached Home, how long the client waits for the kit to free the microphone
 HELD_BLOCKS = 250        # microphone blocks kept while Home connects (5 s), so the first words are not lost
 DUPLEX_PATH = "/api/voice/duplex"
 ENDPOINT = "reachy"
@@ -1190,7 +1193,8 @@ class HomeVoice:
     reply_trace = None       # the traced reply now playing
     reply_started = False
     reply_all_sent = False
-
+    connect_first = False    # a retry while Home is away: the microphone stays with the wake listener until Home has answered
+    mic_released = None      # set by the kit's "mic" line, once the wake listener has let the microphone go
 
     async def session(self, woke_at):
         """One conversation: from the wake until sleep, a fault, or Home closing the socket."""
@@ -1210,17 +1214,34 @@ class HomeVoice:
                             "(AGENT_HOME_URL=http://192.0.2.20:8787) and restart the kit")
             if not self.paired():
                 raise Fault(f"this robot is not paired with MaiPai Home; {PAIR_HINT}")
-            capture = await asyncio.create_subprocess_exec(*self.capture_cmd, stdout=subprocess.PIPE,
-                                                           stderr=subprocess.DEVNULL)
-            playback = subprocess.Popen(self.playback_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
             held = asyncio.Queue()
-            tasks = [asyncio.create_task(self._microphone(capture, held, woke_at))]   # listen while Home connects
+            listening = asyncio.Event()
+
+            async def open_microphone():
+                nonlocal capture
+                capture = await asyncio.create_subprocess_exec(*self.capture_cmd, stdout=subprocess.PIPE,
+                                                               stderr=subprocess.DEVNULL)
+                tasks.insert(0, asyncio.create_task(self._microphone(capture, held, woke_at)))
+                listening.set()
+
+            if not self.connect_first:
+                await open_microphone()         # a person woke it: listen while Home connects, so the first words are kept
+            playback = subprocess.Popen(self.playback_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
             client = self.duplex_client()
             handler = self.reply_handler(client, player, idle)
 
             async def opened():
                 socket = client.socket
                 self.cookie = client.cookie or self.cookie
+                if not listening.is_set():
+                    # A retry: Home has answered, so now the kit takes the microphone from the wake listener and says "mic".
+                    emit("ANSWERED")
+                    try:
+                        await asyncio.wait_for(self.mic_released.wait(), MIC_RELEASE_S)
+                    except (asyncio.TimeoutError, AttributeError):
+                        print(f"the kit did not hand over the microphone within {MIC_RELEASE_S:g} s; opening it anyway",
+                              file=sys.stderr, flush=True)
+                    await open_microphone()
                 await self.send_overheard(socket)
                 self.body.start(self.base, self.cookie)
                 await self.body.face_wake_voice()
@@ -1236,6 +1257,7 @@ class HomeVoice:
                 threading.Thread(target=self._play, args=(player, playback, stop, self.body), daemon=True).start()
 
             async def microphone_ended(_socket):
+                await listening.wait()
                 await tasks[0]                   # a stopped microphone raises its Fault and ends the session
 
             async def idle_watch(_socket):
@@ -1713,12 +1735,23 @@ async def main():
                         voice.body.wake_bearing = float(word)              # where the wake word came from
                     except ValueError:
                         pass
+                voice.connect_first, voice.mic_released = False, None
                 voice.engagement = None
                 if voice.woke == "soft_word":
                     voice.begin_soft()
                 voice.sleep_requested.clear()
                 voice.sleep_reason = "quiet"       # the idle clock owns this session unless sleep is asked for first
                 task = asyncio.create_task(voice.run_session(time.monotonic()))
+        elif command == "reconnect":
+            if task is None or task.done():        # the kit's retry while Home is away: connect first, microphone after
+                voice.body.wake_bearing, voice.woke, voice.engagement = None, None, None
+                voice.connect_first, voice.mic_released = True, asyncio.Event()
+                voice.sleep_requested.clear()
+                voice.sleep_reason = "quiet"
+                task = asyncio.create_task(voice.run_session(time.monotonic()))
+        elif command == "mic":
+            if voice.mic_released is not None:
+                voice.mic_released.set()
         elif command.startswith("features "):
             try:
                 apply_features(voice.body, json.loads(command[len("features "):]))

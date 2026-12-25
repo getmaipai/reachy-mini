@@ -17,8 +17,17 @@ class FakeHome:
         self.active = True
         self.said.append("wake")
 
+    trying = False
+
+    def reconnect(self):
+        self.trying = True              # a retry: Home has not answered, the wake listener keeps the microphone
+        self.said.append("reconnect")
+
+    def mic(self):
+        self.said.append("mic")
+
     def sleep(self):
-        self.active = False
+        self.active = self.trying = False
         self.said.append("sleep")
 
 
@@ -241,7 +250,8 @@ def test_a_hub_restart_keeps_the_robot_up_and_reconnects(monkeypatch):
     assert service.home.said == []                                        # the hub needs a moment
     clock[0] += 6
     service.reconnect_tick(asleep=False)
-    assert service.home.said == ["wake"]
+    assert service.home.said == ["reconnect"]                             # a retry: the microphone stays with the listener
+    assert ("stop_listener", None) not in events and not service.app_running
     assert any(path == "/api/move/goto" for kind, path in events if kind == "post")    # alive, not frozen
     service.home_closed("could not reach MaiPai Home at http://192.0.2.20 (refused); check that Home is on")
     assert service.reconnecting()                                         # still restarting: try again

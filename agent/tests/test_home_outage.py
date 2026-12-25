@@ -143,7 +143,7 @@ def test_with_home_known_away_a_retry_does_not_take_the_microphone_from_local_co
     service.home_status("back")
     clock[0] += 9
     service.reconnect_tick(asleep=False)
-    assert service.home.said == before + ["wake"]
+    assert service.home.said == before + ["reconnect"]
 
 
 def test_giving_up_waits_for_the_sway_to_finish_before_lying_down(monkeypatch):

@@ -1009,8 +1009,21 @@ class HomeVoice:
         by, self.woke_by = self.woke_by, None
         self._say(" ".join(["wake"] + ([] if bearing is None else [f"{bearing:.1f}"]) + ([f"by={by}"] if by else [])))
 
+    trying = False              # a retry is out: Home has not answered yet, and the wake listener still has the microphone
+
+    def reconnect(self):
+        """A retry while Home is away. The client connects first; the microphone stays with the wake listener until ANSWERED."""
+        self.trying = True
+        self.woke_at = time.monotonic()
+        self.woke_by = None
+        self._say("reconnect")
+
+    def mic(self):
+        """The wake listener has let the microphone go: the client may open it."""
+        self._say("mic")
+
     def sleep(self):
-        self.active = False
+        self.active = self.trying = False
         self._say("sleep")
 
 
@@ -1621,7 +1634,7 @@ class Companion:
     def home_closed(self, why):
         """The session ended by itself. A dropped connection (Home restarting) is retried; anything else
         (not paired, microphone lost) sleeps, so the wake word works again."""
-        self.home.active = False
+        self.home.active = self.home.trying = False
         self.app_running = False
         log(f"Home voice stopped: {why}")
         now = time.monotonic()
@@ -1652,14 +1665,21 @@ class Companion:
         elif now >= self.retry_at:
             self.retry_at = now + RECONNECT_EVERY_S
             self._sway()
-            # An open attempt on a dead link holds the microphone for 30 s. With local commands the robot
-            # must keep hearing its name, and the check-in says when Home is back.
-            if not self.home.active and not (self.local is not None and self.check_away):
-                self.stop_listener()
+            # A retry never takes the microphone: the client connects first and says ANSWERED, and only then
+            # home_answered() hands the microphone over. The robot keeps hearing its name through an outage.
+            # With local commands and Home known away, the check-in says when Home is back.
+            if not self.home.active and not getattr(self.home, "trying", False) and not (self.local is not None and self.check_away):
                 self.quiet_ready = True
-                self.home.wake()
-                self.app_running = True
+                self.home.reconnect()
                 self.last_talk = now
+
+    def home_answered(self):
+        """A retry reached Home: now the wake listener lets the microphone go and the session takes it."""
+        self.home.trying = False
+        self.home.active = True
+        self.stop_listener()
+        self.app_running = True
+        self.home.mic()
 
     def stare_settings(self, values):
         """Look to wake as Home set it. Camera off (robot.vision none) keeps the detector off whatever the switch says."""
@@ -2623,7 +2643,9 @@ def main():
                     log(f"Home voice client is up ({rest})")
                 elif word == "HOME":
                     comp.home_status(rest)
-                elif word == "CLOSED" and comp.home.active:
+                elif word == "ANSWERED":
+                    comp.home_answered()
+                elif word == "CLOSED" and (comp.home.active or comp.home.trying):
                     convo = None
                     comp.home_closed(rest)
                 elif word == "VOLUME":
