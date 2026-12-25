@@ -12,7 +12,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/decisions/0007-the-robot-runs-the-body-only.md` (28): Context
 - `docs/decisions/how-it-works.md` (23): The body half
 - `docs/decisions/index.md` (22): Records
-- `docs/design/agent-capabilities.txt` (12): What this agent implements from commons (capability names in maipai_bot_host.capabilities.KNOWN).
+- `docs/design/agent-capabilities.txt` (13): What this agent implements from commons (capability names in maipai_bot_host.capabilities.KNOWN).
 - `docs/design/behavior*` (2 files, .md, .txt): count: 21 (first: `behavior-debt.txt`)
 - `docs/design/body-seams.txt` (2): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
 - `docs/design/boundary*` (2 files, .txt): no header (first: `boundary-debt.txt`)
