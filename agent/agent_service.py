@@ -47,6 +47,9 @@ def setting(name, default):
 
 WAKE_CONFIRM_S = 12.0          # how long a body gets to confirm it is awake before it refuses to speak (wake_failed)
 AUTO_SLEEP_MIN = setting("AGENT_AUTO_SLEEP_MIN", 10.0)   # 0 turns auto-sleep off
+# A person who comes into view after the room was empty gets one small perk from the resting robot (no wake, no words). "1" on, "log" decide and
+# log but never move, "0" off. On by default: the perk is 8 degrees at rest, at most one in 5 minutes, never asleep or in quiet hours.
+REST_NOTICE = setting("AGENT_REST_NOTICE", "1").lower()
 STARE_REST_MIN = setting("AGENT_WAKE_STARE_REST_MIN", 30.0)   # with look to wake on: minutes it rests head up before sleeping
 REST_SWAY_S = 4.0                                             # resting, it still breathes: a head that never moves looks dead
 BOOT_TO_CHAT = setting("AGENT_BOOT_TO_CHAT", 0)          # 1 wakes and chats at boot; the default is a silent, asleep boot
@@ -1378,6 +1381,8 @@ class Companion:
     watcher_retry_at = 0.0
     rest_sway_at = 0.0
     stare_heard = False           # the watcher saw a held look; the next tick acts on it
+    face_samples = None           # (time, face in view) from the watcher, drained by the next rest tick
+    rest_notice = None            # the shared arrival rule (commons presence.rest_notice), made on first use
 
     def _quiet(self, why, settle=0.3):
         """A quiet spell ended the conversation. With look to wake on, rest head up and watch; otherwise sleep."""
@@ -1390,19 +1395,52 @@ class Companion:
         self.home.sleep()
         self.app_running = False
         self.stare_heard = False
+        self.rest_notice_reset()
         self.resting = time.monotonic()
 
     def _end_rest(self):
         if self.resting is None:
             return
         self.resting, self.stare_heard = None, False
+        self.rest_notice_reset()
         self.stop_watcher()
+
+    def rest_notice_reset(self):
+        """Whoever is in view after a break in watching may have been there all along: forget the presence history."""
+        self.face_samples = []
+        if self.rest_notice is not None:
+            self.rest_notice.reset()
+
+    def rest_notice_tick(self, now, asleep):
+        """A person came into view after nobody was there: one perk, through the same rest gesture path as Home's notify_gesture."""
+        samples, self.face_samples = self.face_samples or [], []
+        if REST_NOTICE not in ("1", "log"):
+            return
+        if self.rest_notice is None:
+            from maipai_bot_host.presence import rest_notice
+            self.rest_notice = rest_notice.RestNotice()
+        for at, present in samples:
+            self.rest_notice.sample(at, present)
+        import shared_look_runner
+        from maipai_bot_host.presence import rest_notice
+        quiet = bool(self.quiet_values and shared_look_runner.quiet_now(self.quiet_values))
+        cue, why = self.rest_notice.decide(now, asleep=asleep, handled=bool(self.handled), faulted=bool(GUARD.faulted), quiet_hours=quiet,
+                                           **self.rest_gesture_flags())
+        if why in rest_notice.QUIET:
+            return
+        if why is not None:
+            return log(f"rest notice: {cue} held, {why}")
+        if REST_NOTICE == "log":
+            return log(f"rest notice: {cue} would play (AGENT_REST_NOTICE=log)")
+        log(f"rest notice: someone came into view, {cue}")
+        self.rest_gesture_play(cue)
 
     def rest_tick(self, now, asleep):
         if self.resting is None:
             return
         import home_client
 
+        self.rest_notice_tick(now, asleep)
         if asleep or self.home.active:
             return self._end_rest()
         on = home_client.BodyFeatures.stare[0] and not home_client.BodyFeatures.camera_off
@@ -1576,6 +1614,8 @@ class Companion:
         for line in proc.stdout:
             if line.startswith("STARE"):
                 self.stare_heard = True
+            elif line.startswith("FACE") and self.face_samples is not None:
+                self.face_samples.append((time.monotonic(), line.split()[-1] == "1"))
 
     def stop_watcher(self):
         p, self.watcher, self.watcher_retry_at = self.watcher, None, 0.0

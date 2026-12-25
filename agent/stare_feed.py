@@ -146,8 +146,9 @@ def default_worker():
 class StareFeed:
     """Camera frames in, one wake out. Everything is injected, so tests need no camera and no mediapipe."""
 
-    def __init__(self, grab, start_worker, on_stare, eligible, clock=time.monotonic):
+    def __init__(self, grab, start_worker, on_stare, eligible, clock=time.monotonic, on_presence=None):
         self.grab, self.start_worker, self.on_stare = grab, start_worker, on_stare
+        self.on_presence = on_presence      # called with (face in this picture?) once per picture read: the rest notice's only input
         self.eligible, self.clock = eligible, clock
         self.worker = None
         self.level = None
@@ -261,6 +262,8 @@ class StareFeed:
         self._count(now, "read_ms", (time.monotonic() - began) * 1000)
         faces = [faces] if isinstance(faces, dict) else list(faces or [])
         self._count(now, "pictures")
+        if self.on_presence is not None:
+            self.on_presence(bool(faces))
         if not faces and self.stage not in ("on", "paused", "no face"):
             say("the detector finds no face now")
         self.stage = "faces" if faces else "no face"
