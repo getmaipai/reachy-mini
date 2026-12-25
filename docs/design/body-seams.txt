@@ -2,3 +2,4 @@
 # Used by python -m maipai_bot_host.behavior_guard. A module that imports maipai_bot_host needs no line.
 app_status.py  # asks Pollen's conversation app on this robot (port 7860) whether its brain is connected; only this robot has that app
 stare_watch.py  # the subprocess entry that opens this robot's camera through reachy_mini and prints STARE; the look rule itself is commons
+route-a/mini_shape.py  # interim proxy that shapes Pollen's requests for the small local model on this robot (Mini AI, not available yet); retired with the interim front
