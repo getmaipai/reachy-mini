@@ -2,7 +2,7 @@
 title: "home_pair: one pairing definition in commons"
 type: design
 audience: developer
-status: architect APPROVED with five changes (applied below); independent diff review still needed before the Reachy side lands
+status: architect APPROVED with five changes (applied below); gateway relation added after; independent diff review running before the Reachy side lands
 ---
 
 # home_pair: one pairing definition in commons
@@ -25,6 +25,20 @@ because the robot has the standard library and `websockets` only). Platform rule
 
 The protocol (routes, body fields, statuses, cookie parse, error words) is the same. What differs is transport, store and the
 identity check.
+
+## Relation to the gateway pairing that landed in commons (bot-host 0.89.0)
+
+Read first: commits `8c9110ea7`, `5b348845c`, `8ddb5cd75` (tag `bot-host-v0.89.0`). They are the SERVER side: the robot gateway lets a
+gateway-mode robot that has no device token yet reach `POST /api/auth/quick-connect/code` and `GET .../poll` (group `pairing`, open
+only while its pairing window is open, exact paths, the only query is `poll_token` of 1 to 256 URL-safe characters, bodies under 4096
+bytes, 20 requests a minute) and `POST /api/auth/devices/redeem` (group `enrollment`, the device token in the body is the credential).
+It defines no client, so it is not a second definition of the same thing; it is the other end of this one.
+
+- What Reachy's token-for-cookie redeem maps to: the gateway's `enrollment` route `POST /api/auth/devices/redeem`; the cookie comes back
+  from Home through the gateway untouched (`Set-Cookie`), which `pairing_flow.cookie_line` reads.
+- What the shared module lacked: nothing for the redeem. The client side now has a test (`test_the_flow_stays_inside_what_the_gateway_lets_a_not_yet_paired_robot_send`) that
+  the flow's paths, its poll query and its body sizes stay inside the gateway's limits, so a change on either side fails a test.
+- A robot paired through the gateway uses leased `http://<address>:<control port>` addresses; `pairing_flow.leased_url` is that check.
 
 ## Decision (proposed)
 
