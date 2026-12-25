@@ -53,3 +53,5 @@ Bar for a switch-on at 0.8: at least 10 hours of unseen audio, at most 0.5 false
 3. Deploy. The head runs in shadow mode when `models/reachy_name.onnx` is installed (see above); set `AGENT_SOFT_WORD_MODE=on` only after the shadow lines look right. `AGENT_SOFT_WORD_HEAD=0` still turns it off.
 
 Never commit the model file: the repo rule is download, do not vendor (`RELEASES-AND-DEPENDENCIES.md` in the org docs).
+
+The soft word also runs with no model, by the words route: [soft-word-words-route.md](soft-word-words-route.md).

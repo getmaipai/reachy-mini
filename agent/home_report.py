@@ -69,15 +69,21 @@ def name_head_on(setting_value, models_dir):
 
 
 def soft_word_mode(mode_setting, head_setting, models_dir):
-    """What the name head does: "off", "shadow" (scores it and logs a line for each name it would have woken on, wakes nothing) or "on" (wakes).
+    """How the robot hears its name while asleep: "off", "shadow" (the name head scores and logs, wakes nothing), "on" (the name head
+    wakes) or "words" (no model: a burst of speech wakes it quietly and Home reads the words; Home's robot.wake.soft_word still has to be on).
 
-    No model file installed is always "off", so a robot without the model pays nothing. AGENT_SOFT_WORD_MODE names the mode; unset, the older
-    AGENT_SOFT_WORD_HEAD decides (0 off, 1 on) and a bare install defaults to "shadow": a head wakes nobody until it has been watched.
+    AGENT_SOFT_WORD_MODE names the mode; "off" and the older AGENT_SOFT_WORD_HEAD=0 turn it off. With no name model installed everything
+    else is "words", so a bare install hears its name without training. With the model, unset means "shadow" (a head wakes nobody until it
+    has been watched) or "on" when AGENT_SOFT_WORD_HEAD=1.
     """
-    if not name_head_on(head_setting, models_dir):
-        return "off"
     mode = str(mode_setting or "").strip().lower()
-    if mode in ("off", "shadow", "on"):
+    if mode in ("off", "words"):
+        return mode
+    if head_setting == 0:
+        return "off"
+    if not name_head_on(head_setting, models_dir):
+        return "words"
+    if mode in ("shadow", "on"):
         return mode
     return "on" if head_setting == 1 else "shadow"
 
@@ -92,7 +98,7 @@ def declared_capabilities(eyes_ok, path=None, soft_word=False):
         return None
     names.discard("")
     if not soft_word:
-        names.discard("wake_soft_word")     # declared only while the name head really runs, so Home never counts on a word the robot cannot hear
+        names.discard("wake_soft_word")     # declared only while the robot really hears its name (the head or the words route), so Home never counts on a word it cannot hear
     if eyes_ok:
         names.add("face_display")
     return sorted(names)

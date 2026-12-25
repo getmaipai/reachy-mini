@@ -6,7 +6,7 @@ import wake_stats
 def test_mode_is_off_without_the_model_and_shadow_by_default_with_it(tmp_path):
     models = tmp_path / "models"
     models.mkdir()
-    assert home_report.soft_word_mode("shadow", -1, str(models)) == "off"        # no model: costs nothing, whatever is asked
+    assert home_report.soft_word_mode("shadow", -1, str(models)) == "words"
     (models / "reachy_name.onnx").write_bytes(b"x")
     assert home_report.soft_word_mode("", -1, str(models)) == "shadow"            # a bare install watches first
     assert home_report.soft_word_mode("on", -1, str(models)) == "on"
@@ -78,5 +78,5 @@ def test_in_on_mode_the_name_wakes_as_before_and_nothing_is_shadowed(monkeypatch
 def test_the_service_runs_the_head_in_shadow_but_declares_the_capability_only_when_on():
     import pathlib
     src = (pathlib.Path(__file__).resolve().parents[1] / "agent_service.py").read_text()
-    assert 'SOFT_WORD_RUNS = SOFT_WORD_MODE != "off"' in src and 'SOFT_WORD_ON = SOFT_WORD_MODE == "on"' in src
+    assert 'SOFT_WORD_RUNS = SOFT_WORD_MODE in ("shadow", "on")' in src and 'SOFT_WORD_ON = SOFT_WORD_MODE in ("on", "words")' in src
     assert '(["--name-head"] if SOFT_WORD_RUNS else [])' in src and "soft_word=SOFT_WORD_ON" in src

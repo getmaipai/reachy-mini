@@ -61,6 +61,7 @@ def _comp(monkeypatch, cooldown, app_running=False):
     import agent_service
     logged, ran = [], []
     monkeypatch.setattr(agent_service, "log", logged.append)
+    monkeypatch.setattr(agent_service, "SOFT_WORD_MODE", "on")      # the name head route; the words route has its own tests
     comp = object.__new__(agent_service.Companion)
     comp.name_q = agent_service.queue.Queue()
     comp.cooldown, comp.app_running = cooldown, app_running

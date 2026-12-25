@@ -74,8 +74,10 @@ import camera_light
 import care_mood_unit
 import home_report
 SOFT_WORD_MODE = home_report.soft_word_mode(setting("AGENT_SOFT_WORD_MODE", ""), SOFT_WORD_HEAD, os.path.join(KIT, "models"))
-SOFT_WORD_RUNS = SOFT_WORD_MODE != "off"          # the listener runs the name head (it needs the model file)
-SOFT_WORD_ON = SOFT_WORD_MODE == "on"             # only then does the name wake the robot and Home hear the wake_soft_word capability
+SOFT_WORD_RUNS = SOFT_WORD_MODE in ("shadow", "on")   # the listener runs the name head (it needs the model file)
+SOFT_WORD_ON = SOFT_WORD_MODE in ("on", "words")      # only then does the name wake the robot and Home hear the wake_soft_word capability
+WORDS_MIN_S = setting("AGENT_SOFT_WORDS_MIN_S", 0.5)      # words route: a speech burst this long or longer is a wake candidate (a lone "Reachy" is half a second)
+WORDS_PER_HOUR = setting("AGENT_SOFT_WORDS_PER_HOUR", 60)  # words route: most quiet wakes in an hour, so a television costs the hub a bounded number of transcriptions
 import offline_alerts
 import head_control
 import home_channel
@@ -1469,7 +1471,10 @@ class Companion:
         wake = soft.on_block(b"")
         if wake is None:
             return False
-        log(f"heard its name ({score:.2f}): waking quietly, Home decides whether it was meant for it")
+        if "words" in str(line):
+            log("heard speech while asleep: waking quietly, Home reads the words and decides whether its name was said to it")
+        else:
+            log(f"heard its name ({score:.2f}): waking quietly, Home decides whether it was meant for it")
         self.stats().name_wake()
         if wake.clip is not None:
             self.pending_overheard = ({"ok": True, "started_ms_ago": wake.clip.started_ms_ago, "ended_ms_ago": wake.clip.ended_ms_ago}, wake.clip.pcm)
@@ -2050,7 +2055,10 @@ class Companion:
                     pass
             elif line.startswith("BURST"):
                 try:
-                    self.stats().burst(float(line.split()[1]))
+                    length = float(line.split()[1])
+                    self.stats().burst(length)
+                    if SOFT_WORD_MODE == "words" and length >= WORDS_MIN_S:
+                        self.name_q.put("NAME 1.00 words")      # the words route: Home reads the clip and decides whether the name was said to the robot
                 except (IndexError, ValueError):
                     pass
             elif line.startswith("SHORT"):
@@ -2076,6 +2084,10 @@ class Companion:
             elif now < self.cooldown:
                 self.stats().ignored("name", "cooldown")
                 log(f"heard its name ({line}) {self.cooldown - now:.0f} s too soon after the last wake: ignored")
+            elif SOFT_WORD_MODE == "words" and not self._soft().enabled:
+                pass            # Home has not turned the soft wake word on: a burst costs nothing and counts toward nothing
+            elif SOFT_WORD_MODE == "words" and not self.words_allowed(now):
+                self.stats().ignored("name", "hourly limit")
             elif SOFT_WORD_MODE == "shadow":
                 try:
                     self.shadow().hit(time.monotonic(), float(str(line).split()[1]))
@@ -2083,6 +2095,23 @@ class Companion:
                     pass
             else:
                 self._run(self.name_heard, line)
+
+    words_times = None
+    words_capped = False
+
+    def words_allowed(self, now):
+        """The words route wakes at most WORDS_PER_HOUR times an hour; the limit is logged once per hour it is hit."""
+        if self.words_times is None:
+            self.words_times = []
+        self.words_times[:] = [t for t in self.words_times if now - t < 3600.0]
+        if len(self.words_times) >= WORDS_PER_HOUR:
+            if not self.words_capped:
+                self.words_capped = True
+                log(f"the words route reached its hourly limit ({WORDS_PER_HOUR} quiet wakes): speech is ignored until an hour has passed since the first. Raise AGENT_SOFT_WORDS_PER_HOUR if this was real talk.")
+            return False
+        self.words_capped = False
+        self.words_times.append(now)
+        return True
 
     def shadow(self):
         if getattr(self, "shadow_log", None) is None:

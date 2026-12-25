@@ -1,0 +1,116 @@
+"""Soft wake word by the words route: no name model. A burst of speech heard while asleep wakes the robot quietly, the clip goes to Home on
+the home network, and Home decides whether the robot was called by name. Home says on with robot.wake.soft_word; until then nothing happens."""
+import io
+import pathlib
+
+import home_report
+from test_soft_word_wake import asleep, on
+from test_stare_rest import look_on, rig  # noqa: F401  (the fixture and the rig)
+
+
+def test_without_the_model_the_words_route_is_the_default_and_off_still_means_off(tmp_path):
+    models = tmp_path / "models"
+    models.mkdir()
+    assert home_report.soft_word_mode("", -1, str(models)) == "words"
+    assert home_report.soft_word_mode("words", -1, str(models)) == "words"
+    assert home_report.soft_word_mode("on", -1, str(models)) == "words"        # asked for the head, none installed: the words route serves
+    assert home_report.soft_word_mode("shadow", -1, str(models)) == "words"
+    assert home_report.soft_word_mode("typo", -1, str(models)) == "words"
+    assert home_report.soft_word_mode("off", -1, str(models)) == "off"
+    assert home_report.soft_word_mode("", 0, str(models)) == "off"             # the older switch still turns it off
+
+
+def test_with_the_model_the_modes_are_unchanged(tmp_path):
+    models = tmp_path / "models"
+    models.mkdir()
+    (models / "reachy_name.onnx").write_bytes(b"x")
+    assert home_report.soft_word_mode("", -1, str(models)) == "shadow"
+    assert home_report.soft_word_mode("on", -1, str(models)) == "on"
+    assert home_report.soft_word_mode("words", -1, str(models)) == "words"
+
+
+def _comp(monkeypatch, mode):
+    import agent_service
+    logged = []
+    monkeypatch.setattr(agent_service, "log", logged.append)
+    monkeypatch.setattr(agent_service, "SOFT_WORD_MODE", mode)
+    comp = object.__new__(agent_service.Companion)
+    comp.name_q = agent_service.queue.Queue()
+    return comp, logged
+
+
+def _listener(*lines):
+    class Proc:
+        stdout = io.StringIO("".join(line + "\n" for line in lines))
+    return Proc()
+
+
+def test_a_burst_from_the_listener_becomes_a_quiet_wake_candidate_only_in_words_mode(monkeypatch):
+    import agent_service
+    comp, _ = _comp(monkeypatch, "words")
+    comp._read_listener(_listener("BURST 1.4"))
+    assert comp.name_q.qsize() == 1 and comp.name_q.get().startswith("NAME ")
+    for mode in ("off", "shadow", "on"):
+        comp, _ = _comp(monkeypatch, mode)
+        comp._read_listener(_listener("BURST 1.4"))
+        assert comp.name_q.empty(), mode
+    assert agent_service.WORDS_MIN_S <= 0.5      # a lone "Reachy" is half a second
+
+
+def test_a_burst_wakes_quietly_with_its_clip_and_home_decides(monkeypatch):
+    service, events = rig(monkeypatch)
+    import agent_service
+    monkeypatch.setattr(agent_service, "SOFT_WORD_MODE", "words")
+    service.name_q = agent_service.queue.Queue()
+    service.cooldown = 0.0
+    asleep(service)
+    on(service)
+    clip = ({"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 900}, b"\x01\x00" * 10)
+    monkeypatch.setattr(service, "take_overheard", lambda: clip)
+    monkeypatch.setattr(service, "_run", lambda fn, *a: fn(*a))
+    service._read_listener(_listener("BURST 1.4"))
+    service.take_names(agent_service.time.time(), waiting=True)
+    assert service.home.woke_by == "soft_word" and service.quiet_ready
+    assert service.home.overheard == clip
+    assert ("post", "/api/move/play/wake_up") not in events          # no head lift until Home takes it up
+
+
+def test_a_burst_does_nothing_until_home_turns_the_soft_word_on(monkeypatch):
+    service, _ = rig(monkeypatch)
+    import agent_service
+    monkeypatch.setattr(agent_service, "SOFT_WORD_MODE", "words")
+    service.name_q = agent_service.queue.Queue()
+    service.cooldown = 0.0
+    asleep(service)
+    monkeypatch.setattr(service, "_run", lambda fn, *a: fn(*a))
+    service._read_listener(_listener("BURST 2.0"))
+    service.take_names(agent_service.time.time(), waiting=True)
+    assert getattr(service.home, "woke_by", None) is None
+
+
+def test_the_hourly_cap_keeps_a_television_from_costing_the_hub_a_transcription_every_15_seconds(monkeypatch):
+    import agent_service
+    comp, logged = _comp(monkeypatch, "words")
+    ran = []
+    comp.cooldown, comp.app_running = 0.0, False
+    monkeypatch.setattr(comp, "_run", lambda fn, *a: ran.append(a))
+    monkeypatch.setattr(agent_service, "WORDS_PER_HOUR", 3)
+    for i in range(10):                                        # Home has it off: these bursts must not use up the hour
+        comp.name_q.put("NAME 1.00 words")
+        comp.take_names(900.0 + i, waiting=True)
+    assert ran == [] and not logged
+    comp.soft_settings({"robot.wake.soft_word": True})
+    for i in range(5):
+        comp.name_q.put("NAME 1.00 words")
+        comp.take_names(1000.0 + 20 * i, waiting=True)
+    assert len(ran) == 3
+    comp.name_q.put("NAME 1.00 words")
+    comp.take_names(1000.0 + 3700.0, waiting=True)           # an hour on, the count starts over
+    assert len(ran) == 4
+    assert sum("hourly limit" in m for m in logged) == 1       # said once, not for every burst
+
+
+def test_the_capability_is_declared_for_the_words_route_too():
+    src = (pathlib.Path(__file__).resolve().parents[1] / "agent_service.py").read_text()
+    assert 'SOFT_WORD_ON = SOFT_WORD_MODE in ("on", "words")' in src
+    assert 'SOFT_WORD_RUNS = SOFT_WORD_MODE in ("shadow", "on")' in src

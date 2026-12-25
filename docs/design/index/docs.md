@@ -61,7 +61,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
 - `docs/dev/agent/hotspot-proof-2026-12-25.md` (49): Hotspot proof, 2026-12-25
 - `docs/dev/agent/index.md` (66): MaiPai Agent: developer notes
-- `docs/dev/agent/name-head.md` (55): Train and ship the Reachy name head
+- `docs/dev/agent/name-head.md` (57): Train and ship the Reachy name head
 - `docs/dev/agent/perception-benches.md` (29): Before you start
 - `docs/dev/agent/setup.md` (79): Set up a computer to manage the robot
 - `docs/dev/agent/updating.md` (23): Updating Pollen software and audio firmware with Spark
@@ -117,7 +117,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/agent/index.md` (98): What MaiPai does on Reachy Mini
 - `docs/user/agent/install.md` (66): Install the MaiPai Agent
 - `docs/user/agent/local.md` (14): MaiPai Mini AI and your own AI: not available yet
-- `docs/user/agent/settings.md` (67): Settings
+- `docs/user/agent/settings.md` (69): Settings
 - `docs/user/agent/ssh-keys-only.md` (40): Turn off password login on the robot
 - `docs/user/agent/troubleshooting.md` (79): Troubleshooting on the robot
 - `docs/user/agent/wifi.md` (62): Add a phone hotspot as a second network
