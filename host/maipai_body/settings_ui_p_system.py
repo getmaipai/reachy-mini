@@ -26,6 +26,7 @@ SET.push({id:'keeprunning',page:'system',label:'Keep the host running',words:'se
 PAGE2.system=async v=>{const f=FRONT.system;add(v,...lt(T(f.title)));SYSOUT.textContent='';SYSOUT.hidden=true;
  const c=await cx(true,needs(f.rows)),keep=rowOf('keeprunning',c);
  add(v,grp(null,rowEl({label:T('sys.host_version'),icon:'info',value:STATE.host_version||''}),STATE.host_address?rowEl({label:T('Host address'),icon:'box',value:STATE.host_address}):null),
+  grp(null,rowOf('netrobots',c),rowOf('netcheck',c),rowOf('netaway',c)),
   grp(null,rowOf('phone',c)),
   keep?grp(null,keep):null,SYSOUT)};
 DETAIL['system/phone']=async v=>{add(v,...detailHead(T('phone.title'),'system'));

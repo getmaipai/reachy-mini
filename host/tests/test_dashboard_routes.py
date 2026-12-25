@@ -45,7 +45,7 @@ def test_search_results_open_registered_pages_or_wrapped_urls():
     dropped = {'brain', 'speech'}  # shared rows that settings_ui_p_ai.py removes at start: the brain wizard row (the ai row replaces it) and a row for a page this robot lacks
     assert all(f"id==='{i}'" in SOURCE or f"'{i}'" in SOURCE for i in dropped)
     entries = [e for e in re.findall(r"SET\.push\(\{id:'(\w+)',page:'(\w+)'(.*)", SOURCE) if e[0] not in dropped]
-    ids = {e[0] for e in entries}
+    ids = {e[0] for e in entries} | set(re.findall(r"SET\.push\(\{id:'(\w+)',page:NETP", SOURCE))  # the shared Network rows sit on this robot's System page (NETP)
     assert len(entries) >= 12
     for _id, page, rest in entries:
         assert page in PAGES

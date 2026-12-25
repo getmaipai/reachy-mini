@@ -31,17 +31,11 @@ FRONT = {
         "controls": ["Listening engine", "Speaking engine", "Wake word"],
         "groups": [[None, ["listening", "speaking"]], [None, ["wakeword"]]],
     },
-    "network": {
-        "title": "Network",
-        "help": "",
-        "rows": ["netrobots", "netcheck", "netaway"],
-        "controls": ["Robots", "Run a check", "Away from home"],
-    },
     "system": {
         "title": "System",
         "help": "",
-        "rows": ["phone"],
-        "controls": ["Phone login"],
+        "rows": ["netrobots", "netcheck", "netaway", "phone"],
+        "controls": ["Robots", "Run a check", "Away from home", "Phone login"],
     },
 }
 
