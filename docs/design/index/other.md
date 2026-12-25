@@ -38,7 +38,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/discovery.py` (12): Brain rediscovery, Reachy's seam: the multicast announcement and the lost, found and repoint events are common
 - `agent/expression_model.py` (12): The smile model: only the seam. Its input, its score and `load` are commons `maipai_bot_host.vision.expression
 - `agent/gaze.py` (21): Idle glances on this robot: only the seam. The policy (when a look is due, how far, where a face was) is commo
-- `agent/governed_daemon.py` (651): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
+- `agent/governed_daemon.py` (664): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
 - `agent/governor.sh` (77): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
 - `agent/hand_gestures.py` (23): HUM-95: a wave greets back and an open palm holds the robot still. Off until Home turns on robot.hand_gestures
 - `agent/handling_watch.py` (302): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
