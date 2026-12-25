@@ -182,7 +182,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Say lock to lock the robot that heard it (`lock-by-voice`) | none, `proposed:lock_voice`, seam LockStore | not-yet | implemented |
 | Dashboard pages set, change or remove the passcode (`passcode-pages`) | none, `proposed:passcode_pages`, seam SettingsPage | not-possible: no passcode lock without a keypad | implemented |
 | Mute, vision off and full quiet switches (`privacy-mute`) | none, `proposed:privacy_mute`, seam PrivacySwitch | not-yet | implemented |
-| Face styles, colors, pictures and scenes, per unit and person (`face-styles-and-looks`) | none, `proposed:face_styles`, seam FaceRenderer | not-possible: no screen face | implemented |
+| Face colors, pictures and scenes, per unit and person (`face-styles-and-looks`) | none, `proposed:face_looks`, seam FaceRenderer | not-possible: no screen face | implemented |
 | Signed packs of persona, face, voice, sounds, games (`character-packs`) | none, `proposed:character_packs`, seam PackStore | not-yet | implemented |
 | Eyes drift, blink and ease with springs (`face-fluid-motion`) | none, `proposed:face_fluid`, seam FaceRenderer | not-possible: no screen face | implemented |
 | Mouth follows speech audio (`mouth-sync`) | none, `proposed:mouth_sync`, seam FaceRenderer | not-possible: no mouth | implemented |
@@ -262,7 +262,7 @@ Commons defines none of the rows below yet. Each line gives the id, the proposed
 - `lock-by-voice` (group E): commons defines it: no. Proposed capability `lock_voice`, seam `LockStore`.
 - `passcode-pages` (group E): commons defines it: no. Proposed capability `passcode_pages`, seam `SettingsPage`.
 - `privacy-mute` (group E): commons defines it: no. Proposed capability `privacy_mute`, seam `PrivacySwitch`.
-- `face-styles-and-looks` (group E): commons defines it: no. Proposed capability `face_styles`, seam `FaceRenderer`.
+- `face-styles-and-looks` (group E): commons defines it: no. Proposed capability `face_looks`, seam `FaceRenderer`.
 - `character-packs` (group E): commons defines it: no. Proposed capability `character_packs`, seam `PackStore`.
 - `face-fluid-motion` (group E): commons defines it: no. Proposed capability `face_fluid`, seam `FaceRenderer`.
 - `mouth-sync` (group E): commons defines it: no. Proposed capability `mouth_sync`, seam `FaceRenderer`.
