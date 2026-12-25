@@ -113,7 +113,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
-- `agent/tests/test*` (140 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (141 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header
