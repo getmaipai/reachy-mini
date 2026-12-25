@@ -34,8 +34,8 @@ FRONT = {
     "system": {
         "title": "System",
         "help": "",
-        "rows": ["netrobots", "netcheck", "netaway", "phone"],
-        "controls": ["Robots", "Run a check", "Away from home", "Phone login"],
+        "rows": ["netrobots", "netcheck", "netaway", "time", "phone"],
+        "controls": ["Robots", "Run a check", "Away from home", "Time", "Phone login"],
     },
 }
 
@@ -56,7 +56,7 @@ def build() -> settings_ui.SettingsTable:
         routes={},
         wrapped=WRAPPED,
         page_modules=(
-            *settings_ui.shared("qr", "system", "dashlang", "web_search", "interpreter", "language_coach", "brainwiz", "aipaths", "network"),
+            *settings_ui.shared("qr", "system", "dashlang", "web_search", "interpreter", "language_coach", "brainwiz", "aipaths", "network", "time"),
             settings_ui_p_home,
             settings_ui_p_voice,
             settings_ui_p_system,

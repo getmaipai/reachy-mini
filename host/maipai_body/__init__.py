@@ -23,7 +23,7 @@ _identity.configure(
         product_name="Reachy",
         repo="getmaipai/reachy-mini",
         service_task="MaiPai Reachy Mini",
-        capabilities=frozenset({"motion", "camera", "health_panel", "network_page"}),
+        capabilities=frozenset({"motion", "camera", "health_panel", "network_page", "time_page"}),
         brand_icon="/assets/brand/maipai-brand-icon.png",
         brand_title="MaiPai for Reachy Mini",
         persona_text=_brain_adapters.persona_text,
@@ -70,4 +70,5 @@ def _settings_table():
 
 # The settings page (maipai_bot_host.settings_ui) reads its page table from here on every render; the table is built on first use.
 _host_seams.set_settings_table(_settings_table)
+_host_seams.set_time_facts(lambda unit: __import__("maipai_body.time_facts", fromlist=["read"]).read(unit), None, None)
 _host_seams.set_network_facts(lambda: __import__("maipai_body.network_facts", fromlist=["read"]).read())
