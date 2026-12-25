@@ -13,6 +13,9 @@ import os
 import subprocess
 import time
 
+from maipai_bot_host import motion_plan as _plan
+from maipai_bot_host.motion_plan import MoveRefused  # noqa: F401  (the kit and its tests read it here)
+
 MARGIN_DEG = 10.0               # stay this far inside every mechanical limit
 BODY_YAW_MAX_DEG, HEAD_TO_BODY_MAX_DEG = 160.0, 65.0      # the stock kinematics limits (docs/dev/stock-robot/hardware.md)
 BODY_YAW_LIMIT_DEG = BODY_YAW_MAX_DEG - MARGIN_DEG
@@ -38,18 +41,9 @@ GOTO, WAKE_UP, SLEEP, ENABLE, DISABLE = ("/api/move/goto", "/api/move/play/wake_
                                         "/api/motors/set_mode/enabled", "/api/motors/set_mode/disabled")
 
 
-class MoveRefused(Exception):
-    pass
-
-
 def plan_duration(start_deg, end_deg, duration):
-    """The shortest time at or above `duration` that keeps this move within the speed and acceleration limits.
-
-    The soft start and stop (smoothstep) peaks at 1.5 times the average speed and 6 times distance over time squared."""
-    dist = abs(end_deg - start_deg)
-    if dist == 0:
-        return duration
-    return max(duration, 1.5 * dist / MAX_DEG_PER_S, (6 * dist / MAX_ACCEL_DEG_S2) ** 0.5)
+    """The shortest time at or above `duration` that keeps this move within the speed and acceleration limits (commons motion_plan)."""
+    return _plan.plan_duration(start_deg, end_deg, duration, max_deg_per_s=MAX_DEG_PER_S, max_accel_deg_s2=MAX_ACCEL_DEG_S2)
 
 
 def governed(path=BACKEND):
@@ -114,53 +108,22 @@ def wait_until_still(get, sleep=time.sleep, limit_s=10.0, every_s=0.5):
         waited += every_s
 
 
-class SpeedCeiling:
-    """The last word on speed: each target sent to the robot is at most CEILING_DEG_PER_S times the time since the last one away.
-
-    It ramps from the last target it let through, held to within the axis's lead of the measured pose. The lead is kept, never
-    thrown away: a head that rests 9 degrees off its target needs that much lead to arrive at all (starting again from the
-    measured pose on every tick made the pitch run away, 2026-12-16). More than CEILING_REBASE_DEG apart means another program
-    moved the head, a goto ended or the link came back: then it starts again from the measured pose, so an old target never
-    snaps the head back. Axes are plain degrees, in any fixed order (home_body.py uses head yaw, head pitch, body yaw)."""
+class SpeedCeiling(_plan.SpeedCeiling):
+    """The last word on speed: the shared ceiling (commons motion_plan) with this robot's limits. Axes are plain degrees (home_body.py
+    uses head yaw, head pitch, body yaw)."""
 
     def __init__(self, clock=time.monotonic, max_dps=CEILING_DEG_PER_S, leads=None):
-        self.clock, self.max_dps, self.leads = clock, max_dps, leads
-        self.last, self.at = None, None
-
-    def step(self, targets, measured):
-        """The targets to send now, given what is asked and where the robot is. None in targets passes through as None."""
-        now = self.clock()
-        dt = 0.0 if self.at is None else max(0.0, min(CEILING_MAX_TICK_S, now - self.at))
-        self.at = now
-        room = self.max_dps * dt
-        last = self.last or [None] * len(targets)
-        leads = self.leads or [CEILING_LEAD_DEG] * len(targets)
-        out = []
-        for target, sent, real, lead in zip(targets, last, measured, leads):
-            if target is None:
-                out.append(None)
-                continue
-            if sent is None or abs(sent - real) > CEILING_REBASE_DEG:
-                base = real
-            else:
-                base = max(real - lead, min(real + lead, sent))
-            out.append(base + max(-room, min(room, target - base)))
-        self.last = [o if o is not None else s for o, s in zip(out, last)]
-        return out
+        super().__init__(max_dps, clock, leads, CEILING_MAX_TICK_S, CEILING_LEAD_DEG, CEILING_REBASE_DEG)
 
 
 class Gate:
     def __init__(self, send, blocked=lambda: False, clock=time.monotonic, pose=lambda: (0.0, 0.0), governed=governed):
         self.send, self.blocked, self.clock, self.pose = send, blocked, clock, pose
         self.governed = governed
-        self._last = {}
+        self._spacing = _plan.MoveSpacing(MOTOR_GAP_S, clock)
 
     def _spaced(self, kind):
-        now = self.clock()
-        prev = self._last.get(kind)
-        if prev is not None and now - prev < MOTOR_GAP_S:
-            raise MoveRefused(f"{kind} was sent {now - prev:.0f} s ago; the gate lets {MOTOR_GAP_S:g} s pass between two. The robot keeps its present state.")
-        self._last[kind] = now
+        self._spacing.check(kind)
 
     def call(self, path, body=None, timeout=30):
         if path == DISABLE:
