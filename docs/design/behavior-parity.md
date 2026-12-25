@@ -82,15 +82,15 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Steady noise and unvoiced audio dropped before speech to text (`noise-gate`) | `speech/noise_gate.py`, `-` | not-yet | implemented |
 | Never take its own voice or a replay for a person (`self-voice-guard`) | `speech/self_voice.py`, `self_voice_guard` | implemented | implemented |
 | Detect playing music from beat and tone (`music-detect`) | `speech/music.py`, `-` | not-yet | implemented |
-| Match a voice to an enrolled person (`voiceprint-speaker-id`) | `speech/voiceprint.py`, `speaker_id` | not-yet | not-yet |
+| Match a voice to an enrolled person (`voiceprint-speaker-id`) | `speech/voiceprint.py`, `speaker_id` | partial: sends evidence, Home matches in Home mode; on-bot matcher only for own-AI | not-yet |
 | Rules pick the canned clip and look to play (`offline-clip-rules`) | `speech/offline_rules.py`, `canned_clips` | implemented | not-yet |
 | Spoken fallback WAV lines when speech engines are down (`fallback-lines`) | `speech/fallback_lines.py`, `canned_clips` | not-yet | implemented |
 | With the hub away, a closed list of spoken commands still works (`local-keyword-commands`) | `link/commands.py`, `wake_word` | implemented | not-yet |
 | Speak and listen through local servers with no Home (`local-speech-no-home`) | `speech/local_speech.py`, `own_brain` | not-yet | implemented |
 | Answer from an owner-configured model over HTTP (`own-llm-brain`) | `brain/own_llm.py`, `own_brain` | not-yet | implemented |
 | Built-in model: clock, math, units, timers, personality, gated search and notes (`local-tools`) | `brain/local_tools.py`, `own_brain` | not-yet | not-yet |
-| Hold consequential commands while a child is near (`child-present-hold`) | `child_gate.py`, `child_gate` | not-yet | not-yet |
-| Resting mood follows how the bot is cared for (`care-mood`) | `care_mood.py`, `care_mood` | not-yet | implemented |
+| Hold consequential commands while a child is near (`child-present-hold`) | `child_gate.py`, `child_gate` | partial: Home gates it in Home mode; required for own-AI (host/) | not-yet |
+| Resting mood follows how the bot is cared for (`care-mood`) | `care_mood.py`, `care_mood` | partial: mood in the check-in (agent/care_mood_unit.py); eyes half follows | implemented |
 | Hub alarm command plays a deterministic alarm (`safety-alarm`) | `initiative/alarm.py`, `-` | not-yet | not-yet |
 | Visible cue whenever mic or camera is live (`live-capture-cue`) | `indicator/live.py`, `camera` | not-yet | implemented |
 | Local gallery of enrolled faces (`face-gallery`) | `vision/gallery.py`, `camera` | not-yet | implemented |
@@ -209,9 +209,9 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Status | Reachy | StackChan |
 |---|---|---|
 | implemented | 87 | 120 |
-| partial | 14 | 7 |
+| partial | 17 | 7 |
 | not-possible | 24 | 12 |
-| not-yet | 46 | 32 |
+| not-yet | 43 | 32 |
 
 ## E notes: shared definitions needed
 
@@ -283,4 +283,8 @@ Commons defines none of the rows below yet. Each line gives the id, the proposed
 - `diagnostics-bundle` (group E): commons defines it: no. Proposed capability `diagnostics_bundle`, seam `BundleWriter`.
 - `self-test` (group E): commons defines it: no. Proposed capability `self_test`, seam `SelfTest`.
 - `link-encryption` (group E): commons defines it: no. Proposed capability `link_encryption`, seam `LinkAdapter`.
+
+## Where the declarations live
+
+`bots.json` and `declarations/<bot>.json` are in commons for now because one table needs both bots' statuses at once. Commons should not name products: the per-bot declaration moves into each bot's repo and `behavior_table` takes its path (a bot lists its own statuses; the table is generated where both are available). Until then a bot changes its status here, in commons, and bumps the pin.
 
