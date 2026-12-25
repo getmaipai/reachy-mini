@@ -46,9 +46,9 @@ identity check.
 - No new network destination; the CA context applies to calls to Home only, as now.
 - Reachy gains no identity pinning in this change (behavior unchanged). Its leased `http://` path (the tailnet encrypts it) has no
   pinning at all, and commons has none for http beyond a weak mDNS check that it also skips for `hub-host-configured`. Pinning for
-  the robot changes what it trusts, so it is a tracked backlog item (`docs/BACKLOG.md`, filed with this change), not "later".
+  the robot changes what it trusts, so it is a tracked backlog item (the Backlog section below), not "later".
 - Two token stores remain: commons `PairingStore` (JSON) and Reachy's bare token file. Merging them would re-pair every robot, so
-  this change keeps both and records the retire-or-merge item in the same backlog entry. The protocol has one definition; the store does not yet.
+  this change keeps both and records the retire-or-merge item in the Backlog section. The protocol has one definition; the store does not yet.
 
 ## Proof required before landing
 
@@ -59,3 +59,9 @@ identity check.
 - Reachy: the existing `test_home_pair` cases pass against the seam; a test proves the token file is 0600 and the enrollment
   code reaches the request body but no log line; the household-CA path still trusts the test certificate.
 - Architect verdict on this note; independent review of the commons and Reachy diffs.
+
+## Backlog
+
+- Robot identity pinning for the leased `http://` path and the household-CA `https://` path (fingerprint pinned at pairing, as
+  `HubLinkClient` does for https). Owner: Reachy and commons `link`. Not started.
+- Retire or merge the two token stores (commons `PairingStore`, Reachy token file) without re-pairing a robot. Not started.
