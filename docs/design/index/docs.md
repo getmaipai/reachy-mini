@@ -12,7 +12,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/decisions/0007-the-robot-runs-the-body-only.md` (28): Context
 - `docs/decisions/how-it-works.md` (23): The body half
 - `docs/decisions/index.md` (22): Records
-- `docs/design/agent-capabilities.txt` (17): What this agent implements from commons (capability names in maipai_bot_host.capabilities.KNOWN).
+- `docs/design/agent-capabilities.txt` (18): What this agent implements from commons (capability names in maipai_bot_host.capabilities.KNOWN).
 - `docs/design/behavior*` (2 files, .md, .txt): count: 0 (first: `behavior-debt.txt`)
 - `docs/design/body-seams.txt` (10): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
 - `docs/design/boundary*` (2 files, .txt): no header (first: `boundary-debt.txt`)
@@ -56,7 +56,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/prior-art/07-security-and-reverse-engineering.md` (194): Projects reviewed
 - `docs/design/results/robot-detect-bench.json` (9): no header
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
-- `docs/dev/agent/design-lessons.md` (650): the agent design lessons
+- `docs/dev/agent/design-lessons.md` (652): the agent design lessons
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
 - `docs/dev/agent/hotspot-proof-2026-12-25.md` (49): Hotspot proof, 2026-12-25
 - `docs/dev/agent/index.md` (66): MaiPai Agent: developer notes
