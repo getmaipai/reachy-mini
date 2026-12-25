@@ -1234,7 +1234,8 @@ def run_due_cues(cues, head_owner, robot, manager, now):
     for index, step in enumerate(steps):
         outward = kind in home_gestures.GLANCES + ("startle",) and step[0] == "head" and index == 0
         source = ("sound" if kind in ("sound", "startle") else "glance") if outward else "cue"
-        if index == 0:
+        if index == 0 and not getattr(cues, "announced", True):
+            cues.announced = True
             print(f"{time.strftime('%H:%M:%S')} cue: {kind}" + (f" ({cues.why})" if getattr(cues, "why", None) else "") + " ran", file=sys.stderr, flush=True)
         aim = head_owner.run(source, lambda step=step: home_gestures.perform(step, robot, manager), now=now, change_deg=step[1] - head_owner.aim[0])
     return aim

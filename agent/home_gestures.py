@@ -27,11 +27,18 @@ class CueRunner(_cues.CueRunner):
     def __init__(self):
         super().__init__(_cues.CueLimits(move_settle_s=home_body.MOVE_SETTLE_S, turn_min_deg=home_body.TURN_MIN_DEG))
         self.why = None                 # what asked for the running cue (wave, smile, ponder), for the log line
+        self.announced = True           # the running cue's log line was printed
+
+    def start(self, cue, yaw, aim, now, blocked=None, hold=None):
+        reason = super().start(cue, yaw, aim, now, blocked, hold)
+        if reason is None:
+            self.why, self.announced = None, False
+        return reason
 
     def greet(self, aim, now, blocked=None, why="greet"):
         reason = super().greet(aim, now, blocked)
         if reason is None:
-            self.why = why
+            self.why, self.announced = why, False
         return reason
 
     def startle(self, aim, now, blocked=None):
@@ -42,7 +49,7 @@ class CueRunner(_cues.CueRunner):
             return blocked
         if self.active():
             return "busy"
-        self.kind, self.why = "startle", None
+        self.kind, self.why, self.announced = "startle", None, False
         self.steps = [(now, ("head", aim[0], aim[1] - STARTLE_UP_DEG, 0.0, STARTLE_S)),
                       (now + STARTLE_S + STARTLE_HOLD_S, ("head", aim[0], aim[1], 0.0, 2 * STARTLE_S))]
         self.busy_until = now + 3 * STARTLE_S + STARTLE_HOLD_S + 0.5

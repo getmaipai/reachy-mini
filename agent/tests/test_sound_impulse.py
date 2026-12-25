@@ -161,3 +161,17 @@ def test_every_cue_names_itself_in_the_log_with_what_asked_for_it(capsys, monkey
     for line in ("cue: greet (wave)", "cue: greet (smile)", "cue: greet (ponder)", "cue: startle"):
         assert line in err
     assert owner.last == "sound"          # a held face refuses a startle as it refuses a glance
+
+
+def test_a_cue_logs_once_with_its_own_cause_not_the_last_ones(capsys, monkeypatch):
+    import home_body
+    monkeypatch.setattr(home_gestures, "perform", lambda step, robot, manager: (0.0, 0.0))
+    cues = home_gestures.CueRunner()
+    cues.greet((0.0, 0.0), 100.0, why="ponder")
+    home_body.run_due_cues(cues, Owner(), None, None, 100.0)
+    home_body.run_due_cues(cues, Owner(), None, None, 101.0)           # the step back is not a second cue
+    assert cues.start("sound", 40.0, (0.0, 0.0), 120.0) is None
+    home_body.run_due_cues(cues, Owner(), None, None, 120.0)
+    home_body.run_due_cues(cues, Owner(), None, None, 125.0)
+    lines = [line.split(" ", 1)[1] for line in capsys.readouterr().err.splitlines() if "cue:" in line]
+    assert lines == ["cue: greet (ponder) ran", "cue: sound ran"]
