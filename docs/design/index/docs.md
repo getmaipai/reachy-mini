@@ -36,7 +36,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/lessons-learned.md` (359): Lessons learned for MaiPai Local on Reachy Mini
 - `docs/design/reachy-experience/microduck-comparison.md` (263): Microduck comparison: what Pollen built for its newer robot
 - `docs/design/reachy-experience/parity-scoreboard.md` (283): Parity scoreboard: each stock Reachy behavior on the four brain options
-- `docs/design/reachy-experience/people-and-sources-design.md` (878): People and sound sources: how Reachy learns who is in the room, who is on a call and what is only playback
+- `docs/design/reachy-experience/people*` (2 files, .md): People and sound sources: how Reachy learns who is in the room, who is on a call and what is only playback (first: `people-and-sources-design.md`)
 - `docs/design/reachy-experience/pollen*` (2 files, .md): Pollen's speed and quality techniques, and what Home takes from each (first: `pollen-advantages-for-home.md`)
 - `docs/design/reachy-experience/prior*` (2 files, .md): Reachy Mini prior-art index (first: `prior-art-index.md`)
 - `docs/design/reachy-experience/proofs-needing-owner.md` (56): Proofs that need the owner's window
