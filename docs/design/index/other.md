@@ -34,7 +34,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/default-volume.sh` (14): Set the speaker volume once the Reachy daemon is up after boot.
 - `agent/deploy-remote.sh` (161): the robot-side half of scripts/agent-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
 - `agent/discovery.py` (12): Brain rediscovery, Reachy's seam: the multicast announcement and the lost, found and repoint events are common
-- `agent/expression_model.py` (40): HUM-72: the on-robot expression model (EmotiEffLib enet_b0_8, Apache-2.0). It only answers "is this face smili
+- `agent/expression_model.py` (12): The smile model: only the seam. Its input, its score and `load` are commons `maipai_bot_host.vision.expression
 - `agent/gaze.py` (21): Idle glances on this robot: only the seam. The policy (when a look is due, how far, where a face was) is commo
 - `agent/governed_daemon.py` (374): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
 - `agent/governor.sh` (62): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
@@ -59,7 +59,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/self_voice.py` (17): The robot never takes its own voice, or a replay of it, for a person. The guard is shared by every bot:
 - `agent/shared_look_runner.py` (50): HUM-84: when the person keeps looking off to one side, glance that way and back.
 - `agent/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
-- `agent/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
+- `agent/sleep_sound.py` (12): The sleep sound at a lower volume in MaiPai Home mode: only the daemon calls. The rule is commons speech/quiet
 - `agent/smile_reflex.py` (25): HUM-72 smile gate, Reachy's body seam. The gate and the settings rule are commons (maipai_bot_host.presence.sm
 - `agent/sound_out.py` (102): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
 - `agent/speaker.py` (28): The one owner of the speaker on this robot: only the lease file and the sink. The priority policy (safety line
