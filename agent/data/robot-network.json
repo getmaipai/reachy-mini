@@ -19,6 +19,7 @@
     {"method":"POST","path":"/api/tts/?","grant":"speaker","pairingGroup":"voice"},
     {"method":"PUT","path":"/api/devices/me/state/?","grant":"control","pairingGroup":"core"},
     {"method":"PUT","path":"/api/devices/me/checkin/?","grant":"control","pairingGroup":"core"},
+    {"method":"PUT","path":"/api/devices/me/pulse/?","grant":"control","pairingGroup":"core"},
     {"method":"POST","path":"/api/devices/me/handling/?","grant":"control","pairingGroup":"core"},
     {"method":"GET","path":"/api/devices/me/assets/?","grant":"control","pairingGroup":"core"},
     {"method":"GET","path":"/api/devices/me/assets/:assetId/?","grant":"control","pairingGroup":"core"},
@@ -28,10 +29,14 @@
     {"method":"POST","path":"/api/devices/me/stream/:streamId/?","grant":"camera","pairingGroup":"vision"},
     {"method":"POST","path":"/api/devices/me/vision/?","grant":"camera","pairingGroup":"vision"},
     {"method":"POST","path":"/api/devices/me/hands/?","grant":"camera","pairingGroup":"vision"},
+    {"method":"POST","path":"/api/perception/recognize/?","grant":"camera","pairingGroup":"vision"},
     {"method":"POST","path":"/api/devices/me/survey/[A-Za-z0-9_-]{1,64}/(frame|finish)/?","grant":"camera","pairingGroup":"vision"},
     {"method":"POST","path":"/api/devices/me/attention/?","grant":"mic","pairingGroup":"voice"},
     {"method":"POST","path":"/api/devices/me/notices/?","grant":"control","pairingGroup":"core"},
     {"method":"POST","path":"/api/devices/me/notices/resolve/?","grant":"control","pairingGroup":"core"},
-    {"method":"POST","path":"/api/devices/me/self-test/:requestId/?","grant":"control","pairingGroup":"core"}
+    {"method":"POST","path":"/api/devices/me/self-test/:requestId/?","grant":"control","pairingGroup":"core"},
+    {"method":"POST","path":"/api/auth/quick-connect/code","grant":"control","pairingGroup":"pairing"},
+    {"method":"GET","path":"/api/auth/quick-connect/poll","grant":"control","pairingGroup":"pairing"},
+    {"method":"POST","path":"/api/auth/devices/redeem","grant":"control","pairingGroup":"enrollment"}
   ]
 }
