@@ -19,7 +19,7 @@ def test_sync_fetches_the_handling_pool_and_refreshes_it_when_it_changes(tmp_pat
     bundled = tmp_path / "clips"
     bundled.mkdir()
     (bundled / "manifest.json").write_text(json.dumps({"clips": [{"id": "brain.lost", "file": "brain_lost.wav", "text": "x"}]}))
-    audio = {"brain-lost": b"a", "move-held-01": b"b", "move-down-01": b"c", "alarm-generic": b"d"}
+    audio = {"brain-lost": b"a", "move-held-01": b"b", "move-down-01": b"c", "greeting-01": b"d"}  # a line this robot has no use for
 
     def get(path):
         if path == home_clips.BUNDLE_PATH:
@@ -29,7 +29,7 @@ def test_sync_fetches_the_handling_pool_and_refreshes_it_when_it_changes(tmp_pat
     home = tmp_path / "home-clips"
     assert home_clips.sync(get, str(bundled), str(home)) == "updated"
     assert (home / "move-held-01.wav").read_bytes() == b"b" and (home / "move-down-01.wav").exists()
-    assert not (home / "alarm-generic.wav").exists()
+    assert not (home / "greeting-01.wav").exists()
     assert home_clips.sync(get, str(bundled), str(home)) == "same"
     audio["move-held-01"] = b"fresh"
     assert home_clips.sync(get, str(bundled), str(home)) == "updated"

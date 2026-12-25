@@ -67,6 +67,7 @@ ANTENNA_APPSTART_WINDOW = 30.0                          # seconds an antenna tou
 from motor_guard import BackendGuard, MotorGuard, StockAppGuard
 import handling_watch
 import announce
+import safety_alarm
 import wake_first
 import camera_light
 import care_mood_unit
@@ -143,6 +144,7 @@ THINK = L(i=0.8, a=0.3, sh=0.5)
 SPEAK = L(i=0.9, en=0.25)
 SLEEPY = L("AMBER", 0.2, 0.0)
 ERROR = L("RED", 0.7, 0.8)
+ALARM = L("AMBER", 0.95, 0.8)        # the safety alarm: a strong amber pulse (red stays the fault look)
 OFF = L("OFF", 0.0)
 
 # Resting mood (care_mood_unit.py, the shared care rule): the idle eyes show it. Plain is the usual white; a cared-for robot rests warm,
@@ -839,7 +841,7 @@ def play(name):
     """Play one sound (sound_out.py: aplay on the robot's sink, the daemon only as the fallback), but only when the speaker is free
     (speaker.py: help lines first, then the carry line, then Home, then the rest)."""
     path = home_clips.resolve(os.path.join(SOUNDS, name), os.path.join(KIT, "clips"), os.path.join(KIT, "home-clips"))   # Home's recording of a line, once synced
-    safety = os.path.basename(path).startswith(("help", "line_help"))
+    safety = os.path.basename(path).startswith(("help", "line_help", "alarm"))     # an alarm goes through like a help line
     cut_in = os.path.basename(path).startswith(("line_carry", "move-carry", "move-tipped"))      # an answer to a hand: it takes the speaker from Home or a cue
     seconds = min(15.0, _wav_seconds(path) + 0.3)
     over_cue = cut_in and speaker.DEFAULT.holder_prio() == speaker.OTHER
@@ -1245,6 +1247,8 @@ class Companion:
         log(f"local command: {name}")
         self.say_clips(clips)
         if name == "stop":
+            if self.alarm is not None and self.alarm.on_spoken("stop"):
+                return                    # during an alarm "stop" tells Home somebody heard it; only Home ends the alarm
             self._sleep_home("asked to stop", 1.0)
     def survey_tick(self, now, asleep):
         """Start a look-around when one is due. True when one started, so the caller skips the rest of the tick."""
@@ -1677,6 +1681,12 @@ class Companion:
         A notice that carries only "waiting" (a private one) wakes nothing: the robot never says what it is, and the notice stays in the app.
         Nothing else is used here yet."""
         log(f"Home command: {kind}")
+        if kind == "alarm":
+            try:
+                self.alarm_controller().handle_command(payload if isinstance(payload, dict) else {})
+            except ValueError as exc:
+                return {"result": f"refused:{exc}"}
+            return {"result": "ok"}
         if kind == "announce":
             said = payload.get("text") if isinstance(payload, dict) else None
             if not (isinstance(said, str) and said.strip()):
@@ -1693,6 +1703,8 @@ class Companion:
                 home_client.BodyFeatures.hand_gestures = hands
                 if self.home is not None:
                     self.home.features({"hand_gestures": hands})
+            if isinstance(values, dict) and any(key.startswith("safety.alarm.") for key in values):
+                self.alarm_controller().apply_settings(values)
             self.stare_settings(values)
             self.overheard_settings(values)
             self.soft_settings(values)
@@ -1816,6 +1828,21 @@ class Companion:
         )
         self.pulse_stop = threading.Event()
         self.pulse = home_pulse.start(home_channel.ChannelSession(), robot_seams, self.pulse_stop, log=log)
+
+    alarm = None                      # the safety alarm (safety_alarm.py), built at Home's first alarm command or setting
+
+    def alarm_controller(self):
+        """The shared alarm controller with this robot's speaker, volume and eyes. It plays asleep or awake, through quiet hours."""
+        if self.alarm is None:
+            def send(frame):
+                channel = getattr(self, "channel", None)
+                return bool(channel is not None and channel.send(frame))
+
+            self.alarm = safety_alarm.build(
+                home_dir=os.path.join(KIT, "home-clips"), sounds_dir=SOUNDS, play=play, stop=lambda: sound_out.stop(post), send=send,
+                get_volume=lambda: get_json("/api/volume/current", timeout=3).get("volume"),
+                set_volume=lambda level: post("/api/volume/set", {"volume": int(level)}, timeout=5))
+        return self.alarm
 
     def start_home_channel(self):
         """Open the channel Home sends commands down (offers, setting changes). It reconnects by itself."""
@@ -2001,6 +2028,8 @@ class Companion:
             if self.home is not None:
                 self.battery = self.battery or offline_alerts.Battery()
                 self.battery_tick(time.monotonic())
+        if self.alarm is not None:
+            self.alarm.tick()             # replays a live alarm when Home's repeat did not come
         if self.local is not None and self.local.timer_due():
             threading.Thread(target=self.say_clips, args=(["cmd.timer_done"],), daemon=True).start()
         if not daemon_ok or asleep is None:
@@ -2587,6 +2616,8 @@ def main():
             look, ctx = ERROR, "daemon down"
         elif GUARD.faulted:
             look, ctx = ERROR, "motor stuck"
+        elif safety_alarm.ACTIVE.is_set():
+            look, ctx = ALARM, "safety alarm"       # asleep or awake: an alarm is shown
         elif asleep:
             look, ctx = OFF, "asleep"
         elif sleepy_until:

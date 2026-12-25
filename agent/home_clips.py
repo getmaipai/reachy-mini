@@ -42,7 +42,7 @@ def sync(get, bundled_dir, home_dir):
 
     The fetch, the checks, the reuse of unchanged files and the swap are the shared ones (maipai_bot_host.speech.recorded_set.sync).
     This file maps Home's dashed ids to this robot's own ids and files, wants every bundled line Home recorded (the outage and battery
-    variants are optional), and takes Home's `move-` lines too."""
+    variants are optional), and takes Home's `move-` lines and its `alarm-` lines (safety_alarm.py) too."""
     from maipai_bot_host.speech import recorded_set
 
     def entries(clips):
@@ -56,7 +56,7 @@ def sync(get, bundled_dir, home_dir):
         taken = {c["file"] for c in wanted}
         out = [{"id": c["id"], "file": c["file"], "clip": by_home_id[home_id(c["id"])]} for c in wanted]
         out += [{"id": c["id"], "file": f"{c['id']}.wav", "clip": c} for c in clips
-                if c["id"].startswith("move-") and re.fullmatch(r"[a-z0-9-]+", c["id"]) and f"{c['id']}.wav" not in taken]
+                if c["id"].startswith(("move-", "alarm-")) and re.fullmatch(r"[a-z0-9-]+", c["id"]) and f"{c['id']}.wav" not in taken]
         return out
 
     def checked_get(path):

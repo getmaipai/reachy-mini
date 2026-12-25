@@ -656,3 +656,16 @@ The robot's `home.log` held 67 "shared look picture not sent" lines and no succe
 The direction register (`DOA_VALUE_RADIANS`, read through the daemon's `/api/state/doa`) changes only when the microphone array's own speech detector fires; between speech it holds the last angle. Read-only sampling on the robot: twelve reads in six seconds returned the same `1.326450228691101`, `speech_detected: False`. So a clap, a door or a laugh almost never carries a new angle, and the old glance rule (a loud stretch plus a fresh angle) rejected them: `home.log` held about 14,850 "loud but no glance" lines (9,076 "held value", 3,786 "head was moving", 1,988 "too soon") against 9 "cue: sound started". That line also fired on every loud onset, speech included, so it counted nothing useful.
 
 Now: `MicActivity.take_impulse` reports a sudden sound once, after it ends (under 0.8 s, 20 times the quiet floor, at least 1500 RMS; talk and hum should not qualify, but the numbers are unmeasured and the first real claps will tune them). With a fresh angle the head glances toward it and comes back (the `sound` cue, not a turn that stays, and a held face refuses it). With a held angle it startles: a small look up and back at the same yaw, no direction, because none is known. Motor noise (the head moved during the burst) and a glance under 6 s ago are skipped, with the reason logged. Every cue now logs `cue: <name> (<cause>) ran` (greet: wave, smile or ponder; notice; offer; sound; about; startle), and each sound reaction logs one `sound:` line, so a log reader can count them. Not yet seen on a robot. The startle and the impulse detector are bot-neutral and belong in commons `bot-host`; they live here until the next tag.
+
+## The safety alarm (2026-12-25, tested off the robot, not yet proven on a robot)
+
+Home's `alarm` command is played by commons `initiative/alarm.py` (`AlarmController`); `agent/safety_alarm.py` is only the seam. What is Reachy's:
+
+- **The lines.** `home_clips.sync` now keeps Home's `alarm-` lines beside the `move-` lines in `~/maipai-agent/home-clips`. The area line is picked by the text in the installed `manifest.json`. With no set installed the chime still plays.
+- **The speaker.** A sound whose file name starts with `alarm` takes the safety place on the speaker lease, like a help line. It plays asleep or awake; nothing in `play()` reads quiet hours.
+- **The volume.** The daemon level is raised to 70 or more for the alarm and put back when Home clears it. Not measured: whether the volume keeper (lesson 1) pulls it back down during a long alarm.
+- **The look.** The eyes pulse amber while the alarm is on (`safety_alarm.ACTIVE`, picked after the fault looks). There is no alarm pose: a sleeping robot keeps its head down.
+- **Who is in the room.** The agent does not know, so the room counts as unknown and the child line is always added when Home recorded one.
+- **"Stop".** With local commands on, a spoken "stop" during an alarm sends one `alarm_action` acknowledgement up the channel and silences nothing. Only Home's `cleared` or `false_alarm` ends it.
+- **Rule:** nothing about an alarm is decided here. A change to when or what it plays goes into commons.
+

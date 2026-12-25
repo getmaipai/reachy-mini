@@ -113,6 +113,10 @@ class HomeChannel:
     def last_id(self):
         return self._channel.last_event_id
 
+    def send(self, frame):
+        """One frame up the channel (an alarm acknowledgement). False when the channel is down."""
+        return bool(self._channel.send_frame(frame))
+
     def start(self):
         threading.Thread(target=self._channel.run, args=(self._stop,), daemon=True, name="home-channel").start()
 
