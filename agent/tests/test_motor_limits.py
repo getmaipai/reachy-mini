@@ -501,6 +501,25 @@ def test_a_motor_that_failed_to_answer_is_asked_again_at_once_and_confirmed_when
     assert any("read back from the motor of left_antenna" in m for m in lines)
 
 
+def test_the_caps_file_says_each_motors_state_without_the_journal(tmp_path, monkeypatch):
+    """The journal dropped or hid the left_antenna line twice; this file is read with a plain cat and does not depend on log lines."""
+    monkeypatch.setattr(gd, "CAPS_FILE", str(tmp_path / "caps.json"))
+    backend, clock = awake()
+    raw, real_read = bus(backend), bus(backend).async_read_raw_bytes
+
+    def read(motor_id, addr, length):
+        if motor_id == 18:
+            raise RuntimeError("Motor communication error!")
+        return real_read(motor_id, addr, length)
+
+    raw.async_read_raw_bytes = read
+    _ticks(backend, clock, 12)
+    state = json.loads((tmp_path / "caps.json").read_text())
+    assert state["pid"] == os.getpid()
+    assert state["motors"]["left_antenna"] == "failed"
+    assert {v for k, v in state["motors"].items() if k != "left_antenna"} == {"confirmed"} and len(state["motors"]) == 9
+
+
 def test_a_motor_never_confirmed_is_named_in_the_log(caplog):
     backend, clock = awake()
     caplog.set_level(logging.INFO, logger="maipai.governor")

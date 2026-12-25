@@ -21,7 +21,7 @@ from maipai_bot_host.motion_governor import Actuator, Coupled, MotionGovernor
 import joint_limits
 
 if not {"max_lead", "lead_lag"} <= set(Actuator.__dataclass_fields__):       # a daemon venv with an older shared package must not start unlimited, nor half-limited
-    raise RuntimeError("The shared package maipai-bot-host in the daemon's Python is older than 0.109.1, so the hand-hold limit is missing or mistakes tracking lag for a hand and "
+    raise RuntimeError("The shared package maipai-bot-host in the daemon's Python is older than 0.110.2, so the hand-hold limit is missing or mistakes tracking lag for a hand and "
                        "the motors are not governed. Run agent/install.sh again, which installs the pinned version, then restart the daemon.")
 
 MAX_DEG_PER_S = joint_limits.HEAD_TURN_DEG_PER_S     # the head as a whole; every joint's own limit is in joint_limits.py
@@ -67,6 +67,7 @@ BEAT_EVERY_S = 1.0
 # What this daemon process loaded, written once at start: its pid and the hash of governed_daemon.py and joint_limits.py as read then. governor.sh
 # compares it with the files on disk, so a kit update (or a rollback that kept old file times) restarts the daemon exactly when its code is stale.
 LOADED_FILE = os.environ.get("AGENT_GOVERNOR_LOADED", "/tmp/maipai-governor-loaded")
+CAPS_FILE = os.environ.get("AGENT_GOVERNOR_CAPS", "/tmp/maipai-governor-caps.json")     # each motor's speed-cap state, for a read that needs no journal
 PROFILE_RETRIES = 3                         # a motor whose read failed or differed is read again on the next ticks, this many times
 UNCONFIRMED_AFTER_S, UNCONFIRMED_EVERY_S = 20.0, 30.0       # a motor never read back as written is named after this long, then this often
 PROFILE_EVERY_S = 1.0                       # one motor is read back each time, so every motor is checked every nine seconds, never nine reads in one tick
@@ -192,6 +193,8 @@ class MotorProfile:
         self._tries = 0
         self._started = None
         self._unconfirmed_at = -math.inf
+        self._state = {}                                                           # joint -> "written", "confirmed", "differed" or "failed"
+        self._caps_path = None
         self._seen = set()                                                         # joints whose read-back has been logged once
 
     def _ids(self):
@@ -217,6 +220,8 @@ class MotorProfile:
             except Exception as ex:
                 ok = False
                 self._complain(f"could not set the speed cap of {joint}: {ex}", key=joint + " set")
+        for joint in ids:
+            self._note(joint, "written")
         if ok and ids:
             log.info("governor: speed caps written to %d motors (%s)", len(ids), ", ".join(sorted(ids)))
         return ok
@@ -246,18 +251,36 @@ class MotorProfile:
             try:
                 have = bytes(self._c.async_read_raw_bytes(motor_id, joint_limits.PROFILE_ACCELERATION_ADDR, 8))
                 if have != want:
+                    self._note(joint, "differed")
                     self._again = joint
                     self._c.async_write_raw_bytes(motor_id, joint_limits.PROFILE_ACCELERATION_ADDR, list(want))
                     log.warning("governor: the motor of %s had speed cap %s (acceleration, velocity units), not %s; set it again",
                                 joint, (int.from_bytes(have[:4], "little"), int.from_bytes(have[4:], "little")),
                                 (int.from_bytes(want[:4], "little"), int.from_bytes(want[4:], "little")))
-                elif joint not in self._seen:
+                else:
+                    self._note(joint, "confirmed")
+                    self._again = None
+                if have == want and joint not in self._seen:
                     self._seen.add(joint)
                     log.info("governor: read back from the motor of %s: speed cap %s (acceleration, velocity units) as written",
                              joint, (int.from_bytes(have[:4], "little"), int.from_bytes(have[4:], "little")))
             except Exception as ex:
                 self._again = joint
+                self._note(joint, "failed")
                 self._complain(f"could not check the speed cap of {joint}: {ex}", key=joint)
+
+    def _note(self, joint, state):
+        """Keep each motor's state in CAPS_FILE, so a person can read it from the robot without the journal (which drops lines under load)."""
+        if self._state.get(joint) == state:
+            return
+        self._state[joint] = state
+        try:
+            path = self._caps_path or CAPS_FILE
+            with open(f"{path}.new", "w") as f:
+                json.dump({"pid": os.getpid(), "at": time.time(), "motors": self._state}, f, sort_keys=True)
+            os.replace(f"{path}.new", path)
+        except Exception:
+            pass
 
     def _warn_unconfirmed(self, now, ids):
         """A motor whose speed cap has not once been read back as written is named every UNCONFIRMED_EVERY_S, so one silent motor cannot hide."""
