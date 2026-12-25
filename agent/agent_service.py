@@ -381,6 +381,17 @@ def post(path, body=None, timeout=30):
     return GATE.call(path, body, timeout)
 
 
+def _later(seconds, call):
+    timer = threading.Timer(seconds, call)
+    timer.daemon = True
+    timer.start()
+
+
+def enable_wake_motors():
+    """Motors on for a wake. A refusal by the gate's gap (a wake soon after a lift) is sent again when the gap has passed, so the robot never talks limp."""
+    return motion_gate.enable_when_allowed(lambda: post("/api/motors/set_mode/enabled"), _later, say=log)
+
+
 def _put_raw(path, body, timeout=10):
     req = urllib.request.Request(API + path, json.dumps(body).encode(), {"Content-Type": "application/json"}, method="PUT")
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -1213,8 +1224,8 @@ class Companion:
         # The sleep pose leaves the motors disabled. Enable them before doing
         # the slower app startup path so the head can begin its wake move now.
         try:
-            post("/api/motors/set_mode/enabled")
-            log("wake motors enabled")
+            if enable_wake_motors():
+                log("wake motors enabled")
         except Exception as ex:
             log(f"could not enable wake motors: {ex}")
         self.stop_listener()
@@ -1250,7 +1261,7 @@ class Companion:
         move = not (GUARD.faulted or self.handled or why == "soft word")   # stuck, held or fallen: it still hears and answers, without moving; a soft word lifts the head only once Home takes it up
         if move:
             try:
-                post("/api/motors/set_mode/enabled")
+                enable_wake_motors()
             except Exception as ex:
                 log(f"could not enable wake motors: {ex}")
         if why == "soft word":

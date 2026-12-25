@@ -140,8 +140,6 @@ class Gate:
 
     def call(self, path, body=None, timeout=30):
         if path == DISABLE:
-            self._spacing.clear("enable")               # motors off ends the window of motors on: a wake right after a lift must be able to enable
-            self._spacing.clear("wake_up")
             return self.send(path, body, timeout)
         if path in (GOTO, WAKE_UP, SLEEP, ENABLE) and not self.governed():
             raise MoveRefused(f"{path} refused: the motion governor is not running in the daemon (no fresh beat in {BEAT_FILE}), so its speed would not be limited and nothing is sent. Run install.sh again; if the daemon was only just restarted, try again in a few seconds.")
@@ -170,3 +168,18 @@ class Gate:
                 duration = max(duration, plan_duration(0.0, math.degrees(angle), duration))
             body["duration"] = duration
         return self.send(path, body, timeout)
+
+
+def enable_when_allowed(send, schedule, retry_s=MOTOR_GAP_S + 0.5, tries=2, say=lambda text: None):
+    """Switch the motors on for a wake. The gate keeps MOTOR_GAP_S between two enables (2026-12-15: a flapping sensor made ten cycles in
+    40 s), so an enable right after another one is refused. A refused wake enable is not dropped, or a lift followed by a wake leaves the
+    robot limp while it talks: it is sent again when the gap has passed, at most `tries` times, and the gap itself never shrinks.
+    `schedule(seconds, call)` runs the call later (threading.Timer). Returns True when the motors were enabled now."""
+    try:
+        send()
+        return True
+    except MoveRefused as ex:
+        say(f"could not enable wake motors yet: {ex} It is sent again in {retry_s:.0f} s.")
+        if tries > 0:
+            schedule(retry_s, lambda: enable_when_allowed(send, schedule, retry_s, tries - 1, say))
+        return False

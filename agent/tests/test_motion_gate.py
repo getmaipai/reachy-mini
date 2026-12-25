@@ -60,18 +60,33 @@ def test_motors_on_and_wake_up_have_a_minimum_gap():
     gate.call("/api/motors/set_mode/enabled")
 
 
-def test_a_wake_right_after_a_lift_can_enable_so_the_robot_never_sits_limp():
-    """Set down: motors on. Lifted 3 s later: motors off. A wake at 7 s must enable them, not be refused for 10 s (2026-12-25)."""
+def test_a_wake_enable_refused_by_the_gap_is_sent_again_when_the_gap_has_passed():
+    """Lifted 3 s after the motors came on, woken at 7 s: the enable is refused, then sent at 10.5 s, never inside the gap (2026-12-25)."""
     gate, clock, sent, _ = make()
+    later = []
     gate.call("/api/motors/set_mode/enabled")
     clock.t += 3
     gate.call("/api/motors/set_mode/disabled")
     clock.t += 4
-    gate.call("/api/motors/set_mode/enabled")
-    assert [p for p, _ in sent].count("/api/motors/set_mode/enabled") == 2
-    clock.t += 3                                           # and two enables with no off between are still spaced
-    with pytest.raises(motion_gate.MoveRefused):
-        gate.call("/api/motors/set_mode/enabled")
+    now = motion_gate.enable_when_allowed(lambda: gate.call("/api/motors/set_mode/enabled"), lambda s, call: later.append((s, call)))
+    assert now is False and len(later) == 1 and later[0][0] > 3.0              # refused now, asked again after the rest of the gap
+    clock.t += later[0][0]
+    later[0][1]()
+    enables = [p for p, _ in sent if p.endswith("enabled")]
+    assert len(enables) == 2
+
+
+def test_a_refused_wake_enable_gives_up_after_its_tries_and_never_floods():
+    clock = motion_gate.time
+    calls, later = [], []
+
+    def refuse():
+        calls.append(1)
+        raise motion_gate.MoveRefused("enable was sent 1 s ago")
+    motion_gate.enable_when_allowed(refuse, lambda s, call: later.append(call))
+    while later:
+        later.pop(0)()
+    assert len(calls) == 3                                                    # now, and two more
 
 
 def test_other_paths_pass_through_untouched():
