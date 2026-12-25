@@ -739,3 +739,7 @@ The software governor lives in the daemon's Python loop. A path that skips it (t
 
 ### Where the cue lines go (2026-12-25)
 The body starts with `HH:MM:SS cues ready: startle, sound, greet, nod, perk` in `home.log` (that file is only the resident client's stderr, so silence there means no errors, not a dead body). Cues log `cue: <kind> (<why>) ran` or `gesture: <name> ran` there. A Home `notify_gesture` is logged when it arrives, in `agent.log`: `gesture: <cue> asked of the body` or `gesture: <cue> held, <why>`. No "ready" line after a deploy means the old body is still running.
+
+### A deploy that restarts the daemon takes longer than 15 s (2026-12-25)
+
+`run.sh` runs `governor.sh apply` before it starts the kit, and a newer `governed_daemon.py` makes that restart the daemon. The daemon's stop first puts the robot to sleep through the governor, so a robot that is awake moves its antennas and head at the limits (60 and 120 deg/s) before the process exits: the stop took 32 s (13:37:42 to 13:38:14) against about 6 s when the robot was already asleep. `deploy-remote.sh` `restart_kit` waited 15 s for the kit and rolled the deploy back. It now waits while `run.sh` is still running, up to `AGENT_START_WAIT` (120) seconds, fails at once when `run.sh` exits without starting the kit, and names what it was waiting for. The rollback restores kit files only, not the `maipai-bot-host` package.

@@ -43,12 +43,20 @@ restart_kit() {
   done
   sleep 1
   setsid nohup "$KIT/run.sh" > "$KIT/restart.out" 2>&1 < /dev/null &
-  local i
-  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  local limit="${AGENT_START_WAIT:-120}" i=0
+  # run.sh applies the motion governor before it starts the kit, and a newer governed_daemon.py makes that restart the daemon. The daemon puts
+  # the robot to sleep first, which took 32 s on 2026-12-25 (the 15 s wait this replaces called that a failed start and rolled back).
+  # So wait while run.sh is still running (it becomes the kit by exec), up to AGENT_START_WAIT seconds, and fail at once if it exits without a kit.
+  while [ "$i" -lt "$limit" ]; do
     pgrep -f "maipai-agent/agent_service.py" >/dev/null && return 0
-    sleep 1
+    pgrep -f "maipai-agent/run.sh" >/dev/null || { sleep 1; pgrep -f "maipai-agent/agent_service.py" >/dev/null && return 0; break; }
+    sleep 1; i=$((i + 1))
   done
-  echo "deploy: the kit did not start. run.sh said: $(head -c 300 "$KIT/restart.out" 2>/dev/null); processes: $(pgrep -fa 'agent_service|wake_listener|flock' | head -4 | tr '\n' ';')" >&2
+  if pgrep -f "maipai-agent/run.sh" >/dev/null; then
+    echo "deploy: the kit did not start within ${limit} s. run.sh was still running, first applying the motion governor (it restarts the daemon when governed_daemon.py is newer, and the daemon sleeps the robot first). run.sh said: $(head -c 300 "$KIT/restart.out" 2>/dev/null)" >&2
+  else
+    echo "deploy: the kit did not start. run.sh exited without starting it. run.sh said: $(head -c 300 "$KIT/restart.out" 2>/dev/null); processes: $(pgrep -fa 'agent_service|wake_listener|flock' | head -4 | tr '\n' ';')" >&2
+  fi
   return 1
 }
 

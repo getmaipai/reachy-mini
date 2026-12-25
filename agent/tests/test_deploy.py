@@ -157,3 +157,56 @@ def test_deploy_with_an_older_helper_installed_and_no_root_waits_for_the_owner(t
     assert "waiting for the owner" in r.stdout + r.stderr
     assert "rolling back" not in r.stdout + r.stderr
     assert "commit=" in (home / "maipai-agent" / "DEPLOYED").read_text()
+
+
+# --- the wait for the kit to start after a restart (2026-12-25: run.sh restarted the daemon, which took 32 s; the old 15 s wait rolled the deploy back) ---
+
+def _restart_kit(tmp_path, run_sh, wait=None):
+    """Run deploy-remote.sh's restart_kit alone against a fake run.sh. Returns (rc, stderr, seconds)."""
+    import time
+    kit = tmp_path / "home" / "maipai-agent"
+    kit.mkdir(parents=True)
+    (kit / "run.sh").write_text(run_sh)
+    (kit / "run.sh").chmod(0o755)
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    for name in ("pkill", "flock"):
+        (fake / name).write_text("#!/bin/bash\nexit 0\n")
+        (fake / name).chmod(0o755)
+    (fake / "setsid").write_text('#!/bin/bash\nexec "$@"\n')       # the robot has setsid; a Mac does not
+    (fake / "setsid").chmod(0o755)
+    text = (ROOT / "agent/deploy-remote.sh").read_text()
+    func = text[text.index("restart_kit() {"):text.index("check_manifest() {")]
+    driver = f'KIT="{kit}"\n{func}\nrestart_kit\n'
+    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}")
+    if wait:
+        env["AGENT_START_WAIT"] = str(wait)
+    t = time.time()
+    r = subprocess.run(["bash", "-c", driver], capture_output=True, text=True, env=env, timeout=150)
+    for pid in (kit / "pid").read_text().split() if (kit / "pid").exists() else []:
+        subprocess.run(["kill", pid], capture_output=True)
+    return r.returncode, r.stderr, time.time() - t
+
+
+def _slow_run_sh(seconds):
+    # exec -a gives the process the name the deploy looks for, as the real run.sh does by exec'ing the kit's python
+    return (f'#!/bin/bash\nsleep {seconds}\necho $$ > "$(dirname "$0")/pid"\n'
+            'exec -a maipai-agent/agent_service.py sleep 60\n')
+
+
+def test_a_daemon_restart_inside_run_sh_does_not_fail_the_deploy(tmp_path):
+    rc, err, took = _restart_kit(tmp_path, _slow_run_sh(18))        # longer than the old 15 s wait; the real one took about 40 s
+    assert rc == 0, err
+    assert took >= 18
+
+
+def test_a_run_sh_that_exits_without_a_kit_fails_at_once_and_says_so(tmp_path):
+    rc, err, took = _restart_kit(tmp_path, "#!/bin/bash\necho no python\nexit 3\n")
+    assert rc != 0 and took < 10
+    assert "exited without starting it" in err and "no python" in err
+
+
+def test_a_run_sh_that_never_starts_the_kit_fails_after_the_bound_and_names_what_it_waited_for(tmp_path):
+    rc, err, took = _restart_kit(tmp_path, "#!/bin/bash\nsleep 30\n", wait=3)
+    assert rc != 0 and 3 <= took < 15
+    assert "within 3 s" in err and "restarts the daemon" in err
