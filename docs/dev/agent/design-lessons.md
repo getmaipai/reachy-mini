@@ -664,8 +664,8 @@ Home's `alarm` command is played by commons `initiative/alarm.py` (`AlarmControl
 - **The lines.** `home_clips.sync` now keeps Home's `alarm-` lines beside the `move-` lines in `~/maipai-agent/home-clips`. The area line is picked by the text in the installed `manifest.json`. With no set installed the chime still plays.
 - **The speaker.** A sound whose file name starts with `alarm` takes the safety place on the speaker lease, like a help line. It plays asleep or awake; nothing in `play()` reads quiet hours.
 - **The volume.** The daemon level is raised to 70 or more for the alarm and put back when Home clears it. Not measured: whether the volume keeper (lesson 1) pulls it back down during a long alarm.
-- **The look.** The eyes pulse amber while the alarm is on (`safety_alarm.ACTIVE`, picked after the fault looks). There is no alarm pose: a sleeping robot keeps its head down.
-- **Who is in the room.** The agent does not know, so the room counts as unknown and the child line is always added when Home recorded one.
+- **The look and the pose.** The eyes pulse amber while the alarm is on (`safety_alarm.ACTIVE`, picked after the fault looks). An awake robot also sits upright and faces front, asked once of the head's one owner (`safety_alarm.presenter`). The pose is skipped when the robot is asleep (waking takes 10 to 17 s) and while a Home session holds the head; the sound and the eyes still play.
+- **Who is in the room.** The agent does not know and must not guess. Home's `alarm` command carries `alarm_id`, `area`, `kind` and `state` only, with no field for which lines to play, so the shared rule's safe default applies: the room counts as unknown and the child line is added when Home recorded one. A field for that choice is a Home change, spec first.
 - **"Stop".** With local commands on, a spoken "stop" during an alarm sends one `alarm_action` acknowledgement up the channel and silences nothing. Only Home's `cleared` or `false_alarm` ends it.
 - **Rule:** nothing about an alarm is decided here. A change to when or what it plays goes into commons.
 

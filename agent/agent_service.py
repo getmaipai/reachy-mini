@@ -1843,8 +1843,13 @@ class Companion:
             self.alarm = safety_alarm.build(
                 home_dir=os.path.join(KIT, "home-clips"), sounds_dir=SOUNDS, play=play, stop=lambda: sound_out.stop(post), send=send,
                 get_volume=lambda: get_json("/api/volume/current", timeout=3).get("volume"),
-                set_volume=lambda level: post("/api/volume/set", {"volume": int(level)}, timeout=5))
+                set_volume=lambda level: post("/api/volume/set", {"volume": int(level)}, timeout=5),
+                present=safety_alarm.presenter(self.head, post, self.alarm_can_move, log))
         return self.alarm
+
+    def alarm_can_move(self):
+        """The alarm pose needs motors that are on and a head nobody else is driving."""
+        return not self.last_asleep and not (self.home is not None and self.home.active)
 
     def start_home_channel(self):
         """Open the channel Home sends commands down (offers, setting changes). It reconnects by itself."""

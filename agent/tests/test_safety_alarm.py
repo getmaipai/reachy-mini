@@ -130,3 +130,62 @@ def test_the_sync_keeps_homes_alarm_lines(tmp_path):
 def test_the_new_file_is_installed_and_checked_for_drift(path):
     root = os.path.dirname(os.path.dirname(HERE))
     assert "safety_alarm.py" in open(os.path.join(root, path)).read()
+
+
+class FakeHead:
+    def __init__(self):
+        self.runs = []
+
+    def run(self, source, move, **kw):
+        self.runs.append((source, move()))
+
+
+def test_the_alarm_pose_is_asked_of_the_one_head_owner_and_faces_front():
+    head, posts = FakeHead(), []
+    show = safety_alarm.presenter(head, lambda path, body: posts.append((path, body)), can_move=lambda: True)
+    show(True)
+    assert safety_alarm.ACTIVE.is_set()
+    assert head.runs == [("alarm", (0.0, 0.0))]
+    path, body = posts[0]
+    assert path == "/api/move/goto"
+    assert {body["head_pose"][k] for k in ("roll", "pitch", "yaw")} == {0}
+    show(False)
+    assert not safety_alarm.ACTIVE.is_set() and len(posts) == 1          # releasing moves nothing
+
+
+def test_a_robot_that_cannot_move_keeps_the_eyes_and_skips_the_pose():
+    head, posts = FakeHead(), []
+    show = safety_alarm.presenter(head, lambda path, body: posts.append(path), can_move=lambda: False)
+    show(True)
+    assert safety_alarm.ACTIVE.is_set() and head.runs == [] and posts == []
+    show(False)
+
+
+def test_a_pose_that_fails_never_stops_the_alarm_look():
+    def broken(path, body):
+        raise OSError("daemon gone")
+
+    show = safety_alarm.presenter(FakeHead(), broken, can_move=lambda: True)
+    show(True)
+    assert safety_alarm.ACTIVE.is_set()
+    show(False)
+
+
+def test_the_kit_builds_the_alarm_with_the_pose():
+    import inspect
+
+    import agent_service
+    assert "safety_alarm.presenter(self.head, post" in inspect.getsource(agent_service.Companion.alarm_controller)
+
+
+def test_the_pose_is_skipped_asleep_and_while_home_holds_the_head():
+    import types
+
+    import agent_service
+    kit = agent_service.Companion.__new__(agent_service.Companion)
+    kit.home, kit.last_asleep = None, False
+    assert kit.alarm_can_move()
+    kit.last_asleep = True
+    assert not kit.alarm_can_move()
+    kit.home, kit.last_asleep = types.SimpleNamespace(active=True), False
+    assert not kit.alarm_can_move()

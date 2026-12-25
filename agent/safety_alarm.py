@@ -94,6 +94,28 @@ def present(active):
     (ACTIVE.set if active else ACTIVE.clear)()
 
 
+POSE_S = 0.8
+
+
+def presenter(head, post, can_move, log=lambda line: None):
+    """The alarm look and pose. The pose is upright and facing front, asked of the head's one owner; a robot that
+    cannot move right now (asleep, or a Home session holds the head) keeps the eyes and skips the pose."""
+    def goto():
+        post("/api/move/goto", {"head_pose": {"x": 0, "y": 0, "z": 0, "roll": 0, "pitch": 0, "yaw": 0},
+                                "duration": POSE_S, "interpolation": "minjerk"})
+        return 0.0, 0.0
+
+    def show(active):
+        present(active)
+        if not active or not can_move():
+            return
+        try:
+            head.run("alarm", goto)
+        except Exception as ex:  # noqa: BLE001 - the sound and the eyes matter more than the pose
+            log(f"alarm pose failed (the alarm still sounds): {ex}")
+    return show
+
+
 def build(*, home_dir, sounds_dir, play, stop, send, get_volume, set_volume, present=present, **kw):
     """The shared controller with this robot's seams. `send(frame)` goes up Home's command channel."""
     def has(clip_id):
