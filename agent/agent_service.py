@@ -51,6 +51,7 @@ REST_SWAY_S = 4.0                                             # resting, it stil
 BOOT_TO_CHAT = setting("AGENT_BOOT_TO_CHAT", 0)          # 1 wakes and chats at boot; the default is a silent, asleep boot
 WAKE_WORD = setting("AGENT_WAKE_WORD", 1)                # 1 listens for "Hey Reachy" while asleep
 WAKE_THRESHOLD = setting("AGENT_WAKE_THRESHOLD", 0.7)
+SOFT_WORD_HEAD = setting("AGENT_SOFT_WORD_HEAD", 0)   # 1 runs the name head (models/reachy_name.onnx) beside the wake word; off until measured on the robot
 CLIPS = setting("AGENT_CLIPS", 0)                       # 1 says canned clips when Local Mini is down (agent/clips); off until the owner turns it on
 AGENT = setting("AGENT_BODY_API", 0)                       # 1 starts the body agent API (agent_api.py) for the brain computer; off until proven on a robot
 AGENT_DISCOVERY = setting("AGENT_DISCOVERY", 0)
@@ -867,7 +868,7 @@ CUE = Cue()
 
 
 # Only a person's wake: an offer, a notice, a look-around or a restart woke nobody.
-WOKE_BY = {"wake word": "wake_word", "antenna touch": "antenna", "look": "stare"}
+WOKE_BY = {"wake word": "wake_word", "antenna touch": "antenna", "look": "stare", "soft word": "soft_word"}
 
 
 class HomeVoice:
@@ -1064,6 +1065,8 @@ class Companion:
             self.overheard_cfg = OverheardSettings()
         return self.overheard_cfg
     quiet_values = None               # household.quiet_hours.* as Home last sent them
+    soft = None                       # commons SoftWord, made at first use (_soft)
+    soft_hit = None
     pending_overheard = None          # (meta, pcm) the look wake hands to the Home voice connection
     sway = None                       # [yaw, pitch, side] of the gentle movement while reconnecting
     reconnect_since = 0.0             # when the last failed wake or drop started the retries
@@ -1091,6 +1094,7 @@ class Companion:
         self.busy = None              # thread doing a wake or sleep
         self.listener = None          # wake listener subprocess
         self.wake_q = queue.Queue()
+        self.name_q = queue.Queue()       # NAME <score> lines: the robot's name heard in a sentence (soft wake word)
         self.cooldown = 0.0
         # A crash may have left the microphone released: count it as ours so
         # the first tick hands it back unless the robot is asleep.
@@ -1150,10 +1154,10 @@ class Companion:
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
         self._end_rest()
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
-        self.quiet_ready = why in ("revive", "resume", "look", "announce")       # a look wakes it softly: no chime
+        self.quiet_ready = why in ("revive", "resume", "look", "announce", "soft word")       # a look wakes it softly: no chime
         log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
         self.asked = not offline
-        move = not (GUARD.faulted or self.handled)   # stuck, held or fallen: it still hears and answers, without moving
+        move = not (GUARD.faulted or self.handled or why == "soft word")   # stuck, held or fallen: it still hears and answers, without moving; a soft word lifts the head only once Home takes it up
         if move:
             try:
                 post("/api/motors/set_mode/enabled")
@@ -1166,7 +1170,7 @@ class Companion:
                 log("wake word came from " + ("no clear direction" if bearing is None else f"{bearing:.0f} degrees (left is positive)"))
             since = self.heard_at if why == "wake word" else None
             self.home.woke_by = WOKE_BY.get(why)
-            self.home.overheard, self.pending_overheard = (self.pending_overheard if why == "look" else None), None
+            self.home.overheard, self.pending_overheard = (self.pending_overheard if why in ("look", "soft word") else None), None
             self.home.wake(since) if bearing is None else self.home.wake(since, bearing)   # hearing starts now; it does not wait for the head
             self.app_running = True
         threading.Thread(target=self._camera_back, daemon=True).start()
@@ -1346,6 +1350,74 @@ class Companion:
         quiet = {k: v for k, v in values.items() if isinstance(k, str) and k.startswith("household.quiet_hours.")}
         if quiet:
             self.quiet_values = quiet
+
+    def _soft(self):
+        """Commons presence/soft_word: the name spotter seam is this robot's wake listener, the clip source its overheard keeper."""
+        if self.soft is None:
+            from maipai_bot_host.presence.overheard_wire import OverheardClip
+            from maipai_bot_host.presence.soft_word import NameHit, SoftWord
+
+            service = self
+
+            class Listener:
+                hit = None
+
+                def feed(self, block):          # the listener subprocess does the hearing; its NAME line sets the hit
+                    hit, self.hit = self.hit, None
+                    return hit
+
+            class Keeper:
+                def take(self):
+                    taken = service.take_overheard()
+                    if not taken:
+                        return None
+                    meta, pcm = taken
+                    return OverheardClip(int(meta["started_ms_ago"]), int(meta["ended_ms_ago"]), pcm)
+
+            self.soft = SoftWord(Listener(), Keeper(), enabled=False)
+            self.soft_hit = NameHit
+        return self.soft
+
+    def soft_settings(self, values):
+        """robot.wake.soft_word and its sensitivity, as Home set them. Off until Home says on."""
+        self._soft().configure(values)
+
+    def name_heard(self, line):
+        """A NAME <score> line from the wake listener while the robot sleeps. True when it woke quietly for it."""
+        soft = self._soft()
+        if self.home is None or self.home.active or self.app_running or self.handled:
+            return False
+        try:
+            score = float(str(line).split()[1])
+        except (IndexError, ValueError):
+            return False
+        soft.spotter.hit = self.soft_hit(score=score)
+        wake = soft.on_block(b"")
+        if wake is None:
+            return False
+        log(f"heard its name ({score:.2f}): waking quietly, Home decides whether it was meant for it")
+        if wake.clip is not None:
+            self.pending_overheard = ({"ok": True, "started_ms_ago": wake.clip.started_ms_ago, "ended_ms_ago": wake.clip.ended_ms_ago}, wake.clip.pcm)
+        self.cooldown = time.time() + 15
+        self._wake_and_chat("soft word")
+        return True
+
+    def soft_engaged(self):
+        """Home took the soft wake up (answered, asked or noticed): now the head lifts."""
+        if self.handled or GUARD.faulted:
+            return
+        try:
+            post("/api/motors/set_mode/enabled")
+            post("/api/move/play/wake_up")
+        except Exception as ex:
+            log(f"could not lift the head after the soft wake: {ex}. It still hears and answers.")
+
+    def soft_dropped(self):
+        """Home judged the words were not for the robot: close the conversation with no sound and no move."""
+        log("the words were not for the robot: back to sleep, quietly")
+        self.home.sleep()
+        self.app_running = False
+        self.cooldown = time.time() + 5
 
     def take_overheard(self, wait_s=0.4):
         """What the person said just before the look, from the wake listener's memory: (meta, pcm) or None. Never raises."""
@@ -1579,6 +1651,7 @@ class Companion:
                     self.home.features({"hand_gestures": hands})
             self.stare_settings(values)
             self.overheard_settings(values)
+            self.soft_settings(values)
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
             if isinstance(on, bool):
                 import home_client
@@ -1787,7 +1860,7 @@ class Companion:
         here = os.path.dirname(os.path.abspath(__file__))
         self.listener = subprocess.Popen(
             [sys.executable, os.path.join(here, "wake_listener.py"), "--models", os.path.join(KIT, "models"),
-             "--threshold", str(WAKE_THRESHOLD)],
+             "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_HEAD else []),
             stdout=subprocess.PIPE, stderr=open(os.path.join(KIT, "wake.log"), "a"), text=True, cwd=KIT,
             start_new_session=True)   # its own process group, so arecord stops with it
         threading.Thread(target=self._read_listener, args=(self.listener,), daemon=True).start()
@@ -1799,6 +1872,8 @@ class Companion:
                 self.wake_q.put(line.strip())
                 if AGENT_OBJ is not None:
                     AGENT_OBJ.record_wake()
+            elif line.startswith("NAME"):
+                self.name_q.put(line.strip())
 
     def stop_listener(self):
         p, self.listener = self.listener, None
@@ -1918,6 +1993,11 @@ class Companion:
             if not busy:
                 self.return_mic()
         if not self.looking:
+            names = getattr(self, "name_q", None)      # a soft wake word line from the listener
+            while names is not None and not names.empty():
+                line = names.get()
+                if waiting and not self.app_running and now >= self.cooldown:
+                    self._run(self.name_heard, line)
             while not self.wake_q.empty():
                 heard = self.wake_q.get()
                 if waiting and not self.app_running:
@@ -2380,6 +2460,10 @@ def main():
                     comp.home_closed(rest)
                 elif word == "VOLUME":
                     set_owner_volume(rest)
+                elif word == "ENGAGED":
+                    comp._run(comp.soft_engaged)
+                elif word == "SLEEP" and rest == "soft_drop" and comp.home.active:
+                    comp._run(comp.soft_dropped)
                 elif word == "SLEEP" and comp.home.active:
                     why = (f"no one talked for {AUTO_SLEEP_MIN:g} min" if rest == "quiet"
                            else "Home requested sleep")

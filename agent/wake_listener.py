@@ -70,11 +70,36 @@ class Detector:
         return float(np.squeeze(s))
 
 
+NAME_FLOOR = 0.4        # the name head reports from here; the service applies robot.wake.soft_word_sensitivity
+NAME_GAP_S = 3.0
+NAME_MODEL = "reachy_name.onnx"
+
+
+class NameHead:
+    """A second small head on the embeddings the wake word already computes (soft wake word: the name said in a sentence).
+
+    It adds one tiny model run per 80 ms block and no feature work. The model is trained on the name alone; without the file the
+    soft wake word is off and nothing is loaded."""
+
+    def __init__(self, models):
+        o = ort.SessionOptions()
+        o.intra_op_num_threads = 1
+        o.inter_op_num_threads = 1
+        self.head = ort.InferenceSession(os.path.join(models, NAME_MODEL), o, providers=["CPUExecutionProvider"])
+        self.n_emb = self.head.get_inputs()[0].shape[1]
+
+    def score(self, embs):
+        window = embs[-self.n_emb:]
+        s = self.head.run(None, {self.head.get_inputs()[0].name: window[None, :, :]})[0]
+        return float(np.squeeze(s))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", required=True)
     ap.add_argument("--threshold", type=float, default=0.7)
     ap.add_argument("--device", default="plug:reachymini_audio_src")
+    ap.add_argument("--name-head", action="store_true", help="also listen for the robot's name (models/reachy_name.onnx)")
     args = ap.parse_args()
 
     for name in ("melspectrogram.onnx", "embedding_model.onnx", "hey_reachy.onnx"):
@@ -91,6 +116,14 @@ def main():
         keeper = None
         print(f"overheard is off: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
     det = Detector(args.models)
+    name = None
+    if args.name_head:
+        try:
+            name = NameHead(args.models)
+        except Exception as exc:       # a missing or bad name model must never cost the wake word
+            print(f"the name head is off: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+    stats = os.environ.get("AGENT_LISTENER_STATS") == "1"
+    blocks, stats_at, name_at = 0, time.monotonic(), 0.0
     words = media_words.Words()      # HUM-97, off unless Home turned it on
     rec = subprocess.Popen(
         ["arecord", "-q", "-D", args.device, "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"],
@@ -117,6 +150,16 @@ def main():
                 except Exception as exc:
                     print(f"overheard failed: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
             score = det.feed(block)
+            blocks += 1
+            if name is not None:
+                heard = name.score(det.embs)
+                if heard >= NAME_FLOOR and time.monotonic() - name_at > NAME_GAP_S:
+                    name_at = time.monotonic()
+                    print(f"NAME {heard:.2f}", flush=True)
+            if stats and time.monotonic() - stats_at >= 60:
+                stats_at = time.monotonic()      # measurement: this process's CPU seconds so far, with or without the name head
+                print(time.strftime("%H:%M:%S"), f"STATS cpu_s={time.process_time():.1f} blocks={blocks} name_head={name is not None}",
+                      file=sys.stderr, flush=True)
             if 0.2 <= score < args.threshold and time.time() - near > 10:
                 near = time.time()   # a near miss: logged (at most every 10 s) so the threshold can be tuned
                 print(time.strftime("%H:%M:%S"), f"near miss {score:.2f}", file=sys.stderr, flush=True)

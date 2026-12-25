@@ -957,6 +957,7 @@ class HomeVoice:
         self.idle_seconds = idle_seconds()
         self.sleep_reason = ""          # empty when sleep was asked for, "quiet" when the idle clock ended it
         self.sleep_requested = asyncio.Event()
+        self.engagement = None          # commons presence/soft_word.Engagement while a soft wake waits for Home to take it up
         self.session_running = False      # awake while a conversation runs, asleep between them
         self.clip = ClipCapture(lambda request_id, pcm: threading.Thread(
             target=self._post_clip, args=(request_id, pcm), daemon=True).start())
@@ -1246,6 +1247,31 @@ class HomeVoice:
                 first = False
                 emit(f"HEARING {round((time.monotonic() - woke_at) * 1000)}")
 
+    engagement = None
+
+    def begin_soft(self):
+        """A soft wake (the name heard in a sentence): watch whether Home takes it up or drops it."""
+        from maipai_bot_host.presence.soft_word import Engagement
+
+        self.engagement = Engagement(started=time.monotonic())
+
+    def engage(self, payload, now=None):
+        """Feed Home's message to the soft wake's engagement: tell the service when it is taken up, or end the session quietly."""
+        if self.engagement is None:
+            return
+        from maipai_bot_host.presence.soft_word import DROPPED, ENGAGED
+
+        state = self.engagement.heard(payload) if isinstance(payload, dict) else None
+        if state is None and now is not None:
+            state = self.engagement.verdict(now)
+        if state == ENGAGED:
+            self.engagement = None
+            emit("ENGAGED")
+        elif state == DROPPED:
+            self.engagement = None
+            self.sleep_requested.set()
+            self.sleep_reason = "soft_drop"
+
     async def _idle_watch(self, player, idle):
         """End the session when nothing is said or heard for idle.seconds."""
         while True:
@@ -1253,6 +1279,9 @@ class HomeVoice:
             tick = getattr(self.body, "tick_turn_clock", None)
             if tick is not None:
                 tick()
+            self.engage(None, time.monotonic())
+            if self.sleep_requested.is_set():
+                return
             if idle.expired(speaking=not player.drained()):
                 self.sleep_requested.set()
                 return
@@ -1317,6 +1346,7 @@ class HomeVoice:
             except ValueError:
                 continue
             kind = payload.get("type") if isinstance(payload, dict) else None
+            self.engage(payload)
             if kind == "trace":
                 self.trace_id = str(payload.get("id") or "") or None if payload.get("on") else None
                 if self.trace_id is None:
@@ -1583,6 +1613,9 @@ async def main():
                         voice.body.wake_bearing = float(word)              # where the wake word came from
                     except ValueError:
                         pass
+                voice.engagement = None
+                if voice.woke == "soft_word":
+                    voice.begin_soft()
                 voice.sleep_requested.clear()
                 voice.sleep_reason = "quiet"       # the idle clock owns this session unless sleep is asked for first
                 task = asyncio.create_task(voice.run_session(time.monotonic()))
