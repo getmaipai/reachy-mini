@@ -80,3 +80,11 @@ def test_the_body_reads_a_gesture_line_and_runs_the_nod(capsys, monkeypatch):
     first, second = cues.steps
     assert first[1][2] > 0.0 and first[1][1] == 5.0 and second[1][2] == 0.0 and cues.kind == "nod"    # down, then back
     assert cues.nod((5.0, 0.0), 50.2) == "busy"
+
+
+def test_body_start_line_lists_the_cues_it_will_play():
+    import home_body
+    line = home_body.cues_ready_line()
+    assert line.startswith("cues ready: ")
+    for name in ("startle", "sound", "nod", "perk", "greet"):
+        assert name in line

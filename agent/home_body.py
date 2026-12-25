@@ -1229,6 +1229,11 @@ def cue_command(item):
     return None
 
 
+def cues_ready_line():
+    """The one start line that says which cues this body can play, so a log reader can tell a missing handler from a quiet day."""
+    return "cues ready: " + ", ".join(("startle", "sound", "greet") + GESTURE_CUES)
+
+
 def run_due_cues(cues, head_owner, robot, manager, now):
     """Perform the cue steps that are due, each asked of the one head owner. Returns the aim after them, or None when none ran.
 
@@ -1260,6 +1265,7 @@ def idle_gaze_step(gaze, cues, hold, aim, now, busy, interest_on=False):
 
 
 def main():
+    print(f"{time.strftime('%H:%M:%S')} {cues_ready_line()}", file=sys.stderr, flush=True)
     calm_stock_breathing()
     stopping = threading.Event()
     commands = queue.Queue()
