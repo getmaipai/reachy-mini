@@ -49,7 +49,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/joint_limits.py` (61): The joint table: the top speed, top acceleration and follow gap of every Reachy Mini joint. The one place thes
 - `agent/link_watchdog.py` (56): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/local*` (2 files, .py, .sh): what offline commands (time, timer, volume, stop) need on the robot: packages and the keyword model. (first: `local-commands-setup.sh`)
-- `agent/media_words.py` (135): HUM-97: while a television plays and the robot is not in a conversation, send Home short clips of what a perso
+- `agent/media_words.py` (148): HUM-97: while a television plays and the robot is not in a conversation, send Home short clips of what a perso
 - `agent/mic-firmware.sh` (181): no header
 - `agent/migrate.sh` (32): Move a robot installed as ~/maipai-kit to ~/maipai-agent. Runs on the robot; safe to run again.
 - `agent/motion_gate.py` (170): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
