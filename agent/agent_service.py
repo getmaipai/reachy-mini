@@ -77,7 +77,8 @@ SOFT_WORD_MODE = home_report.soft_word_mode(setting("AGENT_SOFT_WORD_MODE", ""),
 SOFT_WORD_RUNS = SOFT_WORD_MODE in ("shadow", "on")   # the listener runs the name head (it needs the model file)
 SOFT_WORD_ON = SOFT_WORD_MODE in ("on", "words")      # only then does the name wake the robot and Home hear the wake_soft_word capability
 WORDS_MIN_S = setting("AGENT_SOFT_WORDS_MIN_S", 0.5)      # words route: a speech burst this long or longer is a wake candidate (a lone "Reachy" is half a second)
-WORDS_PER_HOUR = setting("AGENT_SOFT_WORDS_PER_HOUR", 60)  # words route: most quiet wakes in an hour, so a television costs the hub a bounded number of transcriptions
+SOFT_WINDOW_S = 8.0       # a quiet wake waits this long for Home (it drops after 6 s of silence); the wake listener stays on meanwhile
+WORDS_PER_HOUR = setting("AGENT_SOFT_WORDS_PER_HOUR", 120)  # words route: most quiet wakes in an hour, so a television costs the hub a bounded number of transcriptions
 import offline_alerts
 import head_control
 import home_channel
@@ -1237,7 +1238,10 @@ class Companion:
                 post("/api/motors/set_mode/enabled")
             except Exception as ex:
                 log(f"could not enable wake motors: {ex}")
-        self.stop_listener()          # the wake listener holds the microphone until here
+        if why == "soft word":
+            self.soft_until = time.monotonic() + SOFT_WINDOW_S    # a quiet wake: the listener keeps hearing "Hey Reachy" beside Home's client (dsnoop is shared)
+        else:
+            self.stop_listener()          # the wake listener holds the microphone until here
         if not offline:
             bearing = BEARINGS.at_wake(self.heard_at) if why == "wake word" and self.heard_at else None
             if why == "wake word":
@@ -1482,8 +1486,15 @@ class Companion:
         self._wake_and_chat("soft word")
         return True
 
+    soft_until = 0.0
+
+    def soft_window(self):
+        """True while a quiet wake waits for Home's answer or drop: the listener stays on so the wake word is never missed."""
+        return time.monotonic() < self.soft_until
+
     def soft_engaged(self):
         """Home took the soft wake up (answered, asked or noticed): now the head lifts."""
+        self.soft_until = 0.0
         if self.handled or GUARD.faulted:
             return
         try:
@@ -1494,6 +1505,7 @@ class Companion:
 
     def soft_dropped(self):
         """Home judged the words were not for the robot: close the conversation with no sound and no move."""
+        self.soft_until = 0.0
         log("the words were not for the robot: back to sleep, quietly")
         self.home.sleep()
         self.app_running = False
@@ -2270,7 +2282,7 @@ class Companion:
         self.stats_tick(time.monotonic(), bool(WAKE_WORD and waiting and not self.app_running and not (self.busy and self.busy.is_alive())))
         if WAKE_WORD and waiting and not self.app_running and not busy and now >= self.cooldown:
             self.start_listener()
-        elif not self.looking:
+        elif not self.looking and not self.soft_window():
             if self.listener:
                 self.stop_listener()
             if not busy:
@@ -2279,6 +2291,14 @@ class Companion:
             self.take_names(now, waiting)
             while not self.wake_q.empty():
                 heard = self.wake_q.get()
+                if self.soft_window() and self.home is not None and self.home.active:
+                    log(f"heard the wake word ({heard}) during a quiet wake: it is a real wake")
+                    self.stats().wake()
+                    self.heard_at = time.monotonic()
+                    self.cooldown = now + 15
+                    self.soft_until = 0.0
+                    self._run(self.soft_engaged)       # the head lifts; Home already has the microphone and hears her name
+                    continue
                 if not (waiting and not self.app_running):
                     self.stats().ignored("wake word", "conversation")        # counted, never silent
                 if waiting and not self.app_running:
