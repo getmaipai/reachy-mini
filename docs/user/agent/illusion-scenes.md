@@ -18,13 +18,13 @@ Act out ten short scenes in front of the robot. Each takes about a minute and ne
 1. **Walk in and smile.** Stay out of the room for ten minutes. Walk into view, stop in front of the robot, and smile at it. It should turn to face you, greet you, and smile back.
 2. **Clap off to one side.** Stand beside the robot, out of its view, and clap once or laugh out loud. Its head should turn toward the sound and then come back.
 3. **Look at something.** Look at an object off to one side for three seconds. The robot should glance at the same object.
-4. **Say its name twice.** Say its name in a sentence to the robot and wait for the answer. Then say its name to another person as if the robot was not there. It should answer the first and stay quiet for the second.
+4. **Its name, to it and about it.** Say its name in a sentence to the robot and wait for the answer. Then say its name to another person as if the robot was not there. It should answer the first and stay quiet for the second.
 5. **Cut in.** Ask a question. While it answers, talk over it with a correction. It should stop talking and answer the correction.
-6. **Pause in the middle.** Start a sentence, stop for five seconds, then finish it. The robot should wait and not jump in.
+6. **A long pause.** Start a sentence, stop for five seconds, then finish it. The robot should wait and not jump in.
 7. **Tease it.** Tease the robot, then ask, "Are you a robot?" It should answer in its own voice and tell the truth.
-8. **Talk to someone else.** Stand near the robot and talk to another person for a minute without looking at it. It should stay quiet.
+8. **Two people talking.** Stand near the robot and talk to another person for a minute without looking at it. It should stay quiet.
 9. **Leave it alone.** Leave the room for two minutes. When you come back, it should have moved a little on its own and not frozen.
-10. **Turn off Home.** Switch off MaiPai Home. Say the wake word and ask for the time. The robot should say that Home is away and still tell you the time. Switch Home back on and wait a minute. It should reconnect.
+10. **Home is off.** Switch off MaiPai Home. Say the wake word and ask for the time. The robot should say that Home is away and still tell you the time. Switch Home back on and wait a minute. It should reconnect.
 
 ## What the check can see
 

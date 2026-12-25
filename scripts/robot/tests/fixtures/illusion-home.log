@@ -1,0 +1,13 @@
+06:59:59 move: face lock head 1.0 -> 2.0 deg, pitch 0.0 -> 1.0, 0.3 s
+07:30:00 move: face lock head -22.7 -> -19.9 deg, pitch -31.5 -> -30.0, 0.3 s
+07:30:05 cue: sound started
+move: sound refused (holding a face)
+sound: loud but no glance, the bearing did not change (a held value)
+sound: loud but no glance, the head was moving
+sound: loud but the sound card gave no bearing
+07:30:09 cue: sound skipped (already looking)
+07:31:00 shared look picture not sent: URLError
+07:31:10 move: cue head -20.2 -> -19.9 deg, pitch -33.9 -> -30.0, 0.5 s
+07:32:00 turn: sending target=12.0 (clear speaker)
+07:33:00 turn clock: waited 2.1 s for Home (first sound 1.0 s, 1 thinking motions, answered)
+07:34:00 pose: listening on (woke by wake_word, Home hears the microphone)

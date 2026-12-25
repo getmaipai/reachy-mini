@@ -164,6 +164,28 @@ class Behaviors(unittest.TestCase):
         self.assertEqual(judge("turns_to_person", since=far, until=far + datetime.timedelta(minutes=5))[0], ic.NOT_SEEN)
 
 
+class KnownAnswer(unittest.TestCase):
+    def test_recorded_excerpts_give_the_recorded_report(self):
+        import io
+        import contextlib
+        d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ic.main(["--agent-log", d + "/illusion-agent.log", "--home-log", d + "/illusion-home.log",
+                     "--now", "2026-12-25 08:00:00", "--hours", "1"])
+        with open(d + "/illusion-expected.txt", encoding="utf-8") as f:
+            self.assertEqual(out.getvalue(), f.read())
+
+    def test_scenes_page_lists_every_scene_and_a_missing_one_fails(self):
+        import tempfile
+        self.assertEqual(ic.lint_scenes(ic.PAGE), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            page = os.path.join(tmp, "p.md")
+            with open(ic.PAGE, encoding="utf-8") as f, open(page, "w", encoding="utf-8") as g:
+                g.write(f.read().replace("**Leave it alone.**", "**Gone.**"))
+            self.assertEqual(len(ic.lint_scenes(page)), 1)
+
+
 class Report(unittest.TestCase):
     def test_wake_times_use_the_window(self):
         times = ic.wake_times(logs_for(), SINCE, NOW)

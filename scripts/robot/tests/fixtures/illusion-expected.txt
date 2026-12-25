@@ -1,0 +1,33 @@
+illusion check, robot clock 2026-12-25 07:00 to 2026-12-25 08:00
+Scene 1: Walk in and smile
+  FIRED           turns to face you: x1
+  NO LOG LINE YET greets you, with a wave or a hello: hum-greeting adds a greeting line; hum-sound names the cue
+  NO LOG LINE YET smiles back: hum-greeting adds the smile default; hum-sound names the cue
+Scene 2: Clap off to one side
+  REFUSED         turns its head toward the sound and back: holding a face x1, the bearing did not change (a held value) x1, the head was moving x1, the sound card gave no bearing x1, already looking x1, tried 1
+Scene 3: Look at something
+  REFUSED         glances at the same object: URLError x1
+Scene 4: Its name, to it and about it
+  FIRED           answers when the name is said to it: x2
+  FIRED           stays quiet when the name is only mentioned: x1
+Scene 5: Cut in
+  NO LOG LINE YET stops talking when you cut in: Home decides this and the robot logs no line for it; judge it by ear
+  NO LOG LINE YET answers the correction: Home decides this and the robot logs no line for it; judge it by ear
+Scene 6: A long pause
+  NO LOG LINE YET waits and does not jump in: Home decides this and the robot logs no line for it; judge it by ear
+Scene 7: Tease it
+  FIRED           answers: x1
+  NO LOG LINE YET stays in character and tells the truth: Home decides this and the robot logs no line for it; judge it by ear
+Scene 8: Two people talking
+  REFUSED         stays quiet: turn clock: waited x1, listening on x1
+Scene 9: Leave it alone
+  FIRED           moves a little on its own: x1
+  FIRED           does not freeze or restart: quiet, no problem line while the log was alive
+Scene 10: Home is off
+  FIRED           tells you Home is away: x1
+  FIRED           still does the local commands, such as the time: x2
+  FIRED           keeps trying and comes back when Home returns: x1, tried 1
+Wake to ready
+  microphone open: 2 wakes, median 230 ms, slowest 300 ms
+  ready to talk: 1 wakes, median 1300 ms, slowest 1300 ms
+Totals: 9 FIRED, 3 REFUSED, 0 NOT SEEN, 6 NO LOG LINE YET

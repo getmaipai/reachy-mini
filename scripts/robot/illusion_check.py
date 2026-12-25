@@ -208,6 +208,20 @@ def report(logs, since, until):
     return lines
 
 
+PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "user", "agent", "illusion-scenes.md")
+
+
+def lint_scenes(page):
+    """Problems (a list of sentences) when the scenes page lacks a scene title or its sentence; empty when it is complete."""
+    with open(page, encoding="utf-8") as f:
+        text = f.read()
+    problems = []
+    for scene in illusion_scenes.SCENES:
+        if f"**{scene['title']}.**" not in text:
+            problems.append(f"the scenes page has no scene named '{scene['title']}'. Add it to {os.path.basename(page)}.")
+    return problems
+
+
 def ssh_read(host, key, command):
     """stdout bytes of one read-only command on the robot."""
     argv = ["ssh", "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, command]
@@ -227,8 +241,17 @@ def main(argv=None):
     ap.add_argument("--key", default=DEFAULT_KEY)
     ap.add_argument("--agent-log", help="read this local file instead of the robot")
     ap.add_argument("--home-log", help="read this local file instead of the robot")
+    ap.add_argument("--lint-scenes", action="store_true", help="check the scenes page lists all ten scenes; exit 1 if not")
+    ap.add_argument("--page", default=PAGE, help="the scenes page for --lint-scenes")
     ap.add_argument("--now", help="the robot clock now, with --agent-log and --home-log")
     args = ap.parse_args(argv)
+    if args.lint_scenes:
+        try:
+            problems = lint_scenes(args.page)
+        except OSError as exc:
+            problems = [f"cannot read the scenes page ({exc}). Check the path."]
+        print("\n".join(problems) if problems else f"illusion scenes page: all {len(illusion_scenes.SCENES)} scenes listed")
+        return 1 if problems else 0
     try:
         if args.agent_log and args.home_log:
             now = parse_time(args.now) if args.now else datetime.datetime.now()
