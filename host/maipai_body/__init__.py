@@ -71,4 +71,4 @@ def _settings_table():
 
 # The settings page (maipai_bot_host.settings_ui) reads its page table from here on every render; the table is built on first use.
 _host_seams.set_settings_table(_settings_table)
-_host_seams.set_network_facts(lambda: __import__("maipai_body.network_facts", fromlist=["read"]).read(), None)
+_host_seams.set_network_facts(lambda: __import__("maipai_body.network_facts", fromlist=["read"]).read())

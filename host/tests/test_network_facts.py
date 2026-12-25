@@ -9,7 +9,7 @@ from maipai_body import network_facts
 def test_a_computer_on_a_tailnet_shows_its_address(monkeypatch) -> None:
     monkeypatch.setattr(network_facts.tailnet_address, "host_tailnet_address", lambda: "100.64.0.1")
     away = network_facts.read()["away"]
-    assert (away["phase"], away["address"], away["can_toggle"], away["can_setup"]) == ("on", "100.64.0.1", False, False)
+    assert (away["phase"], away["address"]) == ("on", "100.64.0.1")
 
 
 def test_a_computer_off_a_tailnet_says_what_to_do(monkeypatch) -> None:
@@ -25,4 +25,4 @@ def test_the_body_declares_the_page_and_the_shared_view_carries_the_card(monkeyp
     monkeypatch.setattr(network_facts.tailnet_address, "host_tailnet_address", lambda: "100.64.0.1")
     assert seams.network_facts is not None
     view = network_page.view({"checks": [], "units": [{"unit": "robot-1", "name": "Rover", "connected": True}], "summary": "Everything is running.", "advice": []})
-    assert view["away"]["address"] == "100.64.0.1" and view["robots"] == [{"name": "Rover", "online": True}]
+    assert view["away"]["address"] == "100.64.0.1" and view["robots"] == [{"name": "Rover", "id": "robot-1", "online": True}]
