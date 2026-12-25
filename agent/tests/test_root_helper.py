@@ -117,7 +117,7 @@ def test_apply_is_a_no_op_when_the_installed_helper_is_identical(tmp_path):
 
 
 def test_helper_v2_tailscale_dry_run(tmp_path):
-    assert helper("version").stdout.strip() == "3"
+    assert helper("version").stdout.strip() == "4"
     r = helper("tailscale-install")
     assert r.returncode == 0, r.stderr
     assert "apt-get install -y tailscale" in r.stdout

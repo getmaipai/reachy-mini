@@ -31,5 +31,17 @@ done
 for k in $("${SSH[@]}" "pollen@$HOST" "grep -o '^AGENT_[A-Z_]*' ~/maipai-agent/agent.env" 2>/dev/null); do
   grep -q "^$k=" "$ROOT/agent/agent.env.example" || { echo "DIFF  $k is set on the robot but missing from agent/agent.env.example"; bad=1; }
 done
+# SSH keys only: the sshd drop-in exists on the robot exactly when agent.env asks for it, and then matches the repo file.
+KEYS_ON="$("${SSH[@]}" "pollen@$HOST" "grep -Eq '^AGENT_SSH_KEYS_ONLY=\"?1\"?\$' ~/maipai-agent/agent.env && echo 1 || echo 0" 2>/dev/null)"
+DROPIN=/etc/ssh/sshd_config.d/00-maipai-keys-only.conf
+if [ "$KEYS_ON" = 1 ]; then
+  if "${SSH[@]}" "pollen@$HOST" "cat $DROPIN" 2>/dev/null | cmp -s - "$ROOT/agent/system/maipai-keys-only.conf"; then
+    echo "same  $DROPIN"
+  else
+    echo "DIFF  $DROPIN (agent.env turns SSH passwords off but the robot's drop-in is missing or differs: deploy, then check scripts/verify-robot-ssh.sh)"; bad=1
+  fi
+elif "${SSH[@]}" "pollen@$HOST" "test -e $DROPIN" 2>/dev/null; then
+  echo "DIFF  $DROPIN exists but agent.env does not set AGENT_SSH_KEYS_ONLY=1 (set it, or run: bash scripts/agent-deploy.sh --undo 58-ssh-keys-only)"; bad=1
+fi
 [ "$bad" = 0 ] && echo "robot matches the repo" || echo "robot and repo differ: fix before you finish"
 exit "$bad"

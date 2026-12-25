@@ -1,7 +1,7 @@
 #!/bin/bash
 # Intent: the one root program the kit needs on the robot, with a short fixed list of subcommands and checked arguments.
 # Installed as /usr/local/sbin/maipai-system by 05-root-helper.sh; /etc/sudoers.d/maipai lets the pollen user run only this path with no password.
-# Usage (through sudo): maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | tailscale-install | tailscale-up FILE | tailscale-down | tailscale-stop | tailscale-start | guest-install | guest-remove | units-reload | reboot | detach-grant | restore-aside | restore-grant
+# Usage (through sudo): maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | tailscale-install | tailscale-up FILE | tailscale-down | tailscale-stop | tailscale-start | guest-install | guest-remove | ssh-keys-only apply|undo | units-reload | reboot | detach-grant | restore-aside | restore-grant
 #   nft-load FILE   load nft rules from FILE, which must be a regular file (no symlink) directly in /home/pollen/maipai-kit
 #   nft-drop        delete the table inet maipai_input
 #   journal         make the system journal persistent and capped (apply) or put Pollen's setting back (undo)
@@ -17,12 +17,13 @@
 #   tailscale-stop     plain `tailscale down`: the tunnel goes off, the login and node key are kept (version 3)
 #   tailscale-start    plain `tailscale up` with the same fixed flags as tailscale-up and no key: the kept login comes back (version 3)
 #   guest-install   install the guest-network lockdown (rules, trusted list, dispatcher) from three fixed files in the kit folder into root-owned places; guest-remove takes it out
+#   ssh-keys-only   apply: write the sshd drop-in that turns password login off (fixed text), run sshd -t and sshd -T, reload ssh; any failure removes the drop-in again. undo: remove it and reload (version 4)
 #   detach-grant    move the broad password-free grant to /root/pollen-nopasswd.removed after checking sudo still parses (the last step of slice 6; helper version 1 only)
 #   restore-aside   put the broad grant back from /etc/sudoers.d/pollen-nopasswd.aside (used only by the slice 6 proof, which moves the grant aside for one run)
 #   restore-grant   put back the broad password-free grant from /root/pollen-nopasswd.removed (exists only in helper version 1)
 # MAIPAI_SYSTEM_DRY=1 prints the commands instead of running them (offline tests).
 # Placement: Reachy-only root helper. Upstream: none. Every new version needs the owner's approval.
-VERSION=3
+VERSION=4
 KITDIR=/home/pollen/maipai-kit
 run() { if [ -n "${MAIPAI_SYSTEM_DRY:-}" ]; then echo "would run: $*"; else "$@"; fi; }
 die() { echo "maipai-system: $*" >&2; exit 2; }
@@ -120,6 +121,30 @@ case "${1:-}" in
     ;;
   tailscale-stop) run tailscale down ;;
   tailscale-start) run tailscale up --timeout=20s --operator=pollen --ssh=false --accept-dns=false --accept-routes=false --advertise-tags=tag:robot --hostname=reachy-mini ;;
+  ssh-keys-only)
+    # Fixed text, fixed path. As root the path cannot be changed; MAIPAI_SSHD_DIR is honored only when not root (offline tests).
+    CONF_DIR=/etc/ssh/sshd_config.d
+    [ "$(id -u)" != 0 ] && CONF_DIR="${MAIPAI_SSHD_DIR:-$CONF_DIR}"
+    CONF="$CONF_DIR/00-maipai-keys-only.conf"
+    case "${2:-}" in
+      apply)
+        if [ -n "${MAIPAI_SYSTEM_DRY:-}" ]; then echo "would write $CONF (PasswordAuthentication no, KbdInteractiveAuthentication no, PubkeyAuthentication yes), run sshd -t, then systemctl reload ssh"; else
+          mkdir -p "$CONF_DIR"
+          printf '%s\n' '# Written by the MaiPai Agent (maipai-system ssh-keys-only apply). SSH accepts keys only; a password is never asked for.' \
+            '# Remove with: bash scripts/agent-deploy.sh --undo 58-ssh-keys-only' \
+            'PasswordAuthentication no' 'KbdInteractiveAuthentication no' 'PubkeyAuthentication yes' > "$CONF.new" && mv "$CONF.new" "$CONF"
+          if ! sshd -t; then rm -f "$CONF"; die "sshd rejected the config; the drop-in was removed and nothing was reloaded"; fi
+          if ! sshd -T | grep -qi '^passwordauthentication no'; then rm -f "$CONF"; die "sshd does not read $CONF_DIR (no Include line); the drop-in was removed"; fi
+          systemctl reload ssh || { rm -f "$CONF"; systemctl reload ssh; die "ssh did not reload; the drop-in was removed"; }
+        fi
+        ;;
+      undo)
+        run rm -f "$CONF"
+        run systemctl reload ssh
+        ;;
+      *) die "ssh-keys-only needs apply or undo" ;;
+    esac
+    ;;
   units-reload) run systemctl daemon-reload ;;
   nft-list) run nft list ruleset ;;
   journal-status)
@@ -143,5 +168,5 @@ case "${1:-}" in
     [ -f /root/pollen-nopasswd.removed ] || die "there is no saved grant to restore"
     run install -m 0440 -o root -g root /root/pollen-nopasswd.removed /etc/sudoers.d/pollen-nopasswd
     ;;
-  *) die "usage: maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | units-reload | reboot | detach-grant | restore-aside | restore-grant" ;;
+  *) die "usage: maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | ssh-keys-only apply|undo | units-reload | reboot | detach-grant | restore-aside | restore-grant" ;;
 esac
