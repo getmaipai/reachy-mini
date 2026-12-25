@@ -93,3 +93,4 @@ With MaiPai Home, the robot keeps the last 100 things it heard you say and answe
 - [Say a command](commands.md)
 - [Add a phone hotspot as a second network](wifi.md)
 - [Fix a problem](troubleshooting.md)
+- [Try ten scenes to see if the robot feels like a person](illusion-scenes.md)
