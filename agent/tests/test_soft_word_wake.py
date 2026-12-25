@@ -1,5 +1,6 @@
 """Soft wake word on Reachy: the name heard while asleep wakes it quietly; Home decides; a drop goes back to sleep with no sound."""
 import asyncio
+import pathlib
 
 import home_client
 from test_stare_rest import look_on, rig  # noqa: F401  (the fixture and the rig)
@@ -116,3 +117,28 @@ def test_the_name_head_scores_the_newest_embeddings_and_a_missing_model_is_a_cle
         raise AssertionError("no model, no head")
     except Exception as exc:
         assert not isinstance(exc, AssertionError)
+
+
+def test_the_name_head_runs_by_default_exactly_when_its_model_is_installed(tmp_path):
+    import home_report
+    models = tmp_path / "models"
+    models.mkdir()
+    assert home_report.name_head_on(-1, str(models)) is False          # unset, no model: off
+    (models / "reachy_name.onnx").write_bytes(b"x")
+    assert home_report.name_head_on(-1, str(models)) is True           # unset, model installed: on
+    assert home_report.name_head_on(0, str(models)) is False           # the owner can still turn it off
+    assert home_report.name_head_on(1, str(tmp_path / "none")) is False  # forced on without a model stays off: the listener would exit
+
+
+def test_wake_soft_word_is_declared_only_while_the_name_head_runs(tmp_path):
+    import home_report
+    listed = tmp_path / "capabilities.txt"
+    listed.write_text("camera\nwake_soft_word\nmotion\n")
+    assert "wake_soft_word" not in home_report.declared_capabilities(False, str(listed))
+    assert "wake_soft_word" in home_report.declared_capabilities(False, str(listed), soft_word=True)
+
+
+def test_agent_service_leaves_the_head_setting_unset_and_passes_the_state_to_home():
+    src = (pathlib.Path(__file__).resolve().parents[1] / "agent_service.py").read_text()
+    assert 'setting("AGENT_SOFT_WORD_HEAD", -1)' in src
+    assert "home_report.name_head_on(SOFT_WORD_HEAD" in src and "soft_word=" in src

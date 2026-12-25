@@ -51,7 +51,7 @@ REST_SWAY_S = 4.0                                             # resting, it stil
 BOOT_TO_CHAT = setting("AGENT_BOOT_TO_CHAT", 0)          # 1 wakes and chats at boot; the default is a silent, asleep boot
 WAKE_WORD = setting("AGENT_WAKE_WORD", 1)                # 1 listens for "Hey Reachy" while asleep
 WAKE_THRESHOLD = setting("AGENT_WAKE_THRESHOLD", 0.7)
-SOFT_WORD_HEAD = setting("AGENT_SOFT_WORD_HEAD", 0)   # 1 runs the name head (models/reachy_name.onnx) beside the wake word; off until measured on the robot
+SOFT_WORD_HEAD = setting("AGENT_SOFT_WORD_HEAD", -1)   # unset runs the name head when models/reachy_name.onnx is installed; 0 turns it off (home_report.name_head_on)
 CLIPS = setting("AGENT_CLIPS", 0)                       # 1 says canned clips when Local Mini is down (agent/clips); off until the owner turns it on
 AGENT = setting("AGENT_BODY_API", 0)                       # 1 starts the body agent API (agent_api.py) for the brain computer; off until proven on a robot
 AGENT_DISCOVERY = setting("AGENT_DISCOVERY", 0)
@@ -72,6 +72,7 @@ import wake_first
 import camera_light
 import care_mood_unit
 import home_report
+SOFT_WORD_ON = home_report.name_head_on(SOFT_WORD_HEAD, os.path.join(KIT, "models"))
 import offline_alerts
 import head_control
 import home_channel
@@ -1799,7 +1800,7 @@ class Companion:
         self.last_health = health           # the pulse reads this, so it never measures the system a second time
         return home_report.frame(AGENT_STATE.get("asleep"), self.reconnecting(), talking, self.voice_state, power, health,
                                  daemon_version=self.daemon_version(),
-                                 capabilities=home_report.declared_capabilities(bool(EYES_DEVICE and EYES_DEVICE[0].ok)))
+                                 capabilities=home_report.declared_capabilities(bool(EYES_DEVICE and EYES_DEVICE[0].ok), soft_word=SOFT_WORD_ON))
 
     def daemon_version(self):
         """Pollen's daemon version for the state report, read again every ten minutes; None when the daemon does not answer."""
@@ -1963,7 +1964,7 @@ class Companion:
         here = os.path.dirname(os.path.abspath(__file__))
         self.listener = subprocess.Popen(
             [sys.executable, os.path.join(here, "wake_listener.py"), "--models", os.path.join(KIT, "models"),
-             "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_HEAD else []),
+             "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_ON else []),
             stdout=subprocess.PIPE, stderr=open(os.path.join(KIT, "wake.log"), "a"), text=True, cwd=KIT,
             start_new_session=True)   # its own process group, so arecord stops with it
         self.listener_began = time.monotonic()

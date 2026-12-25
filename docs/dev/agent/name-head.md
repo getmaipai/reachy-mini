@@ -27,12 +27,12 @@ python -m maipai_bot_host.tools.name_head_run --name Reachy \
 
 - False accepts per hour at the low, medium and high thresholds (0.8, 0.65, 0.5), on speech and on household sound, from files the training never saw.
 - False reject rate on held-out name clips, asks and mentions separately. Firing on a mention is fine: Home decides.
-- Listener CPU on the robot with `AGENT_SOFT_WORD_HEAD=1` and `AGENT_LISTENER_STATS=1` against without (the steps are in `design-lessons.md`).
+- Listener CPU on the robot with the model installed and `AGENT_LISTENER_STATS=1`, against `AGENT_SOFT_WORD_HEAD=0` (the steps are in `design-lessons.md`).
 
 ## Ship
 
 1. Publish `reachy_name.onnx` and `recipe.json` as assets of a GitHub release of this repo.
 2. Put the asset URL in `NAME_MODEL_URL` and its sha256 in `NAME_MODEL_SUM` in `agent/install.sh`. While they are empty the install skips the model and the soft word stays inert.
-3. Deploy, then set `AGENT_SOFT_WORD_HEAD=1`.
+3. Deploy. With `AGENT_SOFT_WORD_HEAD` unset the head runs exactly when `models/reachy_name.onnx` is installed (`home_report.name_head_on`), and the robot declares `wake_soft_word` to Home only then. `AGENT_SOFT_WORD_HEAD=0` turns it off.
 
 Never commit the model file: the repo rule is download, do not vendor (`RELEASES-AND-DEPENDENCIES.md` in the org docs).

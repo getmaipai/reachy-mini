@@ -60,7 +60,15 @@ def agent_version(path=None):
     return commit + ("-dirty" if fields.get("dirty") == "1" else "")
 
 
-def declared_capabilities(eyes_ok, path=None):
+def name_head_on(setting_value, models_dir):
+    """Whether the name head runs: AGENT_SOFT_WORD_HEAD 0 turns it off, 1 asks for it, unset (-1) runs it exactly when models/reachy_name.onnx
+    is installed. Without the model file it never runs, because the listener would exit (so asking for it with no model stays off)."""
+    if setting_value == 0:
+        return False
+    return os.path.isfile(os.path.join(models_dir, "reachy_name.onnx"))
+
+
+def declared_capabilities(eyes_ok, path=None, soft_word=False):
     """The capability names this robot declares to Home: the kit list, plus face_display only while the eyes board answers (it is
     optional hardware). None when the list cannot be read: Home then treats the robot's capabilities as unknown, never as none."""
     try:
@@ -69,6 +77,8 @@ def declared_capabilities(eyes_ok, path=None):
     except OSError:
         return None
     names.discard("")
+    if not soft_word:
+        names.discard("wake_soft_word")     # declared only while the name head really runs, so Home never counts on a word the robot cannot hear
     if eyes_ok:
         names.add("face_display")
     return sorted(names)

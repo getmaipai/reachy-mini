@@ -43,6 +43,12 @@ if [ "$KEYS_ON" = 1 ]; then
 elif "${SSH[@]}" "pollen@$HOST" "test -e $DROPIN" 2>/dev/null; then
   echo "DIFF  $DROPIN exists but agent.env does not set AGENT_SSH_KEYS_ONLY=1 (set it, or run: bash scripts/agent-deploy.sh --undo 58-ssh-keys-only)"; bad=1
 fi
+# The name head model is fetched by install.sh from a pinned source: once a hash is pinned, the robot's copy must match it.
+PIN="$(sed -n 's/^NAME_MODEL_SUM="\([0-9a-f]\{64\}\)".*/\1/p' "$ROOT/agent/install.sh" | head -1)"
+if [ -n "$PIN" ]; then
+  HAVE="$("${SSH[@]}" "pollen@$HOST" "sha256sum ~/maipai-agent/models/reachy_name.onnx" 2>/dev/null | cut -d' ' -f1)"
+  if [ "$HAVE" = "$PIN" ]; then echo "same  models/reachy_name.onnx"; else echo "DIFF  models/reachy_name.onnx (the robot has ${HAVE:-no copy}, install.sh pins $PIN: run install.sh)"; bad=1; fi
+fi
 # Root helper: a newer helper in the repo that only the owner can install is waiting, not drift.
 WANT_H="$(sed -n 's/^VERSION=\([0-9]*\).*/\1/p' "$ROOT/agent/system/maipai-system" | head -1)"
 HAVE_H="$("${SSH[@]}" "pollen@$HOST" "sudo -n /usr/local/sbin/maipai-system version" 2>/dev/null)"
