@@ -695,3 +695,7 @@ Home's `alarm` command is played by commons `initiative/alarm.py` (`AlarmControl
 - **The face is measured, not listed.** The eyes board is optional and freezes ([reachy-eyes#3](https://github.com/brainwavecollective/reachy-eyes/issues/3)), so `face_display` is added only while `Eyes.ok` is true. Camera, motion, touch and power are listed because this body always has them.
 - **Not declared: `speaker_id`.** Home tells voices apart from the audio and the evidence this robot sends; the body does not. The owner decides whether that counts as the robot's own ability.
 - **Rule:** a new name goes into the list only after the hardware is confirmed on this robot, and into commons `KNOWN` first.
+
+## Home's wordless gestures (2026-12-25)
+
+Home sends `notify_gesture {gesture}` for a nod at a face it cannot name ("arrival") and a perk ("perk"). The agent ignored it until now. `agent/notify_gesture.py` maps the name to a body cue (arrival and nod run a small nod, perk runs the greet tilt) and holds still while the robot sleeps, is held or fallen, or the household's quiet hours are on. The agent logs `gesture: <cue> asked of the body` or `gesture: <cue> held, <why>` to agent.log, and the body logs `gesture: <cue> ran` or `held, <why>` to home.log. Not yet seen on a robot. The name map and hold rule are bot-neutral and belong in commons `bot-host` behind the `motion` capability; they live here until the next tag.

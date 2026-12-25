@@ -1210,10 +1210,15 @@ def send_shared_look(camera, base, cookie, stopping, yaw, wait_s):
     shared_look_runner.deliver_shared_look(post, stopping, yaw, lambda line: print(line, file=sys.stderr, flush=True))
 
 
+GESTURE_CUES = ("nod", "perk")      # the cues Home's notify_gesture can ask for (notify_gesture.CUES)
+
+
 def cue_command(item):
     """The body command ("cue", name, bearing_rad) a line from the client asks for, or None. A sound brings the yaw it came from."""
     if item.get("command") == "cue":
         return ("cue", item.get("cue"), item.get("bearing_rad"))
+    if item.get("command") == "gesture":
+        return ("cue", item.get("name"), None) if item.get("name") in GESTURE_CUES else None
     if item.get("command") == "startle":
         return ("cue", "startle", None)
     if item.get("command") == "sound":
@@ -1326,7 +1331,7 @@ def main():
                 elif item.get("command") == "look_now":
                     turned.set()
                     look_now.set()
-                elif item.get("command") in ("cue", "sound", "startle"):
+                elif item.get("command") in ("cue", "sound", "startle", "gesture"):
                     queued = cue_command(item)
                     if queued is not None:
                         commands.put(queued)
@@ -1599,10 +1604,18 @@ def main():
                         blocked = "searching"
                     if command[1] == "startle":
                         reason = cues.startle(aim, time.monotonic(), blocked)
+                    elif command[1] == "nod":
+                        reason = cues.nod(aim, time.monotonic(), blocked)
+                    elif command[1] == "perk":
+                        reason = cues.greet(aim, time.monotonic(), blocked, why="perk")
                     else:
                         reason = cues.start(command[1], home_gestures.bearing_yaw_deg(command[2]), aim, time.monotonic(), blocked)
                     outcome = "started" if reason is None else f"skipped ({reason})"
-                    print(f"{time.strftime('%H:%M:%S')} cue: {command[1]} {outcome}", file=sys.stderr, flush=True)
+                    if command[1] in GESTURE_CUES:
+                        outcome = "ran" if reason is None else f"held, {reason}"
+                        print(f"{time.strftime('%H:%M:%S')} gesture: {command[1]} {outcome}", file=sys.stderr, flush=True)
+                    else:
+                        print(f"{time.strftime('%H:%M:%S')} cue: {command[1]} {outcome}", file=sys.stderr, flush=True)
                 elif name == "look_up" and manager is not None and last_command != "speak":
                     # Tilt up only: keep facing the same way, or the head swings away from the person.
                     yaw = facing(robot.get_current_head_pose())[0]

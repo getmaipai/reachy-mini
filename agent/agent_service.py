@@ -1698,6 +1698,12 @@ class Companion:
             if not (isinstance(said, str) and said.strip()):
                 return {"result": "refused:empty"}
             return self.announce(said.strip(), payload.get("urgent") is True)
+        if kind == "notify_gesture":
+            import notify_gesture
+            import shared_look_runner
+            quiet = bool(self.quiet_values and shared_look_runner.quiet_now(self.quiet_values))
+            return notify_gesture.handle(payload, (self.home.body.command if self.home is not None else None), asleep=bool(AGENT_STATE.get("asleep")),
+                                         handled=bool(getattr(self, "handled", False)), faulted=bool(GUARD.faulted), quiet=quiet, log=log)
         if kind == "settings_changed":
             values = payload.get("values") if isinstance(payload, dict) else None
             follow = values.get("robot.follow_reactions") if isinstance(values, dict) else None

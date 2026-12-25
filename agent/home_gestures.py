@@ -11,6 +11,8 @@ from maipai_bot_host.presence.cue_runner import (  # noqa: F401  (read by home_b
     SOUND_HOLD_S, TILT_AFTER_TURN_S, TILT_S)
 
 
+NOD_DOWN_DEG = 9.0             # how far a nod dips; unmeasured
+NOD_S = 0.35                  # each way
 STARTLE_UP_DEG = 9.0          # how far the head lifts at a sound with no direction (a small flinch, not a stare); unmeasured
 STARTLE_S = 0.25              # quick up
 STARTLE_HOLD_S = 0.5          # held a moment, then eased back twice as slowly
@@ -40,6 +42,18 @@ class CueRunner(_cues.CueRunner):
         if reason is None:
             self.why, self.announced = why, False
         return reason
+
+    def nod(self, aim, now, blocked=None):
+        """A small nod, facing the same way: the head dips and comes back. None when it started, else why not."""
+        if blocked is not None:
+            return blocked
+        if self.active():
+            return "busy"
+        self.kind, self.why, self.announced = "nod", None, False
+        self.steps = [(now, ("head", aim[0], aim[1] + NOD_DOWN_DEG, 0.0, NOD_S)),
+                      (now + NOD_S + 0.1, ("head", aim[0], aim[1], 0.0, NOD_S))]
+        self.busy_until = now + 2 * NOD_S + 0.6
+        return None
 
     def startle(self, aim, now, blocked=None):
         """A sudden sound with no direction: the head lifts a little and comes back, facing the same way. None when it started, else why not.
