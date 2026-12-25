@@ -22,6 +22,10 @@ MODEL_REPO="https://huggingface.co/YannisTevissen/hey-reachy-wakeword/resolve/88
 MODELS="melspectrogram.onnx:ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f
 embedding_model.onnx:70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f
 hey_reachy.onnx:c948025ea32cf1f437b507e1d6ee98eb02c31bba6a7419b98f12388d807a24fd"
+# The name head ("Reachy" heard inside a sentence, for the soft wake word): a small model we train ourselves (docs/dev/agent/name-head.md).
+# Fetched, never vendored: set both lines to a release asset URL and its sha256 once a trained model is published; empty means not installed.
+NAME_MODEL_URL=""
+NAME_MODEL_SUM=""
 EXPRESSION_URL="https://raw.githubusercontent.com/sb-ai-lab/EmotiEffLib/8de2d590c5d6174cd6c381848db64da54daff46f/models/affectnet_emotions/onnx/enet_b0_8_best_vgaf.onnx"
 EXPRESSION_SUM="fa07e841fd06c7a67ee651ea4e6e4a3a2bb5695f47b37a7da50492526f59c898"
 
@@ -40,7 +44,7 @@ scp -qr "${SSH_OPTS[@]}" "$HERE/clips" "$HERE/data" "pollen@$HOST:maipai-agent/"
 
 echo "3/4 Setting up on the robot (eyes library, wake word models, boot jobs)"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" \
-  "EYES_REPO='$EYES_REPO' EYES_COMMIT='$EYES_COMMIT' BOT_HOST_COMMIT='$BOT_HOST_COMMIT' MODEL_REPO='$MODEL_REPO' MODELS='$MODELS' EXPRESSION_URL='$EXPRESSION_URL' EXPRESSION_SUM='$EXPRESSION_SUM' bash -s" <<'REMOTE'
+  "EYES_REPO='$EYES_REPO' EYES_COMMIT='$EYES_COMMIT' BOT_HOST_COMMIT='$BOT_HOST_COMMIT' MODEL_REPO='$MODEL_REPO' MODELS='$MODELS' NAME_MODEL_URL='$NAME_MODEL_URL' NAME_MODEL_SUM='$NAME_MODEL_SUM' EXPRESSION_URL='$EXPRESSION_URL' EXPRESSION_SUM='$EXPRESSION_SUM' bash -s" <<'REMOTE'
 set -euo pipefail
 KIT="$HOME/maipai-agent"
 cd "$KIT"
@@ -89,6 +93,19 @@ if ! echo "$EXPRESSION_SUM  models/expression.onnx" | sha256sum -c --quiet 2>/de
     exit 1
   fi
   mv models/expression.onnx.part models/expression.onnx
+fi
+
+# The name head, only when a pinned source is set above. Same pin-and-check as the smile model.
+if [ -n "$NAME_MODEL_URL" ]; then
+  if ! echo "$NAME_MODEL_SUM  models/reachy_name.onnx" | sha256sum -c --quiet 2>/dev/null; then
+    curl -sfL -o models/reachy_name.onnx.part "$NAME_MODEL_URL" || { echo "Could not fetch the name model. Check the robot's internet connection, then run install.sh again."; exit 1; }
+    if ! echo "$NAME_MODEL_SUM  models/reachy_name.onnx.part" | sha256sum -c --quiet; then
+      rm -f models/reachy_name.onnx.part
+      echo "The name model did not match its pinned checksum, so it was not installed. Report this as a kit bug."
+      exit 1
+    fi
+    mv models/reachy_name.onnx.part models/reachy_name.onnx
+  fi
 fi
 
 # Offline commands, when agent.env switches them on.
