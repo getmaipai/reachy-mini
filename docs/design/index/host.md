@@ -13,10 +13,12 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_body/captions.py` (10): Caption rows: a reply cut into short lines, and the reply type that says how many characters a row holds and w
 - `host/maipai_body/cli.py` (268): Host setup and status commands.
 - `host/maipai_body/host_seams.py` (73): What this robot hands the shared speech package (maipai-bot-host 0.11.0): six seams, filled once from ``maipai
+- `host/maipai_body/network_facts.py` (25): What only this robot's host adds to the shared Network page (commons ``maipai_bot_host.network_page``).
 - `host/maipai_body/own_probe.py` (113): Own mode, honest about the owner's stack: one small request per part says what it can do and what it lacks.
 - `host/maipai_body/paths.py` (22): Where the host keeps its files: one data folder, found the same way by every part.
 - `host/maipai_body/robot_config.py` (216): Reachy configuration composition and optional body package wiring.
 - `host/maipai_body/settings*` (8 files, .json, .py): no header (first: `settings_keys_hidden.json`)
+- `host/maipai_body/time_facts.py` (15): What only this robot's host adds to the shared Time page (commons ``maipai_bot_host.time_page``).
 - `host/maipai_body/assets/brand/PROVENANCE.md` (17): Brand assets provenance
 - `host/maipai_body/bodies/__init__.py` (17): One profile per supported body, each behind the HAL seam in ``maipai_bot_host.hal``.
 - `host/maipai_body/bodies/fake/__init__.py` (5): Configurable replay body for robot-object tests.
