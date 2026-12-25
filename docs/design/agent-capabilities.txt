@@ -1,0 +1,9 @@
+# What this agent implements from commons (capability names in maipai_bot_host.capabilities.KNOWN).
+# The agent has no BotIdentity of its own, so behavior_guard reads this file. One name per line.
+duplex_voice
+hand_gestures
+link_watchdog
+overheard
+pulse
+self_voice_guard
+shared_look

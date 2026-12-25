@@ -1,0 +1,2 @@
+# Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why>.
+# Used by python -m maipai_bot_host.behavior_guard. A module that imports maipai_bot_host needs no line.

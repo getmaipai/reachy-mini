@@ -1,0 +1,34 @@
+# count: 32
+# Known behavior offenders (python -m maipai_bot_host.behavior_guard). Only shrinks; see that module.
+capability duplex_voice undeclared  # x
+capability hand_gestures undeclared  # x
+capability link_watchdog undeclared  # x
+capability overheard undeclared  # x
+capability pulse undeclared  # x
+capability self_voice_guard undeclared  # x
+capability shared_look undeclared  # x
+module agent_api.py  # x
+module announce.py  # x
+module app_status.py  # x
+module discovery.py  # x
+module expression_model.py  # x
+module gaze.py  # x
+module home_channel.py  # x
+module home_gestures.py  # x
+module home_pair.py  # x
+module home_ports.py  # x
+module home_report.py  # x
+module home_survey.py  # x
+module motion_gate.py  # x
+module motor_guard.py  # x
+module route-a/mini_shape.py  # x
+module sleep_sound.py  # x
+module smile_reflex.py  # x
+module sound_out.py  # x
+module speaker.py  # x
+module stare_watch.py  # x
+module stare_worker.py  # x
+module startup_lockout.py  # x
+module wake_bearing.py  # x
+module wake_first.py  # x
+module wake_listener.py  # x
