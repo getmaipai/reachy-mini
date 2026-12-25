@@ -1,5 +1,6 @@
 """Home's wordless gestures (notify_gesture: a nod for a face it cannot name, a perk): the robot half. From the received command to the
 cue the body runs, with the reasons it holds still. Home's names: greetOnArrival.ts sends "arrival", propose.ts sends "perk"."""
+import queue
 import types
 
 import agent_service
@@ -9,13 +10,21 @@ import shared_look_runner
 from test_home_notify import companion
 
 
-class Body:
+class Pipe:
+    """The voice client's stdin: what the agent writes to it. The body helper is in that other process."""
     def __init__(self):
-        self.sent = []
+        self.lines = []
 
-    def command(self, item):
-        self.sent.append(item)
-        return True
+    def write(self, text):
+        self.lines.append(text)
+
+    def flush(self):
+        pass
+
+    @property
+    def sent(self):
+        import json
+        return [json.loads(line[len("body "):]) for line in self.lines if line.startswith("body ")]
 
 
 LOG = []
@@ -25,7 +34,9 @@ def ready(monkeypatch, quiet=False):
     LOG.clear()
     monkeypatch.setattr(agent_service, "log", LOG.append)
     c = companion()
-    c.home.body = Body()
+    c.home = agent_service.HomeVoice(queue.Queue())      # not test_home_notify's fake Home, which had a body the real one lacks
+    assert type(c.home) is agent_service.HomeVoice and not hasattr(c.home, "body")     # the real class: the body is not in this process
+    c.home.active, c.home.proc = True, types.SimpleNamespace(poll=lambda: None, stdin=Pipe())
     c.handling, c.quiet_values = None, {"household.quiet_hours.enabled": True} if quiet else None
     monkeypatch.setitem(agent_service.AGENT_STATE, "asleep", False)
     monkeypatch.setattr(agent_service, "GUARD", types.SimpleNamespace(faulted=False))
@@ -36,7 +47,7 @@ def ready(monkeypatch, quiet=False):
 def test_an_arrival_gesture_from_home_reaches_the_body_as_a_nod(monkeypatch):
     c = ready(monkeypatch)
     answer = c.home_command("notify_gesture", {"gesture": "arrival"})
-    assert c.home.body.sent == [{"command": "gesture", "name": "nod"}]
+    assert c.home.proc.stdin.sent == [{"command": "gesture", "name": "nod"}]
     assert answer == {"result": "ran"}
     assert "gesture: nod asked of the body (arrival)" in LOG
 
@@ -44,7 +55,7 @@ def test_an_arrival_gesture_from_home_reaches_the_body_as_a_nod(monkeypatch):
 def test_a_perk_is_a_greet_tilt(monkeypatch):
     c = ready(monkeypatch)
     c.home_command("notify_gesture", {"gesture": "perk"})
-    assert c.home.body.sent == [{"command": "gesture", "name": "perk"}]
+    assert c.home.proc.stdin.sent == [{"command": "gesture", "name": "perk"}]
 
 
 def test_each_reason_holds_the_gesture_and_is_logged(monkeypatch):
@@ -54,11 +65,11 @@ def test_each_reason_holds_the_gesture_and_is_logged(monkeypatch):
         c = ready(monkeypatch)
         setup(c)
         assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": f"held:{reason}"}
-        assert c.home.body.sent == []
+        assert c.home.proc.stdin.sent == []
         assert f"gesture: nod held, {reason}" in LOG
     c = ready(monkeypatch, quiet=True)
     assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "held:quiet hours"}
-    assert c.home.body.sent == []
+    assert c.home.proc.stdin.sent == []
 
 
 def test_an_unknown_gesture_or_no_body_is_held_not_a_crash(monkeypatch):
@@ -94,8 +105,7 @@ def test_no_body_running_is_held_not_reported_as_ran(monkeypatch):
     """At rest (before any wake, or after a session) the body helper is not up: its command() says False. Home was told "ran" (2026-12-25)."""
     import home_client
     c = ready(monkeypatch)
-    c.home.body = home_client.BodyFeatures(enabled=True)          # the real one, with no process
-    assert c.home.body.proc is None
+    c.home.proc = None                                            # no voice client running
     assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "held:not resting"}      # awake, not resting: no motion
     assert "gesture: nod held, not resting" in LOG
     assert not any("asked of the body" in line for line in LOG)
@@ -107,7 +117,7 @@ def resting_robot(monkeypatch, quiet=False):
     import time
     import home_client
     c = ready(monkeypatch, quiet=quiet)
-    c.home.body = home_client.BodyFeatures(enabled=True)        # the real one, no process: command() is False
+    c.home.proc = None                                          # no voice client: body_command() is False
     c.resting, c.busy, c.looking, c.rest_gesture_at = time.monotonic(), None, False, None
     c.sway, c.swayed_until = None, 0.0
     posts = []
@@ -185,3 +195,13 @@ def test_no_home_client_at_all_still_says_no_body(monkeypatch):
     c.home = None
     assert c.home_command("notify_gesture", {"gesture": "arrival"}) == {"result": "held:no body"}
     assert posts == []
+
+
+def test_the_real_voice_class_writes_a_body_line_only_while_a_conversation_is_open(monkeypatch):
+    """The live bug (2026-12-25): the agent's HomeVoice has no body; the body is in the client process, reached by a "body {json}" line."""
+    c = ready(monkeypatch)
+    pipe = c.home.proc.stdin
+    assert c.home.body_command({"command": "gesture", "name": "nod"}) is True
+    assert pipe.lines == ['body {"command": "gesture", "name": "nod"}\n']
+    c.home.active = False
+    assert c.home.body_command({"command": "gesture", "name": "nod"}) is False

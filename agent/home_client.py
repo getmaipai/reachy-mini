@@ -1757,6 +1757,13 @@ async def main():
                 apply_features(voice.body, json.loads(command[len("features "):]))
             except (ValueError, TypeError) as exc:
                 print(f"a setting from Home was not understood ({type(exc).__name__}); set it again in Home", file=sys.stderr, flush=True)
+        elif command.startswith("body "):
+            try:
+                item = json.loads(command[len("body "):])
+                if isinstance(item, dict):
+                    voice.body.command(item)
+            except (ValueError, TypeError) as exc:
+                print(f"a body command from the kit was not understood ({type(exc).__name__})", file=sys.stderr, flush=True)
         elif command.startswith("handling "):
             parts = command.split(maxsplit=2)
             seq, event = parts[1], (parts[2] if len(parts) > 2 else "")

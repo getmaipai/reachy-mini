@@ -955,6 +955,18 @@ class HomeVoice:
         if self.proc and self.proc.poll() is None:
             self._say("features " + json.dumps(update))
 
+    def body_command(self, item):
+        """Pass a body command (a gesture) to the voice client, which holds the body helper. True when it was sent: only while a
+        conversation is open and the client runs. The body is in the client's process, never in this one (a live bug, 2026-12-25)."""
+        if not self.active or not self.proc or self.proc.poll() is not None:
+            return False
+        try:
+            self.proc.stdin.write("body " + json.dumps(item) + "\n")
+            self.proc.stdin.flush()
+        except (OSError, ValueError):
+            return False
+        return True
+
     def line_arrived(self, rest):
         """One answer from the Home voice client: "<seq> <path>", the path empty when Home had no line for it."""
         seq, _, path = rest.strip().partition(" ")
@@ -1787,7 +1799,7 @@ class Companion:
             import notify_gesture
             import shared_look_runner
             quiet = bool(self.quiet_values and shared_look_runner.quiet_now(self.quiet_values))
-            return notify_gesture.handle(payload, (self.home.body.command if self.home is not None else None), asleep=bool(AGENT_STATE.get("asleep")),
+            return notify_gesture.handle(payload, (self.home.body_command if self.home is not None else None), asleep=bool(AGENT_STATE.get("asleep")),
                                          handled=bool(getattr(self, "handled", False)), faulted=bool(GUARD.faulted), quiet=quiet, log=log,
                                          rest=types.SimpleNamespace(flags=self.rest_gesture_flags, play=self.rest_gesture_play))
         if kind == "settings_changed":
