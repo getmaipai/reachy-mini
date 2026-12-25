@@ -166,6 +166,8 @@ class Backend:
 def fakes(monkeypatch, tmp_path):
     monkeypatch.setattr(gd, "HANDLED_FLAG", str(tmp_path / "handled"))
     monkeypatch.setattr(gd, "BEAT_FILE", str(tmp_path / "beat.json"))
+    monkeypatch.setattr(gd, "TRACE_FILE", str(tmp_path / "trace.json"))
+    monkeypatch.setattr(gd, "CAPS_FILE", str(tmp_path / "caps.json"))
     monkeypatch.setattr(gd, "head_turn", lambda: (lambda before, after: max(abs(after[n] - before[n]) for n in gd.HEAD)))
 
 
@@ -499,6 +501,44 @@ def test_a_motor_that_failed_to_answer_is_asked_again_at_once_and_confirmed_when
     _ticks(backend, clock, 4.5)                             # well before the round-robin comes back to left_antenna
     lines = [r.getMessage() for r in caplog.records]
     assert any("read back from the motor of left_antenna" in m for m in lines)
+
+
+def test_a_move_is_traced_per_tick_to_a_capped_file_and_a_still_robot_writes_nothing(tmp_path):
+    """The trace lets one real stop give the motor's delay and lag, so the model is fitted to the robot instead of guessed."""
+    trace = tmp_path / "trace.json"
+    backend, clock = awake()
+    run(backend, clock, 3.0)
+    assert not trace.exists()                                # nothing moved: nothing stored, nothing written
+    backend.want_antennas = [math.radians(100), math.radians(-100)]
+    run(backend, clock, 3.0)
+    run(backend, clock, 2.5)                                 # the move ends and a second of quiet passes: written once more
+    data = json.loads(trace.read_text())
+    assert data["pid"] == os.getpid() and data["joints"][-2:] == ["right_antenna", "left_antenna"]
+    assert 100 < len(data["rows"]) <= gd.TRACE_ROWS
+    row = data["rows"][len(data["rows"]) // 2]
+    assert len(row) == 1 + 2 * len(data["joints"]) + 1
+    right = data["joints"].index("right_antenna")
+    assert max(r[1 + 2 * right] for r in data["rows"]) == pytest.approx(100.0, abs=1.0)      # the command reached the target
+    assert max(r[2 + 2 * right] for r in data["rows"]) > 90.0                                # and the motor followed
+
+
+def test_a_hold_is_marked_in_the_trace(tmp_path):
+    backend, clock = awake()
+    bus(backend).hand["right_antenna"] = 60.0
+    bus(backend).pos["right_antenna"] = 60.0
+    backend.want_antennas = [0.0, 0.0]
+    run(backend, clock, 6.0)                                 # past the first periodic write
+    data = json.loads((tmp_path / "trace.json").read_text())
+    right = data["joints"].index("right_antenna")
+    assert any(right in r[-1] for r in data["rows"])
+
+
+def test_the_trace_keeps_only_the_last_rows():
+    backend, clock = awake()
+    for i in range(15):                                      # a move that goes on longer than the 30 s kept
+        backend.want_antennas = [math.radians(170 * (-1) ** i), math.radians(-170 * (-1) ** i)]
+        run(backend, clock, 3.0)
+    assert len(backend.c.trace._rows) == gd.TRACE_ROWS
 
 
 def test_the_caps_file_says_each_motors_state_without_the_journal(tmp_path, monkeypatch):

@@ -7,6 +7,7 @@ the named exceptions (none today). The governor's standing conditions slow or ho
 low_battery from the power reading below, held from the handling watch's flag. A write the governor cannot limit is refused.
 """
 import asyncio
+import collections
 import json
 import logging
 import os
@@ -32,6 +33,7 @@ SETTLE_POLLS = 400              # of 20 ms: how long a Pollen goto waits for the
 LOG_EVERY_S = 5.0
 MEASURE_S = 0.06                # the measured speed in the log is an average over at least this long
 
+TRACE_JOINTS = ("body_yaw",) + tuple(f"stewart_{n}" for n in range(1, 7)) + ("right_antenna", "left_antenna")
 HEAD = ("body_yaw",) + tuple(f"stewart_{n}" for n in range(1, 7))
 ACTUATORS = tuple(
     Actuator(name, joint_limits.LIMITS[name].speed, joint_limits.LIMITS[name].accel, "head" if name in HEAD else None, joint_limits.LIMITS[name].lead, joint_limits.LIMITS[name].lag)
@@ -68,6 +70,13 @@ BEAT_EVERY_S = 1.0
 # compares it with the files on disk, so a kit update (or a rollback that kept old file times) restarts the daemon exactly when its code is stale.
 LOADED_FILE = os.environ.get("AGENT_GOVERNOR_LOADED", "/tmp/maipai-governor-loaded")
 CAPS_FILE = os.environ.get("AGENT_GOVERNOR_CAPS", "/tmp/maipai-governor-caps.json")     # each motor's speed-cap state, for a read that needs no journal
+# A move trace for fitting the motor model to the real robot: per tick while something moves, the time, every joint's commanded and
+# measured position, and which joints the lead clamp acted on. The last TRACE_ROWS ticks (30 s) are kept, in memory, and written to
+# TRACE_FILE while moving (every TRACE_EVERY_S) and once when the motion ends. Nothing is stored or written while the robot is still.
+TRACE_FILE = os.environ.get("AGENT_GOVERNOR_TRACE", "/tmp/maipai-governor-trace.json")
+TRACE_ROWS = 1500
+TRACE_EVERY_S = 5.0
+TRACE_QUIET_S = 1.0
 PROFILE_RETRIES = 3                         # a motor whose read failed or differed is read again on the next ticks, this many times
 UNCONFIRMED_AFTER_S, UNCONFIRMED_EVERY_S = 20.0, 30.0       # a motor never read back as written is named after this long, then this often
 PROFILE_EVERY_S = 1.0                       # one motor is read back each time, so every motor is checked every nine seconds, never nine reads in one tick
@@ -299,6 +308,44 @@ class MotorProfile:
             log.warning("governor: %s", what)
 
 
+class MoveTrace:
+    """Per-tick commanded and measured positions of a governed move, kept off the journal. Never raises."""
+
+    def __init__(self, clock=time.monotonic, path=None):
+        self._clock, self._path = clock, path
+        self._rows = collections.deque(maxlen=TRACE_ROWS)
+        self._moving_at = -math.inf          # the last tick something moved
+        self._written_at = -math.inf
+        self._dirty = False
+
+    def tick(self, now, joints, commanded, measured, acted, moving):
+        if moving:
+            self._moving_at = now
+        elif now - self._moving_at > TRACE_QUIET_S:
+            if self._dirty:                  # the motion has ended: write what was kept, once
+                self._write(now, joints)
+            return
+        row = [round(now, 3)]
+        for name in joints:
+            row += [round(commanded.get(name, 0.0), 2), round(measured.get(name, 0.0), 2)]
+        row.append([i for i, name in enumerate(joints) if name in acted])
+        self._rows.append(row)
+        self._dirty = True
+        if now - self._written_at >= TRACE_EVERY_S:
+            self._write(now, joints)
+
+    def _write(self, now, joints):
+        self._written_at, self._dirty = now, False
+        try:
+            path = self._path or TRACE_FILE
+            with open(f"{path}.new", "w") as f:
+                json.dump({"pid": os.getpid(), "joints": list(joints), "row": "time, then command and measured degrees per joint, then the joint "
+                           "indexes the lead clamp acted on", "rows": list(self._rows)}, f, separators=(",", ":"))
+            os.replace(f"{path}.new", path)
+        except Exception:
+            pass
+
+
 class Beat:
     """Says, in BEAT_FILE, that the governor is running: the agent sends no move without a fresh one. Never raises."""
 
@@ -384,6 +431,8 @@ class GovernedController:
         self.profile = MotorProfile(real, clock)
         self._peak = {}
         self._logged_at = clock()
+        self._rebased = {}
+        self.trace = MoveTrace(clock)
 
     def __getattr__(self, name):
         if name in ALLOWED:
@@ -492,6 +541,11 @@ class GovernedController:
             return
         out = self._governor.step(pending, measured)
         self.lagging = not self._governor.settled
+        acted = self._governor.take_rebased()
+        for name, gap in acted.items():
+            self._rebased[name] = max(self._rebased.get(name, 0.0), gap)
+        moving = self.lagging or any(abs(out[n] - measured.get(n, out[n])) > 0.3 for n in out)
+        self.trace.tick(now, [n for n in TRACE_JOINTS if n in out], out, measured, acted, moving)
         radians = {name: math.radians(value) for name, value in out.items()}
         if "stewart_1" in radians:
             self._real.set_stewart_platform_position([radians[f"stewart_{n}"] for n in range(1, 7)])
@@ -517,7 +571,8 @@ class GovernedController:
             self._logged_at = now
             for name, (asked, limit) in sorted(self._governor.take_limited().items()):
                 log.info("governor: stretched %s: asked %.0f deg/s, limit %.0f deg/s; it takes longer, it is not dropped", name, asked, limit)
-            for name, gap in sorted(self._governor.take_rebased().items()):
+            rebased, self._rebased = self._rebased, {}
+            for name, gap in sorted(rebased.items()):
                 log.info("governor: %s is held or pushed %.0f deg off its command; the command follows it, so it cannot whip when let go", name, gap)
             commanded = {name: round(speed, 1) for name, speed in self._governor.take_peaks().items() if speed > 1.0}
             read = {name: round(speed, 1) for name, speed in self._peak.items()}
