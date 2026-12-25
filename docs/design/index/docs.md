@@ -14,7 +14,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/decisions/index.md` (22): Records
 - `docs/design/agent-capabilities.txt` (15): What this agent implements from commons (capability names in maipai_bot_host.capabilities.KNOWN).
 - `docs/design/behavior*` (2 files, .md, .txt): count: 2 (first: `behavior-debt.txt`)
-- `docs/design/body-seams.txt` (8): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
+- `docs/design/body-seams.txt` (10): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
 - `docs/design/boundary*` (2 files, .txt): no header (first: `boundary-debt.txt`)
 - `docs/design/dashboard-review-2026-12-16.md` (20): Dashboard review, 2026-12-16
 - `docs/design/decisions.md` (40): Design decisions
@@ -55,7 +55,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/prior-art/07-security-and-reverse-engineering.md` (194): Projects reviewed
 - `docs/design/results/robot-detect-bench.json` (9): no header
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
-- `docs/dev/agent/design-lessons.md` (619): the agent design lessons
+- `docs/dev/agent/design-lessons.md` (623): the agent design lessons
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
 - `docs/dev/agent/hotspot-proof-2026-12-25.md` (49): Hotspot proof, 2026-12-25
 - `docs/dev/agent/index.md` (66): MaiPai Agent: developer notes
@@ -110,7 +110,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/site/src/lib/site.ts` (19): no header
 - `docs/site/src/lib/source.ts` (30): See https://fumadocs.dev/docs/headless/source-api for more info
 - `docs/user/agent/commands.md` (18): Voice commands in Home mode
-- `docs/user/agent/dashboard.md` (38): Use the dashboard
+- `docs/user/agent/dashboard.md` (42): Use the dashboard
 - `docs/user/agent/index.md` (95): What MaiPai does on Reachy Mini
 - `docs/user/agent/install.md` (66): Install the MaiPai Agent
 - `docs/user/agent/local.md` (14): MaiPai Mini AI and your own AI: not available yet
