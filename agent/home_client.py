@@ -36,6 +36,7 @@ import urllib.request
 
 import numpy as np
 from maipai_bot_host import turn_clock
+from maipai_bot_host.speech.duplex import DuplexPlayer, hold, ws_url  # noqa: F401  (the agent and its tests read ws_url here)
 
 import home_clips
 import head_control
@@ -68,12 +69,6 @@ LINE_DIR = "/tmp/maipai-lines"      # where a line Home recorded for a moment of
 
 def emit(line):
     print(line, flush=True)
-
-
-def ws_url(base):
-    """The duplex socket behind Home's address: http becomes ws, https becomes wss."""
-    scheme, _, rest = base.rstrip("/").partition("://")
-    return {"http": "ws", "https": "wss"}.get(scheme.lower(), scheme.lower()) + "://" + rest.split("/", 1)[0] + DUPLEX_PATH
 
 
 def mic_channel(raw, channels=CAPTURE_CHANNELS, channel=MIC_CHANNEL):
@@ -162,73 +157,7 @@ async def send_stare(socket):
     await socket.send(json.dumps({"type": "woke", "woke": "stare"}))
 
 
-class Player:
-    """Reply audio waiting for the speaker, and how much of the reply has been heard.
-
-    Blocks are handed to the sound card at most LEAD_S ahead of real time, so the played
-    position is what was written minus what is still ahead.
-    """
-
-    def __init__(self, clock=time.monotonic):
-        self.clock = clock
-        self.lock = threading.Lock()
-        self.generation = 0
-        self._reset()
-
-    def _reset(self):
-        self.pending = np.zeros(0, dtype="<i2")
-        self.written = 0
-        self.ends_at = 0.0
-        self.taken_from = None
-
-    def start(self, generation):
-        """A new reply begins: forget the previous one and its clock."""
-        with self.lock:
-            self.generation = generation
-            self._reset()
-
-    def push(self, payload):
-        with self.lock:
-            self.pending = np.concatenate([self.pending, np.frombuffer(payload, "<i2")])
-
-    def take(self):
-        """The next 20 ms to play, or None when nothing waits."""
-        with self.lock:
-            if not self.pending.size:
-                return None
-            chunk, self.pending = self.pending[:FRAMES], self.pending[FRAMES:]
-            self.taken_from = self.generation
-            return chunk
-
-    def wrote(self, chunk):
-        """Note that a block went to the sound card."""
-        with self.lock:
-            if self.taken_from != self.generation:
-                return                      # a new reply started meanwhile: this block was the old one
-            self.ends_at = max(self.ends_at, self.clock()) + chunk.size / RATE
-            self.written += chunk.size
-
-    def ahead_s(self):
-        with self.lock:
-            return max(0.0, self.ends_at - self.clock())
-
-    def position_ms(self):
-        with self.lock:
-            ahead = max(0.0, self.ends_at - self.clock())
-            return max(0.0, self.written / RATE - ahead) * 1000
-
-    def flush(self, fade_ms=120):
-        """Fade what waits to silence over fade_ms and drop the rest."""
-        with self.lock:
-            steps = max(1, fade_ms * RATE // 1000)
-            tail = self.pending[:steps].astype("float32")
-            ramp = 1.0 - np.arange(tail.size, dtype="float32") / steps
-            self.pending = (tail * ramp).astype("<i2")
-
-
-    def drained(self):
-        with self.lock:
-            return not self.pending.size and self.clock() >= self.ends_at
+Player = DuplexPlayer      # the played-position tracker is shared by every bot (maipai_bot_host.speech.duplex)
 
 
 PIPE_QUEUE = 50           # lines waiting for the body helper; when full the oldest audio line goes, never a command
@@ -1339,12 +1268,10 @@ class HomeVoice:
             if first:
                 first = False
                 emit(f"MIC {round((time.monotonic() - woke_at) * 1000)}")
-            if held.qsize() >= HELD_BLOCKS:
-                held.get_nowait()           # Home is slow to answer: keep the newest 5 s
             block = self.guard_block(mic_channel(raw), time.monotonic())
             self.body.mic.update(np.frombuffer(block, "<i2"), time.monotonic())
             self.clip.block(block)
-            held.put_nowait(block)
+            hold(held, block, HELD_BLOCKS)   # Home is slow to answer: keep the newest 5 s
 
     def guard_block(self, block, now):
         """The robot's own voice, or a replay of it, is sent to Home as silence, so it can never be an ask."""
