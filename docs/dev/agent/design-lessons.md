@@ -45,6 +45,16 @@ Findings from building and testing MaiPai Agent on a real robot, written down be
 
 `aplay` fails with "Device or resource busy" while the wake listener or the chat app holds the card. Play cues through the daemon (`POST /api/media/play_sound` with an absolute path), which owns the card.
 
+### Busy microphone, 2026-12-25
+
+- **What the log showed:** `wake.log` holds 13,808 pairs of "audio open error: Device or resource busy" and "The microphone stopped (plughw:CARD=Audio,DEV=0)". That device name belongs to the old kit listener (`maipai-kit`, before the 2026-12-16 rename), which opened the raw card while the daemon still held it and then waited 30 s per restart. The listener since then opens the shared `dsnoop` path (`plug:reachymini_audio_src`) and has no busy lines in the last 48 hours.
+- **Measured over 2026-12-23 14:08 to 2026-12-25 09:24 (from `agent.log`):** the listener held the microphone 94% of the whole time; the rest was conversations (the Home voice client holds the card, expected, 7,357 s in 48 gaps), 54 service restarts (327 s) and 15 listener deaths (441 s). Of the time the robot should have listened, it did 99.5%.
+- **The 15 deaths** were all on 2026-12-25 between 07:08 and 07:35: `ImportError: cannot import name 'onnx_wake'`. The kit code was deployed ahead of the pinned `maipai-bot-host` on the robot, and every retry died the same way, each 30 s apart. The log said only "stopped by itself".
+- **Kit:** the listener opens the card itself and retries a busy card every 0.5 s for up to 20 s (`AGENT_MIC_OPEN_WAIT_S`), prints `READY` only after the first frame arrives, and reopens a stream that ends. The service logs the real reason a listener died and retries after 3, 6, 12, then 30 s. It logs one `wake stats, last hour` line per hour: listener uptime, wakes, near misses, busy opens, word-to-ready milliseconds. No audio, no words.
+- **Local:** never print READY before audio flows; never turn a death into a silent 30 s wait; deploy the pinned package before the code that imports it.
+- **Soft word from sleep is off on the robot:** `AGENT_SOFT_WORD_HEAD` is unset and `models/reachy_name.onnx` is not installed, so no name was ever heard from sleep (`heard its name` appears 0 times in `agent.log`). A NAME line is also dropped silently during the 15 s cooldown after any wake and while a conversation is open (Home's own turn decides then).
+- **Threshold 0.6:** the 25 logged wakes scored 0.62 to 0.97. Of 62 near misses (0.2 to 0.7) only one cluster looks like a person trying again (07:58, 07:59, 08:00 today: 0.68, 0.58, 0.63, under the old 0.7 threshold). Most are isolated blips. Keep 0.6; a two-stage rule needs labeled attempts, which the hourly counters now start to collect.
+
 ## Pollen's six-channel microphone firmware
 
 Use `mic-firmware.sh raw|standard|apply|status` to select, repair or inspect microphone firmware. Channels 1–2 are processed and channels 3–6 are raw; `apply` detects either two or six capture channels, writes `~/.asoundrc`, and enables all six raw mixer channels when present. The kit runs `apply` at every service start, so a software update or reflash repairs the ALSA setup. `dfu-util` exits 251 on success. A backup of the factory image is in `~/audio-firmware-backup` on the robot.

@@ -50,6 +50,29 @@ class NameHead(onnx_wake.NameHead):
         super().__init__(models, NAME_MODEL)
 
 
+def open_mic(device, wait_s, retry_s, parent):
+    """Open the card and read its first frame, trying again while it is busy (the daemon or the Home voice client is still letting go).
+
+    Returns (arecord process, first frame bytes). A busy open prints BUSY on stdout (the service counts it). Gives up after wait_s
+    seconds with one clear message, so the service never waits 30 s for a card that frees up in two.
+    """
+    deadline = time.monotonic() + wait_s
+    while True:
+        rec = subprocess.Popen(
+            ["arecord", "-q", "-D", device, "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"], stdout=subprocess.PIPE)
+        raw = rec.stdout.read(FRAME * 2)
+        if len(raw) == FRAME * 2:
+            return rec, raw
+        rec.terminate()
+        rec.wait()
+        print("BUSY", flush=True)
+        if os.getppid() != parent:
+            sys.exit(0)
+        if time.monotonic() >= deadline:
+            sys.exit(f"The microphone ({device}) was busy or silent for {wait_s:.0f} s. The kit service restarts the listener.")
+        time.sleep(retry_s)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", required=True)
@@ -81,21 +104,26 @@ def main():
     stats = os.environ.get("AGENT_LISTENER_STATS") == "1"
     blocks, stats_at, name_at = 0, time.monotonic(), 0.0
     words = media_words.Words()      # HUM-97, off unless Home turned it on
-    rec = subprocess.Popen(
-        ["arecord", "-q", "-D", args.device, "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"],
-        stdout=subprocess.PIPE)
-    print("READY", flush=True)
     parent = os.getppid()
+    wait_s = float(os.environ.get("AGENT_MIC_OPEN_WAIT_S", "20"))
+    retry_s = float(os.environ.get("AGENT_MIC_RETRY_S", "0.5"))
+    rec, raw = open_mic(args.device, wait_s, retry_s, parent)
+    print("READY", flush=True)         # only now: the first frame has arrived, so the microphone is really open
     last = 0.0
     near = 0.0
     try:
         while True:
             if os.getppid() != parent:     # the kit service is gone: stop, free the microphone
                 sys.exit(0)
-            raw = rec.stdout.read(FRAME * 2)
-            if len(raw) < FRAME * 2:
-                sys.exit(f"The microphone stopped ({args.device}). The kit service restarts the listener.")
-            block = np.frombuffer(raw, dtype=np.int16)
+            if raw is None:
+                raw = rec.stdout.read(FRAME * 2)
+            if len(raw) < FRAME * 2:      # the stream ended: reopen here, with the same patience, not through a service restart
+                rec.terminate()
+                print(time.strftime("%H:%M:%S"), f"the microphone stream ended ({args.device}); reopening", file=sys.stderr, flush=True)
+                rec, raw = open_mic(args.device, wait_s, retry_s, parent)
+                det.reset()
+            frame, raw = raw, None
+            block = np.frombuffer(frame, dtype=np.int16)
             words.block(block)
             if keeper is not None:
                 try:
@@ -119,6 +147,7 @@ def main():
             if 0.2 <= score < args.threshold and time.time() - near > 10:
                 near = time.time()   # a near miss: logged (at most every 10 s) so the threshold can be tuned
                 print(time.strftime("%H:%M:%S"), f"near miss {score:.2f}", file=sys.stderr, flush=True)
+                print(f"NEAR {score:.2f}", flush=True)         # the service counts it for the hourly wake stats
             if score >= args.threshold and time.time() - last > 3:
                 last = time.time()
                 print(f"WAKE {score:.2f}", flush=True)

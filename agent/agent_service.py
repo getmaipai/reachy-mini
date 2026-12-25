@@ -86,6 +86,7 @@ import sleep_sound
 import speaker
 import survey
 import wake_bearing
+import wake_stats
 
 def _append(path, text):
     """Add one block to a kit log file, or say on stderr where it went when the folder will not take it."""
@@ -1096,6 +1097,9 @@ class Companion:
     reconnect_until = None            # monotonic deadline while a dropped Home connection is retried
     retry_at = 0.0                    # next reconnect attempt (monotonic)
     listener_retry_at = 0.0           # no listener restart before this wall-clock time
+    listener_began = 0.0              # monotonic time the running listener started
+    listener_fails = 0                # listeners in a row that died within a minute of starting
+    wstats = None                     # wake_stats.WakeStats: the hourly counters (built on first use)
     overheard_cfg = None              # OverheardSettings (commons presence/overheard_wire): robot.overheard.*, on unless Home turns it off
 
     @property
@@ -1940,10 +1944,12 @@ class Companion:
             return
         if time.time() < self.listener_retry_at:
             return
-        if self.listener:             # it exited by itself: wait before trying again
-            self.listener_retry_at = time.time() + 30
+        if self.listener:             # it exited by itself: say why, then wait a short while that grows to 30 s
+            self.listener_fails = self.listener_fails + 1 if time.monotonic() - self.listener_began < 60 else 1
+            delay = min(30, 3 * 2 ** (self.listener_fails - 1))
+            self.listener_retry_at = time.time() + delay
             self.listener = None
-            log("the wake word listener stopped by itself; retrying in 30 s")
+            log(f"the wake word listener stopped by itself ({listener_death_reason()}); retrying in {delay} s")
             return
         if borrow and not self.borrow_mic():     # idempotent: safe if already released
             return
@@ -1953,6 +1959,7 @@ class Companion:
              "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_HEAD else []),
             stdout=subprocess.PIPE, stderr=open(os.path.join(KIT, "wake.log"), "a"), text=True, cwd=KIT,
             start_new_session=True)   # its own process group, so arecord stops with it
+        self.listener_began = time.monotonic()
         threading.Thread(target=self._read_listener, args=(self.listener,), daemon=True).start()
         log("listening for the wake word")
 
@@ -1964,6 +1971,26 @@ class Companion:
                     AGENT_OBJ.record_wake()
             elif line.startswith("NAME"):
                 self.name_q.put(line.strip())
+            elif line.startswith("NEAR"):
+                try:
+                    self.stats().near(float(line.split()[1]))
+                except (IndexError, ValueError):
+                    pass
+            elif line.startswith("BUSY"):
+                self.stats().busy_open()
+
+    def stats(self):
+        if self.wstats is None:
+            self.wstats = wake_stats.WakeStats(time.monotonic())
+        return self.wstats
+
+    def stats_tick(self, now, should_hear):
+        """Feed the hourly wake counters: should the robot be listening now, and does the listener hold the microphone."""
+        st = self.stats()
+        st.tick(now, should_hear, bool(self.listener and self.listener.poll() is None))
+        line = st.report(now)
+        if line:
+            log(line)
 
     def stop_listener(self):
         p, self.listener = self.listener, None
@@ -2077,6 +2104,7 @@ class Companion:
         # Listen while asleep, and in Home mode also while sitting up with no conversation open (after a restart)
         # and while a dropped connection is retried: the head is up all that time.
         waiting = asleep or (self.home is not None and not self.home.active)
+        self.stats_tick(time.monotonic(), bool(WAKE_WORD and waiting and not self.app_running and not (self.busy and self.busy.is_alive())))
         if WAKE_WORD and waiting and not self.app_running and not busy and now >= self.cooldown:
             self.start_listener()
         elif not self.looking:
@@ -2094,6 +2122,7 @@ class Companion:
                 heard = self.wake_q.get()
                 if waiting and not self.app_running:
                     log(f"heard the wake word ({heard})")
+                    self.stats().wake()
                     self.heard_at = time.monotonic()
                     self.cooldown = now + 15
                     self._run(self._wake_and_chat, "wake word")
@@ -2106,6 +2135,21 @@ class Companion:
                 self._run(self._survey, "idle", False)
             else:
                 self._run(self._sleep)
+
+
+def listener_death_reason():
+    """The last real error line the wake listener wrote to wake.log, so a dead listener says why in agent.log (not only that it died)."""
+    try:
+        with open(os.path.join(KIT, "wake.log"), "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 4000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return "no reason in wake.log"
+    for line in reversed(lines):
+        if line.strip() and "near miss" not in line and "pcm_read" not in line and not line.startswith(("  ", "Traceback")):
+            return line.strip()[:160]
+    return "no reason in wake.log"
 
 
 def uptime():
@@ -2521,6 +2565,7 @@ def main():
                     log(f"microphone open {since:.0f} ms after the wake")
                 elif word == "HEARING":
                     log(f"ready to talk (Home hears you {since:.0f} ms after the wake)")
+                    comp.stats().ready(since)
                     comp.home_hearing()
                     comp.reconnected()
                     eyes.raw("ACK")

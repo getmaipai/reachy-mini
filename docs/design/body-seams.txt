@@ -8,3 +8,4 @@ home_survey.py  # runs under the apps' Python beside the camera library; the sur
 stare_worker.py  # runs inside its own mediapipe virtualenv and reads frames over a pipe: process glue with no behavior another bot shares
 
 dashboard_link.py  # reads the kit-folder file that dashboard-run.sh writes; where this robot's operator dashboard runs is body plumbing, and the report is one optional check-in string Home already validates
+wake_stats.py  # hourly counters for this robot's arecord wake listener process (uptime, busy opens, near misses); no shared definition yet, move to commons bot-host with the next pin bump so StackChan can switch it on
