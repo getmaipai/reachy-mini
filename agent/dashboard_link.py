@@ -1,7 +1,8 @@
 """Where this robot's server dashboard is, for the check-in.
 
 The dashboard runs on the owner's computer, so the robot cannot know its address. `scripts/dashboard-run.sh start` writes the
-address into the kit folder (dashboard-url) and `stop` removes it. The check-in sends it as `dashboard_url` while the file is there.
+address into the kit folder (dashboard-url) and `stop` empties the file. The check-in sends the address as `dashboard_url`, or an
+empty string for an emptied file (Home clears its link then); with no file it sends nothing, so a link typed in Home stays.
 Home keeps only an http or https address of at most 200 characters with no sign-in in it, so the same rule is applied here.
 """
 import os
@@ -30,9 +31,10 @@ def valid(url):
 
 
 def read(path=None):
-    """The address in the file, or None when the file is missing, unreadable or holds something Home would refuse."""
+    """The address in the file; "" for an emptied file (the dashboard was stopped); None when there is no file or it holds something Home would refuse."""
     try:
         with open(path or os.environ.get("AGENT_DASHBOARD_URL_FILE") or FILE, encoding="utf-8") as handle:
-            return valid(handle.read(MAX_LENGTH + 2))
-    except OSError:
+            text = handle.read(MAX_LENGTH + 2)
+    except (OSError, UnicodeDecodeError):
         return None
+    return "" if not text.strip() else valid(text)

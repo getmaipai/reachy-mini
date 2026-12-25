@@ -23,7 +23,7 @@ You will see the robot's card with its mode and volume.
 
 ## Home finds the dashboard by itself
 
-When you start the dashboard, the script also tells the robot its address. If the robot is paired with MaiPai Home, Home shows an Open dashboard link on the robot's card within about 10 seconds. You type nothing. `bash scripts/dashboard-run.sh stop` removes the address from the robot. Home keeps the last address it heard until an admin clears it on the robot's card, so clear it there after you stop the dashboard for good.
+When you start the dashboard, the script also tells the robot its address. If the robot is paired with MaiPai Home, Home shows an Open dashboard link on the robot's card within about 10 seconds. You type nothing. `bash scripts/dashboard-run.sh stop` tells Home the dashboard is stopped, and Home removes the link.
 
 ## What each page does
 

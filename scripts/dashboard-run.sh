@@ -20,7 +20,7 @@ valid_url() { [ "${#1}" -le 200 ] && [[ "$1" =~ ^https?://[A-Za-z0-9._:-]+(/[A-Z
 link_set() { valid_url "$1" || { echo "dashboard: not a plain http or https address, so the robot was not told: $1"; return 1; }
   rssh "printf '%s\n' '$1' > ~/maipai-agent/dashboard-url.new && mv ~/maipai-agent/dashboard-url.new ~/maipai-agent/dashboard-url" && echo "dashboard: the robot now reports $1 to Home" \
     || { echo "dashboard: could not tell the robot. Check its power, Wi-Fi and AGENT_SSH_KEY."; return 1; }; }
-link_clear() { rssh "rm -f ~/maipai-agent/dashboard-url" && echo "dashboard: the robot no longer reports a dashboard address" || echo "dashboard: could not reach the robot to clear its address; run stop again when it is on."; }
+link_clear() { rssh "[ ! -f ~/maipai-agent/dashboard-url ] || : > ~/maipai-agent/dashboard-url" && echo "dashboard: the robot now tells Home the dashboard is stopped" || echo "dashboard: could not reach the robot to clear its address; run stop again when it is on."; }
 running() { [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }
 case "${1:-status}" in
   start)

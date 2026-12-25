@@ -1008,8 +1008,8 @@ class HomeVoice:
         if mood:
             payload["mood"] = mood
         dashboard = dashboard_link.read()
-        if dashboard:
-            payload["dashboard_url"] = dashboard
+        if dashboard is not None:
+            payload["dashboard_url"] = dashboard      # "" tells Home the dashboard was stopped
         ip = local_ip(self.base)
         if ip:
             payload["ip"] = ip

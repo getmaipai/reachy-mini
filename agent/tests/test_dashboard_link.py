@@ -59,6 +59,8 @@ def test_the_check_in_carries_dashboard_url_only_while_the_file_exists(monkeypat
     assert "dashboard_url" not in _capture_checkin(monkeypatch, tmp_path, path)
     path.write_text("http://192.0.2.10:8650/\n")
     assert _capture_checkin(monkeypatch, tmp_path, path)["dashboard_url"] == "http://192.0.2.10:8650/"
+    path.write_text("")      # dashboard-run.sh stop empties the file: Home is told to clear its link
+    assert _capture_checkin(monkeypatch, tmp_path, path)["dashboard_url"] == ""
     path.unlink()
     assert "dashboard_url" not in _capture_checkin(monkeypatch, tmp_path, path)
 
@@ -80,7 +82,10 @@ def test_the_script_writes_and_clears_the_robot_file(tmp_path):
     assert target.read_text().strip() == "http://192.0.2.10:8650/"
     assert dashboard_link.read(str(target)) == "http://192.0.2.10:8650/"
     result = _run(tmp_path, "link-clear")
-    assert result.returncode == 0 and not target.exists()
+    assert result.returncode == 0 and target.read_text() == "" and dashboard_link.read(str(target)) == ""
+    result = _run(tmp_path, "link-clear")      # stopping twice, or with no file, creates nothing new
+    target.unlink()
+    assert _run(tmp_path, "link-clear").returncode == 0 and not target.exists()
 
 
 @pytest.mark.parametrize("url", ["http://u:p@192.0.2.10/", "ftp://192.0.2.10/", "http://192.0.2.10/;rm -rf x", "http://192.0.2.10/'", "http://192.0.2.10/" + "a" * 200, ""])
