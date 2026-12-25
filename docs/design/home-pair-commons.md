@@ -1,7 +1,5 @@
 ---
 title: "home_pair: one pairing definition in commons"
-type: design
-audience: developer
 status: architect APPROVED with five changes (applied below); gateway relation added after; independent diff review running before the Reachy side lands
 ---
 

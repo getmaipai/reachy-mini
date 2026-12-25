@@ -18,6 +18,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/boundary*` (2 files, .txt): no header (first: `boundary-debt.txt`)
 - `docs/design/dashboard-review-2026-12-16.md` (20): Dashboard review, 2026-12-16
 - `docs/design/decisions.md` (40): Design decisions
+- `docs/design/home-pair-commons.md` (79): home_pair: one pairing definition in commons
 - `docs/design/reachy*` (2 files, .md): Soft wake word on Reachy: hardware fit (first: `reachy-soft-word-fit.md`)
 - `docs/design/shared-code-allow.txt` (7): Modules this robot keeps although the name or path matches a shared bot-host module. One line each, with the r
 - `docs/design/reachy-experience/addressee-detection-design.md` (78): Who owns what
