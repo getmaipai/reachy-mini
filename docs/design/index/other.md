@@ -60,7 +60,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/shared_look_runner.py` (50): HUM-84: when the person keeps looking off to one side, glance that way and back.
 - `agent/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `agent/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
-- `agent/smile_reflex.py` (61): HUM-72 local smile gate. Classifier and cue are supplied by the body.
+- `agent/smile_reflex.py` (25): HUM-72 smile gate, Reachy's body seam. The gate and the settings rule are commons (maipai_bot_host.presence.sm
 - `agent/sound_out.py` (102): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
 - `agent/speaker.py` (28): The one owner of the speaker on this robot: only the lease file and the sink. The priority policy (safety line
 - `agent/stare*` (4 files, .py, .sh): Set up look to wake on the robot: a small Python venv with mediapipe and the face landmarker model. (first: `stare-setup.sh`)
