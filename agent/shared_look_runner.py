@@ -48,3 +48,59 @@ def quiet_now(values):
 
 
 _quiet = None
+
+
+# HUM-86: delivering the picture. Home keeps one picture per 4 s per robot and describes one at a time, so a look that meets
+# a refusal is retried briefly and then dropped on purpose; the log always says which.
+import json as _json
+import urllib.error as _urlerror
+
+RETRY_TOO_FAST_S = 5.0      # Home's floor between pictures is 4 s (MIN_FRAME_INTERVAL_MS)
+RETRY_BUSY_S = 6.0          # Home is describing another picture or running a chat turn
+RETRY_DOWN_S = 5.0          # Home is restarting or being shipped
+MAX_RETRIES = 3             # after about 15 s the person has looked elsewhere: the picture is old, so it is dropped
+_WAITS = {"too_fast": RETRY_TOO_FAST_S, "busy": RETRY_BUSY_S}
+
+
+def direction(yaw):
+    """Words for a yaw in degrees (positive is the robot's left)."""
+    return f"{'left' if yaw > 0 else 'right'} ({abs(yaw):.0f} deg)"
+
+
+def followed_line(yaw):
+    return f"shared look: followed to the {direction(yaw)}"
+
+
+def _reason(exc):
+    """What went wrong, in a few words with no picture content: the Home code, the HTTP status or the connection error."""
+    if isinstance(exc, _urlerror.HTTPError):
+        try:
+            code = _json.loads(exc.read()).get("code", "")
+        except (OSError, ValueError, AttributeError):
+            code = ""
+        return code or f"HTTP {exc.code}", exc.code
+    inner = getattr(exc, "reason", None) or exc
+    return f"Home unreachable: {inner}", None
+
+
+def deliver_shared_look(post, stopping, yaw, log):
+    """Send one look through post() (it raises on failure). Returns "sent", "dropped" or "stopped". Logs each step with `log`."""
+    for attempt in range(MAX_RETRIES + 1):
+        try:
+            post()
+        except (OSError, ValueError) as exc:
+            why, status = _reason(exc)
+            if status in (400, 401, 403, 404, 413, 415) or (status is not None and status not in (429, 503) and status < 500):
+                log(f"shared look: dropped ({why}); sending it again would be refused the same way")
+                return "dropped"
+            if attempt == MAX_RETRIES:
+                log(f"shared look: dropped ({why}); gave up after {MAX_RETRIES} retries, the look is too old to be useful")
+                return "dropped"
+            pause = _WAITS.get(why, RETRY_DOWN_S)
+            log(f"shared look: retry {attempt + 1} in {pause:.0f} s ({why})")
+            if stopping.wait(pause):
+                return "stopped"
+            continue
+        log(f"shared look: sent (looked {direction(yaw)})")
+        return "sent"
+    return "dropped"

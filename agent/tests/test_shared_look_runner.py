@@ -156,3 +156,81 @@ def test_a_glance_stays_on_what_they_look_at_before_turning_back():
     out, back = cues.steps[0][0], cues.steps[1][0]
     assert out == 100.6                                           # planned from the moment it was decided
     assert back - out >= 0.8 + home_gestures.NOTICE_HOLD_S - 1e-6
+
+
+# --- HUM-86: a look taken while Home is up is delivered once; a refused one is retried or dropped on purpose, and the log says which ---
+import urllib.error
+
+
+class Wait:
+    """A stopping event whose wait records the pause and never sleeps."""
+
+    def __init__(self):
+        self.pauses = []
+
+    def wait(self, seconds):
+        self.pauses.append(seconds)
+        return False
+
+
+def http_error(code, said=""):
+    import io
+
+    return urllib.error.HTTPError("https://192.0.2.5:3000/x", code, "x", {}, io.BytesIO(('{"code": "%s"}' % said).encode()))
+
+
+def deliver(outcomes):
+    posts, lines, stop = [], [], Wait()
+
+    def post():
+        posts.append(1)
+        result = outcomes[len(posts) - 1]
+        if isinstance(result, BaseException):
+            raise result
+    state = runner.deliver_shared_look(post, stop, -30.0, lines.append)
+    return state, len(posts), lines, stop.pauses
+
+
+def test_a_delivered_look_logs_sent_once():
+    state, posts, lines, _ = deliver([None])
+    assert (state, posts) == ("sent", 1)
+    assert lines == ["shared look: sent (looked right (30 deg))"]
+
+
+def test_too_fast_waits_past_the_floor_and_retries_once():
+    state, posts, lines, pauses = deliver([http_error(429, "too_fast"), None])
+    assert (state, posts) == ("sent", 2)
+    assert pauses and pauses[0] >= runner.RETRY_TOO_FAST_S >= 5      # Home's own floor is 4 s
+    assert any("retry" in line and "too_fast" in line for line in lines)
+
+
+def test_busy_is_retried_then_dropped_on_purpose():
+    state, posts, lines, _ = deliver([http_error(503, "busy") for _ in range(9)])
+    assert state == "dropped" and posts == 1 + runner.MAX_RETRIES
+    assert lines[-1].startswith("shared look: dropped") and "busy" in lines[-1]
+
+
+def test_home_unreachable_says_why_and_retries_quietly():
+    state, posts, lines, _ = deliver([urllib.error.URLError(ConnectionRefusedError(111, "Connection refused")), None])
+    assert (state, posts) == ("sent", 2)
+    assert "Connection refused" in " ".join(lines)
+
+
+def test_a_refusal_that_will_not_change_is_dropped_at_once():
+    state, posts, lines, _ = deliver([http_error(403, "vision_on_demand")])
+    assert (state, posts) == ("dropped", 1) and "vision_on_demand" in lines[-1]
+
+
+def test_stopping_ends_the_retries():
+    class Stopped(Wait):
+        def wait(self, seconds):
+            return True
+    posts = []
+    lines = []
+    state = runner.deliver_shared_look(lambda: (posts.append(1), (_ for _ in ()).throw(OSError("down")))[1], Stopped(), 10.0, lines.append)
+    assert state == "stopped" and len(posts) == 1
+
+
+def test_followed_line_names_the_direction():
+    assert runner.followed_line(-30.0) == "shared look: followed to the right (30 deg)"
+    assert runner.followed_line(20.0) == "shared look: followed to the left (20 deg)"

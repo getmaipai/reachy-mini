@@ -1192,26 +1192,22 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
 
 
 def send_shared_look(camera, base, cookie, stopping, yaw, wait_s):
-    """HUM-84: one scene picture of where the person was looking, taken once the glance has arrived."""
+    """HUM-84/HUM-86: one scene picture of where the person was looking, taken once the glance has arrived, delivered once."""
+    import shared_look_runner
     if stopping.wait(wait_s):
         return
     jpeg = camera.get_frame_jpeg()
     if not jpeg:
         return
-    try:
+
+    def post():
         target = home_ports.HomePorts(base).base_for("vision")
         request = urllib.request.Request(f"{target}/api/devices/me/vision?purpose=shared_look&bearing_deg={yaw:.0f}", data=jpeg, method="POST",
                                          headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})   # Origin as the scene upload sends it
         with urllib.request.urlopen(request, timeout=15, context=home_pair.ssl_context()):
             pass
-    except (OSError, ValueError) as exc:
-        said = ""
-        if isinstance(exc, urllib.error.HTTPError):
-            try:
-                said = f" {exc.code} {json.loads(exc.read()).get('code', '')}"
-            except (OSError, ValueError, AttributeError):
-                said = f" {exc.code}"
-        print(f"shared look picture not sent: {type(exc).__name__}{said}", file=sys.stderr, flush=True)
+
+    shared_look_runner.deliver_shared_look(post, stopping, yaw, lambda line: print(line, file=sys.stderr, flush=True))
 
 
 def cue_command(item):
@@ -1720,6 +1716,8 @@ def main():
                             read = look_reads.take(now)
                             if read is not None:
                                 glance = look_runner.step(time.monotonic(), read[0], read[1], aim)
+                                if glance is not None:
+                                    print(shared_look_runner.followed_line(glance), file=sys.stderr, flush=True)
                                 if glance is not None and follow["picture"]:
                                     # Once the head is there: the turn takes at least GLANCE_MIN_S, and the picture used to be taken in it.
                                     wait_s = max(home_gestures.GLANCE_MIN_S, abs(glance - aim[0]) / home_gestures.GLANCE_DEG_PER_S) + 0.3
