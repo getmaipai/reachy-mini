@@ -15,6 +15,7 @@ import subprocess
 import time
 
 from maipai_bot_host import motion_plan as _plan
+from maipai_bot_host import motion_policy as _motion_policy
 from maipai_bot_host.motion_plan import MoveRefused  # noqa: F401  (the kit and its tests read it here)
 
 MARGIN_DEG = 10.0               # stay this far inside every mechanical limit
@@ -142,7 +143,10 @@ class Gate:
             return self.send(path, body, timeout)
         if path in (GOTO, WAKE_UP, SLEEP, ENABLE) and not self.governed():
             raise MoveRefused(f"{path} refused: the motion governor is not running in the daemon (no fresh beat in {BEAT_FILE}), so its speed would not be limited and nothing is sent. Run install.sh again; if the daemon was only just restarted, try again in a few seconds.")
-        if path in (GOTO, WAKE_UP, SLEEP, ENABLE) and self.blocked():
+        # The shared policy decides; Reachy supplies one fact. blocked() is held, lying down or being felt (handling_watch).
+        if path in (GOTO, WAKE_UP, SLEEP, ENABLE) and not _motion_policy.decide(
+            _motion_policy.Facts(held=bool(self.blocked())), f"reachy:{path}", now=self.clock(), recent=[]
+        )[0]:
             raise MoveRefused(f"{path} refused: the robot is held or lying down. It moves again when it is set down.")
         if path == ENABLE:
             self._spaced("enable")

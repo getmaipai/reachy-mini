@@ -92,3 +92,26 @@ def test_the_governor_is_looked_for_in_pollens_backend(tmp_path):
     assert not motion_gate.governed(str(backend), str(beat))      # marked but not running: no beat, fail closed
     beat.write_text('{"at": %f}' % time.time())
     assert motion_gate.governed(str(backend), str(beat))
+
+
+
+
+def test_the_held_refusal_comes_from_the_shared_motion_policy():
+    """Golden: Reachy supplies only Facts.held = blocked() (held, lying down or being felt); every other fact stays off."""
+    assert motion_gate._motion_policy.__name__ == "maipai_bot_host.motion_policy"
+    for blocked in (False, True):
+        gate, clock, sent, _ = make(blocked=blocked)
+        for path in ("/api/move/goto", "/api/move/play/wake_up", "/api/move/play/goto_sleep", "/api/motors/set_mode/enabled"):
+            clock.t += 10
+            if blocked:
+                with pytest.raises(motion_gate.MoveRefused, match="held or lying down"):
+                    gate.call(path, {})
+            else:
+                gate.call(path, {})
+        assert bool(sent) is (not blocked)
+
+
+def test_motors_off_bypasses_the_policy_while_held():
+    gate, clock, sent, _ = make(blocked=True)
+    gate.call("/api/motors/set_mode/disabled")
+    assert [p for p, _ in sent] == ["/api/motors/set_mode/disabled"]
