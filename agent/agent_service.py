@@ -145,6 +145,33 @@ SLEEPY = L("AMBER", 0.2, 0.0)
 ERROR = L("RED", 0.7, 0.8)
 OFF = L("OFF", 0.0)
 
+# Resting mood (care_mood_unit.py, the shared care rule): the idle eyes show it. Plain is the usual white; a cared-for robot rests warm,
+# a neglected one rests blue and dim, the same look as the sad emotion family. Only the idle look changes: listening, thinking,
+# speaking, emotions and errors stay as they are. Everything else about the mood is Home's: it explains the reason from the check-in.
+IDLE_HAPPY = L("AMBER", 0.8, 0.15)
+IDLE_SAD = L("BLUE", 0.35, 0.2)
+
+
+class _MoodLook:
+    at, look = -1e9, None
+
+
+MOOD_LOOK = _MoodLook()
+MOOD_READ_S = 5.0           # the record is a small file read; the loop asks every 50 ms
+
+
+def idle_look(now):
+    """The resting look for the care mood, read at most every MOOD_READ_S seconds. Any trouble reading it: the plain look."""
+    if now - MOOD_LOOK.at >= MOOD_READ_S or MOOD_LOOK.look is None:
+        MOOD_LOOK.at = now
+        try:
+            level = care_mood_unit.DEFAULT.record().get("level")
+        except Exception:
+            level = None
+        MOOD_LOOK.look = {"happy": IDLE_HAPPY, "sad": IDLE_SAD}.get(level, IDLE)
+    return MOOD_LOOK.look
+
+
 RAINBOW = ["RED", "AMBER", "GREEN", "CYAN", "BLUE", "MAGENTA"]
 
 # Emotion families: (look, script name). Every emotion in Pollen's library.
@@ -2560,7 +2587,7 @@ def main():
         elif convo:
             look, ctx = {"listen": LISTEN, "think": THINK, "speak": SPEAK}[convo[0]], convo[0]
         else:
-            look, ctx = IDLE, "idle"
+            look, ctx = idle_look(now), "idle"
 
         if ramp:
             i0, i1, t0, dur, rlook = ramp

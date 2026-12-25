@@ -88,3 +88,40 @@ def test_a_pat_and_a_settings_push_reach_the_mood(monkeypatch, tmp_path):
     assert mood.record()["last_care"] == "pet"
     agent_service.care_mood_settings({"robot.mood.sad_after_days": 4})
     assert mood.rule.sad_after_days == 4
+
+
+def test_the_resting_eyes_follow_the_mood(monkeypatch, tmp_path):
+    import agent_service
+
+    mood, clock = make(tmp_path)
+    monkeypatch.setattr(care_mood_unit, "DEFAULT", mood)
+    agent_service.MOOD_LOOK.at = -1e9                                   # drop the cached reading
+    assert agent_service.idle_look(0.0) == agent_service.IDLE            # never cared for: plain, the usual white
+    mood.care("pet")
+    assert agent_service.idle_look(100.0)["c"] == "AMBER"                # cared for today: happy, warm
+    clock["day"] = datetime.date(2026, 12, 9)                            # eight days with no care
+    sad = agent_service.idle_look(200.0)
+    assert sad["c"] == "BLUE" and sad["i"] < agent_service.IDLE["i"]
+    mood.settings({"robot.mood.care": False})                            # Home turned the rule off: plain again
+    assert agent_service.idle_look(300.0) == agent_service.IDLE
+
+
+def test_the_mood_is_read_at_most_every_few_seconds(monkeypatch, tmp_path):
+    import agent_service
+
+    mood, _ = make(tmp_path)
+    reads = []
+    monkeypatch.setattr(care_mood_unit, "DEFAULT", mood)
+    monkeypatch.setattr(mood, "record", lambda: reads.append(1) or {"level": "plain"})
+    agent_service.MOOD_LOOK.at = -1e9
+    for t in (0.0, 0.5, 1.0, 2.0):
+        agent_service.idle_look(t)
+    assert len(reads) == 1
+
+
+def test_the_idle_branch_of_the_main_loop_asks_for_the_mood_look():
+    import inspect
+
+    import agent_service
+
+    assert 'look, ctx = idle_look(now), "idle"' in inspect.getsource(agent_service)

@@ -27,6 +27,10 @@ Everything here is design or untested code. Treat it as a plan until a page says
 
 What testing MaiPai Agent taught us (volume resets, clock jumps, wake timing, shared sound card) is in [Spark design lessons](../agent/design-lessons.md). The reference for what the `host/` code has to match is [How the Reachy Mini Wireless works](../stock-robot/index.md), including the [rebuild guide](../stock-robot/rebuild-guide.md), which says where the local brain plugs in.
 
+## Before this can ship: the child-present hold
+
+With MaiPai Home as the brain, Home gates every reply and command for a child before it reaches the robot, so the agent holds nothing back itself (decision 2026-12-25). The own-AI path has no Home in front, so it must apply the shared hold itself: commons `child_gate` (capability `child_gate`) fed by the robot's own presence reading, checked before any consequential command, any memory write and any web search, as commons `brain/own_llm.py` already does for the last two. Do not publish a Local release until a test drives that hold on this robot.
+
 ## Release rule
 
 No release of the `host/` code is published until the owner has seen it work and says it is ready. See [decision 0005](../../decisions/0005-name-the-parts-and-hold-the-full-release.md). `scripts/publish-release.sh` refuses to run without the owner's approval file.
