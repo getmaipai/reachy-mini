@@ -669,3 +669,10 @@ Home's `alarm` command is played by commons `initiative/alarm.py` (`AlarmControl
 - **"Stop".** With local commands on, a spoken "stop" during an alarm sends one `alarm_action` acknowledgement up the channel and silences nothing. Only Home's `cleared` or `false_alarm` ends it.
 - **Rule:** nothing about an alarm is decided here. A change to when or what it plays goes into commons.
 
+
+## Follow-ups and a spoken stop belong to Home on the two-way wire (2026-12-25)
+
+- **The robot builds neither.** A Home session streams the mic for the whole session, so Home hears a follow-up with no second wake word, and Home's own stop list ("stop", "quiet", "enough" and a few more) cuts the reply by sending `flush`. The robot's half is to keep streaming after a reply and to obey `flush`: fade the queued audio, stop the motion, stay in the session.
+- **Do not add the shared `speech/follow_up.py` or `speech/barge.py` here.** They serve a bot that takes turns and listens for the stop word itself. On this wire they would be a second copy of a decision Home already makes.
+- **Open:** `robot.follow_up.seconds` is not read. The session stays open until its idle time (`AGENT_HOME_IDLE_S`, else the auto-sleep minutes), which is much longer than the 8 second default of that setting.
+- **Tests:** `agent/tests/test_follow_up_and_stop.py` drives both through the real client against a stand-in Home. The stop test fails when the `flush` frame is left out.
