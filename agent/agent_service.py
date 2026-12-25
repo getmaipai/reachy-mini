@@ -95,6 +95,7 @@ import startup_lockout
 import owner_volume
 import sleep_sound
 import speaker
+import reply_listen
 import survey
 import wake_bearing
 import wake_stats
@@ -1059,6 +1060,10 @@ class HomeVoice:
         self.active = self.trying = False
         self._say("sleep")
 
+    def said(self, text):
+        """The robot said this line by itself (an announce). The client tells Home now, or in the hello of the next wake."""
+        self._say(reply_listen.said_command(text))
+
 
 RECONNECT_S = 120.0          # how long a dropped Home connection is retried before the robot lies down
 RECONNECT_FIRST_S, RECONNECT_EVERY_S = 5.0, 8.0
@@ -1208,6 +1213,46 @@ class Companion:
     def activity(self, now):
         self.last_talk = time.monotonic()
 
+    reply_window = None           # the shared reply window (commons speech.reply_window), made on first use
+
+    def reply_expected(self, rest):
+        """The voice client's LISTEN line: the robot asked a question and it has been heard to its end. Stay in the
+        conversation, microphone open and no wake word needed, until the window closes or the person answers."""
+        seconds = reply_listen.listen_seconds(rest)
+        if seconds is None:
+            return False
+        self.reply_window = self.reply_window or reply_listen.ReplyWindow()
+        self.reply_window.open(time.monotonic(), seconds)
+        self.last_talk = time.monotonic()
+        log(f"the robot asked a question: listening for the answer for {seconds:g} s, no wake word needed")
+        return True
+
+    def reply_answered(self):
+        """The person spoke: the wait for an answer is over."""
+        if self.reply_window is not None:
+            self.reply_window.close()
+
+    def reply_waiting(self):
+        """True while an answer is awaited. The idle clock stays fresh meanwhile, so nothing sends the robot to sleep or rest."""
+        if self.reply_window is None or not self.reply_window.waiting(time.monotonic()):
+            return False
+        self.last_talk = time.monotonic()
+        return True
+
+    def asked_aloud(self, text):
+        """An announce the robot said by itself ended as a question: Home is told what was said and a conversation is opened
+        (or kept open) for the answer. True when it listens."""
+        if not reply_listen.expects_reply(text) or self.home is None or self.handled:
+            return False
+        self.home.said(text)                 # before the wake, so a new conversation carries it in its hello
+        if not self.home.active:
+            self._wake_home("question asked")
+        self.reply_window = self.reply_window or reply_listen.ReplyWindow()
+        self.reply_window.open(time.monotonic())
+        self.last_talk = time.monotonic()
+        log("the announce asked a question: listening for the answer, no wake word needed")
+        return True
+
     def _run(self, fn, *args):
         if self.busy and self.busy.is_alive():
             return
@@ -1256,7 +1301,7 @@ class Companion:
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
         self._end_rest()
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
-        self.quiet_ready = why in ("revive", "resume", "look", "announce", "soft word")       # a look wakes it softly: no chime
+        self.quiet_ready = why in ("revive", "resume", "look", "announce", "soft word", "question asked")       # a look wakes it softly: no chime
         if why == "soft word":
             log("waking up (soft word): quiet, no sound and no head move, until MaiPai Home says the words were for the robot")
         else:
@@ -1318,6 +1363,8 @@ class Companion:
         if not (SURVEY and self.home is not None and self.handling is not None and not self.handled
                 and not GUARD.faulted and not busy):
             return False
+        if self.reply_waiting():
+            return False                  # the robot asked a question: a look-around would close the conversation
         why = self.survey.due(now, time.monotonic() - self.last_talk)
         if why is None:
             return False
@@ -1895,6 +1942,8 @@ class Companion:
             return ok
 
         result = self.speak_awake(say)
+        if result == "said":
+            self.asked_aloud(text)
         answer = {"result": result}
         if result == "said" and said.get("heard"):
             answer["heard_by_someone"] = True     # only a yes is sent: a body that cannot tell stays silent on it
@@ -2837,6 +2886,8 @@ def main():
                     convo = {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(rest)
                     if rest == "speaking":
                         comp.activity(now)
+                elif word == "LISTEN":
+                    comp.reply_expected(rest)
                 elif word == "TRACE":
                     comp.home.tracing = rest.startswith("on")
                     comp.home.keep_words = rest == "on words"
@@ -2849,6 +2900,7 @@ def main():
                     elif not comp.home.tracing:
                         record_turn(word, rest, False)
                     if word == "USER":
+                        comp.reply_answered()
                         eyes.raw("ACK")
                 elif word == "LOOK":
                     log("a held look in the conversation: listening pose on, MaiPai Home told (look)")

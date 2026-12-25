@@ -24,3 +24,5 @@ motion
 touch
 power
 motion_policy
+placement
+reply_window

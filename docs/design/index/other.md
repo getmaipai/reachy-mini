@@ -28,7 +28,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `agent/brain-mode.sh` (131): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
 - `agent/camera*` (2 files, .py, .sh): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and  (first: `camera-color.sh`)
-- `agent/capabilities.txt` (26): What this robot has and runs (capability names in maipai_bot_host.capabilities.KNOWN). One name per line.
+- `agent/capabilities.txt` (28): What this robot has and runs (capability names in maipai_bot_host.capabilities.KNOWN). One name per line.
 - `agent/care_mood_unit.py` (73): Care mood on this robot: only the counting. The rule and the record are commons `maipai_bot_host.care_mood` (c
 - `agent/check.sh` (77): Read-only status checks for a Reachy Mini robot. Every check prints one verdict line.
 - `agent/clip_rules.py` (25): Canned clips for the moments the brain is down. The rules are shared by every bot: maipai_bot_host.speech.offl
@@ -59,6 +59,8 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/offline_alerts.py` (10): What the robot says by itself when MaiPai Home is away: a low battery. The rule is shared by every bot:
 - `agent/overheard_keeper.py` (88): Overheard: while the robot waits for its wake word, the listener keeps the last seconds of sound in memory onl
 - `agent/owner_volume.py` (4): The owner's speaker volume, set by a spoken command. The rule is shared by every bot: maipai_bot_host.speech.v
+- `agent/placement_seam.py` (48): Where this robot stands: the body's part of the shared placement guess (maipai_bot_host.presence.placement).
+- `agent/reply_listen.py` (40): A spoken question opens the microphone: this robot's side of the shared rule (maipai_bot_host.speech.reply_win
 - `agent/run.sh` (16): Start the kit service on the robot. cron calls this at boot and every
 - `agent/safety_alarm.py` (135): Home's `alarm` command, Reachy's seam: a chime and Home's recorded alarm line, loud, until Home says the alarm
 - `agent/self_voice.py` (17): The robot never takes its own voice, or a replay of it, for a person. The guard is shared by every bot:
@@ -113,7 +115,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
-- `agent/tests/test*` (141 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (143 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header

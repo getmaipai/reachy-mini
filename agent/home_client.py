@@ -43,6 +43,7 @@ from maipai_bot_host.speech.duplex import DuplexClient, DuplexFault, DuplexHandl
 from maipai_bot_host.presence.overheard_wire import OverheardClip, send as send_overheard
 
 from maipai_bot_host.presence import source_feed
+from maipai_bot_host.speech import duplex_wire
 from maipai_bot_host.presence.source_feed import CLIP_MAX_S, CLIPS_PER_SESSION  # noqa: F401  (the tests read them here)
 
 import home_clips
@@ -53,6 +54,7 @@ import home_pair
 import home_ports
 import motion_gate
 import owner_volume
+import reply_listen
 import self_voice
 import speaker
 
@@ -1193,6 +1195,10 @@ class HomeVoice:
     reply_trace = None       # the traced reply now playing
     reply_started = False
     reply_all_sent = False
+    reply_open = False         # a reply's audio is arriving: set at its start, cleared when Home says it sent it all
+    said = None                # a line the robot said by itself just before this session, told to Home in the hello
+    said_at = 0.0              # when it was said (time.monotonic)
+    live_client = None         # the duplex client of the open session, for a line said during it
     connect_first = False    # a retry while Home is away: the microphone stays with the wake listener until Home has answered
     mic_released = None      # set by the kit's "mic" line, once the wake listener has let the microphone go
 
@@ -1228,6 +1234,7 @@ class HomeVoice:
                 await open_microphone()         # a person woke it: listen while Home connects, so the first words are kept
             playback = subprocess.Popen(self.playback_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
             client = self.duplex_client()
+            self.live_client = client
             handler = self.reply_handler(client, player, idle)
 
             async def opened():
@@ -1289,6 +1296,9 @@ class HomeVoice:
 
                 extra.append(watch_stare)
             hello = {"woke": self.woke} if self.woke else None
+            if self.said and time.monotonic() - self.said_at <= reply_listen.SAID_FRESH_S:
+                hello = dict(hello or {}, said=self.said)       # only a line said just now: an old one is nothing to answer
+            self.said = None
             try:
                 outcome = await client.run(held, handler, player, hello=hello, on_open=opened, tasks=extra,
                                            on_first_block=lambda: emit(f"HEARING {round((time.monotonic() - woke_at) * 1000)}"))
@@ -1307,6 +1317,8 @@ class HomeVoice:
             raise Fault("Home closed the voice connection; say Hey Reachy to start again")
         finally:
             stop.set()
+            self.live_client = None
+            self.reply_open = False
             self.clip.reset()
             self.body.sleep()
             self.session_running = False
@@ -1463,6 +1475,7 @@ class HomeVoice:
                 player.start(generation or player.generation + 1)
                 voice.reply_trace = voice.trace_id
                 voice.reply_started = voice.reply_all_sent = False
+                voice.reply_open = True
                 await voice._trace(self._socket(), "robot_received")
 
             def flush(self, fade_ms):
@@ -1482,6 +1495,11 @@ class HomeVoice:
                 elif payload.get("name") == "send_evidence":
                     voice.evidence_on = True
 
+            def reply_window(self, seconds):
+                """Home expects an answer to the line being said (a question): tell the kit once it has played to its end."""
+                idle.touch()
+                asyncio.ensure_future(voice.listen_after_reply(player, seconds, idle))
+
             def look(self):
                 voice.body.look_now()          # you finished asking: the picture that goes with it, taken now
 
@@ -1494,6 +1512,7 @@ class HomeVoice:
                 voice.engage({"type": "state", "value": value})
                 if value == "listening":
                     voice.reply_all_sent = True     # Home says this once it has sent the whole reply
+                    voice.reply_open = False
                 emit(f"STATE {value}")
                 voice.body.state(value)
                 idle.touch()
@@ -1514,6 +1533,32 @@ class HomeVoice:
                 return player.drained()
 
         return Reply()
+
+    async def listen_after_reply(self, player, seconds, idle, wait_s=reply_listen.PLAYED_WAIT_S, step_s=0.1):
+        """Print "LISTEN <seconds>" for the kit when the line Home wants answered has been heard to its end, so the window is
+        not used up by a long line. A line the robot said by itself has no audio here and is reported at once."""
+        deadline = time.monotonic() + wait_s
+        while (self.reply_open or not player.drained()) and time.monotonic() < deadline:
+            await asyncio.sleep(step_s)
+        idle.touch()
+        emit(f"LISTEN {seconds:g}")
+
+    async def tell_said(self, text):
+        """The robot said this line by itself (an announce). In a session Home hears of it now; otherwise in the next hello."""
+        waited = 0.0
+        while self.live_client is not None and getattr(self.live_client, "socket", None) is None and waited < reply_listen.CONNECT_WAIT_S:
+            await asyncio.sleep(0.1)        # a session is opening (the announce woke the robot): its hello has gone, so wait for the socket
+            waited += 0.1
+        socket = getattr(self.live_client, "socket", None)
+        if socket is None:
+            self.said, self.said_at = text, time.monotonic()
+            return False
+        try:
+            await socket.send(json.dumps(duplex_wire.said(text)))
+        except Exception as exc:
+            print(f"could not tell Home what the robot said ({type(exc).__name__}); the answer may need the robot's name", file=sys.stderr, flush=True)
+            return False
+        return True
 
     async def _listen(self, socket, player, idle):
         """Apply what Home sends on one socket (the session itself runs the same handler through the shared client)."""
@@ -1752,6 +1797,10 @@ async def main():
         elif command == "mic":
             if voice.mic_released is not None:
                 voice.mic_released.set()
+        elif command.startswith("said "):
+            text = reply_listen.said_text(command)
+            if text:
+                await voice.tell_said(text)
         elif command.startswith("features "):
             try:
                 apply_features(voice.body, json.loads(command[len("features "):]))

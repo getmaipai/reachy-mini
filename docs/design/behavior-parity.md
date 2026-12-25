@@ -2,7 +2,7 @@
 
 # Bot behavior parity
 
-This table lists 171 bot behaviors; Reachy implements 90 and StackChan 129. Each row names the commons module and capability that define it, then how each bot stands: implemented, partial, not-possible (with the hardware reason) or not-yet. Rows marked `proposed:` still need a commons definition.
+This table lists 173 bot behaviors; Reachy implements 92 and StackChan 133. Each row names the commons module and capability that define it, then how each bot stands: implemented, partial, not-possible (with the hardware reason) or not-yet. Rows marked `proposed:` still need a commons definition.
 
 Built from code reading on 2026-12-24 (origin/main of each repo). A row is implemented only where code is wired; nothing here was seen on a robot unless a row says so. Where the other bot's code could not be proven, the row says not-yet.
 
@@ -63,7 +63,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Jerk-limited rest-to-rest move curves (`motion-curves`) | `expression/curves.py`, `motion` | implemented | not-yet |
 | One shared expression vocabulary rendered per body (`expression-primitives`) | `expression/primitives.py`, `-`, seam PrimitiveRenderer | not-yet | implemented |
 | Home cue mapped to one expression primitive (`cue-to-primitive`) | `cue.py`, `-`, seam ExpressionHooks | not-yet | implemented |
-| Expression withheld by a reason (hand near, dock, child) (`expression-suppression`) | `expression/suppression.py`, `-`, seam SuppressionContext | not-yet | not-yet |
+| Expression withheld by a reason (hand near, dock, child) (`expression-suppression`) | `expression/suppression.py`, `-`, seam SuppressionContext | not-yet | implemented: alarm, held and muted are supplied; the other reasons have no source on this body |
 | Motion priority: reflex above tracking above idle (`motion-arbitration`) | `presence/arbitration.py`, `motion` | not-yet | not-yet |
 | One rule scores what the bot looks at (`attention-scorer`) | `presence/interest.py`, `-` | implemented | not-yet |
 | Look at interesting objects like a person would (`gaze-by-interest`) | `presence/gaze_interest.py`, `camera`, seam GazeChooser | implemented | not-yet |
@@ -72,7 +72,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Speech just before a wake is kept and sent with it (`overheard-then-addressed`) | `presence/overheard.py`, `overheard` | implemented | not-yet |
 | Sense a hand on the body early from IMU (`first-sign-of-hand`) | `presence/first_sign.py`, `motion` | implemented | not-yet |
 | A stuck servo is detected and recovered (`motor-health-watchdog`) | `presence/motor_health.py`, `motion` | implemented | not-possible: the servos report position, load and temperature but no fault flag; a load threshold would be a guess (hardware-fit.md, item 9) |
-| Spoken low-battery line while Home is away (`battery-lines`) | `presence/battery_lines.py`, `power` | implemented | not-yet |
+| Spoken low-battery line while Home is away (`battery-lines`) | `presence/battery_lines.py`, `power` | implemented | implemented: the shared percent line; the unit says it whether or not Home is reachable |
 | Heat drops vision rate, then gestures, then voice (`thermal-load-shed`) | `presence/thermal.py`, `resource_guard` | partial: temperature reported, no load shedding | not-yet |
 | Saying stop ends the turn (`stop-word`) | `speech/barge.py`, `-` | not-yet | implemented |
 | Mic reopens after a reply for a follow-up (`follow-up-window`) | `speech/follow_up.py`, `speaker_id` | not-yet | implemented |
@@ -138,6 +138,8 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Sweep left and right to find a speaker with no face (`voice-search-sweep`) | none, `proposed:voice_search_sweep`, seam SweepPolicy | implemented | implemented |
 | Soft chime when Home starts hearing (`wake-chime`) | none, `proposed:wake_chime`, seam EarconPlayer | implemented | implemented |
 | Never speak asleep: wake first, then speak (`wake-first-speech`) | none, `proposed:wake_before_speech`, seam WakePolicy | implemented | implemented |
+| A reconnect to Home never takes the microphone before Home has answered; the wake listener keeps it during an outage (`reconnect-keeps-wake-mic`) | none, `proposed:reconnect_mic_hold`, seam MicHandOff | implemented: the kit sends reconnect, the voice client connects and says hello first, and the microphone is handed over only after ANSWERED | implemented: the wake word runs on the unit and there is no reconnect loop: one socket per wake, no microphone audio sent before the hello; not proven on a unit with Home down |
+| A wake while Home is away still answers time, timer, volume and stop on the bot, and says the outage once (`outage-local-commands`) | none, `proposed:outage_local_commands`, seam LocalCommandRunner | implemented: with AGENT_LOCAL_COMMANDS=1 and the keyword model installed; off by default | not-yet: speech-to-text is Home's on a Home-brained unit, so nothing hears a command while Home is away; not shown to be a hardware limit |
 | Boot silent and asleep by default (`boot-asleep`) | none, `proposed:boot_asleep`, seam BootPolicy | implemented | not-yet |
 | Home's sleep command ends the session and sleeps (`sleep-on-home-request`) | none, `proposed:sleep_command`, seam SleepHook | implemented | not-yet |
 | Hold a listening pose while Home listens (`listening-pose`) | none, `proposed:listening_pose`, seam PrimitiveRenderer | implemented | implemented |
@@ -146,7 +148,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Spoken turn, look, face-front and hold-still commands (`spoken-head-commands`) | none, `proposed:spoken_head_commands`, seam CommandHandler | implemented | implemented |
 | Look around once after wake and settle on a face (`look-around-on-wake`) | none, `proposed:wake_look_around`, seam WakeLookPolicy | implemented | implemented |
 | Connecting pulse, then a signal that it can hear you (`ready-to-talk`) | none, `proposed:ready_cue`, seam EarconPlayer | implemented | implemented |
-| Low power slows every motor (`low-battery-slowdown`) | none, `proposed:power_slowdown`, seam MotionGovernor | implemented | not-yet |
+| Low power slows every motor (`low-battery-slowdown`) | none, `proposed:power_slowdown`, seam MotionGovernor | implemented | implemented: the unit's own limiter slows the motors and reports it under the shared name |
 | One owner of the speaker with a priority order (`speaker-owner`) | none, `proposed:speaker_owner`, seam SpeakerArbiter | implemented | implemented |
 | Heard and said text shown while Home's trace is on (`turn-trace`) | none, `proposed:turn_trace`, seam TraceSink | implemented | not-yet |
 | Camera pictures sent to Home at the right moments (`camera-to-home`) | none, `proposed:camera_to_home`, seam FrameSource | implemented | implemented |
@@ -208,10 +210,10 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 
 | Status | Reachy | StackChan |
 |---|---|---|
-| implemented | 90 | 129 |
+| implemented | 92 | 133 |
 | partial | 16 | 5 |
 | not-possible | 25 | 16 |
-| not-yet | 40 | 21 |
+| not-yet | 40 | 19 |
 
 ## E notes: shared definitions needed
 
@@ -222,6 +224,8 @@ Commons defines none of the rows below yet. Each line gives the id, the proposed
 - `voice-search-sweep` (group D): commons defines it: no. Proposed capability `voice_search_sweep`, seam `SweepPolicy`.
 - `wake-chime` (group D): commons defines it: no. Proposed capability `wake_chime`, seam `EarconPlayer`.
 - `wake-first-speech` (group D): commons defines it: no. Proposed capability `wake_before_speech`, seam `WakePolicy`.
+- `reconnect-keeps-wake-mic` (group D): commons defines it: no. Proposed capability `reconnect_mic_hold`, seam `MicHandOff`. The rule: a retry while Home is away connects and says hello first; the body gives the microphone to the session only after Home answered, so the wake word and local commands keep working through an outage.
+- `outage-local-commands` (group D): commons defines it: no. Proposed capability `outage_local_commands`, seam `LocalCommandRunner`. The rule: a wake while Home is away is answered on the bot for a short fixed list (time, timer, volume, stop), and the outage is said once in plain words with what happens next.
 - `boot-asleep` (group D): commons defines it: no. Proposed capability `boot_asleep`, seam `BootPolicy`.
 - `sleep-on-home-request` (group D): commons defines it: no. Proposed capability `sleep_command`, seam `SleepHook`.
 - `listening-pose` (group D): commons defines it: no. Proposed capability `listening_pose`, seam `PrimitiveRenderer`.

@@ -46,6 +46,10 @@ After the wake chime, talk right away: the robot tells MaiPai Home you woke it, 
 
 - **Knows when you pick it up or it falls.** While you hold or carry it, it turns its motors off, then wakes again when you put it down upright. It stops moving and says a short line the moment you pick it up. With MaiPai Home it can also say something while you keep carrying it, when you tilt or shake it, and when you put it down. If it falls over it calls for help every minute until you stand it up. It waits between lines and does not repeat one until it has used the others. With MaiPai Home, these lines are in your companion's voice ([settings](settings.md#the-voice-of-the-recorded-lines)).
 
+- **Guesses where it is standing.** With MaiPai Home it works out from how high faces appear whether it is on something low, like the floor, or on something raised, like a table. It says so only as a guess, and when it cannot tell it says nothing about where it is. This has not been tried with a person yet.
+
+- **Listens after it asks you something.** With MaiPai Home, when the robot asks a question it keeps listening for about 15 seconds after it stops talking. Answer without saying its name. This has not been tried with a person yet.
+
 - **Answers a wave.** A wave gets a greeting and an open palm holds it still. This is off until you turn on **Respond to hand gestures** in MaiPai Home, and it has not been tried with a person yet.
 
 ## Has manners

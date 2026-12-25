@@ -789,3 +789,17 @@ Carried across a room, the robot logged "Backend encountered an error: 'stewart_
 ### One dead servo froze the robot, and the governor called it a hand (2026-12-25)
 
 After a carry, stewart_2 stayed 3 to 10 degrees off its target and moved 1.4 deg/s while commanded 43 to 88 deg/s and the other five head motors moved at 17 to 54 deg/s. The governor logged "held or pushed", which reads as a hand, and `goto_target` kept waiting its full 8 s for a command that could never settle, so Pollen dropped the moves meanwhile ("Ignoring set_full_target: a move is currently running") and the agent's stillness watchdog restarted the conversation and finally put the robot to sleep. Now: a motor commanded at 30 deg/s or more that measures under 3 deg/s while two others move over 15 deg/s is logged as "X is not responding ... check it for a hardware error or a jam"; and a goto stops waiting when the command has moved less than 1 degree in 1 s (`STUCK_POLLS`, `STUCK_DEG`). The daemon's API shows no per-motor hardware error status; only a power cycle clears a latched servo error.
+
+### It said it could see everyone's feet wherever it stood (2026-12-25)
+
+Set down on a table, a shelf or the floor, the robot said floor-level things. The sentence was the model's, the cause was ours: Home's prompt for the set-down line read "just set back down on the floor" every time, and four of the ten hand-written lines said floor or ground. The request carried only the word `down`; nothing anywhere knew where the robot stood.
+
+What it can measure: how far above the camera a face appears. `placement_seam.py` reads the head's pitch and the face's place in the picture at each face poll (only faces near the middle, where the lens number matters least) and the shared estimator (`maipai_bot_host.presence.placement`) answers low, raised or unknown. From the floor a face is 18 to 42 degrees up, from a table 4 to 23; between 10 and 28 the two overlap and the answer is unknown. It needs four looks two seconds apart, a hand on the robot forgets it, and looks more than two minutes apart start again. A known answer rides with the scene picture (`placement=low&placement_confidence=0.60`); unknown sends nothing, and Home then says nothing about position. The lens number (`TAN_HALF_VFOV`) is taken from the shared look code and has not been measured on this camera.
+
+Not proven on the robot yet: the thresholds come from geometry, not from a run. Watch `home.log` for scene posts and ask it where it is standing from the floor and from a table.
+
+### It asked a question and did not listen (2026-12-25)
+
+The microphone was open; the answer was thrown away. Home answers a line with no name only inside the follow-up window (8 s, at most 10 words), the window was counted from a guessed end of the audio (characters times 65 ms), and a question was treated like any other reply. An opening line the robot said by itself had no earlier line from the person, so its answer never met the rule at all.
+
+Now Home marks a line that ends as a question and sends `listen` on the voice wire. The voice client waits until the line has played out and prints `LISTEN 15`; the kit (`reply_expected`, `reply_waiting`) keeps the idle clock fresh and starts no look-around until the window closes or the person speaks. An announce that asks (`asked_aloud`) tells Home what was said (`said`, in the hello or as its own message) and opens a conversation with no chime. Lines nobody listens after (handling lines, recorded clips) still may not ask anything.
