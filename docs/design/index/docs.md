@@ -20,6 +20,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/home-pair-commons.md` (79): home_pair: one pairing definition in commons
 - `docs/design/name-wake-any-name.md` (40): Waking to a companion's own name
 - `docs/design/reachy*` (2 files, .md): Soft wake word on Reachy: hardware fit (first: `reachy-soft-word-fit.md`)
+- `docs/design/robot-net-proof-2026-12-25.md` (43): Robot network proof, 2026-12-25
 - `docs/design/shared-code-allow.txt` (7): Modules this robot keeps although the name or path matches a shared bot-host module. One line each, with the r
 - `docs/design/reachy-experience/addressee-detection-design.md` (78): Who owns what
 - `docs/design/reachy-experience/app-resource-management.md` (60): Evidence and scope
@@ -62,7 +63,6 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/agent/index.md` (66): MaiPai Agent: developer notes
 - `docs/dev/agent/name-head.md` (38): Train and ship the Reachy name head
 - `docs/dev/agent/perception-benches.md` (29): Before you start
-- `docs/dev/agent/robot-net-proof-2026-12-25.md` (46): Robot network proof, 2026-12-25
 - `docs/dev/agent/setup.md` (79): Set up a computer to manage the robot
 - `docs/dev/agent/updating.md` (23): Updating Pollen software and audio firmware with Spark
 - `docs/dev/agent/wifi.md` (59): How the robot handles several Wi-Fi networks and access points
