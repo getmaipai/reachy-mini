@@ -84,6 +84,7 @@ One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). R
 - `scripts/verify-robot-rediscovery.sh`: prove brain rediscovery on a robot. This online proof is never part of offline verification.
 - `scripts/verify-robot-root.sh`: prove the robot can be managed with the one root helper alone (slice 6): deploy, rollback and every system hook run while the broad password
 - `scripts/verify-robot-sleep.sh`: prove auto-sleep is honest: the robot never sleeps while a conversation is alive, and sleeps once it has been quiet.
+- `scripts/verify-robot-ssh.sh`: prove from this computer that the robot takes your key and refuses a password, in a second connection while the first stays open.
 - `scripts/verify-robot-volume.sh`: prove the speaker volume stays at the agent.env setting through a wake and five SSH logins.
 - `scripts/verify-robot-wake-tone.sh`: prove Pollen's own wake tone is back (the file matches the package record), the robot boots asleep and silent, and a wake lifts the head wit
 - `scripts/verify-robot-wifi.sh`: prove Wi-Fi power save is off on the robot's saved profiles and the link to the gateway is clean for 60 s.

@@ -80,11 +80,12 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/40-wifi-powersave.sh` (29): turn Wi-Fi power save off for the robot's wlan0 (brcmfmac logs "power save enabled" at boot; L-02-37 saw 3 to 
 - `agent/system/50-egress.sh` (93): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
 - `agent/system/55-guest.sh` (40): lock the robot down on any Wi-Fi that is not trusted: default-drop firewall, reachable only through the tailne
+- `agent/system/58-ssh-keys-only.sh` (54): turn SSH password login off on the robot, so only a key gets in. Off until agent.env sets AGENT_SSH_KEYS_ONLY=
 - `agent/system/60-local-commands.sh` (8): a deploy installs what offline commands need before the kit restarts, when they are switched on.
 - `agent/system/70-tailscale.sh` (18): install the Tailscale client on the robot, capped small, so it can reach Home from any Wi-Fi. Off until agent.
 - `agent/system/90-root-helper.sh` (49): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
 - `agent/system/lib-root.sh` (10): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
-- `agent/system/maipai*` (5 files, , .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
+- `agent/system/maipai*` (6 files, , .conf, .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
 - `agent/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
 - `agent/tests/accept/body_process.py` (77): Starts the real body helper (agent/home_body.py) as its own process against the stand-ins in hw/ and a recordi
 - `agent/tests/accept/daemon_main.py` (65): Starts the stand-in daemon (agent/tests/fake_daemon.py) as its own process for a test written in another langu
@@ -108,6 +109,6 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
-- `agent/tests/test*` (124 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (125 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header
