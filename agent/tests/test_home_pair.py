@@ -282,6 +282,36 @@ class PairTests(unittest.TestCase):
         self.pair.save_home_url('http://100.64.0.1:62910', env)
         self.assertEqual(env.read_text(), 'A=1\nB=2\nAGENT_HOME_URL=http://100.64.0.1:62910\n')
 
+    def test_a_refused_redeem_leaves_the_old_token_and_settings_untouched(self):
+        self.pair.save_token('old-token')
+        FakeHub.redeem_status = 401
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            self.pair.main([])
+        self.assertEqual(self.pair.read_token(), 'old-token')
+        self.assertFalse(self.pair.token_path().with_name('reachy-duplex-token.bak').exists())
+        self.assertNotIn('tok-123', out.getvalue())
+
+    def test_the_new_token_replaces_the_old_one_which_is_kept_as_a_backup(self):
+        self.pair.save_token('old-token')
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pair.main([])
+        self.assertEqual(self.pair.read_token(), 'tok-123')
+        backup = self.pair.token_path().with_name('reachy-duplex-token.bak')
+        self.assertEqual(backup.read_text(), 'old-token')
+        self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+
+    def test_the_old_settings_file_is_kept_when_the_address_is_saved(self):
+        env = self.home / 'agent.env'
+        env.write_text('A=1\nAGENT_HOME_URL=http://192.0.2.9:3000\n')
+        self.pair.AGENT_ENV, saved = env, self.pair.AGENT_ENV
+        self.addCleanup(setattr, self.pair, 'AGENT_ENV', saved)
+        self.pair.leased_url = lambda address, port: self.base
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pair.main(['--address', '100.64.0.1', '--control-port', '62903', '--code', 'enroll'])
+        self.assertIn(f'AGENT_HOME_URL={self.base}', env.read_text())
+        self.assertEqual((self.home / 'agent.env.bak').read_text(), 'A=1\nAGENT_HOME_URL=http://192.0.2.9:3000\n')
+
 
 class Clock:
     """A monotonic clock the test drives by hand."""

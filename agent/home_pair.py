@@ -177,6 +177,16 @@ def save_token(device_token: str, path: Path | None = None) -> Path:
     return target
 
 
+def keep_backup(path: Path) -> Path | None:
+    """Copy a file that is about to be replaced to <name>.bak (same mode, this user only); None when there is nothing to keep."""
+    if not path.is_file():
+        return None
+    backup = path.with_name(path.name + '.bak')
+    backup.write_bytes(path.read_bytes())
+    backup.chmod(0o600)
+    return backup
+
+
 def read_token(path: Path | None = None) -> str:
     """The saved device token, or what to do when nothing was saved yet."""
     target = path or token_path()
@@ -238,10 +248,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"code {issued['code']}", flush=True)
             print('approve it in Home', flush=True)
         device_token = wait_for_approval(base, issued['poll_token'])
+        # Prove the new token works before anything on the robot changes: a refused redeem leaves the old token and
+        # address exactly as they were.
+        session_cookie(base, device_token)
+        old_token = keep_backup(token_path())
         path = save_token(device_token)
-        print(f'token saved to {path}', flush=True)
+        print(f'token saved to {path}' + (f' (the previous one is kept as {old_token})' if old_token else ''), flush=True)
         if args.address:
-            print(f'address saved to {save_home_url(base)}; restart the Agent to use it', flush=True)
+            old_env = keep_backup(AGENT_ENV)
+            print(f'address saved to {save_home_url(base)}; restart the Agent to use it'
+                  + (f' (the previous settings are kept as {old_env})' if old_env else ''), flush=True)
     except RuntimeError as exc:
         print(str(exc), flush=True)
         raise SystemExit(1) from exc
