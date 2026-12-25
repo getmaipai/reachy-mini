@@ -175,3 +175,34 @@ def test_a_cue_logs_once_with_its_own_cause_not_the_last_ones(capsys, monkeypatc
     home_body.run_due_cues(cues, Owner(), None, None, 125.0)
     lines = [line.split(" ", 1)[1] for line in capsys.readouterr().err.splitlines() if "cue:" in line]
     assert lines == ["cue: greet (ponder) ran", "cue: sound ran"]
+
+
+def test_every_loud_burst_reports_peak_floor_rise_and_why(capsys):
+    mic = quiet_mic()
+    for t, rms in ((10.00, 600.0), (10.05, 6000.0), (10.10, 2000.0)):      # rises in 0.05 s
+        mic.update([rms] * 160, t)
+    burst = mic.take_burst(10.6)
+    assert burst["impulse"] is True and burst["peak"] == 6000.0 and burst["floor"] < 100 and round(burst["rise_s"], 2) == 0.05
+    assert mic.take_burst(10.7) is None
+    talk = quiet_mic()
+    feed(talk, 10.0, 2.0, 3000.0)
+    burst = talk.take_burst(12.6)
+    assert burst["impulse"] is False and "longer than" in burst["why"]
+    hum = quiet_mic()
+    hum.update([700] * 160, 10.0)
+    assert hum.take_burst(10.6)["why"].startswith("too quiet")
+
+
+def test_the_burst_line_says_bearing_and_decision_and_is_rate_limited(capsys):
+    body = Body()
+    body.on_poll(1.0, doa(HELD), full(), False, False, loud=False)
+    body.on_poll(10.1, doa(HELD), full(), False, False, loud=True)
+    burst = {"peak": 6000.0, "floor": 40.0, "rise_s": 0.05, "length_s": 0.1, "impulse": True, "why": ""}
+    body.on_poll(10.6, doa(HELD), full(), False, False, loud=False, impulse=True, burst=burst)
+    quiet = dict(burst, impulse=False, why="longer than 0.8 s (talk or a machine)")
+    body.on_poll(11.0, doa(HELD), full(), False, False, loud=False, burst=quiet)       # inside 2 s: not logged
+    body.on_poll(13.0, doa(HELD), full(), False, False, loud=False, burst=quiet)
+    lines = [line for line in capsys.readouterr().err.splitlines() if line.startswith("sound: burst")]
+    assert len(lines) == 2
+    assert "peak=6000" in lines[0] and "floor=40" in lines[0] and "rise=0.05" in lines[0] and "bearing=held" in lines[0] and "startle" in lines[0]
+    assert "no reaction" in lines[1] and "longer than 0.8 s" in lines[1]

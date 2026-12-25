@@ -315,9 +315,10 @@ class BodyFeatures:
         self.angle_changed_at = None    # when the angle last differed from the one before
         self.loud_onset = None          # when the current loud stretch began, or None while quiet
         self.reflex_done = False        # this loud stretch already earned its glance (or could not)
+        self.last_burst_log = -1e9      # when the last burst line was printed
         self.last_reflex = -1e9         # when the last glance toward a sound was sent
 
-    def on_poll(self, now, doa, full, mic_active, own_voice, loud=False, impulse=False):
+    def on_poll(self, now, doa, full, mic_active, own_voice, loud=False, impulse=False, burst=None):
         """One direction poll: re-arm on silence, record a fresh reading, maybe turn early. Pure of the clock."""
         daemon = bool(doa.get("speech_detected")) if isinstance(doa, dict) else False
         hearing = (daemon or mic_active) and not own_voice and now >= self.turning_until     # motors are not a voice
@@ -359,8 +360,15 @@ class BodyFeatures:
                     self.last_reflex = now
                     self._sound_cue({"command": "sound", "yaw_deg": round(heard, 1)}, now)      # a glance toward it and back; a held angle is never a direction: only a fresh reading counts
                     print(f"sound: glance toward {heard:.0f} deg (a fresh bearing)", file=sys.stderr, flush=True)
+        decision = "no reaction"
         if impulse and not own_voice and not daemon:
-            self._sudden_sound(now, doa, full)
+            decision = self._sudden_sound(now, doa, full)
+        if burst is not None and now - self.last_burst_log >= BURST_LOG_GAP_S:
+            self.last_burst_log = now
+            fresh = self.angle_changed_at is not None and self.angle_changed_at >= getattr(self, "stretch_onset", now) - SOUND_ANGLE_LEAD_S
+            print(f"sound: burst peak={burst['peak']:.0f} floor={burst['floor']:.0f} rise={burst['rise_s']:.2f} s length={burst['length_s']:.2f} s "
+                  f"bearing={'fresh' if fresh else 'held'}, " + (decision if burst["impulse"] else f"no reaction, not sudden: {burst['why']}"),
+                  file=sys.stderr, flush=True)
         if not loud:
             self.loud_onset, self.reflex_done = None, False
         self.last_angle = angle
@@ -376,7 +384,7 @@ class BodyFeatures:
         reading; otherwise the sensor only holds an old speech angle (its register changes with its own speech detector, not with
         a clap), so the honest answer is a small startle with no direction."""
         if getattr(self, "stretch_reacted", False):
-            return
+            return "glanced at its onset"
         if now - self.last_reflex < SOUND_REFLEX_GAP_S:
             why = "too soon after the last one"
         elif self.turning_until > getattr(self, "stretch_onset", now):
@@ -386,8 +394,9 @@ class BodyFeatures:
             self.stretch_reacted = True
             self._sound_cue({"command": "startle"}, now)
             print("sound: startle (no bearing: the direction reading was a held value)", file=sys.stderr, flush=True)
-            return
+            return "startle"
         print(f"sound: sudden but no reaction, {why}", file=sys.stderr, flush=True)
+        return f"no reaction, {why}"
 
     def recent_direction(self, now, within_s=None):
         """The newest direction reading (degrees) taken within within_s, or None. A sound with no bearing of its own uses it."""
@@ -766,6 +775,7 @@ class MicActivity:
         self.run_from = None            # when the current unbroken run of loud blocks began
         self.run_peak = 0.0             # the loudest block of this run, in block loudness (16-bit units)
         self.run_floor = 0.0            # the quiet floor when this run began
+        self.run_peak_at = 0.0          # when the loudest block came
         self.run_reported = True        # the run's impulse verdict was taken (True while no run waits for one)
 
     def update(self, block, now):
@@ -779,21 +789,33 @@ class MicActivity:
             if self.loud_at is None or now - self.loud_at > MIC_HANGOVER_S:
                 self.run_from = now
                 self.run_peak, self.run_floor, self.run_reported = 0.0, max(self.floor, 1.0), False
-            self.run_peak = max(self.run_peak, rms)
+            if rms > self.run_peak:
+                self.run_peak, self.run_peak_at = rms, now
             self.loud_at = now
 
     def active(self, now):
         return self.loud_at is not None and now - self.loud_at <= MIC_HANGOVER_S
 
-    def take_impulse(self, now):
-        """True once, after a loud run has ended, when that run was a sudden sound: a clap, a door, a laugh's first burst.
+    def take_burst(self, now):
+        """Once per loud run, after it ends: what it was (peak, floor, rise to the peak, length), whether it was a sudden sound, and why not.
 
-        Short (under IMPULSE_MAX_S, so never speech), far above the quiet floor and loud in itself. A hum, a TV and talking are not."""
+        Sudden: short (under IMPULSE_MAX_S, so never speech), far above the quiet floor and loud in itself. A hum, a TV and talking are not."""
         if self.run_reported or self.loud_at is None or now - self.loud_at <= MIC_HANGOVER_S:
-            return False
+            return None
         self.run_reported = True
-        return (self.loud_at - self.run_from <= IMPULSE_MAX_S and self.run_peak >= IMPULSE_MIN_RMS
-                and self.run_peak >= self.run_floor * IMPULSE_FLOOR_MULTIPLE)
+        length = self.loud_at - self.run_from
+        why = ("" if length <= IMPULSE_MAX_S else f"longer than {IMPULSE_MAX_S:g} s (talk or a machine)")
+        if not why and self.run_peak < IMPULSE_MIN_RMS:
+            why = f"too quiet (under {IMPULSE_MIN_RMS:g})"
+        if not why and self.run_peak < self.run_floor * IMPULSE_FLOOR_MULTIPLE:
+            why = f"not far enough above the quiet floor ({IMPULSE_FLOOR_MULTIPLE:g} times)"
+        return {"peak": self.run_peak, "floor": self.run_floor, "rise_s": max(0.0, self.run_peak_at - self.run_from),
+                "length_s": length, "impulse": not why, "why": why}
+
+    def take_impulse(self, now):
+        """True once, after a loud run has ended, when that run was a sudden sound."""
+        burst = self.take_burst(now)
+        return bool(burst and burst["impulse"])
 
     def speech_like(self, now):
         """Loud for at least MIC_SPEECH_MIN_S without a break: long enough to be a person talking rather than a bark, a door or a clap."""
@@ -845,6 +867,7 @@ FOLLOW_WINDOW_S = 120.0       # ... when both happened within this long
 FOLLOW_IGNORE_S = 30.0        # and the voice is ignored this long
 VOICE_ONLY_MAX_DEG = 90.0     # a voice reading alone never takes the head past this; a clear speaker may
 HEAD_MOVING_DEG = 1.0         # the head moved more than this between two polls: its motors are noise
+BURST_LOG_GAP_S = 2.0         # at most one burst line this often, so a noisy room cannot flood the log
 SOUND_REFLEX_GAP_S = 6.0      # one glance toward a sound, then no other for this long
 SOUND_ANGLE_LEAD_S = 0.3      # a new angle reading counts for a sound that began up to this long after it
 OWN_NOISE_TAIL_S = 0.5        # readings stay ignored this long after the robot's own noise stops
@@ -1524,8 +1547,9 @@ class HomeVoice:
                     except Exception:
                         face = None
                 mic_active = self.body.mic.speech_like(time.monotonic())
+                burst = self.body.mic.take_burst(time.monotonic())
                 self.body.on_poll(time.monotonic(), doa, full, mic_active, player.ahead_s() > 0, loud=self.body.mic.active(time.monotonic()),
-                                   impulse=self.body.mic.take_impulse(time.monotonic()))
+                                   impulse=bool(burst and burst["impulse"]), burst=burst)
                 direction = room_direction(doa, full)
                 own = self.body.voice_guard.active(time.monotonic())
                 if direction is not None and player.ahead_s() <= 0 and not own:
