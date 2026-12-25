@@ -40,6 +40,9 @@ from maipai_bot_host.speech.duplex import DuplexPlayer, hold, ws_url  # noqa: F4
 
 from maipai_bot_host.presence.overheard_wire import OverheardClip, send as send_overheard
 
+from maipai_bot_host.presence import source_feed
+from maipai_bot_host.presence.source_feed import CLIP_MAX_S, CLIPS_PER_SESSION  # noqa: F401  (the tests read them here)
+
 import home_clips
 import head_control
 import home_pair
@@ -905,22 +908,17 @@ class SourceEvidence:
                 self.last_face = (now, bearing)
             except (KeyError, TypeError, ValueError):
                 pass                       # a bad x is treated as no face
-        faces = []
-        if face is not None and self.last_face is not None and now - self.last_face[0] <= EVIDENCE_FACE_KEEP_S:
-            seen_at, bearing = self.last_face
-            faces = [{"bearing_deg": round(bearing, 2), "age_ms": round((now - seen_at) * 1000, 1)}]
+        faces = None
+        if face is not None:
+            faces = []
+            if self.last_face is not None and now - self.last_face[0] <= EVIDENCE_FACE_KEEP_S:
+                seen_at, bearing = self.last_face
+                faces = [(bearing, (now - seen_at) * 1000)]
         looked = (self.finder_works and settled and face is not None
                   and abs(wrap(voice - head)) <= EVIDENCE_HALF_VIEW_DEG)
-        out = {"v": 1, "t_ns": time.time_ns() if t_ns is None else t_ns, "speech": True,
-               "voice_bearing_deg": round(voice, 2), "align_ms": 0.0 if face is not None else 60000.0,
-               "faces": faces, "head_yaw_deg": round(head, 2), "looked": bool(looked)}
-        if self_voice:
-            # the robot's own voice or a replay of it: never a person, so no face and no look; Home gets a plain "no"
-            out.update(faces=[], looked=False, self_voice=True)
-        elif loudspeaker and not faces:
-            out.update(looked=False, replay_suspect=True)    # a loudspeaker is flagged and no face sits at the voice
-        return out
-
+        return source_feed.source_sample(voice_deg=voice, head_deg=head, faces=faces, looked=looked,
+                                         t_ns=time.time_ns() if t_ns is None else t_ns,
+                                         self_voice=self_voice, loudspeaker=loudspeaker)
 
 def idle_seconds():
     """Quiet seconds that end a Home session: AGENT_HOME_IDLE_S when set, else AGENT_AUTO_SLEEP_MIN minutes.
@@ -934,48 +932,11 @@ def idle_seconds():
     return float(value)
 
 
-CLIP_MAX_S = 8              # one clip Home asked for, at most
-CLIPS_PER_SESSION = 6       # and at most this many in one conversation
-
-
-class ClipCapture:
-    """A few seconds of what the robot hears, for something the person asked Home to look into. Nothing is recorded
-    unless Home asks during a conversation; the clip is posted once and dropped. It is never written to disk."""
+class ClipCapture(source_feed.ClipCapture):
+    """The shared clip-on-request (commons presence/source_feed) with this robot's microphone block length."""
 
     def __init__(self, post):
-        self.post = post            # post(request_id, pcm) sends it to Home
-        self.reset()
-
-    def reset(self):
-        self.request_id = None
-        self.blocks = []
-        self.wanted = 0
-        self.taken = 0
-
-    def ask(self, payload):
-        """Home's send_clip command. False when it is not one to act on."""
-        request_id, seconds = payload.get("request_id"), payload.get("seconds", CLIP_MAX_S)
-        if not isinstance(request_id, str) or not (0 < len(request_id) <= 64 and request_id.isascii() and request_id.isalnum()):
-            return False
-        if self.request_id is not None or self.taken >= CLIPS_PER_SESSION:
-            return False
-        if not isinstance(seconds, (int, float)) or not 0 < seconds:
-            return False
-        self.request_id, self.blocks = request_id, []
-        self.wanted = int(min(seconds, CLIP_MAX_S) * 1000) // BLOCK_MS
-        self.taken += 1
-        return True
-
-    def block(self, mono):
-        """One microphone block. Sends the clip when it is long enough."""
-        if self.request_id is None:
-            return
-        self.blocks.append(mono)
-        if len(self.blocks) < self.wanted:
-            return
-        request_id, pcm = self.request_id, b"".join(self.blocks)
-        self.request_id, self.blocks = None, []
-        self.post(request_id, pcm)
+        super().__init__(post, block_ms=BLOCK_MS)
 
 
 class HomeVoice:
@@ -1462,18 +1423,18 @@ class HomeVoice:
                 direction = room_direction(doa, full)
                 own = self.body.voice_guard.active(time.monotonic())
                 if direction is not None and player.ahead_s() <= 0 and not own:
-                    await socket.send(json.dumps({"type": "direction", "rad": direction}))
+                    await socket.send(json.dumps(source_feed.direction_message(direction)))
                 if own and self.evidence_on and player.ahead_s() <= 0:
                     sample = self.evidence.sample(doa, full, face, time.monotonic(), False, self_voice=True)
                     if sample is not None:
-                        await socket.send(json.dumps({"type": "evidence", "source": sample}))
+                        await socket.send(json.dumps(source_feed.evidence_message(sample)))
                 elif direction is not None and player.ahead_s() <= 0:
                     if self.evidence_on:
                         sample = self.evidence.sample(doa, full, face, time.monotonic(),
                                                       time.monotonic() >= self.body.turning_until,
                                                       loudspeaker=self.body.loudspeaker)
                         if sample is not None:
-                            await socket.send(json.dumps({"type": "evidence", "source": sample}))
+                            await socket.send(json.dumps(source_feed.evidence_message(sample)))
                 if not (direction is not None and player.ahead_s() <= 0) and self.evidence_on:
                     self.evidence.sample(doa, full, face, time.monotonic(),
                                          time.monotonic() >= self.body.turning_until)
