@@ -15,6 +15,16 @@ import random
 import threading
 import time
 
+# FirstSign and its thresholds are shared by every bot: maipai_bot_host.presence.first_sign.
+from maipai_bot_host.presence.first_sign import (  # noqa: E402, F401  (the watch and its tests read these here)
+    GRAVITY_M_S2,
+    LOUD_FACTOR,
+    SIGN_ACCEL_M_S2,
+    SIGN_GYRO_RAD_S,
+    SIGN_READINGS,
+    FirstSign,
+)
+
 STATE_PATH = ("/api/state/full?with_imu=true&with_head_pose=true&with_control_mode=true"
               "&with_target_head_pose=true&with_target_head_joints=true&with_target_body_yaw=true&with_doa=true")
 RATE_S = 0.05               # twenty readings a second: the first sign of a lift needs three of them
@@ -29,13 +39,8 @@ STREAM_RETRY_S = 5.0
 FLAG = os.environ.get("AGENT_HANDLING_FLAG", "/tmp/maipai-handled")   # exists while the robot is held or lying down
 OWN_MOTION_RAD_S = 0.05     # the head turning faster than this against the body is the robot's own move, not a hand
 OWN_MOTION_HOLD_S = 1.5     # and the sensor is not believed for this long after it
-SIGN_ACCEL_M_S2 = 1.0       # the first sign of a lift: the acceleration this far from 1 g, the same way each time...
-SIGN_GYRO_RAD_S = 0.4       # ...or, with the head still, the body turning this fast...
-SIGN_READINGS = 3           # ...on this many readings in a row (0.1 s). One bump or a shaking speaker never makes three one way
-LOUD_FACTOR = 1.5           # while a sound plays the acceleration must be this much larger, and the gyroscope is not asked
 WAKE_QUIET_S = 4.0          # a wake or sleep move throws the head up or down: no first sign for this long after one starts
 FEEL_S = 4.0                # after a first sign nothing moves for this long, unless the full detector says held before then
-GRAVITY_M_S2 = 9.81
 CYCLE_WINDOW_S = 120.0      # more than MAX_CYCLES motor-off events inside this window means the detector is wrong...
 MAX_CYCLES = 3
 LATCH_S = 600.0             # ...so the watch leaves the motors alone for this long
@@ -84,31 +89,6 @@ def quiet(seconds, now=None):
     """No first sign for this long: the kit calls it when it starts a wake or sleep move, which lifts or drops the head hard."""
     global _quiet_until
     _quiet_until = (time.monotonic() if now is None else now) + seconds
-
-
-class FirstSign:
-    """The first sign of a hand, long before the 0.4 s the full detector takes: SIGN_READINGS readings in a row that a head move
-    cannot make. While the robot moves itself only the acceleration counts, and it must pull the same way each time."""
-
-    def __init__(self):
-        self.n = 0
-        self.side = 0
-
-    def update(self, reading, own, loud=False):
-        if reading is None:
-            self.n, self.side = 0, 0
-            return False
-        scale = LOUD_FACTOR if loud else 1.0
-        off = math.sqrt(sum(a * a for a in reading.accelerometer)) - GRAVITY_M_S2
-        side = (off > 0) - (off < 0) if abs(off) > SIGN_ACCEL_M_S2 * scale else 0
-        turning = not own and not loud and math.sqrt(sum(g * g for g in reading.gyroscope)) > SIGN_GYRO_RAD_S
-        if side and self.side and side != self.side and not turning:
-            self.n, self.side = 1, side          # it swung the other way: a shake, start counting again
-        elif side or turning:
-            self.n, self.side = self.n + 1, side or self.side
-        else:
-            self.n, self.side = 0, 0
-        return self.n >= SIGN_READINGS
 
 
 def _set_file(path, on):

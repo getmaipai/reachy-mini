@@ -17,7 +17,7 @@ KEY="${AGENT_SSH_KEY:-${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}}"   # the usual 
 EYES_REPO="https://github.com/brainwavecollective/reachy-eyes.git"
 EYES_COMMIT="79fc35ead731f5bb620020dd1dfec8b16b5afe4b"
 # Shared robot code (fall and lift detection): the commit of commons tag bot-host-v0.26.0.
-BOT_HOST_COMMIT="67e6fd1bb7738ad6ba81e4872274208a267c4c69"   # tag bot-host-v0.69.0
+BOT_HOST_COMMIT="66e7ec11c8d986fcec84959c40d77bba9d98ae43"   # tag bot-host-v0.70.0
 MODEL_REPO="https://huggingface.co/YannisTevissen/hey-reachy-wakeword/resolve/886d87b870e71da83fcb5894c00a0bcc5cef3b4d"
 MODELS="melspectrogram.onnx:ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f
 embedding_model.onnx:70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f
