@@ -21,7 +21,7 @@ from maipai_bot_host.motion_governor import Actuator, Coupled, MotionGovernor
 import joint_limits
 
 if not {"max_lead", "lead_lag"} <= set(Actuator.__dataclass_fields__):       # a daemon venv with an older shared package must not start unlimited, nor half-limited
-    raise RuntimeError("The shared package maipai-bot-host in the daemon's Python is older than 0.109.0, so the hand-hold limit is missing or mistakes tracking lag for a hand and "
+    raise RuntimeError("The shared package maipai-bot-host in the daemon's Python is older than 0.109.1, so the hand-hold limit is missing or mistakes tracking lag for a hand and "
                        "the motors are not governed. Run agent/install.sh again, which installs the pinned version, then restart the daemon.")
 
 MAX_DEG_PER_S = joint_limits.HEAD_TURN_DEG_PER_S     # the head as a whole; every joint's own limit is in joint_limits.py
