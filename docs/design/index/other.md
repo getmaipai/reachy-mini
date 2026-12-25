@@ -26,7 +26,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/agent*` (3 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
 - `agent/announce.py` (46): Home's `announce` command, Reachy's seam: speak a line in Home's voice (a notice, a weather alert, an arrival)
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
-- `agent/brain-mode.sh` (131): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
+- `agent/brain-mode.sh` (132): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
 - `agent/camera*` (2 files, .py, .sh): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and  (first: `camera-color.sh`)
 - `agent/capabilities.txt` (28): What this robot has and runs (capability names in maipai_bot_host.capabilities.KNOWN). One name per line.
 - `agent/care_mood_unit.py` (73): Care mood on this robot: only the counting. The rule and the record are commons `maipai_bot_host.care_mood` (c
@@ -85,11 +85,11 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/30-journal.sh` (20): keep the robot's system journal across reboots, capped, so a power cut or a crash leaves logs to read (N07, CR
 - `agent/system/40-wifi-powersave.sh` (29): turn Wi-Fi power save off for the robot's wlan0 (brcmfmac logs "power save enabled" at boot; L-02-37 saw 3 to 
 - `agent/system/50-egress.sh` (93): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
-- `agent/system/55-guest.sh` (40): lock the robot down on any Wi-Fi that is not trusted: default-drop firewall, reachable only through the tailne
-- `agent/system/58-ssh-keys-only.sh` (57): turn SSH password login off on the robot, so only a key gets in. Off until agent.env sets AGENT_SSH_KEYS_ONLY=
+- `agent/system/55-guest.sh` (44): lock the robot down on any Wi-Fi that is not trusted: default-drop firewall, reachable only through the tailne
+- `agent/system/58-ssh-keys-only.sh` (60): turn SSH password login off on the robot, so only a key gets in. Off until agent.env sets AGENT_SSH_KEYS_ONLY=
 - `agent/system/60-local-commands.sh` (8): a deploy installs what offline commands need before the kit restarts, when they are switched on.
 - `agent/system/70-tailscale.sh` (18): install the Tailscale client on the robot, capped small, so it can reach Home from any Wi-Fi. Off until agent.
-- `agent/system/90-root-helper.sh` (57): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
+- `agent/system/90-root-helper.sh` (60): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
 - `agent/system/lib-root.sh` (10): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
 - `agent/system/maipai*` (6 files, , .conf, .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
 - `agent/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).

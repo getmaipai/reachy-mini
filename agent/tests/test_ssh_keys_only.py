@@ -147,8 +147,13 @@ def test_hook_reverts_when_a_password_is_still_offered(tmp_path):
 
 
 def test_hook_undo_asks_the_helper_to_remove_it(tmp_path):
-    r, calls, _ = run_hook(tmp_path, "undo", env_on=False)
+    conf = tmp_path / "dropin.conf"
+    conf.write_text("PasswordAuthentication no\n")
+    r, calls, _ = run_hook(tmp_path, "undo", env_on=False, AGENT_SSHD_DROPIN=str(conf))
     assert r.returncode == 0 and calls == ["ssh-keys-only undo"]
+    (tmp_path / "second").mkdir()
+    gone = run_hook(tmp_path / "second", "undo", env_on=False, AGENT_SSHD_DROPIN=str(tmp_path / "none.conf"))     # nothing to undo: the helper is not asked
+    assert gone[0].returncode == 0 and gone[1] == []
 
 
 def test_hook_waits_instead_of_failing_while_the_helper_is_older_than_version_4(tmp_path):

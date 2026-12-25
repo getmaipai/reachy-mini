@@ -8,8 +8,8 @@
 # Placement: Reachy-only body hook. Upstream: none. A new root need is a helper version the owner approves.
 KIT="${KIT:-$HOME/maipai-agent}"
 HELPER="${MAIPAI_HELPER_PATH:-/usr/local/sbin/maipai-system}"
-SUDOERS=/etc/sudoers.d/maipai
-GRANT=/etc/sudoers.d/pollen-nopasswd
+SUDOERS="${MAIPAI_SUDOERS:-/etc/sudoers.d/maipai}"
+GRANT="${MAIPAI_GRANT:-/etc/sudoers.d/pollen-nopasswd}"
 SRC="$KIT/system/maipai-system"
 USER_NAME="${MAIPAI_HELPER_USER:-pollen}"
 case "${1:-}" in
@@ -37,6 +37,9 @@ case "${1:-}" in
     echo "root helper: version $(sudo -n "$HELPER" version) installed"
     ;;
   undo)
+    if [ ! -e "$HELPER" ] && [ ! -e "$SUDOERS" ]; then
+      echo "root helper: not installed, nothing to remove"; exit 0
+    fi
     if [ ! -f "$GRANT" ]; then
       echo "root helper: the broad grant is already removed, so undo would lock remote management out. Run: ssh <robot> sudo -n $HELPER restore-grant, then undo again." >&2; exit 1
     fi

@@ -23,6 +23,10 @@ case "${1:-}" in
     sys guest-install || { echo "guest: the root helper could not install the guest rules. It needs helper version 3 (guest-install); ask the owner to approve it, then deploy again." >&2; exit 1; }
     echo "guest: installed; trusted networks: $TRUSTED" ;;
   undo)
+    # Never installed (stock mode runs every undo): nothing to remove, and no root needed.
+    if [ ! -e "$HKIT/maipai-guest.nft" ] && [ ! -e "$HKIT/maipai-guest-trusted" ] && [ ! -e "$HKIT/maipai-guest-dispatch" ]; then
+      echo "guest: nothing installed, nothing to remove"; exit 0
+    fi
     sys guest-remove || exit 1
     rm -f "${HKIT:?}/maipai-guest-trusted" "${HKIT:?}/maipai-guest.nft" "${HKIT:?}/maipai-guest-dispatch" "${KIT:?}/.guest-confirmed"
     echo "guest: removed" ;;

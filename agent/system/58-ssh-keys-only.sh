@@ -24,7 +24,10 @@ revert() { sys ssh-keys-only undo >/dev/null 2>&1; }
 case "${1:-}" in
   pre-deploy|post-deploy) exit 0 ;;
   status) [ -f "$CONF" ] && echo "ssh: keys only (drop-in present)" || echo "ssh: password login not turned off by the kit" ;;
-  undo) sys ssh-keys-only undo || exit 1; echo "ssh: drop-in removed; password login is back to the image default" ;;
+  undo)
+    # No drop-in: nothing to undo, and an older helper would answer a usage error for the subcommand.
+    [ -f "$CONF" ] || { echo "ssh: nothing to undo (no drop-in); password login is as the image ships it"; exit 0; }
+    sys ssh-keys-only undo || exit 1; echo "ssh: drop-in removed; password login is back to the image default" ;;
   apply)
     if [ "${AGENT_SSH_KEYS_ONLY:-0}" != 1 ]; then
       # never set: sshd is left alone. Set once and then removed: put password login back.

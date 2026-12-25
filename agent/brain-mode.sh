@@ -13,6 +13,7 @@ case "$MODE" in
   *) echo "usage: brain-mode.sh stock|agent|home" >&2; exit 2 ;;
 esac
 mkdir -p "$ORIG"
+cd "$KIT"      # the helpers below (python -c "import agent_service") need the kit as the working folder, wherever this was run from
 
 settings_is_agent() { grep -q 'silent_start' "$1"; }
 crontab_has_agent() { grep -Eq 'maipai-agent/(run|default-volume)\.sh' "$1"; }
