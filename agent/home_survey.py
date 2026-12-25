@@ -5,13 +5,13 @@ It prints one line on stdout, "SURVEY {...}", which the kit service reads; every
 """
 import json
 import os
-import random
-import string
 import sys
 import time
-import urllib.error
-import urllib.parse
 import urllib.request
+
+from maipai_bot_host.link.plain_session import PlainSession
+from maipai_bot_host.presence import room_survey
+from maipai_bot_host.presence.room_survey import survey_id  # noqa: F401  (one random id per survey; read here)
 
 import handling_watch
 import head_control
@@ -21,14 +21,6 @@ import motion_gate
 import survey
 
 DAEMON_API = "http://127.0.0.1:8000"
-ID_LEN = 12               # long enough that two surveys never share a name, short enough to read in a log
-HTTP_TIMEOUT_S = 30.0
-
-
-def survey_id():
-    """One random id for this survey: letters and digits only, so it needs no escaping in a URL."""
-    alphabet = string.ascii_letters + string.digits
-    return "".join(random.choice(alphabet) for _ in range(ID_LEN))
 
 
 def acquire_media():
@@ -42,46 +34,29 @@ def acquire_media():
         print(f"the daemon did not hand back the media ({type(exc).__name__}); trying the camera anyway", file=sys.stderr, flush=True)
 
 
-def post_frame(base, cookie, sid, jpeg, yaw, pitch, seen=None):
-    """Send one picture: the HTTP status Home answered, or 0 when Home could not be reached.
+def _home(base):
+    """Where Home's vision calls go (its leased port when it has one) and the session that reaches it: the standard library
+    only, with the household certificate."""
+    return home_ports.HomePorts(base).base_for("vision"), PlainSession(home_pair.ssl_context())
 
-    seen["recognized"] is set when Home answers that it already knows this room."""
-    query = urllib.parse.urlencode({"yaw": yaw, "pitch": pitch})
-    url = f"{base}/api/devices/me/survey/{sid}/frame?{query}"
-    target = home_ports.HomePorts(base).base_for("vision")
-    url = f"{target}/api/devices/me/survey/{sid}/frame?{query}"
-    request = urllib.request.Request(url, data=jpeg, method="POST",
-                                     headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
-    try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_S, context=home_pair.ssl_context()) as response:
-            body = response.read()
-            if seen is not None:
-                try:
-                    seen["recognized"] = bool(json.loads(body).get("recognized"))
-                except (ValueError, AttributeError):
-                    pass              # an older Home says nothing about it: look through the whole plan
-            return response.status
-    except urllib.error.HTTPError as exc:
-        return exc.code
-    except (urllib.error.URLError, OSError) as exc:
-        print(f"Home could not be reached at {base} ({exc}); check the address in AGENT_HOME_URL", file=sys.stderr, flush=True)
-        return 0
+
+def post_frame(base, cookie, sid, jpeg, yaw, pitch, seen=None):
+    """Send one picture (the shared call, maipai_bot_host.presence.room_survey.post_frame): the HTTP status Home answered,
+    or 0 when Home could not be reached. seen["recognized"] is set when Home answers that it already knows this room."""
+    target, session = _home(base)
+    status = room_survey.post_frame(target, "", sid, jpeg, yaw, pitch, seen, session=session, cookie_line=cookie, origin=target)
+    if status == 0:
+        print(f"Home could not be reached at {base}; check the address in AGENT_HOME_URL", file=sys.stderr, flush=True)
+    return status
 
 
 def finish_survey(base, cookie, sid):
-    """Ask Home what the pictures added up to: its reply dict, or None when it did not answer."""
-    url = f"{base}/api/devices/me/survey/{sid}/finish"
-    target = home_ports.HomePorts(base).base_for("vision")
-    url = f"{target}/api/devices/me/survey/{sid}/finish"
-    request = urllib.request.Request(url, data=json.dumps({}).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", "Cookie": cookie, "Origin": target})
-    try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_S, context=home_pair.ssl_context()) as response:
-            return json.loads(response.read())
-    except Exception as exc:
-        print(f"Home did not answer the finish call ({type(exc).__name__}); the room stays unnamed until the next survey",
-              file=sys.stderr, flush=True)
-        return None
+    """Ask Home what the pictures added up to (the shared call): its reply dict, or None when it did not answer."""
+    target, session = _home(base)
+    reply = room_survey.finish_survey(target, "", sid, session=session, cookie_line=cookie, origin=target)
+    if reply is None:
+        print("Home did not answer the finish call; the room stays unnamed until the next survey", file=sys.stderr, flush=True)
+    return reply
 
 
 def daemon_get(path):

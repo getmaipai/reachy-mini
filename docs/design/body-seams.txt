@@ -4,7 +4,7 @@ app_status.py  # asks Pollen's conversation app on this robot (port 7860) whethe
 stare_watch.py  # the subprocess entry that opens this robot's camera through reachy_mini and prints STARE; the look rule itself is commons
 route-a/mini_shape.py  # interim proxy that shapes Pollen's requests for the small local model on this robot (Mini AI, not available yet); retired with the interim front
 sound_out.py  # aplay on the robot's own sink, a pid file to stop it, and the Pollen daemon as fallback: Linux and Pollen glue; the shared part is the speaker lease
-home_survey.py  # runs under the apps' Python beside the camera library and posts frames with the standard library only; the shared survey plan is commons room_survey and survey.py
+home_survey.py  # runs under the apps' Python beside the camera library; the survey plan and the two Home calls are commons room_survey (sent through commons link.plain_session, the standard library only); this file keeps the camera, the head mover and the leased vision address
 stare_worker.py  # runs inside its own mediapipe virtualenv and reads frames over a pipe: process glue with no behavior another bot shares
 
 dashboard_link.py  # reads the kit-folder file that dashboard-run.sh writes; where this robot's operator dashboard runs is body plumbing, and the report is one optional check-in string Home already validates
