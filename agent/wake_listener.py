@@ -134,15 +134,19 @@ def main():
             block = np.frombuffer(frame, dtype=np.int16)
             words.block(block)
             if voiced is not None:
-                length = bursts.feed(voiced(block))
-                peak = max(peak, voiced.rms)                  # one comparison per block; the level of the run in progress
-                if length is not None:
-                    print(f"BURST {length:.1f}", flush=True)
-                if bursts.short is not None:                  # a clap or a door: the service may log it (log only, it moves nothing)
-                    print(f"SHORT {bursts.short:.2f} {peak:.0f}", flush=True)
-                    bursts.short = None
-                if not voiced.hang and peak:
-                    peak = 0.0
+                try:           # log-only counters: an error here switches them off, it never costs the wake word
+                    length = bursts.feed(voiced(block))
+                    peak = max(peak, voiced.rms)                  # one comparison per block; the level of the run in progress
+                    if length is not None:
+                        print(f"BURST {length:.1f}", flush=True)
+                    if bursts.short is not None:                  # a clap or a door: the service may log it (log only, it moves nothing)
+                        print(f"SHORT {bursts.short:.2f} {peak:.0f}", flush=True)
+                        bursts.short = None
+                    if not voiced.hang and peak:
+                        peak = 0.0
+                except Exception as exc:
+                    voiced = None
+                    print(f"speech counters are off: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
             if keeper is not None:
                 try:
                     keeper.add(block, time.monotonic())

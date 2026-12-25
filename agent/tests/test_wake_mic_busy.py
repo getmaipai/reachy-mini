@@ -98,3 +98,17 @@ def test_a_near_miss_is_reported_with_its_score(listener, capsys):
     FakeDetector.scores = [0.0, 0.52, 0.0]
     why, lines, err = run(capsys)
     assert "NEAR 0.52" in lines
+
+
+def test_a_failing_speech_counter_is_switched_off_and_never_costs_the_wake_word(listener, capsys, monkeypatch):
+    import overheard_keeper
+
+    class Broken:
+        def __call__(self, block):
+            raise ValueError("boom")
+
+    monkeypatch.setattr(overheard_keeper, "Voiced", Broken)
+    fake_card(listener, busy_first=0, blocks=6)
+    FakeDetector.scores = [0.0, 0.9]
+    why, lines, err = run(capsys)
+    assert "WAKE 0.90" in lines and "speech counters are off: ValueError: boom" in err
