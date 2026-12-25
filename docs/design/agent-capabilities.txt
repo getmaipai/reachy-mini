@@ -11,3 +11,5 @@ speaker_evidence_feed
 wake_first
 wake_soft_word
 care_mood
+announce_speech
+brain_rediscovery
