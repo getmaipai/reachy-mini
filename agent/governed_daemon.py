@@ -440,7 +440,7 @@ class GovernedController:
         self._logged_at = clock()
         self._rebased = {}
         self._last_out = None
-        self.travelled = 0.0                    # degrees the command has moved in all, so a goto can tell a move that goes on from one that is stuck
+        self.traveled = 0.0                    # degrees the command has moved in all, so a goto can tell a move that goes on from one that is stuck
         self.trace = MoveTrace(clock)
 
     def __getattr__(self, name):
@@ -560,7 +560,7 @@ class GovernedController:
         out = self._governor.step(pending, measured)
         self.lagging = not self._governor.settled
         if self._last_out is not None:
-            self.travelled += sum(abs(value - self._last_out.get(name, value)) for name, value in out.items())
+            self.traveled += sum(abs(value - self._last_out.get(name, value)) for name, value in out.items())
         self._last_out = dict(out)
         acted = self._governor.take_rebased()
         for name, gap in acted.items():
@@ -669,15 +669,15 @@ def apply(cls, clock=time.monotonic):
 
     async def goto_target(self, *args, **kwargs):
         await original_goto(self, *args, **kwargs)
-        mark = self.c.travelled
+        mark = self.c.traveled
         for poll in range(1, SETTLE_POLLS + 1):  # goto_sleep turns the motors off after this: arrive first
             await asyncio.sleep(0.02)
             if not self.c.lagging:
                 return
             if poll % STUCK_POLLS == 0:          # one motor that never arrives must not hold every move for the full wait
-                if self.c.travelled - mark < STUCK_DEG:
+                if self.c.traveled - mark < STUCK_DEG:
                     return
-                mark = self.c.travelled
+                mark = self.c.traveled
 
     cls.__init__ = __init__
     cls._update = lambda self: update(self, original_update)
