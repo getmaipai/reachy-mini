@@ -1,2 +1,4 @@
 # Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why>.
 # Used by python -m maipai_bot_host.behavior_guard. A module that imports maipai_bot_host needs no line.
+app_status.py  # asks Pollen's conversation app on this robot (port 7860) whether its brain is connected; only this robot has that app
+stare_watch.py  # the subprocess entry that opens this robot's camera through reachy_mini and prints STARE; the look rule itself is commons

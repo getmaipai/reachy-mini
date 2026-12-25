@@ -44,12 +44,12 @@ def test_second_smile_inside_cooldown_gives_none():
 
 def test_one_setting_at_a_time_is_enough():
     import smile_reflex as module
-    module._known.clear()
+    module._settings._known.clear()
     assert module.wanted({"robot.follow_gaze": True}) is None
     assert module.wanted({"robot.perception.attributes": True}) is True     # the camera setting defaults to continual
     assert module.wanted({"robot.vision": "continual"}) is True
     assert module.wanted({"robot.vision": "asked"}) is False
-    module._known.clear()
+    module._settings._known.clear()
 
 
 def test_no_model_file_loads_nothing(tmp_path):
