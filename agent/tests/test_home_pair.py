@@ -296,6 +296,21 @@ class PairTests(unittest.TestCase):
         self.assertEqual(self.pair.read_token(), 'old-token')
         self.assertFalse(self.pair.token_path().with_name('reachy-duplex-token.bak').exists())
         self.assertNotIn('tok-123', out.getvalue())
+        self.assertIn('--promote', out.getvalue())
+        # Home hands the token out once, so the approved one is kept for a retry.
+        self.assertEqual(self.pair.read_token(self.pair.pending_path()), 'tok-123')
+
+    def test_promote_makes_the_waiting_token_the_token_once_home_accepts_it(self):
+        self.pair.save_token('old-token')
+        FakeHub.redeem_status = 401
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            self.pair.main([])
+        FakeHub.redeem_status = 200
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pair.main(['--promote'])
+        self.assertEqual(self.pair.read_token(), 'tok-123')
+        self.assertFalse(self.pair.pending_path().exists())
+        self.assertEqual(self.pair.read_token(self.pair.token_path().with_name('reachy-duplex-token.bak')), 'old-token')
 
     def test_the_new_token_replaces_the_old_one_which_is_kept_as_a_backup(self):
         self.pair.save_token('old-token')

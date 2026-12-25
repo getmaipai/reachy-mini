@@ -148,6 +148,31 @@ def keep_backup(path: Path) -> Path | None:
     return backup
 
 
+def pending_path() -> Path:
+    """Where an approved token waits until Home accepts it: the token file name plus .new."""
+    path = token_path()
+    return path.with_name(path.name + '.new')
+
+
+def promote(base: str, address: str | None = None) -> None:
+    """Redeem the waiting token; only when Home accepts it replace the old token (kept as .bak) and the address."""
+    pending = pending_path()
+    new_token = read_token(pending)
+    try:
+        session_cookie(base, new_token)
+    except RuntimeError as exc:
+        raise RuntimeError(f'{exc}. The new token is kept in {pending}, the old token and settings are unchanged; fix that, '
+                           'then run home_pair.py --promote') from exc
+    old_token = keep_backup(token_path())
+    path = save_token(new_token)
+    pending.unlink(missing_ok=True)
+    print(f'token saved to {path}' + (f' (the previous one is kept as {old_token})' if old_token else ''), flush=True)
+    if address:
+        old_env = keep_backup(AGENT_ENV)
+        print(f'address saved to {save_home_url(base)}; restart the Agent to use it'
+              + (f' (the previous settings are kept as {old_env})' if old_env else ''), flush=True)
+
+
 def read_token(path: Path | None = None) -> str:
     """The saved device token, or what to do when nothing was saved yet."""
     target = path or token_path()
@@ -181,12 +206,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cookie', action='store_true',
                         help='redeem the saved token and print only the cookie line')
+    parser.add_argument('--promote', action='store_true',
+                        help='redeem the token that waits in the .new file and, when Home accepts it, make it the token')
     parser.add_argument('--code', help="the one-time enrollment code from Add a robot ('-' reads it from stdin, so it "
                                        'stays out of the process list)')
     parser.add_argument('--address', help='the hub address from Add a robot (needs --code and --control-port)')
     parser.add_argument('--control-port', type=int, help='the control port from Add a robot (needs --address)')
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     try:
+        if args.promote:
+            promote(home_url(), None)
+            return 0
         enrollment = (sys.stdin.readline().strip() if args.code == '-' else (args.code or '').strip())
         if args.address or args.control_port:
             if not (args.address and args.control_port and enrollment):
@@ -205,16 +235,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"code {issued['code']}", flush=True)
             print('approve it in Home', flush=True)
         device_token = wait_for_approval(base, issued['poll_token'])
-        # Prove the new token works before anything on the robot changes: a refused redeem leaves the old token and
-        # address exactly as they were.
-        session_cookie(base, device_token)
-        old_token = keep_backup(token_path())
-        path = save_token(device_token)
-        print(f'token saved to {path}' + (f' (the previous one is kept as {old_token})' if old_token else ''), flush=True)
-        if args.address:
-            old_env = keep_backup(AGENT_ENV)
-            print(f'address saved to {save_home_url(base)}; restart the Agent to use it'
-                  + (f' (the previous settings are kept as {old_env})' if old_env else ''), flush=True)
+        # Home hands the token out once, so keep it before anything else can fail.
+        pending = save_token(device_token, pending_path())
+        print(f'Home approved this robot; the new token waits in {pending}', flush=True)
+        promote(base, args.address)
     except RuntimeError as exc:
         print(str(exc), flush=True)
         raise SystemExit(1) from exc
