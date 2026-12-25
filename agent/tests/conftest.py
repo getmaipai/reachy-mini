@@ -32,7 +32,7 @@ os.environ.setdefault("HOME", str(AGENT_DIR))
 # The speaker lease, the handled flag and the player's pid file are shared /tmp paths on the robot. Tests get their own,
 # or two test runs on one computer silence each other. Set before any kit module is imported, because they read these once.
 _OWN = tempfile.mkdtemp(prefix="maipai-tests-")
-SHARED_PATHS = {"AGENT_SPEAKER_LEASE": "speaker.json", "AGENT_HANDLING_FLAG": "handled", "AGENT_SOUND_PID": "aplay.pid"}
+SHARED_PATHS = {"AGENT_SPEAKER_LEASE": "speaker.json", "AGENT_HANDLING_FLAG": "handled", "AGENT_SOUND_PID": "aplay.pid", "AGENT_MOOD_FILE": "mood.json"}
 for _key, _name in SHARED_PATHS.items():
     os.environ[_key] = os.path.join(_OWN, _name)
 

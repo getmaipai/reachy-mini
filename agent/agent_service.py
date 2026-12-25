@@ -69,6 +69,7 @@ import handling_watch
 import announce
 import wake_first
 import camera_light
+import care_mood_unit
 import home_report
 import offline_alerts
 import head_control
@@ -353,6 +354,22 @@ def lock_out_stock_startup():
 
 
 BEARINGS = wake_bearing.BearingHistory()   # the sound direction over the last seconds, fed by the handling watch's state read
+
+
+def note_pat():
+    """An antenna touch is a pat: the robot counts it as care (care_mood_unit.py)."""
+    try:
+        care_mood_unit.DEFAULT.care("pet")
+    except Exception as exc:
+        log(f"care mood: could not count the pat: {exc}")
+
+
+def care_mood_settings(values):
+    """Home's robot.mood.* settings into the care mood rule."""
+    try:
+        care_mood_unit.DEFAULT.settings(values)
+    except Exception as exc:
+        log(f"care mood: could not keep the rule: {exc}")
 
 
 def note_bearing(now, state):
@@ -1652,6 +1669,7 @@ class Companion:
             self.stare_settings(values)
             self.overheard_settings(values)
             self.soft_settings(values)
+            care_mood_settings(values)
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
             if isinstance(on, bool):
                 import home_client
@@ -2118,6 +2136,7 @@ def touch_watch(comp):
         if TOUCH.update(present, True) and not GUARD.faulted:
             log("antenna touch: waking up (read by the kit, the daemon's chat app start is off)")
             READY.note("antenna")
+            note_pat()
             comp.cue_begin()
             comp.antenna_at = time.monotonic()
             comp._run(comp._antenna_home)

@@ -44,6 +44,7 @@ from maipai_bot_host.presence import source_feed
 from maipai_bot_host.presence.source_feed import CLIP_MAX_S, CLIPS_PER_SESSION  # noqa: F401  (the tests read them here)
 
 import home_clips
+import care_mood_unit
 import head_control
 import home_pair
 import home_ports
@@ -91,6 +92,14 @@ def host_of(base):
     """The host name behind a Home address, without scheme, path or port."""
     authority = base.partition("://")[2].partition("/")[0]
     return authority.rsplit(":", 1)[0] if ":" in authority else authority
+
+
+def checkin_mood():
+    """The care mood record for the check-in (care_mood_unit.py), or None when it cannot be read."""
+    try:
+        return care_mood_unit.DEFAULT.record()
+    except Exception:
+        return None
 
 
 def local_ip(base):
@@ -994,6 +1003,9 @@ class HomeVoice:
         payload = {"online": True, "last_seen": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                    "activity": "awake" if self.session_running else "asleep",
                    "board": BOARD}
+        mood = checkin_mood()
+        if mood:
+            payload["mood"] = mood
         ip = local_ip(self.base)
         if ip:
             payload["ip"] = ip
@@ -1152,6 +1164,10 @@ class HomeVoice:
                 # the microphone is open and Home is hearing it: the listening pose
                 self.body.listen_pose(True, f"woke by {self.woke or 'Home'}, Home hears the microphone")
             self.session_running = True
+            try:
+                care_mood_unit.DEFAULT.care("talk")        # a conversation counts as care when Home's rule says so
+            except Exception:
+                pass
             self.check_in_soon()
             threading.Thread(target=self._play, args=(player, playback, stop, self.body), daemon=True).start()
             tasks += [asyncio.create_task(self._send(held, socket, woke_at)),
