@@ -46,14 +46,30 @@ def test_the_frame_follows_what_the_robot_is_doing():
     assert home_report.frame(False, False, True, "thinking", None, None)["activity"] == "thinking"
     assert home_report.frame(False, False, True, None, None, None)["activity"] == "listening"
     bare = home_report.frame(True, False, False, None, None, None)
-    assert set(bare) == {"activity", "muted", "tracking", "app_version"}
+    assert set(bare) == {"activity", "muted", "tracking"}
 
 
 def test_the_reporter_beats_faster_than_every_15_seconds():
     assert home_report.EVERY_S <= 15
 
 
-def test_the_frame_names_the_agent_and_the_daemon_versions():
+def test_the_agent_version_is_the_deployed_commit_or_nothing(tmp_path, monkeypatch):
+    stamp = tmp_path / "DEPLOYED"
+    stamp.write_text("commit=abc1234 dirty=0 at=2026-12-25T07:00Z manifest=ff\n")
+    assert home_report.agent_version(str(stamp)) == "abc1234"
+    stamp.write_text("commit=abc1234 dirty=1 at=x\n")
+    assert home_report.agent_version(str(stamp)) == "abc1234-dirty"
+    stamp.write_text("commit=unknown dirty=0\n")
+    assert home_report.agent_version(str(stamp)) is None
+    assert home_report.agent_version(str(tmp_path / "missing")) is None
+
+
+def test_the_frame_sends_the_versions_it_knows_and_nothing_else(tmp_path, monkeypatch):
+    stamp = tmp_path / "DEPLOYED"
+    stamp.write_text("commit=abc1234 dirty=0\n")
+    monkeypatch.setattr(home_report, "DEPLOYED", str(stamp))
     body = home_report.frame(False, False, False, None, None, None, daemon_version="1.16.0")
-    assert body["app_version"] == home_report.AGENT_VERSION and body["daemon_version"] == "1.16.0"
-    assert "daemon_version" not in home_report.frame(False, False, False, None, None, None)
+    assert body["app_version"] == "abc1234" and body["daemon_version"] == "1.16.0"
+    monkeypatch.setattr(home_report, "DEPLOYED", str(tmp_path / "missing"))
+    body = home_report.frame(False, False, False, None, None, None)
+    assert "app_version" not in body and "daemon_version" not in body

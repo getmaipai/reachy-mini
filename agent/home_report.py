@@ -6,6 +6,7 @@ health_record.record_from and measurements_raw), the computer's own numbers (sys
 and its sign-in. There is no battery percentage and no fan reading on this robot, so neither is sent; the time left is a guess from
 the voltage and is marked estimated.
 """
+import os
 import threading
 import urllib.request
 
@@ -41,7 +42,21 @@ def health_record(power, system, motors, now):
     return _health.record_from(raw, power, now, power_measured=False, **_LIMITS)
 
 
-AGENT_VERSION = "1.0.0"     # the MaiPai Agent kit's own release; bump it when the kit changes in a way a person would notice
+DEPLOYED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "DEPLOYED")   # the stamp scripts/agent-deploy.sh writes beside the kit
+
+
+def agent_version(path=None):
+    """The commit the kit was deployed from, read from its DEPLOYED stamp ("abc1234", or "abc1234-dirty" for an unsaved tree).
+    None when there is no stamp or no commit in it: the report then sends nothing and Home says "not reported"."""
+    try:
+        with open(path or DEPLOYED) as handle:
+            fields = dict(part.split("=", 1) for part in handle.read().split() if "=" in part)
+    except OSError:
+        return None
+    commit = fields.get("commit", "")
+    if not commit or commit == "unknown":
+        return None
+    return commit + ("-dirty" if fields.get("dirty") == "1" else "")
 
 
 def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=None):
@@ -50,7 +65,7 @@ def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=No
     body = state_frame.build_frame(
         connected=asleep is not None, resting=bool(asleep), in_turn=bool(talking), turn_state=voice, muted=False, tracking=bool(talking),
         reconnecting=bool(reconnecting), default_turn="listening", power=power or {"state": "unknown"}, health=health or {},
-        null_battery=False, app_version=AGENT_VERSION, daemon_version=daemon_version)
+        null_battery=False, app_version=agent_version(), daemon_version=daemon_version)
     for missing, keys in ((not power, ("power", "on_battery", "battery_level")), (not health, ("health",))):
         if missing:
             for key in keys:
