@@ -57,6 +57,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
 - `docs/dev/agent/design-lessons.md` (619): the agent design lessons
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
+- `docs/dev/agent/hotspot-proof-2026-12-25.md` (49): Hotspot proof, 2026-12-25
 - `docs/dev/agent/index.md` (66): MaiPai Agent: developer notes
 - `docs/dev/agent/name-head.md` (38): Train and ship the Reachy name head
 - `docs/dev/agent/perception-benches.md` (29): Before you start
