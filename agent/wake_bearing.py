@@ -1,59 +1,41 @@
-"""Where the voice that said the wake word came from.
+"""Where the wake word came from, on this robot: only the read. The history and the pick are commons
+`maipai_bot_host.presence.wake_bearing` (capability wake_bearing).
 
-Pollen's daemon reads the microphone array's direction only while somebody asks for it, and its first answer after a quiet spell
-is empty (their own note: the first reading lands about 100 ms after the first request). A single read at the wake therefore
-got nothing, or the direction of whatever sounded after the word (2026-12-19: "wake read doa=None", no turn). So the direction
-is sampled all the time the robot listens for the wake word (it rides on the state read the handling watch already makes) and
-the wake picks the bearing out of the seconds in which the word was said.
-"""
-import math
-from collections import deque
-
-KEEP_S = 6.0                # history kept
-WORD_S = 2.5                # the wake word was said within this long before it was reported
-AGREE_DEG = 20.0            # readings this close are the same voice
-CHANGED_DEG = 5.0           # with no speech flag, a direction that moved this much inside the window is a fresh one
-LIMIT_DEG = 170.0
-
-
-def room_deg(angle_rad, head_yaw_rad):
-    """The microphone's angle (0 left, pi/2 front, pi right) as a direction to face, in degrees, left positive."""
-    return math.degrees(head_yaw_rad + (math.pi / 2 - angle_rad))
+Pollen's daemon reads the microphone array's direction only while somebody asks, and its first answer after a quiet spell is empty,
+so the direction is sampled all the time the robot listens (it rides on the state read the handling watch already makes) and the
+shared history picks the bearing out of the seconds in which the word was said. `ReachyDoa` is the seam: it takes the daemon's state."""
+from maipai_bot_host.presence import wake_bearing as _shared
+from maipai_bot_host.presence.wake_bearing import (  # noqa: F401  (the kit and its tests read these here)
+    AGREE_DEG,
+    CHANGED_DEG,
+    KEEP_S,
+    LIMIT_DEG,
+    WORD_S,
+    BearingHistory,
+    room_deg,
+    sample,
+)
 
 
-class BearingHistory:
-    def __init__(self):
-        self.samples = deque()      # (monotonic time, degrees to face, speech flag)
+class ReachyDoa(_shared.DoaSeam):
+    """read_doa() and head_yaw() from one daemon state reading, as `get_state()` returns it (a dict with "doa" and "head_pose")."""
 
-    def note(self, now, state):
-        """One daemon state reading that may carry "doa" and "head_pose"."""
-        doa, pose = (state or {}).get("doa"), (state or {}).get("head_pose")
-        if not isinstance(doa, dict) or not isinstance(pose, dict):
-            return
+    def __init__(self, get_state):
+        self.get_state = get_state
+
+    def _state(self):
         try:
-            deg = room_deg(float(doa["angle"]), float(pose.get("yaw", 0.0)))
-        except (KeyError, TypeError, ValueError):
-            return
-        self.samples.append((now, deg, bool(doa.get("speech_detected"))))
-        while self.samples and now - self.samples[0][0] > KEEP_S:
-            self.samples.popleft()
+            return self.get_state() or {}
+        except Exception:
+            return {}
 
-    def spoke_within(self, now, seconds):
-        """True when the microphone array heard speech in the last `seconds`."""
-        return any(speech and now - t <= seconds for t, _, speech in list(self.samples))
+    def read_doa(self):
+        doa = self._state().get("doa")
+        return doa if isinstance(doa, dict) else None
 
-    def at_wake(self, heard_at):
-        """Degrees to face for a wake word reported at heard_at, or None when the history cannot say."""
-        window = [s for s in self.samples if heard_at - WORD_S <= s[0] <= heard_at + 0.2]
-        if len(window) < 2:
-            return None
-        spoken = [deg for _, deg, speech in window if speech]
-        if len(spoken) >= 2:
-            best = max(([d for d in spoken if abs(d - center) <= AGREE_DEG] for center in spoken), key=len)
-            best.sort()
-            deg = best[len(best) // 2]
-        elif abs(window[-1][1] - window[0][1]) >= CHANGED_DEG:
-            deg = window[-1][1]         # no speech flag (it is sparse), but the direction moved while the word was said
-        else:
-            return None                 # a held value from before the word: not a direction
-        return max(-LIMIT_DEG, min(LIMIT_DEG, deg))
+    def head_yaw(self):
+        pose = self._state().get("head_pose")
+        try:
+            return float(pose.get("yaw", 0.0))
+        except (AttributeError, TypeError, ValueError):
+            return 0.0

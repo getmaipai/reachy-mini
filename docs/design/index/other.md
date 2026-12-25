@@ -34,14 +34,14 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/deploy-remote.sh` (161): the robot-side half of scripts/agent-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
 - `agent/discovery.py` (86): The robot finds the brain computer again after its address changes (Slice 25).
 - `agent/expression_model.py` (40): HUM-72: the on-robot expression model (EmotiEffLib enet_b0_8, Apache-2.0). It only answers "is this face smili
-- `agent/gaze.py` (38): Natural looking about while awake and idle: now and then a slow glance to one side or back to where someone wa
+- `agent/gaze.py` (21): Idle glances on this robot: only the seam. The policy (when a look is due, how far, where a face was) is commo
 - `agent/governed_daemon.py` (374): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
 - `agent/governor.sh` (62): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
 - `agent/hand_gestures.py` (23): HUM-95: a wave greets back and an open palm holds the robot still. Off until Home turns on robot.hand_gestures
 - `agent/handling_watch.py` (548): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
-- `agent/head_control.py` (102): The one owner of the head during a conversation: every move the body helper makes is asked here first.
+- `agent/head_control.py` (11): The one owner of the head: commons `maipai_bot_host.presence.head_owner` (capability humane_motion). Re-export
 - `agent/home*` (11 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
-- `agent/humane_move.py` (168): The shape of the robot's own moves: a turn that reads as something alive turning, and the breathing between mo
+- `agent/humane_move.py` (18): The shape of this robot's moves: only the seam. Head leads, body follows, eased curves, the dip and the antenn
 - `agent/install.sh` (131): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/link_watchdog.py` (56): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/local*` (2 files, .py, .sh): what offline commands (time, timer, volume, stop) need on the robot: packages and the keyword model. (first: `local-commands-setup.sh`)
@@ -61,11 +61,11 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/sleep_sound.py` (42): The sleep sound at a lower volume in MaiPai Home mode.
 - `agent/smile_reflex.py` (61): HUM-72 local smile gate. Classifier and cue are supplied by the body.
 - `agent/sound_out.py` (102): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
-- `agent/speaker.py` (140): The one owner of the speaker. Every sound the kit makes asks here first; two sounds never play at once.
+- `agent/speaker.py` (28): The one owner of the speaker on this robot: only the lease file and the sink. The priority policy (safety line
 - `agent/stare*` (4 files, .py, .sh): Set up look to wake on the robot: a small Python venv with mediapipe and the face landmarker model. (first: `stare-setup.sh`)
 - `agent/startup_lockout.py` (73): Keep Pollen's chat app from ever starting in a MaiPai mode (Home, Mini, your own AI).
 - `agent/survey.py` (16): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
-- `agent/wake*` (3 files, .py): Where the voice that said the wake word came from. (first: `wake_bearing.py`)
+- `agent/wake*` (3 files, .py): Where the wake word came from, on this robot: only the read. The history and the pick are commons (first: `wake_bearing.py`)
 - `agent/clips/manifest.json` (320): no header
 - `agent/data/robot-network.json` (37): no header
 - `agent/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske

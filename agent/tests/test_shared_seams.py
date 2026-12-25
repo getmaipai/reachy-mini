@@ -1,0 +1,65 @@
+"""Reachy implements only the seams of the shared behaviors (commons bot-host, capabilities wake_first, speaker_lease, wake_bearing,
+humane_motion, idle_gaze, ambient_light); the policy lives there. Each seam passes the shared contract check, and the kit's modules are
+the shared ones, not copies."""
+import math
+
+import camera_light
+import gaze
+import head_control
+import humane_move
+import speaker
+import wake_bearing
+import wake_first
+from maipai_bot_host import seam_contracts as sc
+from maipai_bot_host.expression import humane_move as shared_humane
+from maipai_bot_host.presence import head_owner, idle_gaze
+from maipai_bot_host.presence import wake_bearing as shared_bearing
+from maipai_bot_host.speech import speaker_lease
+
+
+def test_the_kits_modules_are_the_shared_ones():
+    assert humane_move.Turn is shared_humane.Turn and humane_move.Breath is shared_humane.Breath
+    assert head_control.HeadController is head_owner.HeadController
+    assert gaze.Gaze is idle_gaze.Gaze
+    assert wake_bearing.BearingHistory is shared_bearing.BearingHistory
+    assert issubclass(speaker.Speaker, speaker_lease.Speaker)
+
+
+def test_wake_first_seam():
+    def make(asleep, wakes):
+        state = {"asleep": asleep}
+
+        def wake():
+            if wakes:
+                state["asleep"] = False
+        return wake_first.ReachyWakeFirst(lambda: state["asleep"], wake)
+    sc.check_wake_first(make)
+
+
+def test_speaker_lease_seam():
+    sc.check_speaker_lease(lambda path: speaker.Speaker(path=path))
+
+
+def test_wake_bearing_seam():
+    sc.check_wake_bearing(wake_bearing.ReachyDoa(lambda: {"doa": {"angle": math.pi / 2, "speech_detected": True}, "head_pose": {"yaw": 0.1}}))
+    sc.check_wake_bearing(wake_bearing.ReachyDoa(lambda: {}))
+
+
+def test_humane_motion_seam():
+    poses = []
+    sc.check_humane_motion(humane_move.ReachyHumane(lambda head, body, ease: poses.append((head, body, ease))))
+    assert poses
+
+
+def test_idle_gaze_seam():
+    looks = []
+    sc.check_idle_gaze(gaze.ReachyGaze(lambda kind, yaw, hold: looks.append((kind, yaw, hold))))
+    assert looks
+
+
+def test_ambient_light_seam():
+    sensor = camera_light.ReachySensor("/dev/none", run=lambda *a, **k: type("R", (), {"stdout": "exposure: 100\nanalogue_gain: 0\n"})())
+    sc.check_ambient_light(sensor)
+    assert camera_light.room_level(sensor) == (1.0, 6.6)
+    broken = camera_light.ReachySensor("/dev/none", run=lambda *a, **k: (_ for _ in ()).throw(OSError("no sensor")))
+    assert camera_light.room_level(broken) == (None, None)

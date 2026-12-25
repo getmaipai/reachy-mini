@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-import gaze
+from maipai_bot_host.presence import idle_gaze as gaze  # the policy is shared; its constants live there
 import home_body
 import home_client
 import home_gestures

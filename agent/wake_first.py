@@ -1,34 +1,32 @@
-"""WAKE-FIRST (owner rule, 2026-12-24): this body never speaks asleep.
+"""Wake-first on this robot: only the seam. The rule (a body never speaks asleep) is commons `maipai_bot_host.presence.wake_first`.
 
-`speak` is the one gate in the speech path. Anything that needs the robot to talk (an alert, a proactive line, an
-announce, a reminder) goes through it: if the body is asleep it wakes first, confirms it is awake (head up, eyes open,
-as the main loop reads the pose), then speaks. A wake that fails or never confirms means no speech and the result
-`refused:wake_failed`. Quiet hours and the child and teen gates are decided in Home, before this: they decide WHETHER
-to speak, this only decides that speaking implies awake. The one exception is `tucked` (carried or fallen): no wake motion, speech only.
+`ReachyWakeFirst` answers the three questions the shared rule asks: is the body asleep, wake it, is it confirmed awake (as the main
+loop reads the pose: head up, eyes open). `speak` keeps the call shape agent_service and its tests use and hands over to the shared rule.
+StackChan has its own copy of the rule in its firmware-side host; its session replaces that with the same shared module.
 """
 import time
 
-POLL_S = 0.25
+from maipai_bot_host.presence import wake_first as _shared
+from maipai_bot_host.presence.wake_first import POLL_S  # noqa: F401  (tests read it here)
+
+
+class ReachyWakeFirst:
+    """The seam: asleep() and wake() are the body's own; awake is confirmed when the main loop no longer reads it asleep."""
+
+    def __init__(self, asleep, wake, awake_confirmed=None):
+        self._asleep, self._wake = asleep, wake
+        self._confirmed = awake_confirmed or (lambda: not self._asleep())
+
+    def asleep(self):
+        return bool(self._asleep())
+
+    def wake(self):
+        self._wake()
+
+    def awake_confirmed(self):
+        return bool(self._confirmed())
 
 
 def speak(say, *, asleep, wake, tucked=lambda: False, wait_s=12.0, sleep=time.sleep, clock=time.monotonic, log=print):
     """Wake if asleep, confirm awake, then say(). Returns "said", "refused:wake_failed" or "refused:busy"."""
-    try:
-        carried = bool(tucked())
-    except Exception:
-        carried = True      # unsure: the safe answer is never to move
-    # The one exception (owner rule, 2026-12-24): carried, or fallen asleep with the head tucked. It may speak with no wake
-    # motion at all (no head raise, no motors), so it cannot tip over or strain a servo; the body stays tucked until set down.
-    if asleep() and not carried:
-        try:
-            wake()
-        except Exception as exc:
-            log(f"wake before speech failed: {exc}")
-            return "refused:wake_failed"
-        end = clock() + wait_s
-        while asleep():
-            if clock() >= end:
-                log(f"the body did not wake within {wait_s:g} s: not speaking")
-                return "refused:wake_failed"
-            sleep(POLL_S)
-    return "said" if say() else "refused:busy"
+    return _shared.speak(say, ReachyWakeFirst(asleep, wake), tucked=tucked, wait_s=wait_s, sleep=sleep, clock=clock, log=log)

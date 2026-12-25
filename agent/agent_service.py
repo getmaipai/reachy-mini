@@ -67,6 +67,7 @@ from motor_guard import BackendGuard, MotorGuard, StockAppGuard
 import handling_watch
 import announce
 import wake_first
+import camera_light
 import home_report
 import offline_alerts
 import head_control
@@ -2109,43 +2110,8 @@ def journal_reader(q):
         time.sleep(5)
 
 
-def find_sensor():
-    for n in range(4):
-        d = f"/dev/v4l-subdev{n}"
-        try:
-            out = subprocess.run(["v4l2-ctl", "-d", d, "--get-ctrl", "exposure,analogue_gain"],
-                                 capture_output=True, text=True, timeout=3).stdout
-            if "exposure" in out:
-                return d
-        except Exception:
-            pass
-    return None
-
-
-def room_level(sensor):
-    """Light level from the camera sensor: long exposure and high gain mean a dark room.
-    Returns the target intensity scale, or None when it cannot be read."""
-    try:
-        out = subprocess.run(["v4l2-ctl", "-d", sensor, "--get-ctrl", "exposure,analogue_gain"],
-                             capture_output=True, text=True, timeout=3).stdout
-        v = dict(re.findall(r"(\w+): (\d+)", out))
-        exp, code = int(v["exposure"]), int(v["analogue_gain"])
-    except Exception:
-        return None, None
-    gain = 1024.0 / max(1, 1024 - code)
-    ev = math.log2(max(1.0, exp * gain))  # 15.8 is the sensor's limit (dark)
-    # Measured 9 Dec: ceiling light on 14.7, lights off 15.8.
-    pts = [(12.0, 0.87), (14.7, 0.60), (15.4, 0.35), (15.8, 0.15)]
-    if ev <= pts[0][0]:
-        lvl = pts[0][1]
-    elif ev >= pts[-1][0]:
-        lvl = pts[-1][1]
-    else:
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-            if x0 <= ev <= x1:
-                lvl = y0 + (y1 - y0) * (ev - x0) / (x1 - x0)
-                break
-    return lvl / 0.87, round(ev, 1)
+# The sensor read is camera_light.py; the rule (exposure to eye brightness) is commons presence/ambient_light.
+find_sensor, room_level = camera_light.find_sensor, camera_light.room_level
 
 
 # ---------- main ----------
