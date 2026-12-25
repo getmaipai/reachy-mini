@@ -32,7 +32,7 @@ def test_reads_ports_map_and_sets_origin(tmp_path):
         def __enter__(self): return self
         def __exit__(self, *args): pass
         def read(self): return b'{"ports":{"voice":62912,"vision":62913,"avatar":62914}}'
-    ports = home_ports.HomePorts("http://home.example.com:62910", opener=lambda *a, **k: Reply(), state_path=tmp_path / "ports.json")
+    ports = home_ports.HomePorts("http://home.example.com:62910", opener=lambda *a, **k: Reply(), state_path=tmp_path / "ports.json", auth_headers=dict)
     target = ports.base_for("voice")
     assert target == "http://home.example.com:62912"
     from urllib.request import Request
@@ -52,7 +52,7 @@ def test_refusal_refreshes_and_retries(tmp_path):
             def __exit__(self, *args): pass
             def read(self): return b'{"ports":{"voice":62912}}'
         return Reply()
-    ports = home_ports.HomePorts("http://home.example.com:62910", opener=opener, state_path=tmp_path / "ports.json")
+    ports = home_ports.HomePorts("http://home.example.com:62910", opener=opener, state_path=tmp_path / "ports.json", auth_headers=dict)
     # Prime an expired/incorrect lease, then the failed request refreshes from the control port.
     ports.ports = {"voice": 62911}
     from urllib.request import Request
@@ -78,3 +78,25 @@ def test_the_channel_session_carries_the_ports_its_users_need(monkeypatch):
     assert session.ports.base_for("control") == "http://home.example.com:62910"
     assert home_channel.channel_for(session.ports) == "ws://home.example.com:62910/api/devices/me/events"
 
+
+
+def test_the_hub_endpoints_call_carries_the_session_cookie(tmp_path, monkeypatch):
+    import home_pair
+    monkeypatch.setattr(home_pair, "read_token", lambda path=None: "device-token")
+    monkeypatch.setattr(home_pair, "session_cookie", lambda base, token: f"session=for-{token}")
+    seen = []
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def read(self):
+            return b'{"ports":{"voice":62905}}'
+
+    ports = home_ports.HomePorts("http://100.64.0.1:62903", opener=lambda r, **k: seen.append(dict(r.header_items())) or Reply(),
+                                 state_path=tmp_path / "ports.json")
+    assert ports.base_for("voice") == "http://100.64.0.1:62905"
+    assert seen[0]["Cookie"] == "session=for-device-token"

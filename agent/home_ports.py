@@ -14,6 +14,13 @@ def role_for(method, path):
     return _ports.role_for(method, path, _routes)
 
 
+def _session_headers(control):
+    """The session cookie the gateway wants on the hub-endpoints call: this robot's token traded for a session at Home."""
+    import home_pair   # home_pair imports this module, so the import waits until a refresh needs it
+    return {"Cookie": home_pair.session_cookie(control, home_pair.read_token())}
+
+
 class HomePorts(_ports.HubPorts):
-    def __init__(self, configured, opener=urllib.request.urlopen, state_path=None):
-        super().__init__(configured, _routes, state_path or STATE, opener)
+    def __init__(self, configured, opener=urllib.request.urlopen, state_path=None, auth_headers=None):
+        control = configured.rstrip("/")
+        super().__init__(configured, _routes, state_path or STATE, opener, auth_headers or (lambda: _session_headers(control)))
