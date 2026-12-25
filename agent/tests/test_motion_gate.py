@@ -1,6 +1,7 @@
 """One motion gate: speed, acceleration, interval between motor changes, and no move while held."""
 import pathlib
 import sys
+import time
 
 import pytest
 
@@ -87,4 +88,7 @@ def test_the_governor_is_looked_for_in_pollens_backend(tmp_path):
     backend.write_text("class RobotBackend: pass\n")
     assert not motion_gate.governed(str(backend))
     backend.write_text("# maipai-agent motion governor\n")
-    assert motion_gate.governed(str(backend))
+    beat = tmp_path / "beat.json"
+    assert not motion_gate.governed(str(backend), str(beat))      # marked but not running: no beat, fail closed
+    beat.write_text('{"at": %f}' % time.time())
+    assert motion_gate.governed(str(backend), str(beat))
