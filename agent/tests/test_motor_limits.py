@@ -8,6 +8,7 @@ import logging
 import math
 import os
 import pathlib
+import threading
 import time
 from types import SimpleNamespace
 
@@ -539,6 +540,31 @@ def test_the_trace_keeps_only_the_last_rows():
         backend.want_antennas = [math.radians(170 * (-1) ** i), math.radians(-170 * (-1) ** i)]
         run(backend, clock, 3.0)
     assert len(backend.c.trace._rows) == gd.TRACE_ROWS
+
+
+def test_a_motor_switch_from_another_thread_never_stops_the_motor_loop(monkeypatch):
+    """Pollen's HTTP thread turns the motors off (a lift) while the motor loop is inside a governed step. The reset it makes cleared
+    the governor's state under the loop: KeyError 'stewart_1', the loop died, and the robot being carried lost its motor loop (2026-12-25)."""
+    holder = {}
+    fired = []
+
+    def measure(before, after):
+        if "backend" in holder and not fired:
+            fired.append(True)
+            thread = threading.Thread(target=holder["backend"].disable_motors)
+            thread.start()
+            thread.join(0.3)                                 # without a lock the reset runs now, under the step
+            holder["thread"] = thread
+        return max(abs(after[n] - before[n]) for n in gd.HEAD)
+
+    monkeypatch.setattr(gd, "head_turn", lambda: measure)
+    backend, clock = awake()
+    holder["backend"] = backend
+    backend.want = [0.0] + [math.radians(10)] * 6
+    run(backend, clock, 0.5)                                 # raises KeyError on the old code
+    holder["thread"].join(2.0)
+    assert fired and not holder["thread"].is_alive()
+    run(backend, clock, 0.5)                                 # and the loop goes on afterwards
 
 
 def test_the_caps_file_says_each_motors_state_without_the_journal(tmp_path, monkeypatch):

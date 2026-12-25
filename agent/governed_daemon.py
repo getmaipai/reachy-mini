@@ -13,6 +13,7 @@ import logging
 import os
 import struct
 import math
+import threading
 import time
 
 import numpy as np
@@ -421,6 +422,9 @@ class GovernedController:
                                         coupled=(Coupled("head", HEAD, head_turn(), MAX_DEG_PER_S),),
                                         clock=lambda: self._governed_now)
         self._pending = {}
+        # The motor loop and Pollen's HTTP threads (a lift turns the motors off) both reach the governor. A reset from the HTTP thread
+        # that cleared its state under a running step killed the motor loop with KeyError 'stewart_1' (2026-12-25): one lock for both.
+        self._lock = threading.RLock()
         self._flushed_at = None
         self.in_tick = False
         self.lagging = False
@@ -440,6 +444,10 @@ class GovernedController:
         raise Refused(f"{name} was refused: the motion governor cannot limit it. Add it to agent/governed_daemon.py with its limit.")
 
     def _pin(self):
+        with self._lock:
+            self._pin_locked()
+
+    def _pin_locked(self):
         """Set every goal register to where its motor is now, and start the governor again from there. Torque on with a goal that is not
         the present position makes the motor race to it at its own top speed: a hand-turned antenna snapped back to the goal it had before
         it was turned. Pollen pins on most paths but not on a per-motor torque call, so the pin is made here, once, for every path."""
@@ -489,8 +497,9 @@ class GovernedController:
             self.flush()
 
     def reset(self):
-        self._governor.reset()
-        self._pending = {}
+        with self._lock:
+            self._governor.reset()
+            self._pending = {}
 
     def condition(self, name, on):
         """Turn one of the shared standing conditions on or off. A change is logged once, with the speed it leaves."""
@@ -527,6 +536,10 @@ class GovernedController:
         return self._measured_last
 
     def flush(self):
+        with self._lock:
+            self._flush()
+
+    def _flush(self):
         pending, self._pending = self._pending, {}
         if not pending:
             return
