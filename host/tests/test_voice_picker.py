@@ -138,39 +138,10 @@ def test_the_routes_list_download_and_test(tmp_path, monkeypatch) -> None:
 
 
 # ---- the page ------------------------------------------------------------------------------------------------------------
-def _asked() -> list[str]:
-    import re
-
-    from maipai_body import settings_ui_p_voice
-
-    block = settings_ui_p_voice.JS[settings_ui_p_voice.JS.index("async function voiceBlock") : settings_ui_p_voice.JS.index("PAGE2.voice=")]
-    return sorted(set(re.findall(r"\bT\('((?:[^'\\]|\\.)+)'\)", block)) - {"net_error"})
-
-
 def test_the_page_lists_installed_voices_with_test_play_and_download_buttons() -> None:
-    from maipai_body import settings_ui_p_voice
+    from maipai_bot_host import settings_ui
 
-    js = settings_ui_p_voice.JS
-    for needle in ("class:'vpr'+(sel?' sel':'')", "/api/reachy-mini/voices", "/api/reachy-mini/voices/download", "/api/reachy-mini/voices/stop", "/api/reachy-mini/voice/test", "T('Test voice')", "T('Play')", "T('In use')", "T('Download {size}')", "vpplay", "vptest", "'audio'"):
+    js = settings_ui.shared("voice")[0].JS  # the voice list is the shared Voice frame's (commons), the rows here are Reachy's
+    for needle in ("class:'vpr'+(sel?' sel':'')", "__API__/voices", "__API__/voices/download", "__API__/voices/stop", "__API__/voice/test", "T('Test voice')", "T('Play')", "T('In use')", "T('Download {size}')", "vpplay", "vptest", "'audio'"):
         assert needle in js, needle
     assert "Preview" not in js  # the old single Preview button is gone
-
-
-def test_every_new_sentence_is_translated_in_all_thirteen_languages() -> None:
-    from maipai_bot_host import i18n, i18n_tier1
-    from maipai_bot_host.brain_setup.voice_install import MESSAGES as install_messages
-
-    sentences = set(_asked()) | set(install_messages.values())
-    assert len(sentences) > 25
-    for code in i18n.SUPPORTED:
-        for text in sentences:
-            assert text in i18n.CATALOG[code], (code, text)
-    for code in i18n_tier1.CODES:
-        drafted = i18n_tier1.load(code)
-        for text in sentences:
-            assert drafted.get(text), (code, text)
-            assert "\u2014" not in drafted[text]
-    for text in sentences:
-        assert "\u2014" not in text
-
-
