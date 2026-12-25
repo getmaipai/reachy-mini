@@ -13,7 +13,7 @@ class Body(home_client.BodyFeatures):
         self.sent.append(item)
         return True
 
-    def send_turn(self, target, now, clear=False):       # the turn the body helper gets: head and body together
+    def send_turn(self, target, now, clear=False):       # the turn the body helper gets: head and body together (speech only now)
         self.sent.append({"command": "turn_to", "yaw": target, "clear": clear})
 
 
@@ -33,7 +33,7 @@ def test_a_clap_with_a_fresh_bearing_glances_toward_it_once():
     body.on_poll(10.0, doa(LEFT), full(), False, False, loud=True)
     assert len(body.sent) == 1
     command = body.sent[0]
-    assert command["command"] == "turn_to" and command["yaw"] > 30      # to the left of straight ahead, body and head together
+    assert command["command"] == "sound" and command["yaw_deg"] > 30      # to the left of straight ahead: a glance, and the body brings the head back
     body.on_poll(10.2, doa(LEFT), full(), False, False, loud=True)         # the same sound still ringing
     body.on_poll(12.0, doa(LEFT), full(), False, False, loud=True)         # another within the gap
     assert len(body.sent) == 1

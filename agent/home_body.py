@@ -1214,6 +1214,8 @@ def cue_command(item):
     """The body command ("cue", name, bearing_rad) a line from the client asks for, or None. A sound brings the yaw it came from."""
     if item.get("command") == "cue":
         return ("cue", item.get("cue"), item.get("bearing_rad"))
+    if item.get("command") == "startle":
+        return ("cue", "startle", None)
     if item.get("command") == "sound":
         yaw = item.get("yaw_deg")
         if isinstance(yaw, bool) or not isinstance(yaw, (int, float)) or not math.isfinite(yaw):
@@ -1230,8 +1232,10 @@ def run_due_cues(cues, head_owner, robot, manager, now):
     steps = cues.due(now)
     aim = None
     for index, step in enumerate(steps):
-        outward = kind in home_gestures.GLANCES and step[0] == "head" and index == 0
-        source = ("sound" if kind == "sound" else "glance") if outward else "cue"
+        outward = kind in home_gestures.GLANCES + ("startle",) and step[0] == "head" and index == 0
+        source = ("sound" if kind in ("sound", "startle") else "glance") if outward else "cue"
+        if index == 0:
+            print(f"{time.strftime('%H:%M:%S')} cue: {kind}" + (f" ({cues.why})" if getattr(cues, "why", None) else "") + " ran", file=sys.stderr, flush=True)
         aim = head_owner.run(source, lambda step=step: home_gestures.perform(step, robot, manager), now=now, change_deg=step[1] - head_owner.aim[0])
     return aim
 
@@ -1321,7 +1325,7 @@ def main():
                 elif item.get("command") == "look_now":
                     turned.set()
                     look_now.set()
-                elif item.get("command") in ("cue", "sound"):
+                elif item.get("command") in ("cue", "sound", "startle"):
                     queued = cue_command(item)
                     if queued is not None:
                         commands.put(queued)
@@ -1517,7 +1521,7 @@ def main():
                     continue
                 if name == "greet":
                     if manager is not None and last_command != "speak" and scan is None and not search.steps:
-                        cues.greet(aim, time.monotonic())
+                        cues.greet(aim, time.monotonic(), why="wave")
                     continue
                 if name == "palm":           # an open palm: stop looking about and hold still
                     cues.cancel()
@@ -1592,7 +1596,10 @@ def main():
                         blocked = "looking around"
                     elif search.steps or searching.is_set():
                         blocked = "searching"
-                    reason = cues.start(command[1], home_gestures.bearing_yaw_deg(command[2]), aim, time.monotonic(), blocked)
+                    if command[1] == "startle":
+                        reason = cues.startle(aim, time.monotonic(), blocked)
+                    else:
+                        reason = cues.start(command[1], home_gestures.bearing_yaw_deg(command[2]), aim, time.monotonic(), blocked)
                     outcome = "started" if reason is None else f"skipped ({reason})"
                     print(f"{time.strftime('%H:%M:%S')} cue: {command[1]} {outcome}", file=sys.stderr, flush=True)
                 elif name == "look_up" and manager is not None and last_command != "speak":
@@ -1608,7 +1615,7 @@ def main():
                 if name == "ponder":
                     # The turn clock (commons bot-host): Home is slow with its first words; a small tilt and back shows the robot is still thinking.
                     if manager is not None and last_command != "speak":
-                        cues.greet(aim, time.monotonic())
+                        cues.greet(aim, time.monotonic(), why="ponder")
                     continue
                 if name == "hearing":
                     note_presence()
@@ -1776,7 +1783,7 @@ def main():
                 smile_events.get_nowait()
                 import handling_watch
                 if not handling_watch.blocked() and last_command != "speak":
-                    cues.greet(aim, now)      # the same small tilt and back a wave gets; dropped while another cue runs
+                    cues.greet(aim, now, why="smile")      # the same small tilt and back a wave gets; dropped while another cue runs
             if (manager is not None and scan is None and not search.steps and not searching.is_set() and not spoken.busy()
                     and not spoken.holding(now) and last_command != "speak" and now >= busy_until):
                 goal = recenter.update(now, None, aim, False)

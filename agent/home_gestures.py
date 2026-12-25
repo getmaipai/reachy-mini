@@ -11,6 +11,11 @@ from maipai_bot_host.presence.cue_runner import (  # noqa: F401  (read by home_b
     SOUND_HOLD_S, TILT_AFTER_TURN_S, TILT_S)
 
 
+STARTLE_UP_DEG = 9.0          # how far the head lifts at a sound with no direction (a small flinch, not a stare); unmeasured
+STARTLE_S = 0.25              # quick up
+STARTLE_HOLD_S = 0.5          # held a moment, then eased back twice as slowly
+
+
 def bearing_yaw_deg(bearing_rad):
     """Bearing in radians from the robot becomes a head yaw in degrees, or None if the bearing is missing."""
     return _cues.bearing_yaw_deg(bearing_rad, home_body.YAW_LIMIT_DEG)
@@ -21,6 +26,27 @@ class CueRunner(_cues.CueRunner):
 
     def __init__(self):
         super().__init__(_cues.CueLimits(move_settle_s=home_body.MOVE_SETTLE_S, turn_min_deg=home_body.TURN_MIN_DEG))
+        self.why = None                 # what asked for the running cue (wave, smile, ponder), for the log line
+
+    def greet(self, aim, now, blocked=None, why="greet"):
+        reason = super().greet(aim, now, blocked)
+        if reason is None:
+            self.why = why
+        return reason
+
+    def startle(self, aim, now, blocked=None):
+        """A sudden sound with no direction: the head lifts a little and comes back, facing the same way. None when it started, else why not.
+
+        TODO(commons): bot-neutral, move into bot-host cue_runner with a `startle` cue so StackChan can switch it on."""
+        if blocked is not None:
+            return blocked
+        if self.active():
+            return "busy"
+        self.kind, self.why = "startle", None
+        self.steps = [(now, ("head", aim[0], aim[1] - STARTLE_UP_DEG, 0.0, STARTLE_S)),
+                      (now + STARTLE_S + STARTLE_HOLD_S, ("head", aim[0], aim[1], 0.0, 2 * STARTLE_S))]
+        self.busy_until = now + 3 * STARTLE_S + STARTLE_HOLD_S + 0.5
+        return None
 
 
 def head_only(robot, manager, yaw, pitch, roll, duration):
