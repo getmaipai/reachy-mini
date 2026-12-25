@@ -104,8 +104,9 @@ def test_the_held_refusal_comes_from_the_shared_motion_policy():
         for path in ("/api/move/goto", "/api/move/play/wake_up", "/api/move/play/goto_sleep", "/api/motors/set_mode/enabled"):
             clock.t += 10
             if blocked:
-                with pytest.raises(motion_gate.MoveRefused, match="held or lying down"):
+                with pytest.raises(motion_gate.MoveRefused) as err:
                     gate.call(path, {})
+                assert str(err.value) == f"{path} refused: the robot is held or lying down. It moves again when it is set down."
             else:
                 gate.call(path, {})
         assert bool(sent) is (not blocked)
