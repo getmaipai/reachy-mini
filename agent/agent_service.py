@@ -2054,7 +2054,10 @@ class Companion:
                 except (IndexError, ValueError):
                     pass
             elif line.startswith("SHORT"):
-                self.rest_sound(line, time.monotonic())
+                try:
+                    self.rest_sound(line, time.monotonic())      # log only; a bad line is ignored and never touches the wake queues
+                except Exception:
+                    pass
             elif line.startswith("BUSY"):
                 self.stats().busy_open()
 

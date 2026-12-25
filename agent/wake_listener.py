@@ -74,6 +74,9 @@ def open_mic(device, wait_s, retry_s, parent):
         time.sleep(retry_s)
 
 
+SHORT_GAP_S = 5.0      # at most one SHORT line per this many seconds
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", required=True)
@@ -119,6 +122,7 @@ def main():
     last = 0.0
     near = 0.0
     peak = 0.0
+    short_at = -1e9
     try:
         while True:
             if os.getppid() != parent:     # the kit service is gone: stop, free the microphone
@@ -140,7 +144,9 @@ def main():
                     if length is not None:
                         print(f"BURST {length:.1f}", flush=True)
                     if bursts.short is not None:                  # a clap or a door: the service may log it (log only, it moves nothing)
-                        print(f"SHORT {bursts.short:.2f} {peak:.0f}", flush=True)
+                        if time.monotonic() - short_at >= SHORT_GAP_S:      # a noisy room cannot flood the pipe
+                            short_at = time.monotonic()
+                            print(f"SHORT {bursts.short:.2f} {peak:.0f}", flush=True)
                         bursts.short = None
                     if not voiced.hang and peak:
                         peak = 0.0
