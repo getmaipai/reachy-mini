@@ -1,15 +1,12 @@
----
-title: "Robot network proof, 2026-12-25"
-type: reference
-audience: developer
----
 # Robot network proof, 2026-12-25
+
+Status: bench note, 2026-12-25. Placement: design, never published. Addresses are examples (100.64.0.1 stands for the hub on the tailnet).
 
 The hub's leased-port gateway and its new pairing route work live, and port 3000 stays closed to the robot. Pairing Reachy over a leased port is not done: Home refused the new device with `robot_password_unrotated`, so the pairing is parked. No voice turn over a leased port was run, and no wake-to-first-audio time exists yet.
 
 ## Proven live (robot over Tailscale, 08:35 to 08:50 GMT)
 
-| Check, run from the robot to the hub at 100.113.4.61 | Result |
+| Check, run from the robot to the hub at 100.64.0.1 | Result |
 |---|---|
 | Port 3000 | times out after 5.0 s (closed to `tag:robot`) |
 | Control port 62903, `GET /api/auth/quick-connect/poll` with a made-up token | 200 `{"status":"expired"}` in 0.14 s |
@@ -42,5 +39,5 @@ Undo: copy `reachy-duplex-token.bak` and `agent.env.bak` back, then restart the 
 
 ## Where to read more
 
-- [Hotspot proof](hotspot-proof-2026-12-25.md)
-- [Tailnet design](../../design/reachy-tailnet-2026-12-21.md)
+- [Hotspot proof](../dev/agent/hotspot-proof-2026-12-25.md)
+- [Tailnet design](reachy-tailnet-2026-12-21.md)
