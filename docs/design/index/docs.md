@@ -12,7 +12,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/decisions/0007-the-robot-runs-the-body-only.md` (28): Context
 - `docs/decisions/how-it-works.md` (23): The body half
 - `docs/decisions/index.md` (22): Records
-- `docs/design/behavior-parity.md` (284): Bot behavior parity
+- `docs/design/behavior-parity.md` (286): Bot behavior parity
 - `docs/design/boundary*` (2 files, .txt): no header (first: `boundary-debt.txt`)
 - `docs/design/dashboard-review-2026-12-16.md` (20): Dashboard review, 2026-12-16
 - `docs/design/decisions.md` (40): Design decisions

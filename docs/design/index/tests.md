@@ -8,6 +8,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_attention*` (1 files): S-EXPR-04: attention glue, driven from presence observations. (test_attention.py)
 - `host/tests/test_audio*` (1 files): no header (test_audio_config.py)
 - `host/tests/test_bargein*` (3 files): BARGE-02: the playback side. Flush, generation tags, the reply tail, the stop spotter. (test_bargein_playback.py, test_bargein_run_loop.py, test_bargein_tts.py)
+- `host/tests/test_behavior*` (1 files): BEHAVIOR-PARITY-FRESH: the committed behavior table is the one commons generates (docs/design/behavior-parity. (test_behavior_parity_fresh.py)
 - `host/tests/test_bench*` (2 files): MAIPAI_BENCH_MIN_LISTEN_S (developer only, unset by default) makes the host wait at least that long for speech (test_bench_listen_setting.py, test_bench_measure.py)
 - `host/tests/test_body*` (1 files): no header (test_body_registry.py)
 - `host/tests/test_brain*` (6 files): Firmware wiring for the first-run brain choice and the hosted leave notice. (test_brain_choice_wired.py, test_brain_home.py, test_brain_html.py, and 3 more)
