@@ -1,0 +1,307 @@
+2026-12-23 14:08:33 service start
+2026-12-23 14:08:42 listening for the wake word
+2026-12-23 14:18:22 heard the wake word (WAKE 0.82)
+2026-12-23 14:18:22 waking up (wake word)
+2026-12-23 14:18:23 stopped listening for the wake word
+2026-12-23 14:18:23 ready to talk (Home hears you 409 ms after the wake)
+2026-12-23 14:18:24 AWAKE (pitch 0.14, z -0.006)
+2026-12-23 14:20:14 ASLEEP (pitch 0.52, z -0.046)
+2026-12-23 14:20:16 listening for the wake word
+2026-12-23 14:20:52 service start
+2026-12-23 14:20:57 listening for the wake word
+2026-12-23 15:09:07 service start
+2026-12-23 15:09:15 listening for the wake word
+2026-12-23 19:43:03 service start
+2026-12-23 19:43:11 listening for the wake word
+2026-12-23 23:35:21 heard the wake word (WAKE 0.96)
+2026-12-23 23:35:21 waking up (wake word)
+2026-12-23 23:35:22 stopped listening for the wake word
+2026-12-23 23:35:22 ready to talk (Home hears you 456 ms after the wake)
+2026-12-23 23:35:23 AWAKE (pitch 0.11, z -0.004)
+2026-12-23 23:49:00 listening for the wake word
+2026-12-23 23:49:29 ASLEEP (pitch 0.47, z -0.044)
+2026-12-24 01:37:50 waking up (antenna touch)
+2026-12-24 01:37:51 stopped listening for the wake word
+2026-12-24 01:37:51 ready to talk (Home hears you 152 ms after the wake)
+2026-12-24 01:37:52 AWAKE (pitch 0.11, z -0.005)
+2026-12-24 01:42:45 listening for the wake word
+2026-12-24 01:42:48 stopped listening for the wake word
+2026-12-24 01:42:50 listening for the wake word
+2026-12-24 01:42:56 stopped listening for the wake word
+2026-12-24 01:42:58 listening for the wake word
+2026-12-24 01:43:04 stopped listening for the wake word
+2026-12-24 01:43:04 ready to talk (Home hears you 162 ms after the wake)
+2026-12-24 01:51:02 listening for the wake word
+2026-12-24 01:51:06 stopped listening for the wake word
+2026-12-24 01:51:08 listening for the wake word
+2026-12-24 01:51:14 stopped listening for the wake word
+2026-12-24 01:51:16 listening for the wake word
+2026-12-24 01:51:22 stopped listening for the wake word
+2026-12-24 01:51:24 listening for the wake word
+2026-12-24 01:51:38 stopped listening for the wake word
+2026-12-24 01:51:38 ready to talk (Home hears you 143 ms after the wake)
+2026-12-24 02:01:40 listening for the wake word
+2026-12-24 02:31:39 stopped listening for the wake word
+2026-12-24 02:31:41 listening for the wake word
+2026-12-24 02:31:41 ASLEEP (pitch 0.47, z -0.044)
+2026-12-24 05:45:13 service start
+2026-12-24 05:45:19 listening for the wake word
+2026-12-24 05:47:41 service start
+2026-12-24 05:47:46 listening for the wake word
+2026-12-24 05:50:38 service start
+2026-12-24 05:50:44 listening for the wake word
+2026-12-24 05:54:45 AWAKE (pitch 0.15, z -0.030)
+2026-12-24 05:55:33 waking up (wake word)
+2026-12-24 05:55:33 stopped listening for the wake word
+2026-12-24 05:55:33 ready to talk (Home hears you 395 ms after the wake)
+2026-12-24 05:56:55 listening for the wake word
+2026-12-24 05:56:59 stopped listening for the wake word
+2026-12-24 05:56:59 ready to talk (Home hears you 102 ms after the wake)
+2026-12-24 06:01:13 listening for the wake word
+2026-12-24 06:01:16 stopped listening for the wake word
+2026-12-24 06:01:17 ready to talk (Home hears you 101 ms after the wake)
+2026-12-24 06:03:39 service start
+2026-12-24 06:03:46 listening for the wake word
+2026-12-24 06:03:55 waking up (resume)
+2026-12-24 06:03:55 stopped listening for the wake word
+2026-12-24 06:03:56 ready to talk (Home hears you 540 ms after the wake)
+2026-12-24 06:05:56 service start
+2026-12-24 06:06:02 listening for the wake word
+2026-12-24 06:06:12 waking up (resume)
+2026-12-24 06:06:17 stopped listening for the wake word
+2026-12-24 06:06:17 ready to talk (Home hears you 260 ms after the wake)
+2026-12-24 06:07:31 listening for the wake word
+2026-12-24 06:07:35 stopped listening for the wake word
+2026-12-24 06:07:36 listening for the wake word
+2026-12-24 06:07:43 stopped listening for the wake word
+2026-12-24 06:07:45 listening for the wake word
+2026-12-24 06:07:51 stopped listening for the wake word
+2026-12-24 06:07:52 listening for the wake word
+2026-12-24 06:07:59 stopped listening for the wake word
+2026-12-24 06:07:59 ready to talk (Home hears you 153 ms after the wake)
+2026-12-24 06:09:10 service start
+2026-12-24 06:09:17 listening for the wake word
+2026-12-24 06:09:26 waking up (resume)
+2026-12-24 06:09:27 stopped listening for the wake word
+2026-12-24 06:09:27 ready to talk (Home hears you 231 ms after the wake)
+2026-12-24 06:12:09 listening for the wake word
+2026-12-24 06:12:37 stopped listening for the wake word
+2026-12-24 06:12:37 ready to talk (Home hears you 106 ms after the wake)
+2026-12-24 06:15:28 service start
+2026-12-24 06:15:36 listening for the wake word
+2026-12-24 06:17:59 service start
+2026-12-24 06:18:04 listening for the wake word
+2026-12-24 06:20:32 service start
+2026-12-24 06:20:38 listening for the wake word
+2026-12-24 06:22:28 service start
+2026-12-24 06:22:34 listening for the wake word
+2026-12-24 06:23:56 service start
+2026-12-24 06:24:02 listening for the wake word
+2026-12-24 06:25:18 service start
+2026-12-24 06:25:24 listening for the wake word
+2026-12-24 06:27:12 service start
+2026-12-24 06:27:17 listening for the wake word
+2026-12-24 06:28:34 service start
+2026-12-24 06:28:40 listening for the wake word
+2026-12-24 06:29:48 service start
+2026-12-24 06:29:53 listening for the wake word
+2026-12-24 06:30:54 stopped listening for the wake word
+2026-12-24 06:30:56 listening for the wake word
+2026-12-24 06:31:21 service start
+2026-12-24 06:31:27 listening for the wake word
+2026-12-24 06:32:38 service start
+2026-12-24 06:32:43 listening for the wake word
+2026-12-24 06:34:05 service start
+2026-12-24 06:34:10 listening for the wake word
+2026-12-24 06:35:24 service start
+2026-12-24 06:35:30 listening for the wake word
+2026-12-24 06:37:50 service start
+2026-12-24 06:37:56 listening for the wake word
+2026-12-24 06:40:24 service start
+2026-12-24 06:40:30 listening for the wake word
+2026-12-24 06:42:36 service start
+2026-12-24 06:42:42 listening for the wake word
+2026-12-24 06:44:30 service start
+2026-12-24 06:44:36 listening for the wake word
+2026-12-24 06:47:23 service start
+2026-12-24 06:47:29 listening for the wake word
+2026-12-24 06:49:56 service start
+2026-12-24 06:50:01 listening for the wake word
+2026-12-24 06:51:50 service start
+2026-12-24 06:51:56 listening for the wake word
+2026-12-24 06:54:25 service start
+2026-12-24 06:54:31 listening for the wake word
+2026-12-24 06:56:41 service start
+2026-12-24 06:56:46 listening for the wake word
+2026-12-24 06:59:24 service start
+2026-12-24 06:59:29 listening for the wake word
+2026-12-24 07:44:58 AWAKE (pitch 0.17, z -0.008)
+2026-12-24 07:45:03 waking up (speech during the look-around)
+2026-12-24 07:45:03 stopped listening for the wake word
+2026-12-24 07:45:04 ready to talk (Home hears you 256 ms after the wake)
+2026-12-24 07:55:56 listening for the wake word
+2026-12-24 07:59:51 stopped listening for the wake word
+2026-12-24 07:59:51 waking up (look)
+2026-12-24 07:59:51 ready to talk (Home hears you 121 ms after the wake)
+2026-12-24 08:00:22 listening for the wake word
+2026-12-24 08:00:26 stopped listening for the wake word
+2026-12-24 08:00:27 listening for the wake word
+2026-12-24 08:00:34 stopped listening for the wake word
+2026-12-24 08:00:35 listening for the wake word
+2026-12-24 08:00:42 stopped listening for the wake word
+2026-12-24 08:00:43 listening for the wake word
+2026-12-24 08:00:50 stopped listening for the wake word
+2026-12-24 08:00:51 listening for the wake word
+2026-12-24 08:02:21 stopped listening for the wake word
+2026-12-24 08:02:22 listening for the wake word
+2026-12-24 08:02:25 ASLEEP (pitch 0.47, z -0.044)
+2026-12-24 16:41:55 service start
+2026-12-24 16:42:03 listening for the wake word
+2026-12-24 16:52:01 service start
+2026-12-24 16:52:09 listening for the wake word
+2026-12-24 17:51:33 heard the wake word (WAKE 0.70)
+2026-12-24 17:51:33 waking up (wake word)
+2026-12-24 17:51:33 stopped listening for the wake word
+2026-12-24 17:51:33 ready to talk (Home hears you 463 ms after the wake)
+2026-12-24 17:51:35 AWAKE (pitch 0.10, z -0.004)
+2026-12-24 17:52:04 waking up (revive)
+2026-12-24 17:52:04 ready to talk (Home hears you 136 ms after the wake)
+2026-12-24 17:57:40 listening for the wake word
+2026-12-24 17:57:44 stopped listening for the wake word
+2026-12-24 17:57:44 ready to talk (Home hears you 101 ms after the wake)
+2026-12-24 17:58:16 listening for the wake word
+2026-12-24 17:58:20 stopped listening for the wake word
+2026-12-24 17:58:20 ready to talk (Home hears you 102 ms after the wake)
+2026-12-24 18:08:42 listening for the wake word
+2026-12-24 18:08:45 stopped listening for the wake word
+2026-12-24 18:08:45 ready to talk (Home hears you 102 ms after the wake)
+2026-12-24 18:09:54 listening for the wake word
+2026-12-24 18:09:58 stopped listening for the wake word
+2026-12-24 18:09:58 ready to talk (Home hears you 105 ms after the wake)
+2026-12-24 18:12:52 listening for the wake word
+2026-12-24 18:12:53 heard the wake word (WAKE 0.68)
+2026-12-24 18:12:53 waking up (wake word)
+2026-12-24 18:12:53 stopped listening for the wake word
+2026-12-24 18:12:54 ready to talk (Home hears you 405 ms after the wake)
+2026-12-24 18:13:22 waking up (revive)
+2026-12-24 18:13:22 ready to talk (Home hears you 102 ms after the wake)
+2026-12-24 18:14:39 listening for the wake word
+2026-12-24 18:14:42 stopped listening for the wake word
+2026-12-24 18:14:42 ready to talk (Home hears you 102 ms after the wake)
+2026-12-24 18:15:00 listening for the wake word
+2026-12-24 18:15:04 stopped listening for the wake word
+2026-12-24 18:15:04 ready to talk (Home hears you 153 ms after the wake)
+2026-12-24 18:16:28 listening for the wake word
+2026-12-24 18:16:31 stopped listening for the wake word
+2026-12-24 18:16:32 ready to talk (Home hears you 102 ms after the wake)
+2026-12-24 18:17:27 listening for the wake word
+2026-12-24 18:17:30 stopped listening for the wake word
+2026-12-24 18:17:30 ready to talk (Home hears you 102 ms after the wake)
+2026-12-24 18:18:41 listening for the wake word
+2026-12-24 18:18:44 stopped listening for the wake word
+2026-12-24 18:18:45 ready to talk (Home hears you 104 ms after the wake)
+2026-12-24 18:18:50 listening for the wake word
+2026-12-24 18:18:54 stopped listening for the wake word
+2026-12-24 18:18:54 ready to talk (Home hears you 101 ms after the wake)
+2026-12-24 18:19:35 listening for the wake word
+2026-12-24 18:19:38 stopped listening for the wake word
+2026-12-24 18:19:39 ready to talk (Home hears you 102 ms after the wake)
+2026-12-24 18:41:04 listening for the wake word
+2026-12-24 18:41:08 stopped listening for the wake word
+2026-12-24 18:41:10 listening for the wake word
+2026-12-24 18:41:16 stopped listening for the wake word
+2026-12-24 18:41:18 listening for the wake word
+2026-12-24 18:42:52 stopped listening for the wake word
+2026-12-24 18:42:52 ready to talk (Home hears you 104 ms after the wake)
+2026-12-24 18:52:52 listening for the wake word
+2026-12-24 18:53:39 ASLEEP (pitch 0.47, z -0.044)
+2026-12-25 01:16:33 service start
+2026-12-25 01:16:38 listening for the wake word
+2026-12-25 01:36:44 service start
+2026-12-25 01:36:51 listening for the wake word
+2026-12-25 02:35:11 service start
+2026-12-25 02:35:17 listening for the wake word
+2026-12-25 02:35:29 service start
+2026-12-25 02:35:34 listening for the wake word
+2026-12-25 02:49:07 service start
+2026-12-25 02:49:12 listening for the wake word
+2026-12-25 03:11:08 service start
+2026-12-25 03:11:13 listening for the wake word
+2026-12-25 03:46:10 service start
+2026-12-25 03:46:15 listening for the wake word
+2026-12-25 06:17:35 service start
+2026-12-25 06:17:43 listening for the wake word
+2026-12-25 06:31:53 service start
+2026-12-25 06:32:01 listening for the wake word
+2026-12-25 06:45:09 service start
+2026-12-25 06:45:17 listening for the wake word
+2026-12-25 06:45:26 service start
+2026-12-25 06:45:31 listening for the wake word
+2026-12-25 07:08:11 heard the wake word (WAKE 0.95)
+2026-12-25 07:08:11 waking up (wake word)
+2026-12-25 07:08:11 stopped listening for the wake word
+2026-12-25 07:08:12 AWAKE (pitch 0.37, z -0.021)
+2026-12-25 07:08:28 listening for the wake word
+2026-12-25 07:08:29 the wake word listener stopped by itself
+2026-12-25 07:09:00 listening for the wake word
+2026-12-25 07:09:01 the wake word listener stopped by itself
+2026-12-25 07:09:04 ASLEEP (pitch 0.47, z -0.044)
+2026-12-25 07:09:33 listening for the wake word
+2026-12-25 07:09:34 the wake word listener stopped by itself
+2026-12-25 07:09:35 AWAKE (pitch 0.07, z -0.002)
+2026-12-25 07:09:47 waking up (revive)
+2026-12-25 07:09:48 ready to talk (Home hears you 243 ms after the wake)
+2026-12-25 07:10:13 ASLEEP (pitch 0.52, z -0.046)
+2026-12-25 07:10:14 listening for the wake word
+2026-12-25 07:10:15 the wake word listener stopped by itself
+2026-12-25 07:10:47 listening for the wake word
+2026-12-25 07:10:48 the wake word listener stopped by itself
+2026-12-25 07:11:19 listening for the wake word
+2026-12-25 07:11:20 the wake word listener stopped by itself
+2026-12-25 07:11:52 listening for the wake word
+2026-12-25 07:11:53 the wake word listener stopped by itself
+2026-12-25 07:12:24 listening for the wake word
+2026-12-25 07:12:25 the wake word listener stopped by itself
+2026-12-25 07:12:57 listening for the wake word
+2026-12-25 07:12:58 the wake word listener stopped by itself
+2026-12-25 07:13:29 listening for the wake word
+2026-12-25 07:13:30 the wake word listener stopped by itself
+2026-12-25 07:14:02 listening for the wake word
+2026-12-25 07:14:03 the wake word listener stopped by itself
+2026-12-25 07:14:35 listening for the wake word
+2026-12-25 07:14:36 the wake word listener stopped by itself
+2026-12-25 07:15:07 listening for the wake word
+2026-12-25 07:15:08 the wake word listener stopped by itself
+2026-12-25 07:15:40 listening for the wake word
+2026-12-25 07:15:41 the wake word listener stopped by itself
+2026-12-25 07:16:12 listening for the wake word
+2026-12-25 07:16:50 service start
+2026-12-25 07:16:58 listening for the wake word
+2026-12-25 07:17:57 service start
+2026-12-25 07:18:02 listening for the wake word
+2026-12-25 07:35:16 stopped listening for the wake word
+2026-12-25 07:35:18 listening for the wake word
+2026-12-25 07:35:19 the wake word listener stopped by itself
+2026-12-25 07:35:50 listening for the wake word
+2026-12-25 07:36:09 service start
+2026-12-25 07:36:14 listening for the wake word
+2026-12-25 07:37:57 stopped listening for the wake word
+2026-12-25 07:37:58 listening for the wake word
+2026-12-25 08:10:26 service start
+2026-12-25 08:10:31 listening for the wake word
+2026-12-25 08:41:06 service start
+2026-12-25 08:41:11 listening for the wake word
+2026-12-25 09:09:42 service start
+2026-12-25 09:09:48 listening for the wake word
+2026-12-25 09:14:50 waking up (antenna touch)
+2026-12-25 09:14:51 stopped listening for the wake word
+2026-12-25 09:14:51 ready to talk (Home hears you 515 ms after the wake)
+2026-12-25 09:14:52 AWAKE (pitch 0.06, z -0.002)
+2026-12-25 09:18:09 service start
+2026-12-25 09:18:15 listening for the wake word
+2026-12-25 09:18:31 waking up (resume)
+2026-12-25 09:18:31 stopped listening for the wake word
+2026-12-25 09:18:38 ASLEEP (pitch 0.47, z -0.044)
+2026-12-25 09:18:48 listening for the wake word
+2026-12-25 09:20:41 service start
+2026-12-25 09:20:46 listening for the wake word

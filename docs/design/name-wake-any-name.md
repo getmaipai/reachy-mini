@@ -34,3 +34,7 @@ Summary: today the robot wakes only to "Hey Reachy" (`hey_reachy.onnx`); a name 
 ## Recommendation
 
 Hybrid. Keep the trained head as the fast path for the default name (no hub, no delay). Add the words route for any other companion name, behind `robot.wake.soft_word`, gated on the hourly burst count being small enough for the hub. Decide after one day of `speech bursts` lines and the head's first measured scores. Build neither now: the head is owned by the name-head session, and the words route needs the burst count first.
+
+## The question for the owner (words route)
+
+Before a wake, the robot would send short bursts of speech from its own microphone to Home, your hub in the house, so Home can read the words and decide whether the companion's name was said. Nothing goes beyond the hub; Home keeps the words for at most about 60 seconds only when it needs them to judge, and stores nothing when the burst was not addressed to the companion. You gain waking to any name you give a companion, not only "Reachy", at the cost of the robot sending unaddressed room speech to the hub whenever it is asleep. May the robot do that, with a setting you can turn off (`robot.wake.soft_word`)?
