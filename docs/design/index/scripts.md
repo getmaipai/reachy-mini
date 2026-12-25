@@ -8,6 +8,6 @@ The purpose of every script is in `scripts/INDEX.md` (generated from each script
 - `scripts/duplex/live/` (4 files, .py): Thin Reachy client for Home duplex voice: robot audio over ssh, one websocket to Home, played position reporte (first: `bridge.py`)
 - `scripts/place-proof/` (7 files, .py, .sh): Record a sweep of head positions and save one picture per view. (first: `record.py`)
 - `scripts/robot-conf/` (2 files, .nft, .sh): data files (first: `configure.sh`)
-- `scripts/robot/` (15 files, .py, .sh): List the outside-the-home connections of the model processes on this computer (macOS and Linux, through lsof). (first: `brain_egress.py`)
-- `scripts/robot/tests/` (1 files, .py): data files (first: `test_status_collect.py`)
+- `scripts/robot/` (17 files, .py, .sh): List the outside-the-home connections of the model processes on this computer (macOS and Linux, through lsof). (first: `brain_egress.py`)
+- `scripts/robot/tests/` (2 files, .py): Tests for illusion_check.py with log excerpts recorded from the robot on 2026-12-25 (spoken words never appear (first: `test_illusion_check.py`)
 - `scripts/udev/` (1 files, .sh): Give the daemon's service user serial access to the Reachy Eyes LED (first: `reachy-eyes-setup.sh`)
