@@ -1,6 +1,6 @@
 # Reachy on the tailnet: home, hotspot and a locked guest mode
 
-Status: design note, 2026-12-21, review only. Nothing is installed or changed on the robot. The robot probe is blocked (see the end). Placement: design, never published.
+Status: design note, 2026-12-21, updated 2026-12-24. Tailscale is installed and joined on the robot; the leased-port scheme below is built. The locked guest mode (Part 2) is still design only. Placement: design, never published.
 
 ## Bottom line
 
@@ -28,7 +28,7 @@ From `stackchan` `docs/dev/stackchan-anywhere-network-2026-11-14.md`:
 2. The robot talks to the hub by its tailnet name only. At home Tailscale finds the direct LAN path by itself, so there is no "which network am I on" logic and no second address. This is simpler than StackChan's walk; keep the walk only if a measurement shows home latency suffers.
 3. Firewall gap to fix: the current output chain does not let `tailscaled` itself reach the internet, so a join would fail. Allow `meta skuid tailscale` out on UDP 41641, UDP 3478 and TCP 443, plus DNS and DHCP to the gateway. Everything else stays tailnet only.
 4. Fix the hotspot-to-DERP risk by turning on the hub's `tailscale ping` keepalive from the robot side on connect (the StackChan lesson).
-5. Add the hub's tailnet address to the input set so the hub can reach the robot over `tailscale0` (SSH and Home control).
+5. Add the hub's tailnet address to the admin address list so the hub can reach the robot over `tailscale0` (SSH and the daemon API). Done 2026-12-24.
 
 Result: switch on the hotspot anywhere, the robot joins it by priority, joins the tailnet, and Home sees it.
 
@@ -65,28 +65,25 @@ What this changes: the budget is mostly CPU. A WireGuard data path at hotspot sp
 
 Helper version 2 is on the robot, the broad root grant is removed again, and `tailscaled` 1.106.6 is installed through `maipai-system tailscale-install`. It is logged out and has not joined any tailnet.
 
-- Idle, logged out: 37 MB resident, 0.0 percent CPU after startup (4.7 percent for the first seconds), no restarts. Caps applied: `MemoryMax` 64 MB, `MemoryHigh` 48 MB, `CPUWeight` 20.
+- Idle, logged out: 37 MB resident, 0.0 percent CPU after startup (4.7 percent for the first seconds), no restarts. `CPUWeight` 20 applied; `MemoryMax` 64 MB and `MemoryHigh` 48 MB are in the drop-in but the robot kernel disables the memory controller, so only `GOMEMLIMIT` limits memory.
 - Disk: `tailscaled` 40 MB plus `tailscale` 31 MB (about 71 MB, not 30 MB as first estimated, because the Debian package ships two binaries). Free space went from 3.0 GB to 2.9 GB. The package also pulled in `iptables`, which `tailscaled` uses for its router rules ("iptables mode" in the log); check it does not fight our nft tables once joined.
-- `Nice=10` is in the drop-in but the process shows nice 0. Not understood yet; CPUWeight is in force. Find out before relying on nice.
+- `Nice=10` was in the drop-in but the process showed nice 0: the daemon had been started before the drop-in existed and `enable --now` does not restart it. Fixed in helper version 3 (restart after install); the process now shows nice 10. The memory caps do nothing here (`cgroup_disable=memory`); see `docs/dev/agent/design-lessons.md`, which holds the measured numbers.
 - Still to measure once a key joins: resident memory and CPU with a live tunnel and a stream, agent control-loop rate (38.6 Hz baseline) and audio dropouts while it runs.
 
 ## Joined (2026-12-22)
 
 The robot joined as `reachy-mini` (tag `tag:robot`), reaches the hub's machine directly over the home network in 6 ms, and runs `tailscaled` at 43 MB and 0.1 percent CPU. Control loop 42 Hz with the tunnel up (baseline 38.6 to 39.9 Hz, noise dominates, no slowdown seen). The one-time key file was deleted from the robot after the join.
 
-Not working yet: every TCP connection from the robot to the hub machine (ports 22, 3000, 8787) times out, while a Tailscale ping works. A silent timeout on every port is the tailnet policy dropping the traffic: `tag:robot` has no rule yet, which is the intended default. The owner adds one rule (placeholder names, check the real ones):
+## Leased ports, the scheme that replaced the open ports (2026-12-24)
 
-```
-"tagOwners": { "tag:robot": ["autogroup:admin"] },
-"acls": [
-  { "action": "accept", "src": ["tag:robot"], "dst": ["maipai-studio:3000"] },
-  { "action": "accept", "src": ["maipai-studio"], "dst": ["tag:robot:22,8000"] }
-]
-```
+The first plan opened SSH, 3000 and 8787 between the two nodes. The built scheme opens one narrow range instead:
 
-The second rule lets the hub reach the robot. The robot's own input rules (`maipai-input.nft`) also need the hub's tailnet address added to the admin and API address sets before that direction works.
+- **One range:** TCP 62900 to 62999 on the hub, nothing else. The intended tailnet policy lets `tag:robot` reach only that range on the hub, and lets the hub reach the robot's admin ports (22, 8000, 7860); the owner owns the policy file.
+- **Roles, one leased port each:** `voice`, `avatar`, `vision`, `control`. The `control` role is the configured hub address (a port inside the range); the robot asks `/api/devices/me/hub-endpoints` for the other roles' ports, caches them, and asks again when a call fails. It never picks a port itself. `agent/home_ports.py` routes each Home call through the role for its path (microphone and speaker use `voice`, camera uses `vision`, everything else `control`), from the table in `agent/data/robot-network.json`. A configured address outside 62900 to 62999 is used as is, so a robot without leases still works.
+- **Gateway:** the hub side of the lease (port handout, role to port mapping, the check that a caller holds the lease) lives in commons `bot-host`, so StackChan uses the same gateway. This repo holds only the robot's client half.
+- **Admin direction:** the hub reaches the robot over `tailscale0` because its tailnet address (`100.x`, from `tailscale ip -4` on the hub) is in `MAIPAI_REACHY_ADMIN_ADDRESSES`; `20-ports.sh` puts that list in the `admin4` and `api4` sets of `maipai-input.nft`. Applied on the robot 2026-12-24 and proved from the hub's own tailnet address: TCP 8000 answered with HTTP 200 and SSH logged in. The address is set in the environment of the computer that runs `agent-deploy.sh`, never in the repo.
 
-Lesson: `maipai-system tailscale-down` is a logout, which spends a single-use key. A plain stop and start (keeps the login) is a helper version 3 subcommand; batch it with the next root change.
+Lesson: `maipai-system tailscale-down` is a logout, which spends a single-use key. Helper version 3 adds `tailscale-stop` (plain `tailscale down`) and `tailscale-start` (plain `tailscale up`, same fixed flags, no key), both keep the login and node key; version 3 also restarts `tailscaled` after the install so the drop-in applies at once.
 
 ## Keeping it slim (owner ask 2026-12-21)
 

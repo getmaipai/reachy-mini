@@ -117,7 +117,7 @@ def test_apply_is_a_no_op_when_the_installed_helper_is_identical(tmp_path):
 
 
 def test_helper_v2_tailscale_dry_run(tmp_path):
-    assert helper("version").stdout.strip() == "2"
+    assert helper("version").stdout.strip() == "3"
     r = helper("tailscale-install")
     assert r.returncode == 0, r.stderr
     assert "apt-get install -y tailscale" in r.stdout
@@ -140,3 +140,26 @@ def test_egress_rules_let_only_the_tailscaled_service_out():
     t = (SYSTEM / "maipai-egress.nft").read_text()
     assert 'socket cgroupv2 level 2 "system.slice/tailscaled.service" accept' in t
     assert 'oifname "tailscale0" accept' in t
+
+
+def test_helper_v3_stop_and_start_keep_the_login():
+    stop = helper("tailscale-stop")
+    assert stop.returncode == 0, stop.stderr
+    assert stop.stdout.strip() == "would run: tailscale down"
+    assert "logout" not in stop.stdout
+    start = helper("tailscale-start")
+    assert start.returncode == 0, start.stderr
+    out = start.stdout
+    assert "tailscale up" in out and "--auth-key" not in out and "logout" not in out
+    for flag in ("--ssh=false", "--accept-dns=false", "--accept-routes=false", "--advertise-tags=tag:robot", "--hostname=reachy-mini", "--operator=pollen"):
+        assert flag in out
+    # start takes no argument, so nothing a caller passes can change what runs
+    assert "would run:" in helper("tailscale-start", "--auth-key=tskey-x").stdout
+    assert "tskey-x" not in helper("tailscale-start", "--auth-key=tskey-x").stdout
+
+
+def test_helper_v3_install_restarts_the_daemon_so_the_drop_in_applies():
+    r = helper("tailscale-install")
+    lines = [l for l in r.stdout.splitlines() if "systemctl" in l]
+    assert any("enable --now tailscaled" in l for l in lines)
+    assert lines[-1].endswith("systemctl restart tailscaled")

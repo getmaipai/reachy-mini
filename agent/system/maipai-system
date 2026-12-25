@@ -1,7 +1,7 @@
 #!/bin/bash
 # Intent: the one root program the kit needs on the robot, with a short fixed list of subcommands and checked arguments.
 # Installed as /usr/local/sbin/maipai-system by 05-root-helper.sh; /etc/sudoers.d/maipai lets the pollen user run only this path with no password.
-# Usage (through sudo): maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | tailscale-install | tailscale-up FILE | tailscale-down | guest-install | guest-remove | units-reload | reboot | detach-grant | restore-aside | restore-grant
+# Usage (through sudo): maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | tailscale-install | tailscale-up FILE | tailscale-down | tailscale-stop | tailscale-start | guest-install | guest-remove | units-reload | reboot | detach-grant | restore-aside | restore-grant
 #   nft-load FILE   load nft rules from FILE, which must be a regular file (no symlink) directly in /home/pollen/maipai-kit
 #   nft-drop        delete the table inet maipai_input
 #   journal         make the system journal persistent and capped (apply) or put Pollen's setting back (undo)
@@ -13,14 +13,16 @@
 #   reboot          software reboot
 #   tailscale-install  add the Tailscale apt repo (fixed address), install tailscaled, cap it with a systemd drop-in (64 MB, low CPU weight), enable it
 #   tailscale-up FILE  join the tailnet with the auth key in FILE (a regular file directly in the kit folder); the key never appears on a command line or in output
-#   tailscale-down     leave the tailnet and log out
+#   tailscale-down     leave the tailnet and log out (spends the node key; the Agent never uses it)
+#   tailscale-stop     plain `tailscale down`: the tunnel goes off, the login and node key are kept (version 3)
+#   tailscale-start    plain `tailscale up` with the same fixed flags as tailscale-up and no key: the kept login comes back (version 3)
 #   guest-install   install the guest-network lockdown (rules, trusted list, dispatcher) from three fixed files in the kit folder into root-owned places; guest-remove takes it out
 #   detach-grant    move the broad password-free grant to /root/pollen-nopasswd.removed after checking sudo still parses (the last step of slice 6; helper version 1 only)
 #   restore-aside   put the broad grant back from /etc/sudoers.d/pollen-nopasswd.aside (used only by the slice 6 proof, which moves the grant aside for one run)
 #   restore-grant   put back the broad password-free grant from /root/pollen-nopasswd.removed (exists only in helper version 1)
 # MAIPAI_SYSTEM_DRY=1 prints the commands instead of running them (offline tests).
 # Placement: Reachy-only root helper. Upstream: none. Every new version needs the owner's approval.
-VERSION=2
+VERSION=3
 KITDIR=/home/pollen/maipai-kit
 run() { if [ -n "${MAIPAI_SYSTEM_DRY:-}" ]; then echo "would run: $*"; else "$@"; fi; }
 die() { echo "maipai-system: $*" >&2; exit 2; }
@@ -88,6 +90,8 @@ case "${1:-}" in
       printf '[Service]\nMemoryMax=64M\nMemoryHigh=48M\nCPUWeight=20\nNice=10\nEnvironment=GOMEMLIMIT=40MiB GOGC=50 TS_NO_LOGS_NO_SUPPORT=true\n' > /etc/systemd/system/tailscaled.service.d/zz-maipai.conf; fi
     run systemctl daemon-reload
     run systemctl enable --now tailscaled
+    # enable --now leaves a daemon that apt already started running without the drop-in, so Nice and the caps would not apply until the next restart.
+    run systemctl restart tailscaled
     ;;
   tailscale-up)
     f="${2:-}"
@@ -114,6 +118,8 @@ case "${1:-}" in
     run rmdir /etc/maipai-guest
     run nft delete table inet maipai_guest
     ;;
+  tailscale-stop) run tailscale down ;;
+  tailscale-start) run tailscale up --timeout=20s --operator=pollen --ssh=false --accept-dns=false --accept-routes=false --advertise-tags=tag:robot --hostname=reachy-mini ;;
   units-reload) run systemctl daemon-reload ;;
   nft-list) run nft list ruleset ;;
   journal-status)
