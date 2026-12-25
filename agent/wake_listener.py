@@ -118,6 +118,7 @@ def main():
     print("READY", flush=True)         # only now: the first frame has arrived, so the microphone is really open
     last = 0.0
     near = 0.0
+    peak = 0.0
     try:
         while True:
             if os.getppid() != parent:     # the kit service is gone: stop, free the microphone
@@ -134,8 +135,14 @@ def main():
             words.block(block)
             if voiced is not None:
                 length = bursts.feed(voiced(block))
+                peak = max(peak, voiced.rms)                  # one comparison per block; the level of the run in progress
                 if length is not None:
                     print(f"BURST {length:.1f}", flush=True)
+                if bursts.short is not None:                  # a clap or a door: the service may log it (log only, it moves nothing)
+                    print(f"SHORT {bursts.short:.2f} {peak:.0f}", flush=True)
+                    bursts.short = None
+                if not voiced.hang and peak:
+                    peak = 0.0
             if keeper is not None:
                 try:
                     keeper.add(block, time.monotonic())

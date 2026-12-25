@@ -27,9 +27,11 @@ class Voiced:
     def __init__(self):
         self.floor = 100.0
         self.hang = 0
+        self.rms = 0.0              # the level of the block just judged (read by the listener's log-only rest sound line)
 
     def __call__(self, block):
         rms = float(math.sqrt(np.mean(np.square(block.astype(np.float32))))) if len(block) else 0.0
+        self.rms = rms
         loud = rms > max(VOICED_MIN, 2.5 * self.floor)
         if not loud:
             self.floor = 0.98 * self.floor + 0.02 * rms

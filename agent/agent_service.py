@@ -1032,6 +1032,7 @@ class HomeVoice:
 
 RECONNECT_S = 120.0          # how long a dropped Home connection is retried before the robot lies down
 RECONNECT_FIRST_S, RECONNECT_EVERY_S = 5.0, 8.0
+REST_SOUND_LOG = os.environ.get("AGENT_REST_SOUND_LOG") == "1"     # log-only: a short loud sound at rest is named in the log, nothing moves
 REST_NOD_RAD = math.radians(9.0)       # a resting nod dips the head this far and returns (the body's own nod is the same size)
 REST_TILT_RAD = math.radians(8.0)      # a resting perk tilts the head this far and returns
 REST_GESTURE_S = 0.4                   # each half of a resting gesture
@@ -2052,6 +2053,8 @@ class Companion:
                     self.stats().burst(float(line.split()[1]))
                 except (IndexError, ValueError):
                     pass
+            elif line.startswith("SHORT"):
+                self.rest_sound(line, time.monotonic())
             elif line.startswith("BUSY"):
                 self.stats().busy_open()
 
@@ -2088,6 +2091,23 @@ class Companion:
         if SOFT_WORD_MODE == "shadow":
             for line in self.shadow().due(now):
                 log(line)
+
+    rest_sound_at = None
+
+    def rest_sound(self, line, now):
+        """A SHORT <seconds> <peak> line from the wake listener: a clap or a door. Log only (AGENT_REST_SOUND_LOG=1), outside a session and
+        awake, one line per 5 s. Nothing moves: whether to startle comes after the owner has read a day of these lines."""
+        if not REST_SOUND_LOG or AGENT_STATE.get("asleep") or (self.home is not None and self.home.active):
+            return
+        try:
+            _, seconds, peak = line.split()
+            seconds, peak = float(seconds), float(peak)
+        except ValueError:
+            return
+        if not (math.isfinite(seconds) and math.isfinite(peak)) or (self.rest_sound_at is not None and now - self.rest_sound_at < 5.0):
+            return
+        self.rest_sound_at = now
+        log(f"rest sound: short burst {seconds:.2f} s, peak {peak:.0f}, would startle (log only, nothing moved)")
 
     def stats(self):
         if self.wstats is None:

@@ -16,12 +16,15 @@ class Bursts:
 
     def __init__(self):
         self.blocks = 0
+        self.short = None           # seconds of the run that just ended under MIN_BURST_S (a clap, a door); the caller reads and clears it
 
     def feed(self, voiced):
         if voiced:
             self.blocks += 1
             return None
         done, self.blocks = self.blocks * self.BLOCK_S, 0
+        if 0.0 < done < self.MIN_BURST_S:
+            self.short = done
         return done if done >= self.MIN_BURST_S else None
 
 
