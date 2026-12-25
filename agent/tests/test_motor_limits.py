@@ -7,6 +7,7 @@ import json
 import logging
 import math
 import os
+import pathlib
 import time
 from types import SimpleNamespace
 
@@ -445,6 +446,16 @@ def test_the_log_proves_the_caps_were_written_and_read_back_from_every_motor(cap
     assert any("speed caps written to 9 motors" in m for m in lines)
     for joint in joint_limits.MOTOR_NAME:
         assert sum(1 for m in lines if f"read back from the motor of {joint}:" in m) == 1       # once each, not every second
+
+
+def test_the_daemon_records_which_governor_code_it_loaded(tmp_path, monkeypatch):
+    import hashlib
+    record = tmp_path / "loaded"
+    gd.record_loaded(str(record))
+    lines = dict(line.split(" ", 1) for line in record.read_text().splitlines())
+    assert lines["pid"] == str(os.getpid())
+    for name in ("governed_daemon.py", "joint_limits.py"):
+        assert lines[name] == hashlib.sha256((pathlib.Path(gd.__file__).parent / name).read_bytes()).hexdigest()
 
 
 def test_a_motor_that_does_not_answer_does_not_stop_the_loop(caplog):

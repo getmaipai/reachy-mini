@@ -38,12 +38,27 @@ if [ "$MODE" = undo ]; then
 fi
 
 if grep -qF "$MARK" "$TARGET"; then
-  # The daemon loads governed_daemon.py once, when its process starts. A newer file (a kit update) is not in force until the
-  # process is started again; its own restart API keeps the old code. Pollen's sudo grant allows exactly this restart.
-  PID="$(pgrep -of 'reachy_mini\.daemon\.app\.main' 2>/dev/null || true)"
-  if [ -n "$PID" ] && [ -d "/proc/$PID" ] && { [ "$HERE/governed_daemon.py" -nt "/proc/$PID" ] || [ "$HERE/joint_limits.py" -nt "/proc/$PID" ]; }; then
-    echo "governed_daemon.py is newer than the running daemon; restarting the daemon so the new limits are in force."
-    ${AGENT_DAEMON_PROCESS_RESTART-sudo -n /usr/bin/systemctl restart reachy-mini-daemon} || echo "The daemon was not restarted. Run: sudo systemctl restart reachy-mini-daemon" >&2
+  # The daemon loads governed_daemon.py and joint_limits.py once, when its process starts, and writes what it loaded (pid and content hashes) to
+  # LOADED. A kit update is not in force until the process is started again (its own restart API keeps the old code), so compare content, not
+  # file times: a rollback keeps old times and left an old daemon running under newer files. A daemon with no record of its own pid is stale too.
+  # Pollen's sudo grant allows exactly this restart.
+  LOADED="${AGENT_GOVERNOR_LOADED:-/tmp/maipai-governor-loaded}"
+  PID="${AGENT_DAEMON_PID:-$(pgrep -of 'reachy_mini\.daemon\.app\.main' 2>/dev/null || true)}"
+  if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+    stale=""
+    if ! grep -qx "pid $PID" "$LOADED" 2>/dev/null; then
+      stale="the running daemon has not recorded which governor code it loaded"
+    else
+      for f in governed_daemon.py joint_limits.py; do
+        want="$(sha256sum "$HERE/$f" 2>/dev/null | cut -d' ' -f1 || true)"
+        [ -n "$want" ] || want="$(shasum -a 256 "$HERE/$f" | cut -d' ' -f1)"
+        grep -qx "$f $want" "$LOADED" 2>/dev/null || stale="$f on disk is not the one the running daemon loaded"
+      done
+    fi
+    if [ -n "$stale" ]; then
+      echo "$stale; restarting the daemon so the new limits are in force."
+      ${AGENT_DAEMON_PROCESS_RESTART-sudo -n /usr/bin/systemctl restart reachy-mini-daemon} || echo "The daemon was not restarted. Run: sudo systemctl restart reachy-mini-daemon" >&2
+    fi
   fi
   exit 0
 fi

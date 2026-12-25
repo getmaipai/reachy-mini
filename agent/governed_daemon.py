@@ -64,6 +64,9 @@ POWER_FILE = "/tmp/maipai-power.json"
 # fresh: a governor that crashed or a daemon that came up without it leaves no beat, so nothing is sent.
 BEAT_FILE = os.environ.get("AGENT_GOVERNOR_BEAT", "/tmp/maipai-governor.json")
 BEAT_EVERY_S = 1.0
+# What this daemon process loaded, written once at start: its pid and the hash of governed_daemon.py and joint_limits.py as read then. governor.sh
+# compares it with the files on disk, so a kit update (or a rollback that kept old file times) restarts the daemon exactly when its code is stale.
+LOADED_FILE = os.environ.get("AGENT_GOVERNOR_LOADED", "/tmp/maipai-governor-loaded")
 PROFILE_EVERY_S = 1.0                       # one motor is read back each time, so every motor is checked every nine seconds, never nine reads in one tick
 POWER_HISTORY = os.path.expanduser("~/maipai-agent/power-history.csv")   # one row a minute, kept across restarts: a discharge curve
 POWER_REGISTER, POWER_BYTES = 144, 2
@@ -475,6 +478,23 @@ class GovernedController:
                 log.info("governor: commanded peak deg/s %s; measured peak deg/s %s", commanded, read)
 
 
+def record_loaded(path=None):
+    """Say, in LOADED_FILE, which governor code this process runs. Never raises: a missing record only means a restart at the next check."""
+    import hashlib
+    here = os.path.dirname(os.path.abspath(__file__))
+    lines = [f"pid {os.getpid()}"]
+    try:
+        for name in ("governed_daemon.py", "joint_limits.py"):
+            with open(os.path.join(here, name), "rb") as f:
+                lines.append(f"{name} {hashlib.sha256(f.read()).hexdigest()}")
+        target = path or LOADED_FILE
+        with open(f"{target}.new", "w") as f:
+            f.write("\n".join(lines) + "\n")
+        os.replace(f"{target}.new", target)
+    except Exception as ex:
+        log.warning("governor: could not record which governor code this daemon loaded (%s); the next deploy restarts the daemon", ex)
+
+
 def apply(cls, clock=time.monotonic):
     """Put the governor on Pollen's RobotBackend class. A daemon this does not recognize is refused, so it cannot start unlimited."""
     if getattr(cls, "_maipai_governed", False):
@@ -483,6 +503,7 @@ def apply(cls, clock=time.monotonic):
     if missing:
         raise Refused(f"Pollen's RobotBackend has no {', '.join(missing)}, so motion cannot be limited. Update the kit for this daemon version.")
     cls._maipai_governed = True
+    record_loaded()
     original_init = cls.__init__
 
     def __init__(self, *args, **kwargs):
