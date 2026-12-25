@@ -715,3 +715,13 @@ Owner, 2026-12-25: turning an antenna by hand to wake the robot, it "did a super
 - **Not paths the governor covers:** a program that opens the motor serial port itself instead of going through Pollen's daemon (nothing here does; `write_raw_packet` is refused inside the daemon). The limit is on the commanded position, not the motor's own speed profile: after a rebase the motor may still catch up the last few degrees (the lead) in one step, which is a twitch, not a spin.
 - **Rule:** the limit lives at the last point before the motor (the controller wrapper in the daemon). A new path to a motor is added to `ALLOWED` only if it cannot move one to a place. Every number is in `joint_limits.py`; the logic is commons `motion_governor.py`.
 - **Proof still owed.** Tested off the robot against a fake motor bus (`agent/tests/test_motor_limits.py`). On the robot: turn an antenna to wake it and read the journal for `governor:` lines.
+
+### Every path to a motor, and what limits it (2026-12-25)
+
+All of them end in Pollen's `RobotBackend`, whose controller is the one `GovernedController` (the last point before the motor command). Read from the code, not yet proven on the robot.
+- **The agent's own moves** (`agent_service.post` to the daemon's `/api/move/*`, `motors/set_mode`): first `motion_gate.Gate` (stretches the duration, refuses while held or with no governor beat), then the governor.
+- **Idle life, cues, the wake animation, glances, gestures** (`home_body.py`, `home_gestures.py`, in the body process): `ReachyMini.set_target` over localhost, capped by `cap_set_target` (head and body ceiling), then the daemon's backend, then the governor.
+- **Home commands** (`home_channel.py`, `local_commands.py`): the agent's `post`, so the gate and the governor.
+- **Pollen's apps, gotos, recorded moves, wake and sleep moves, speech wobble:** the daemon's backend, so the governor only.
+- **Direct serial to the motors:** none. The daemon owns the port; `write_raw_packet` is refused inside it (`ALLOWED`). `serial` in `agent_service.py` is the eyes board.
+- **When the governor is down:** a crash in the motor loop stops the loop, so no motor write is made (the 2026-12-22 `conditions` crash); a daemon whose file lacks the patch, or a venv with an old bot-host, fails at import and does not start; the agent's gate sends nothing without a beat under 5 s old. Torque off is the one thing still allowed.
