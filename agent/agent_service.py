@@ -352,6 +352,13 @@ def lock_out_stock_startup():
 
 
 BEARINGS = wake_bearing.BearingHistory()   # the sound direction over the last seconds, fed by the handling watch's state read
+
+
+def note_bearing(now, state):
+    """One daemon state reading into the bearing history, through the shared wake_bearing seam (the watch polls again in about a second, so a read that came back empty is not retried here)."""
+    wake_bearing.sample(wake_bearing.ReachyDoa(lambda: state), BEARINGS, now, tries=1)
+
+
 TOUCH = startup_lockout.TouchDetector()    # the kit's own antenna-touch reading, used in Home mode where the daemon's is switched off
 
 
@@ -2177,7 +2184,7 @@ def main():
 
     comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: carry_line_must_wait(comp), loud=speaker.DEFAULT.busy,
                                         home_dir=os.path.join(KIT, "home-clips"), live=live_handling_line,
-                                        speaking=lambda: speaker.DEFAULT.holder_prio() is not None, on_state=BEARINGS.note)
+                                        speaking=lambda: speaker.DEFAULT.holder_prio() is not None, on_state=note_bearing)
     preload_lines(os.path.join(KIT, "clips", clip) for clip in handling_watch.CLIPS["carry"] + handling_watch.CLIPS["help"])
     clips = None
     if CLIPS:

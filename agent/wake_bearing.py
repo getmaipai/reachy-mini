@@ -30,8 +30,9 @@ class ReachyDoa(_shared.DoaSeam):
             return {}
 
     def read_doa(self):
-        doa = self._state().get("doa")
-        return doa if isinstance(doa, dict) else None
+        state = self._state()
+        doa = state.get("doa")
+        return doa if isinstance(doa, dict) and isinstance(state.get("head_pose"), dict) else None   # no head pose: not a usable reading
 
     def head_yaw(self):
         pose = self._state().get("head_pose")

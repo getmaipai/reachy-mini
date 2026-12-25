@@ -20,6 +20,7 @@ import home_gestures
 import home_hold
 import head_control
 import gaze as gaze_mod
+from maipai_bot_host.presence import idle_gaze
 import humane_move
 import motion_gate
 import speaker
@@ -599,8 +600,15 @@ def turning(move_class, create_head_pose, turn, antennas):
 
     class Turning(move_class):
         def evaluate(self, t):
-            yaw, pitch, roll, body, trail = turn.at(t)
-            return (create_head_pose(0, 0, 0, roll, pitch, yaw, degrees=True), rest + math.radians(trail), math.radians(body))
+            made = []
+
+            def set_pose(head, body, _ease):        # the shared humane_motion seam: where a planned pose reaches the motors
+                yaw, pitch, roll = head
+                made.append((create_head_pose(0, 0, 0, roll, pitch, yaw, degrees=True), math.radians(body)))
+            pose = turn.at(t)
+            humane_move.ReachyHumane(set_pose).goto(pose[:3], pose[3], min(1.0, t / turn.seconds) if turn.seconds > 0 else 1.0)
+            head_pose, body_rad = made[0]
+            return (head_pose, rest + math.radians(pose[4]), body_rad)
 
     return Turning
 
@@ -1239,11 +1247,10 @@ def idle_gaze_step(gaze, cues, hold, aim, now, busy, interest_on=False):
     """Start a slow look about when the robot is awake and idle: no face held, nothing under way. True when one started."""
     if interest_on or busy or cues.active() or hold.holding(now) or room_is_empty():        # interest_on (robot.gaze_interest, HUM-95): no random look about or look back to an empty place
         return False
-    plan = gaze.due(now * TIME_SCALE, aim[0])
-    if plan is None:
-        return False
-    _kind, yaw, seconds = plan
-    return cues.start("about", yaw, aim, now, hold=seconds) is None
+    started = []
+    seam = gaze_mod.ReachyGaze(lambda _kind, yaw, seconds: started.append(cues.start("about", yaw, aim, now, hold=seconds) is None))
+    idle_gaze.tick(gaze, seam, now * TIME_SCALE, aim[0])          # the shared policy decides when; the seam starts the cue
+    return bool(started and started[0])
 
 
 def main():

@@ -60,3 +60,37 @@ def test_ambient_light_seam():
     assert camera_light.room_level(sensor) == (1.0, 6.6)
     broken = camera_light.ReachySensor("/dev/none", run=lambda *a, **k: (_ for _ in ()).throw(OSError("no sensor")))
     assert camera_light.room_level(broken) == (None, None)
+
+
+def test_the_main_loop_uses_the_seams(monkeypatch):
+    import agent_service
+    import home_body
+
+    agent_service.BEARINGS.samples.clear()
+    state = {"doa": {"angle": math.pi / 2 + 0.5, "speech_detected": True}, "head_pose": {"yaw": 0.0}}
+    agent_service.note_bearing(1.0, state)
+    agent_service.note_bearing(1.1, {"doa": {"angle": 1.0}})            # no head pose: not a reading
+    agent_service.note_bearing(1.2, {})
+    assert len(agent_service.BEARINGS.samples) == 1
+
+    starts = []
+
+    class Cues:
+        def active(self):
+            return False
+
+        def start(self, kind, yaw, aim, now, hold=0.0):
+            starts.append((kind, yaw, hold))
+
+    class Hold:
+        @staticmethod
+        def holding(now):
+            return False
+
+    class Due:
+        def due(self, now, rest_yaw):
+            return ("about", 12.0, 2.0)
+
+    monkeypatch.setattr(home_body, "room_is_empty", lambda: False)
+    assert home_body.idle_gaze_step(Due(), Cues(), Hold, (0.0, 0.0), 5.0, False) is True
+    assert starts == [("about", 12.0, 2.0)]
