@@ -412,6 +412,19 @@ def test_a_motor_that_lost_its_cap_is_given_it_again_and_the_log_says_so(caplog)
     assert [r.getMessage() for r in caplog.records if "left_antenna" in r.getMessage() and "speed cap" in r.getMessage()]
 
 
+def test_the_log_proves_the_caps_were_written_and_read_back_from_every_motor(caplog):
+    caplog.set_level(logging.INFO, logger="maipai.governor")
+    backend, clock = awake()
+    for _ in range(int(12 / TICK)):
+        clock.now += TICK
+        backend._update()
+        bus(backend).advance(TICK)
+    lines = [r.getMessage() for r in caplog.records]
+    assert any("speed caps written to 9 motors" in m for m in lines)
+    for joint in joint_limits.MOTOR_NAME:
+        assert sum(1 for m in lines if f"read back from the motor of {joint}:" in m) == 1       # once each, not every second
+
+
 def test_a_motor_that_does_not_answer_does_not_stop_the_loop(caplog):
     backend, clock = awake()
 

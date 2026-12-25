@@ -183,6 +183,7 @@ class MotorProfile:
         self._due = -math.inf
         self._failed_at = -math.inf
         self._next = 0
+        self._seen = set()                                                         # joints whose read-back has been logged once
 
     def _ids(self):
         ids = self._c.get_motor_name_id()
@@ -207,6 +208,8 @@ class MotorProfile:
             except Exception as ex:
                 ok = False
                 self._complain(f"could not set the speed cap of {joint}: {ex}")
+        if ok and ids:
+            log.info("governor: speed caps written to %d motors (%s)", len(ids), ", ".join(sorted(ids)))
         return ok
 
     def tick(self):
@@ -231,6 +234,10 @@ class MotorProfile:
                     log.warning("governor: the motor of %s had speed cap %s (acceleration, velocity units), not %s; set it again",
                                 joint, (int.from_bytes(have[:4], "little"), int.from_bytes(have[4:], "little")),
                                 (int.from_bytes(want[:4], "little"), int.from_bytes(want[4:], "little")))
+                elif joint not in self._seen:
+                    self._seen.add(joint)
+                    log.info("governor: read back from the motor of %s: speed cap %s (acceleration, velocity units) as written",
+                             joint, (int.from_bytes(have[:4], "little"), int.from_bytes(have[4:], "little")))
             except Exception as ex:
                 self._complain(f"could not check the speed cap of {joint}: {ex}")
 
