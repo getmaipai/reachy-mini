@@ -2,7 +2,9 @@
 
 # Bot behavior parity
 
-This table lists 171 bot behaviors; Reachy implements 87 and StackChan 119. Each row names the commons module and capability that define it, then how each bot stands: implemented, partial, not-possible (with the hardware reason) or not-yet. Rows marked `proposed:` still need a commons definition.
+This table lists 171 bot behaviors; Reachy implements 87 and StackChan 120. Each row names the commons module and capability that define it, then how each bot stands: implemented, partial, not-possible (with the hardware reason) or not-yet. Rows marked `proposed:` still need a commons definition.
+
+Built from code reading on 2026-12-24 (origin/main of each repo). A row is implemented only where code is wired; nothing here was seen on a robot unless a row says so. Where the other bot's code could not be proven, the row says not-yet.
 
 Built from code reading on 2026-12-24 (origin/main of each repo). A row is implemented only where code is wired; nothing here was seen on a robot unless a row says so. Where the other bot's code could not be proven, the row says not-yet.
 
@@ -78,7 +80,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Canned lines come from pools and never repeat (`reply-variants`) | `reply_variants.py`, `-` | not-yet | implemented |
 | Voice pitch offset applied the same on every bot (`voice-pitch-shift`) | `speech/pitch.py`, `-` | not-yet | implemented |
 | Steady noise and unvoiced audio dropped before speech to text (`noise-gate`) | `speech/noise_gate.py`, `-` | not-yet | implemented |
-| Never take its own voice or a replay for a person (`self-voice-guard`) | `speech/self_voice.py`, `self_voice_guard` | implemented | not-yet |
+| Never take its own voice or a replay for a person (`self-voice-guard`) | `speech/self_voice.py`, `self_voice_guard` | implemented | implemented |
 | Detect playing music from beat and tone (`music-detect`) | `speech/music.py`, `-` | not-yet | implemented |
 | Match a voice to an enrolled person (`voiceprint-speaker-id`) | `speech/voiceprint.py`, `speaker_id` | not-yet | not-yet |
 | Rules pick the canned clip and look to play (`offline-clip-rules`) | `speech/offline_rules.py`, `canned_clips` | implemented | not-yet |
@@ -206,10 +208,10 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 
 | Status | Reachy | StackChan |
 |---|---|---|
-| implemented | 87 | 119 |
+| implemented | 87 | 120 |
 | partial | 14 | 7 |
 | not-possible | 24 | 12 |
-| not-yet | 46 | 33 |
+| not-yet | 46 | 32 |
 
 ## E notes: shared definitions needed
 
