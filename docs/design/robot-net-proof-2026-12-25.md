@@ -30,7 +30,7 @@ Not proven. The Agent heard a synthetic "Hey Reachy" played from its own speaker
 
 1. Merge the sshd hardening branch from the helper session (`reachy-helper-v3`) and deploy it.
 2. In Home, forget the stale Reachy entry created by the failed pairing.
-3. Add a robot in gateway mode with capability `no_vendor_login`. Home shows the address, a control port from 62900 to 62999 and a one-time code, once.
+3. Add a robot in gateway mode. Do not declare `no_vendor_login`: the robot still accepts password login over SSH, so Home's password gate stays on. After pairing, rotate the robot password from the robot's Access tab in Home. Home shows the address, a control port from 62900 to 62999 and a one-time code, once.
 4. Put the code in a mode 600 file, then on the robot run `home_pair.py --address <address> --control-port <port> --code -` with the file on stdin. The previous token and `agent.env` are kept as `.bak`.
 5. If Home refuses the redeem, fix the reason and run `home_pair.py --promote`.
 6. Restart the Agent, confirm `hub-endpoints.json` appears, then speak "Hey Reachy" and time wake to first audio from the Agent log and Home's turn trace.
