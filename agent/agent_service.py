@@ -1771,10 +1771,9 @@ class Companion:
         """What this robot is doing and how it is, for Home (home_report.py)."""
         power = home_report.power_record(read_power(), time.time())
         talking = bool(self.home is not None and self.home.active and not self.last_asleep)
-        doing = home_report.activity(AGENT_STATE.get("asleep"), self.reconnecting(), talking, self.voice_state)
         health = home_report.health_record(power, SYSTEM.read(), list(GUARD.motors), time.time())
         self.last_health = health           # the pulse reads this, so it never measures the system a second time
-        return home_report.frame(doing, talking, power, health)
+        return home_report.frame(AGENT_STATE.get("asleep"), self.reconnecting(), talking, self.voice_state, power, health)
 
     def battery_tick(self, now):
         """Home away: say a low battery on the robot, once, and never over a person."""
