@@ -6,4 +6,4 @@ Read the one area file you need; each line is `path (lines): purpose`. Regenerat
 - [tests](index/tests.md): host tests by family (135 lines)
 - [docs](index/docs.md): docs, with the history section (151 lines)
 - [scripts](index/scripts.md): scripts (and `scripts/INDEX.md`, one line per script) (14 lines)
-- [other](index/other.md): everything else (121 lines)
+- [other](index/other.md): everything else (120 lines)

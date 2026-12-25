@@ -792,11 +792,9 @@ After a carry, stewart_2 stayed 3 to 10 degrees off its target and moved 1.4 deg
 
 ### It said it could see everyone's feet wherever it stood (2026-12-25)
 
-Set down on a table, a shelf or the floor, the robot said floor-level things. The sentence was the model's, the cause was ours: Home's prompt for the set-down line read "just set back down on the floor" every time, and four of the ten hand-written lines said floor or ground. The request carried only the word `down`; nothing anywhere knew where the robot stood.
+Set down on a table, a shelf or the floor, the robot said floor-level things. The sentence was the model's, the cause was ours: Home's prompt for the set-down line said "just set back down on the floor" every time, and the spare lines said "Feet on the floor again." Nothing the robot perceived fed that line: it sends only the word `down`. Home's prompt and spare lines now claim no surface, height or view.
 
-What it can measure: how far above the camera a face appears. `placement_seam.py` reads the head's pitch and the face's place in the picture at each face poll (only faces near the middle, where the lens number matters least) and the shared estimator (`maipai_bot_host.presence.placement`) answers low, raised or unknown. From the floor a face is 18 to 42 degrees up, from a table 4 to 23; between 10 and 28 the two overlap and the answer is unknown. It needs four looks two seconds apart, a hand on the robot forgets it, and looks more than two minutes apart start again. A known answer rides with the scene picture (`placement=low&placement_confidence=0.60`); unknown sends nothing, and Home then says nothing about position. The lens number (`TAN_HALF_VFOV`) is taken from the shared look code and has not been measured on this camera.
-
-Not proven on the robot yet: the thresholds come from geometry, not from a run. Watch `home.log` for scene posts and ask it where it is standing from the floor and from a table.
+The lesson is about awareness, not about tables and floors. Anything the robot says about where it is or what is around it has to come from what it perceives at that moment (the scene pictures, who is in view, the sound, having just been carried), or it is not said. A first fix guessed "low" or "raised" from how high faces appeared; the owner rejected it the same day and it was removed (commons `bot-host` 0.112.0), because one cue turned into a statement is the same fault with better manners. The follow-up is Home backlog AWARE-SETDOWN-01: the robot looks first, then Home words the set-down remark from that picture, or says nothing.
 
 ### It asked a question and did not listen (2026-12-25)
 

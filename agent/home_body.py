@@ -1066,21 +1066,7 @@ def trace_frame(kind, status, posted_at, held_s):
         pass                                   # a diagnostic must never affect the camera
 
 
-def frame_url(url, people=None, placement=None):
-    """The address one picture is posted to: the robot's own face count, and where it stands when it can tell (placement_seam)."""
-    if people is not None:
-        url = f"{url}&people={min(20, people)}"
-    if placement is not None:
-        try:
-            standing = placement()
-        except Exception:
-            standing = ""
-        if standing:
-            url = f"{url}&{standing}"
-    return url
-
-
-def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stopped=None, look_now=None, settled=None, count=None, wake=None, turned=None, searching=None, placement=None):
+def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stopped=None, look_now=None, settled=None, count=None, wake=None, turned=None, searching=None):
     """Post a frame to Home on its own clock, so motion never waits on the network.
 
     wake is the event an ask sets: the wait between background pictures ends the moment it is set, so
@@ -1165,7 +1151,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                 except Exception:
                     pass
             request = urllib.request.Request(
-                frame_url(url, people, placement), data=jpeg, method="POST",
+                url if people is None else f"{url}&people={min(20, people)}", data=jpeg, method="POST",
                 headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
             with urllib.request.urlopen(request, timeout=30.0, context=home_pair.ssl_context()) as response:
                 body = response.read()
@@ -1474,13 +1460,8 @@ def main():
 
         if detector is not None and manager is not None:
             searching.set()
-        import handling_watch
-        import placement_seam
-        standing = placement_seam.Standing(handling_watch.blocked)      # where the robot stands, from how high faces appear
-        standing_failed = False
         threading.Thread(target=run_camera, args=(camera, base, cookie, stopping, robot, commands),
-                         kwargs={"look_now": look_now, "wake": look_now, "turned": turned, "searching": searching, "settled": lambda: head[0], "count": count_faces,
-                                 "placement": standing.query}, daemon=True).start()
+                         kwargs={"look_now": look_now, "wake": look_now, "turned": turned, "searching": searching, "settled": lambda: head[0], "count": count_faces}, daemon=True).start()
         wobbling = True
         last_command = None
         last_turn_at = None       # monotonic time of the last queued turn_to, if any
@@ -1732,13 +1713,6 @@ def main():
             if manager is not None and scan is None and not spoken.holding(now) and not spoken.busy() and (now >= busy_until or search.expired(now)) and now >= next_face_at:
                 next_face_at = now + FACE_POLL_S
                 face = live_face()
-                if not standing_failed:
-                    try:
-                        standing.see(time.monotonic(), face, facing(robot.get_current_head_pose())[1])
-                    except Exception as exc:        # said once, then left off: it never holds up the loop
-                        standing_failed = True
-                        print(f"could not read where the robot stands ({type(exc).__name__}); nothing is said about it. Restart the kit if this stays.",
-                              file=sys.stderr, flush=True)
                 if not smile_on.is_set():
                     smile_reflex = None       # off unloads the model
                 elif smile_reflex is None and detector is not None:
