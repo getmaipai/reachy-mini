@@ -24,7 +24,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `.github/ISSUE_TEMPLATE/feature_request.yml` (38): no header
 - `agent/README.md` (62): MaiPai Agent for Reachy Mini
 - `agent/agent*` (3 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
-- `agent/announce.py` (82): Home's `announce` command: speak a line in Home's voice for this robot (a notice, a weather alert, an arrival)
+- `agent/announce.py` (46): Home's `announce` command, Reachy's seam: speak a line in Home's voice (a notice, a weather alert, an arrival)
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `agent/brain-mode.sh` (131): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
 - `agent/camera*` (2 files, .py, .sh): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and  (first: `camera-color.sh`)
@@ -33,7 +33,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/clip_rules.py` (25): Canned clips for the moments the brain is down. The rules are shared by every bot: maipai_bot_host.speech.offl
 - `agent/default-volume.sh` (14): Set the speaker volume once the Reachy daemon is up after boot.
 - `agent/deploy-remote.sh` (161): the robot-side half of scripts/agent-deploy.sh: swap in a staged kit, keep the previous files, roll back, run 
-- `agent/discovery.py` (86): The robot finds the brain computer again after its address changes (Slice 25).
+- `agent/discovery.py` (12): Brain rediscovery, Reachy's seam: the multicast announcement and the lost, found and repoint events are common
 - `agent/expression_model.py` (40): HUM-72: the on-robot expression model (EmotiEffLib enet_b0_8, Apache-2.0). It only answers "is this face smili
 - `agent/gaze.py` (21): Idle glances on this robot: only the seam. The policy (when a look is due, how far, where a face was) is commo
 - `agent/governed_daemon.py` (374): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
