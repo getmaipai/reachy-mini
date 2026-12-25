@@ -4,16 +4,15 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import ssl
 import sys
 import time
 import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
+
 import home_ports
+from maipai_bot_host.link import pairing_flow, plain_sender
 
 URL_ENV = 'AGENT_HOME_URL'   # agent.env on the robot; HOME_URL is still read for the Mac bridge
 OLD_URL_ENV = 'HOME_URL'
@@ -79,47 +78,15 @@ def token_path() -> Path:
     return Path.home() / '.config' / 'maipai' / TOKEN_NAME
 
 
-def _error_text(detail: str) -> str:
-    """The server's own error line when there is one, else the raw body."""
+def _call(base: str, step):
+    """Run one step of the shared pairing flow, turning a network fault into a plain-words error. The flow's own errors are already
+    plain words and carry the route and status, never a response body."""
     try:
-        parsed = json.loads(detail)
-    except json.JSONDecodeError:
-        return detail.strip() or 'no message'
-    if isinstance(parsed, dict):
-        return str(parsed.get('error') or parsed.get('message') or detail.strip() or 'no message')
-    return detail.strip() or 'no message'
-
-
-def _request(request: urllib.request.Request, path: str, base: str) -> tuple[dict, str]:
-    """One call to Home: the JSON body plus its Set-Cookie header, with plain-words failures."""
-    try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_S, context=ssl_context()) as response:
-            text = response.read().decode('utf-8', 'replace')
-            return (json.loads(text) if text.strip() else {}), response.headers.get('Set-Cookie', '')
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode('utf-8', 'replace')
-        raise RuntimeError(f'Home answered {exc.code} on {path}: {_error_text(detail)}; check Home and retry') \
-            from exc
+        return step(plain_sender.make_sender(ssl_context()))
     except urllib.error.URLError as exc:
-        raise RuntimeError(f'could not reach Home at {base} ({exc.reason}); check the address in {URL_ENV} and retry') \
-            from exc
-
-
-def _post(base: str, path: str, body: dict) -> tuple[dict, str]:
-    """One POST carrying the Origin header Home's CSRF check reads."""
-    payload = json.dumps(body).encode()
-    target = home_ports.HomePorts(base).base_for('control')
-    request = urllib.request.Request(f'{target}{path}', data=payload, method='POST',
-                                     headers={'Content-Type': 'application/json', 'Origin': target})
-    return _request(request, path, base)
-
-
-def _get(base: str, path: str, query: dict[str, str]) -> dict:
-    """One GET, answered as JSON."""
-    target = home_ports.HomePorts(base).base_for('control')
-    url = f'{target}{path}?{urllib.parse.urlencode(query)}'
-    body, _cookie = _request(urllib.request.Request(url, headers={'Origin': target}), path, target)
-    return body
+        raise RuntimeError(f'could not reach Home at {base} ({exc.reason}); check the address in {URL_ENV} and retry') from exc
+    except OSError as exc:
+        raise RuntimeError(f'could not reach Home at {base} ({exc}); check the address in {URL_ENV} and retry') from exc
 
 
 # What Reachy has, in the spec's capability words: Home gives a robot only the routes of the capabilities it declares
@@ -127,45 +94,41 @@ def _get(base: str, path: str, query: dict[str, str]) -> dict:
 CAPABILITIES = ['mic', 'speaker', 'camera']
 
 
+def _control(base: str) -> str:
+    return home_ports.HomePorts(base).base_for('control')
+
+
 def request_code(base: str | None = None, enrollment_code: str = '') -> dict:
     """Ask Home for a pairing code: {'code', 'poll_token'}. An enrollment code from Add a robot rides along as
     pairing_secret, which Home matches to the hosted robot it made, so no one has to approve the request."""
     target = base or home_url()
-    payload = {'label': LABEL, 'kind': KIND, 'capabilities': CAPABILITIES}
-    if enrollment_code:
-        payload['pairing_secret'] = enrollment_code
-    body, _cookie = _post(target, '/api/auth/quick-connect/code', payload)
-    return {'code': body['code'], 'poll_token': body['poll_token']}
+    control = _control(target)
+    code, poll_token = _call(target, lambda send: pairing_flow.request_code(
+        send, control, label=LABEL, capabilities=CAPABILITIES, pairing_secret=enrollment_code or None, timeout=HTTP_TIMEOUT_S))
+    return {'code': code, 'poll_token': poll_token}
 
 
 def wait_for_approval(base: str | None, poll_token: str, sleep=time.sleep, timeout_s: float = TIMEOUT_S,
                       now=time.monotonic) -> str:
     """Poll every two seconds until Home approves the code, then return the device token."""
     target = base or home_url()
-    deadline = now() + timeout_s
-    while True:
-        body = _get(target, '/api/auth/quick-connect/poll', {'poll_token': poll_token})
-        status = str(body.get('status', ''))
-        if status == 'approved':
-            return str(body['device_token'])
-        if status == 'expired':
-            raise RuntimeError('the pairing code expired before anyone approved it; run home_pair.py again and approve '
-                               'it in Home within five minutes')
-        if now() >= deadline:
-            raise RuntimeError(f'Home did not approve the code within {timeout_s:.0f} seconds; run home_pair.py again '
-                               'and approve it in Home')
-        sleep(POLL_INTERVAL_S)
+    control = _control(target)
+    return _call(target, lambda send: pairing_flow.wait_for_approval(
+        send, control, poll_token, timeout_s=timeout_s, interval_s=POLL_INTERVAL_S, timeout=HTTP_TIMEOUT_S, sleep=sleep, monotonic=now))
+
+
+def _no_pinning(_base: str) -> None:
+    """The identity hook the shared flow requires. This robot has no pinning yet: its trust is the household certificate
+    (AGENT_HOME_CA) for https and the tailnet for the leased http address. Pinning is a backlog item of
+    docs/design/home-pair-commons.md; until then this says so instead of leaving the check out."""
 
 
 def session_cookie(base: str | None = None, device_token: str = '') -> str:
     """Trade the device token for the session cookie, as a name=value pair."""
     target = base or home_url()
-    _body, set_cookie = _post(target, '/api/auth/devices/redeem', {'token': device_token})
-    line = set_cookie.split(';', 1)[0].strip()
-    if not line or '=' not in line:
-        raise RuntimeError('Home redeemed the token but sent no session cookie; check the Home session settings '
-                           'and retry')
-    return line
+    control = _control(target)
+    reply = _call(target, lambda send: pairing_flow.redeem(send, control, device_token, _no_pinning, timeout=HTTP_TIMEOUT_S))
+    return pairing_flow.cookie_line(reply)
 
 
 def save_token(device_token: str, path: Path | None = None) -> Path:
@@ -199,15 +162,11 @@ def read_token(path: Path | None = None) -> str:
 
 
 def leased_url(address: str, control_port: int) -> str:
-    """The control address Add a robot hands out: plain http (the tailnet encrypts it), the hub's tailnet address and a port from 62900 to 62999."""
-    host = address.strip().removeprefix('https://').removeprefix('http://').rstrip('/')
-    if not host or '/' in host or ':' in host:
-        raise RuntimeError(f'--address wants the bare address from Add a robot, such as 100.64.0.1, not {address!r}; '
-                           'copy it again and retry')
-    if not 62900 <= control_port <= 62999:
-        raise RuntimeError(f'--control-port {control_port} is outside 62900 to 62999; copy the control port from Add a '
-                           'robot and retry')
-    return f'http://{host}:{control_port}'
+    """The control address Add a robot hands out (the shared pairing_flow.leased_url, with this tool's flag names)."""
+    try:
+        return pairing_flow.leased_url(address, control_port)
+    except ValueError as exc:
+        raise RuntimeError(str(exc).replace('the address wants', '--address wants').replace('the control port', '--control-port')) from exc
 
 
 def save_home_url(url: str, path: Path | None = None) -> Path:

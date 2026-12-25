@@ -150,13 +150,15 @@ class PairTests(unittest.TestCase):
         self.assertEqual(FakeHub.code_body_seen,
                          {'label': 'Reachy', 'kind': 'robot', 'capabilities': ['mic', 'speaker', 'camera']})
 
-    def test_request_code_raises_with_the_server_error_text(self):
+    def test_request_code_says_the_route_and_status_and_never_echoes_the_body(self):
         FakeHub.code_status = 503
         with self.assertRaises(RuntimeError) as caught:
             self.pair.request_code(self.base)
         self.assertIn('503', str(caught.exception))
-        self.assertIn('hub is busy', str(caught.exception))
+        self.assertIn('quick-connect/code', str(caught.exception))
         self.assertIn('retry', str(caught.exception))
+        self.assertNotIn('hub is busy', str(caught.exception))
+        self.assertTrue(self.pair.unreachable(str(caught.exception)))
 
     def test_post_carries_the_origin_of_home(self):
         self.pair.request_code(self.base)
@@ -191,11 +193,14 @@ class PairTests(unittest.TestCase):
         self.assertEqual(FakeHub.redeem_body_seen, {'token': 'tok-123'})
         self.assertEqual(FakeHub.origin_seen, self.base)
 
-    def test_session_cookie_raises_with_the_server_error_text(self):
+    def test_session_cookie_says_the_route_and_status_and_never_echoes_the_body_or_token(self):
         FakeHub.redeem_status = 401
         with self.assertRaises(RuntimeError) as caught:
             self.pair.session_cookie(self.base, 'tok-123')
-        self.assertIn('token refused', str(caught.exception))
+        self.assertIn('401', str(caught.exception))
+        self.assertIn('devices/redeem', str(caught.exception))
+        self.assertNotIn('token refused', str(caught.exception))
+        self.assertNotIn('tok-123', str(caught.exception))
 
     def test_saved_token_lands_in_the_config_folder_with_mode_0600(self):
         path = self.pair.save_token('tok-123')
@@ -330,3 +335,28 @@ class Clock:
 
 if __name__ == '__main__':
     unittest.main()
+
+class SecretsStayOut(unittest.TestCase):
+    """Credentials rules: the enrollment code reaches Home's request body and nowhere else."""
+
+    def test_the_enrollment_code_and_tokens_never_appear_in_an_error_or_a_log_line(self):
+        import home_pair as pair
+        FakeHub.code_status, FakeHub.redeem_status, FakeHub.polls = 503, 401, 0
+        FakeHub.poll_responses = [{'status': 'approved', 'device_token': 'tok-secret'}]
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), FakeHub)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+        base = f'http://127.0.0.1:{server.server_address[1]}'
+        texts = []
+        for call in (lambda: pair.request_code(base, 'enroll-secret'), lambda: pair.session_cookie(base, 'tok-secret')):
+            with self.assertRaises(RuntimeError) as caught:
+                call()
+            texts.append(str(caught.exception))
+        with self.assertLogs(level='DEBUG') as logs:
+            import logging
+            logging.getLogger().debug('probe')
+            pair.token_path()
+        joined = ' '.join(texts + logs.output)
+        for secret in ('enroll-secret', 'tok-secret', 'hub is busy', 'token refused'):
+            self.assertNotIn(secret, joined)

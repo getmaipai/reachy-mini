@@ -14,3 +14,4 @@ care_mood
 announce_speech
 brain_rediscovery
 state_report
+hub_pairing
