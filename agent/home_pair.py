@@ -215,7 +215,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     try:
         if args.promote:
-            promote(home_url(), None)
+            if args.address or args.control_port:
+                if not (args.address and args.control_port):
+                    raise RuntimeError('--address and --control-port go together; copy both from Add a robot and retry')
+                promote(leased_url(args.address, args.control_port), args.address)
+            else:
+                promote(home_url(), None)
             return 0
         enrollment = (sys.stdin.readline().strip() if args.code == '-' else (args.code or '').strip())
         if args.address or args.control_port:

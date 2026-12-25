@@ -332,6 +332,19 @@ class PairTests(unittest.TestCase):
         self.assertIn(f'AGENT_HOME_URL={self.base}', env.read_text())
         self.assertEqual((self.home / 'agent.env.bak').read_text(), 'A=1\nAGENT_HOME_URL=http://192.0.2.9:3000\n')
 
+    def test_promote_with_an_address_also_saves_the_leased_url(self):
+        env = self.home / 'agent.env'
+        env.write_text('A=1\nAGENT_HOME_URL=http://192.0.2.9:3000\n')
+        self.pair.AGENT_ENV, saved = env, self.pair.AGENT_ENV
+        self.addCleanup(setattr, self.pair, 'AGENT_ENV', saved)
+        self.pair.save_token('tok-new', self.pair.pending_path())
+        self.pair.leased_url = lambda address, port: self.base
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pair.main(['--promote', '--address', '100.64.0.1', '--control-port', '62903'])
+        self.assertEqual(self.pair.read_token(), 'tok-new')
+        self.assertIn(f'AGENT_HOME_URL={self.base}', env.read_text())
+        self.assertTrue((self.home / 'agent.env.bak').is_file())
+
 
 class Clock:
     """A monotonic clock the test drives by hand."""
