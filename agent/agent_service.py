@@ -72,7 +72,9 @@ import wake_first
 import camera_light
 import care_mood_unit
 import home_report
-SOFT_WORD_ON = home_report.name_head_on(SOFT_WORD_HEAD, os.path.join(KIT, "models"))
+SOFT_WORD_MODE = home_report.soft_word_mode(setting("AGENT_SOFT_WORD_MODE", ""), SOFT_WORD_HEAD, os.path.join(KIT, "models"))
+SOFT_WORD_RUNS = SOFT_WORD_MODE != "off"          # the listener runs the name head (it needs the model file)
+SOFT_WORD_ON = SOFT_WORD_MODE == "on"             # only then does the name wake the robot and Home hear the wake_soft_word capability
 import offline_alerts
 import head_control
 import home_channel
@@ -1984,7 +1986,7 @@ class Companion:
         here = os.path.dirname(os.path.abspath(__file__))
         self.listener = subprocess.Popen(
             [sys.executable, os.path.join(here, "wake_listener.py"), "--models", os.path.join(KIT, "models"),
-             "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_ON else []),
+             "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_RUNS else []),
             stdout=subprocess.PIPE, stderr=open(os.path.join(KIT, "wake.log"), "a"), text=True, cwd=KIT,
             start_new_session=True)   # its own process group, so arecord stops with it
         self.listener_began = time.monotonic()
@@ -2027,8 +2029,24 @@ class Companion:
             elif now < self.cooldown:
                 self.stats().ignored("name", "cooldown")
                 log(f"heard its name ({line}) {self.cooldown - now:.0f} s too soon after the last wake: ignored")
+            elif SOFT_WORD_MODE == "shadow":
+                try:
+                    self.shadow().hit(time.monotonic(), float(str(line).split()[1]))
+                except (IndexError, ValueError):
+                    pass
             else:
                 self._run(self.name_heard, line)
+
+    def shadow(self):
+        if getattr(self, "shadow_log", None) is None:
+            self.shadow_log = wake_stats.Shadow()
+        return self.shadow_log
+
+    def shadow_tick(self, now):
+        """Write the lines of the names the head would have woken on whose window has closed (shadow mode only)."""
+        if SOFT_WORD_MODE == "shadow":
+            for line in self.shadow().due(now):
+                log(line)
 
     def stats(self):
         if self.wstats is None:
@@ -2155,6 +2173,7 @@ class Companion:
         # Listen while asleep, and in Home mode also while sitting up with no conversation open (after a restart)
         # and while a dropped connection is retried: the head is up all that time.
         waiting = asleep or (self.home is not None and not self.home.active)
+        self.shadow_tick(time.monotonic())
         self.stats_tick(time.monotonic(), bool(WAKE_WORD and waiting and not self.app_running and not (self.busy and self.busy.is_alive())))
         if WAKE_WORD and waiting and not self.app_running and not busy and now >= self.cooldown:
             self.start_listener()
@@ -2172,6 +2191,7 @@ class Companion:
                 if waiting and not self.app_running:
                     log(f"heard the wake word ({heard})")
                     self.stats().wake()
+                    self.shadow().real_wake(time.monotonic())
                     self.heard_at = time.monotonic()
                     self.cooldown = now + 15
                     self._run(self._wake_and_chat, "wake word")

@@ -141,4 +141,4 @@ def test_wake_soft_word_is_declared_only_while_the_name_head_runs(tmp_path):
 def test_agent_service_leaves_the_head_setting_unset_and_passes_the_state_to_home():
     src = (pathlib.Path(__file__).resolve().parents[1] / "agent_service.py").read_text()
     assert 'setting("AGENT_SOFT_WORD_HEAD", -1)' in src
-    assert "home_report.name_head_on(SOFT_WORD_HEAD" in src and "soft_word=" in src
+    assert "home_report.soft_word_mode(" in src and "SOFT_WORD_HEAD" in src and "soft_word=" in src

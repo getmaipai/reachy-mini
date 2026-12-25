@@ -86,3 +86,34 @@ class WakeStats:
         self.began = now
         self._reset()
         return line
+
+
+class Shadow:
+    """The soft word in shadow mode: each name the head hears while the robot would have woken is written as one line, and the robot stays asleep.
+
+    A line says the score and whether the real wake word followed within ``window_s`` seconds (so a name said as part of "Hey Reachy"
+    and a name heard alone can be told apart). Only times and scores are kept: no audio, no words.
+    """
+
+    def __init__(self, window_s=5.0):
+        self.window_s = window_s
+        self.pending = []      # (heard_at, score) waiting for the window to close
+        self.wakes = []        # monotonic times of the last real wakes
+
+    def hit(self, now, score):
+        self.pending.append((now, score))
+
+    def real_wake(self, now):
+        self.wakes = (self.wakes + [now])[-20:]
+
+    def due(self, now):
+        """The lines for every hit whose window has closed; each hit is reported once."""
+        lines, keep = [], []
+        for at, score in self.pending:
+            if now - at < self.window_s:
+                keep.append((at, score))
+                continue
+            followed = any(at <= w <= at + self.window_s for w in self.wakes)
+            lines.append(f"soft word shadow: heard its name ({score:.2f}) and would have woken; the wake word followed within {self.window_s:.0f} s: {'yes' if followed else 'no'}")
+        self.pending = keep
+        return lines

@@ -68,6 +68,20 @@ def name_head_on(setting_value, models_dir):
     return os.path.isfile(os.path.join(models_dir, "reachy_name.onnx"))
 
 
+def soft_word_mode(mode_setting, head_setting, models_dir):
+    """What the name head does: "off", "shadow" (scores it and logs a line for each name it would have woken on, wakes nothing) or "on" (wakes).
+
+    No model file installed is always "off", so a robot without the model pays nothing. AGENT_SOFT_WORD_MODE names the mode; unset, the older
+    AGENT_SOFT_WORD_HEAD decides (0 off, 1 on) and a bare install defaults to "shadow": a head wakes nobody until it has been watched.
+    """
+    if not name_head_on(head_setting, models_dir):
+        return "off"
+    mode = str(mode_setting or "").strip().lower()
+    if mode in ("off", "shadow", "on"):
+        return mode
+    return "on" if head_setting == 1 else "shadow"
+
+
 def declared_capabilities(eyes_ok, path=None, soft_word=False):
     """The capability names this robot declares to Home: the kit list, plus face_display only while the eyes board answers (it is
     optional hardware). None when the list cannot be read: Home then treats the robot's capabilities as unknown, never as none."""
