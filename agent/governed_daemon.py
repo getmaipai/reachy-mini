@@ -64,6 +64,7 @@ POWER_FILE = "/tmp/maipai-power.json"
 # fresh: a governor that crashed or a daemon that came up without it leaves no beat, so nothing is sent.
 BEAT_FILE = os.environ.get("AGENT_GOVERNOR_BEAT", "/tmp/maipai-governor.json")
 BEAT_EVERY_S = 1.0
+PROFILE_EVERY_S = 1.0                       # one motor is read back each time, so every motor is checked every nine seconds, never nine reads in one tick
 POWER_HISTORY = os.path.expanduser("~/maipai-agent/power-history.csv")   # one row a minute, kept across restarts: a discharge curve
 POWER_REGISTER, POWER_BYTES = 144, 2
 PLUGGED_V, UNPLUGGED_V = 7.0, 6.8       # plugged in from 7.0 up; battery once it falls under 6.8
@@ -171,6 +172,75 @@ class ConditionWatch:
         self._c.condition("held", os.path.exists(self._flag))
 
 
+class MotorProfile:
+    """The motors' own speed cap (Profile Velocity and Profile Acceleration, joint_limits.py), kept in force under the software limit.
+
+    Never raises: a motor that does not answer is reported and tried again; the software limit still holds. Reads one motor back every
+    PROFILE_EVERY_S and writes again what differs (a motor that lost power forgets it), logging each correction once."""
+
+    def __init__(self, controller, clock=time.monotonic):
+        self._c, self._clock = controller, clock
+        self._due = -math.inf
+        self._failed_at = -math.inf
+        self._next = 0
+
+    def _ids(self):
+        ids = self._c.get_motor_name_id()
+        return {joint: ids[motor] for joint, motor in joint_limits.MOTOR_NAME.items() if motor in ids}
+
+    @staticmethod
+    def _wanted(joint):
+        velocity, accel = joint_limits.profile_units(joint)
+        return accel.to_bytes(4, "little") + velocity.to_bytes(4, "little")        # address 108, then 112: one write of eight bytes
+
+    def apply(self):
+        """Write the caps to every motor now; True when every write went through."""
+        ok = True
+        try:
+            ids = self._ids()
+        except Exception as ex:
+            self._complain(f"could not look up the motors to cap their speed: {ex}")
+            return False
+        for joint, motor_id in ids.items():
+            try:
+                self._c.async_write_raw_bytes(motor_id, joint_limits.PROFILE_ACCELERATION_ADDR, list(self._wanted(joint)))
+            except Exception as ex:
+                ok = False
+                self._complain(f"could not set the speed cap of {joint}: {ex}")
+        return ok
+
+    def tick(self):
+        now = self._clock()
+        if now < self._due:
+            return
+        self._due = now + PROFILE_EVERY_S
+        try:
+            ids = self._ids()
+        except Exception as ex:
+            self._complain(f"could not look up the motors to check their speed cap: {ex}")
+            return
+        order = sorted(ids)
+        joint = order[self._next % len(order)] if order else None
+        self._next += 1
+        for joint, motor_id in ([(joint, ids[joint])] if joint else []):
+            want = self._wanted(joint)
+            try:
+                have = bytes(self._c.async_read_raw_bytes(motor_id, joint_limits.PROFILE_ACCELERATION_ADDR, 8))
+                if have != want:
+                    self._c.async_write_raw_bytes(motor_id, joint_limits.PROFILE_ACCELERATION_ADDR, list(want))
+                    log.warning("governor: the motor of %s had speed cap %s (acceleration, velocity units), not %s; set it again",
+                                joint, (int.from_bytes(have[:4], "little"), int.from_bytes(have[4:], "little")),
+                                (int.from_bytes(want[:4], "little"), int.from_bytes(want[4:], "little")))
+            except Exception as ex:
+                self._complain(f"could not check the speed cap of {joint}: {ex}")
+
+    def _complain(self, what):
+        now = self._clock()
+        if now - self._failed_at >= LOG_EVERY_S:
+            self._failed_at = now
+            log.warning("governor: %s", what)
+
+
 class Beat:
     """Says, in BEAT_FILE, that the governor is running: the agent sends no move without a fresh one. Never raises."""
 
@@ -253,6 +323,7 @@ class GovernedController:
         self._measured_last = None              # the last good read, used while a read fails
         self._complained_at = -math.inf
         self._read_failed_at = None
+        self.profile = MotorProfile(real, clock)
         self._peak = {}
         self._logged_at = clock()
 
@@ -273,6 +344,7 @@ class GovernedController:
         self._pending = {}
 
     def _torque_on(self, name, *args):
+        self.profile.apply()                    # the motors' own speed cap goes in before torque, then the goals are pinned
         self._pin()
         return getattr(self._real, name)(*args)
 
@@ -412,6 +484,7 @@ def apply(cls, clock=time.monotonic):
         self.power = PowerWatch(self.c._real, clock, history=POWER_HISTORY)
         self.conditions = ConditionWatch(self.c, self.power, clock)
         self.beat = Beat(clock)
+        self.c.profile.apply()                  # at start: the cap is in the motors before any move is asked for
 
     def update(self, original):
         self.c.in_tick = True
@@ -421,6 +494,7 @@ def apply(cls, clock=time.monotonic):
             self.c.in_tick = False
             self.conditions.tick()              # before the write, so a hold takes effect on this tick
             self.c.flush()
+            self.c.profile.tick()
             self.beat.tick()                    # only after a flush that did not raise: a governor that crashes leaves no beat
             self.power.tick()
 

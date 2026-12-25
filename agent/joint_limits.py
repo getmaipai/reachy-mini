@@ -36,3 +36,26 @@ LIMITS = {
 }
 
 HEAD_TURN_DEG_PER_S = HEAD.speed        # the head as a whole, measured on the pose (head_turn in governed_daemon.py)
+
+
+# The motors' own limit, a second layer under the software one. Every joint's Dynamixel XL330 keeps a Profile Velocity and a Profile
+# Acceleration in RAM (control table addresses 112 and 108, four bytes each, little endian) that cap how fast it moves toward any goal,
+# whatever the host sends, in the position mode Pollen uses (operating mode 3 in hardware_config.yaml). 0 means no cap. They are set a
+# little above the software limit (the margin below), so the software layer does the shaping and the motor only stops a path that
+# skipped it. RAM resets when the motor loses power, so governed_daemon.MotorProfile writes them at start, before every torque-on and
+# again every few seconds if the motor reports something else.
+PROFILE_MARGIN = 1.5
+PROFILE_VELOCITY_ADDR, PROFILE_ACCELERATION_ADDR = 112, 108
+VELOCITY_DEG_S_PER_UNIT = 0.229 * 6.0               # 0.229 rev/min a unit, 6 degrees a second per rev/min
+ACCELERATION_DEG_S2_PER_UNIT = 214.577 * 6.0 / 60.0  # 214.577 rev/min^2 a unit
+
+# The governor's joint names to the motor names in Pollen's hardware_config.yaml (ids 10 to 18).
+MOTOR_NAME = {"body_yaw": "body_rotation", **{f"stewart_{n}": f"stewart_{n}" for n in range(1, 7)},
+              "right_antenna": "right_antenna", "left_antenna": "left_antenna"}
+
+
+def profile_units(joint):
+    """(profile velocity, profile acceleration) register values for a joint: its limits times the margin, at least 1 (0 would mean no cap)."""
+    limit = LIMITS[joint]
+    return (max(1, round(limit.speed * PROFILE_MARGIN / VELOCITY_DEG_S_PER_UNIT)),
+            max(1, round(limit.accel * PROFILE_MARGIN / ACCELERATION_DEG_S2_PER_UNIT)))

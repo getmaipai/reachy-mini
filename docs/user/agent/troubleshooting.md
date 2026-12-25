@@ -48,7 +48,7 @@ It sleeps after 10 quiet minutes. Any speech or a loud room restarts the clock. 
 
 ## It moves more slowly than it used to
 
-That is on purpose. The head and body are held to 120 degrees a second, whichever app is moving them, so wake, sleep and dance moves take longer. The antennas are held to 60 degrees a second, half as fast, because your fingers are on them when you turn one to wake the robot. Pollen's own apps are slowed too. When a move is made slower than it asked for, the daemon log says so ("stretched right_antenna").
+That is on purpose. The head and body are held to 120 degrees a second, whichever app is moving them, so wake, sleep and dance moves take longer. The antennas are held to 60 degrees a second, half as fast, because your fingers are on them when you turn one to wake the robot. The motors also carry their own cap, 90 degrees a second for the antennas, in case anything skips the software limit. Pollen's own apps are slowed too. When a move is made slower than it asked for, the daemon log says so ("stretched right_antenna").
 
 If you hold an antenna while the robot is awake, it does not fight you and does not jump when you let go: it stays where your hand left it, then eases back at the same limit.
 

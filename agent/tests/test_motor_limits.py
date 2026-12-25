@@ -38,6 +38,11 @@ class Bus:
         self.torque = {name: False for name in JOINTS}
         self.hand = {}                                      # joint -> degrees a hand holds it at
         self.writes = []                                    # (joint, degrees) of every goal write, in order
+        self.events = []                                    # "profile <joint>" and "torque <joint>", in the order they happened
+        self.ids = {"body_rotation": 10, **{f"stewart_{n}": 10 + n for n in range(1, 7)}, "right_antenna": 17, "left_antenna": 18}
+        self.regs = {i: bytearray(256) for i in self.ids.values()}
+        for regs in self.regs.values():
+            regs[144:146] = (74).to_bytes(2, "little")      # 7.4 V on the input, so the power watch sees a plugged-in robot
         self.log = []                                       # (time, joint, position) after every advance
         self.t = 0.0
 
@@ -60,16 +65,35 @@ class Bus:
         self._set("right_antenna", values[0])
         self._set("left_antenna", values[1])
 
+    def get_motor_name_id(self):
+        return dict(self.ids)
+
+    def async_read_raw_bytes(self, motor_id, addr, length):
+        return list(self.regs[motor_id][addr:addr + length])
+
+    def async_write_raw_bytes(self, motor_id, addr, data):
+        self.regs[motor_id][addr:addr + len(data)] = bytes(data)
+        self.events.append(f"profile {motor_id}")
+
+    def _profile_deg_s(self, name):
+        """The motor's own cap: its Profile Velocity register in degrees a second, or None while it is 0 (no cap)."""
+        motor = joint_limits.MOTOR_NAME[name]
+        units = int.from_bytes(self.regs[self.ids[motor]][112:116], "little")
+        return units * joint_limits.VELOCITY_DEG_S_PER_UNIT if units else None
+
     def enable_torque(self):
+        self.events.append("torque all")
         self.torque = {name: True for name in JOINTS}
 
     def disable_torque(self):
         self.torque = {name: False for name in JOINTS}
 
     def enable_antennas(self, on):
+        self.events.append("torque antennas")
         self.torque["right_antenna"] = self.torque["left_antenna"] = bool(on)
 
     def enable_torque_on_ids(self, ids):
+        self.events.append("torque ids")
         for name in ids:
             self.torque[name] = True
 
@@ -83,7 +107,8 @@ class Bus:
             if name in self.hand:
                 self.pos[name] = self.hand[name]
             elif self.torque[name]:
-                step = max(-MOTOR_TOP_DEG_S * dt, min(MOTOR_TOP_DEG_S * dt, self.goal[name] - self.pos[name]))
+                top = min(MOTOR_TOP_DEG_S, self._profile_deg_s(name) or MOTOR_TOP_DEG_S)
+                step = max(-top * dt, min(top * dt, self.goal[name] - self.pos[name]))
                 self.pos[name] += step
             self.log.append((self.t, name, self.pos[name]))
 
@@ -330,3 +355,72 @@ def test_the_daemon_writes_a_beat_the_gate_can_read(tmp_path):
         backend._update()
     beat = json.load(open(gd.BEAT_FILE))
     assert abs(beat["at"] - time.time()) < 5 and beat["pid"] == os.getpid()
+
+
+# --- the motors' own cap, a second layer under the software one -----------------------------------------------------------------
+
+
+def test_every_motor_gets_its_speed_cap_when_the_daemon_starts():
+    backend, _ = make()
+    regs = bus(backend).regs
+    for joint, motor in joint_limits.MOTOR_NAME.items():
+        velocity, accel = joint_limits.profile_units(joint)
+        assert int.from_bytes(regs[bus(backend).ids[motor]][108:112], "little") == accel
+        assert int.from_bytes(regs[bus(backend).ids[motor]][112:116], "little") == velocity
+    antenna = int.from_bytes(regs[17][112:116], "little") * joint_limits.VELOCITY_DEG_S_PER_UNIT
+    assert antenna == pytest.approx(joint_limits.ANTENNA.speed * joint_limits.PROFILE_MARGIN, rel=0.02)    # a little above the software limit
+    assert antenna > joint_limits.ANTENNA.speed                                                              # never below it: the software layer shapes
+
+
+@pytest.mark.parametrize("enable", [lambda b: b.c.enable_torque(), lambda b: b.c.enable_antennas(True),
+                                    lambda b: b.c.enable_torque_on_ids(["right_antenna"])])
+def test_the_speed_cap_is_written_before_torque_goes_on_by_any_path(enable):
+    backend, _ = make()
+    bus(backend).events.clear()
+    for regs in bus(backend).regs.values():
+        regs[108:116] = bytes(8)                            # as after a power cycle: no cap
+    enable(backend)
+    events = bus(backend).events
+    first_torque = next(i for i, e in enumerate(events) if e.startswith("torque"))
+    assert any(e.startswith("profile") for e in events[:first_torque])
+    assert int.from_bytes(bus(backend).regs[17][112:116], "little") > 0
+
+
+def test_a_path_that_skips_the_software_layer_is_still_held_by_the_motor():
+    """The owner's concern: anything that reaches the motors without the governor (an app, a firmware default) still has the motor's own cap."""
+    backend, clock = awake()
+    run(backend, clock, 0.2)
+    raw = bus(backend)
+    raw.set_antennas_positions([math.radians(170), math.radians(-170)])      # straight to the controller, no governor
+    for _ in range(100):
+        raw.advance(TICK)
+    cap = joint_limits.ANTENNA.speed * joint_limits.PROFILE_MARGIN
+    assert raw.worst_speed("right_antenna", since=raw.t - 2.0) <= cap * 1.05
+    assert raw.worst_speed("right_antenna") <= cap * 1.05
+
+
+def test_a_motor_that_lost_its_cap_is_given_it_again_and_the_log_says_so(caplog):
+    backend, clock = awake()
+    caplog.set_level(logging.WARNING, logger="maipai.governor")
+    raw = bus(backend)
+    raw.regs[18][108:116] = bytes(8)                         # the left antenna lost power and forgot
+    for _ in range(int(12 / TICK)):                          # one motor is checked a second: nine of them in nine seconds
+        clock.now += TICK
+        backend._update()
+        raw.advance(TICK)
+    assert int.from_bytes(raw.regs[18][112:116], "little") > 0
+    assert [r.getMessage() for r in caplog.records if "left_antenna" in r.getMessage() and "speed cap" in r.getMessage()]
+
+
+def test_a_motor_that_does_not_answer_does_not_stop_the_loop(caplog):
+    backend, clock = awake()
+
+    def broken(*args):
+        raise RuntimeError("Motor communication error!")
+
+    bus(backend).async_write_raw_bytes = broken
+    bus(backend).async_read_raw_bytes = broken
+    for _ in range(300):
+        clock.now += TICK
+        backend._update()
+    backend.c.enable_torque()                                # and torque still goes on; the software limit is the layer in force
