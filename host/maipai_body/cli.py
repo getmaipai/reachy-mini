@@ -208,10 +208,6 @@ def main() -> int:
     return 0
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
-
-
 def _reachable(url: str, headers: dict[str, str] | None = None) -> str | None:
     """None when the address answers, else the plain reason it does not."""
     try:
@@ -266,3 +262,7 @@ def _check(config) -> int:
             )
             problems += 1
     return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
