@@ -103,8 +103,9 @@ def test_the_install_migrates_the_old_disabled_default_once():
     root = Path(__file__).resolve().parents[1]
     install = (root / "install.sh").read_text()
     example = (root / "agent.env.example").read_text()
-    assert "if [ ! -e .scan-default-migrated ]; then" in install
-    assert "sed -i '/^AGENT_SCAN=0$/d' agent.env" in install
+    assert 'bash "$KIT/scan-default-migrate.sh"' in install
+    assert "if [ ! -e .scan-default-migrated ]; then" in (root / "scan-default-migrate.sh").read_text()
+    assert "sed '/^AGENT_SCAN=0$/d' agent.env > agent.env.new" in (root / "scan-default-migrate.sh").read_text()
     assert "# AGENT_SCAN=1" in example and "\nAGENT_SCAN=0\n" not in example
 
 

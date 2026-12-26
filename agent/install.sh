@@ -39,7 +39,7 @@ echo "2/4 Copying the agent files"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" 'bash -s' < "$HERE/migrate.sh"
 ssh "${SSH_OPTS[@]}" "pollen@$HOST" "mkdir -p ~/maipai-agent/models"
 scp -q "${SSH_OPTS[@]}" "$HERE/overheard_keeper.py" "$HERE/self_voice.py" "$HERE/safety_alarm.py" "$HERE/agent_service.py" "$HERE/smile_reflex.py" "$HERE/expression_model.py" "$HERE/shared_look_runner.py" "$HERE/stare_watch.py" "$HERE/hand_gestures.py" "$HERE/motor_guard.py" "$HERE/startup_lockout.py" "$HERE/wake_bearing.py" "$HERE/humane_move.py" "$HERE/handling_watch.py" "$HERE/speaker.py" "$HERE/sound_out.py" "$HERE/motion_gate.py" "$HERE/sleep_sound.py" "$HERE/owner_volume.py" "$HERE/wake_listener.py" "$HERE/wake_stats.py" "$HERE/notify_gesture.py" "$HERE/media_words.py" "$HERE/home_report.py" "$HERE/home_pulse.py" "$HERE/offline_alerts.py" "$HERE/announce.py" "$HERE/wake_first.py" "$HERE/reply_listen.py" "$HERE/home_client.py" "$HERE/home_body.py" "$HERE/home_gestures.py" "$HERE/home_hold.py" "$HERE/head_control.py" "$HERE/gaze.py" "$HERE/camera_light.py" "$HERE/care_mood_unit.py" "$HERE/dashboard_link.py" "$HERE/home_channel.py" "$HERE/home_pair.py" "$HERE/home_ports.py" "$HERE/survey.py" "$HERE/home_survey.py" "$HERE/home_clips.py" "$HERE/local_commands.py" "$HERE/local-commands.lock" "$HERE/local-commands-setup.sh" "$HERE/clip_rules.py" "$HERE/app_status.py" "$HERE/discovery.py" "$HERE/link_watchdog.py" "$HERE/agent_api.py" "$HERE/run.sh" "$HERE/stare_feed.py" "$HERE/stare_worker.py" "$HERE/stare-setup.sh" \
-  "$HERE/default-volume.sh" "$HERE/mic-firmware.sh" "$HERE/camera-color.sh" "$HERE/move-clock.sh" "$HERE/governor.sh" "$HERE/governed_daemon.py" "$HERE/joint_limits.py" "$HERE/check.sh" "$HERE/silent-start.sh" "$HERE/brain-mode.sh" "$HERE/agent.env.example" "$HERE/requirements.lock" "pollen@$HOST:maipai-agent/"
+  "$HERE/default-volume.sh" "$HERE/mic-firmware.sh" "$HERE/camera-color.sh" "$HERE/move-clock.sh" "$HERE/governor.sh" "$HERE/governed_daemon.py" "$HERE/joint_limits.py" "$HERE/check.sh" "$HERE/silent-start.sh" "$HERE/brain-mode.sh" "$HERE/scan-default-migrate.sh" "$HERE/agent.env.example" "$HERE/requirements.lock" "pollen@$HOST:maipai-agent/"
 scp -qr "${SSH_OPTS[@]}" "$HERE/clips" "$HERE/data" "pollen@$HOST:maipai-agent/"   # the recorded lines, said with no network
 
 echo "3/4 Setting up on the robot (eyes library, wake word models, boot jobs)"
@@ -50,11 +50,7 @@ KIT="$HOME/maipai-agent"
 cd "$KIT"
 chmod +x local-commands-setup.sh run.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh governor.sh check.sh silent-start.sh brain-mode.sh stare-setup.sh
 [ -f agent.env ] || cp agent.env.example agent.env
-# One-time migration: the old example disabled search by writing AGENT_SCAN=0.
-if [ ! -e .scan-default-migrated ]; then
-  sed -i '/^AGENT_SCAN=0$/d' agent.env
-  touch .scan-default-migrated
-fi
+bash "$KIT/scan-default-migrate.sh"
 mkdir -p originals
 [ -e originals/startup_settings.json ] || { [ ! -e "$HOME/.config/reachy_mini/conversation_app/startup_settings.json" ] || cp -p "$HOME/.config/reachy_mini/conversation_app/startup_settings.json" originals/startup_settings.json; }
 [ -e originals/crontab ] || crontab -l > originals/crontab 2>/dev/null || true
