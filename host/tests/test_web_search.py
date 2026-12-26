@@ -989,3 +989,14 @@ def test_the_feed_urls_carry_the_cleaned_query_only():
 
 def test_bing_items_are_read_with_their_namespaced_source():
     assert search._parse_news(BING_RSS) == ["Gaze at 12 new images from the Roman Space Telescope (Popular Science): Tue, 08 Dec 2026 06:32:00 GMT"]
+
+
+def test_a_year_in_a_plain_statement_does_not_send_the_sentence_to_the_internet():
+    from maipai_packages.web_search.search import should_search
+
+    assert not should_search("My dentist appointment is in 2027")
+    assert not should_search("We moved here in 2025 and I like it.")
+    assert should_search("What changed in 2025?")
+    assert should_search("who won the world cup in 2026")
+    assert should_search("Did the 2026 mission land")
+    assert should_search("So the 2026 mission landed?")

@@ -42,7 +42,15 @@ _CHANGING = re.compile(
     r"\b(?:is\s+[^?!.]{1,100}\s+still\b|when\s+is\s+the\s+next\b|"
     r"when\s+is\s+the\s+new\s+[^?!.]{1,100}\s+coming\s+out\b|"
     r"release\s+date\s+of\b|when\s+does\s+[^?!.]{1,100}\s+(?:come\s+out|premiere|release)\b|"
-    r"is\s+there\s+a\s+new\b|\b(?:202[5-9]|20[3-9]\d)\b)", re.I
+    r"is\s+there\s+a\s+new\b)", re.I
+)
+# A year only counts inside a question ("what changed in 2025"), never in plain chat ("my appointment is in 2027"):
+# a plain statement is not sent to the internet.
+_YEAR = r"\b(?:202[5-9]|20[3-9]\d)\b"
+_YEAR_QUESTION = re.compile(
+    r"\b(?:what|who|when|where|which|why|how)\b[^?!.]{0,100}" + _YEAR + r"|"
+    r"(?:^|[.!?]\s+)(?:did|does|do|is|are|was|were|will|has|have|can)\b[^?!.]{0,100}" + _YEAR + r"|"
+    + _YEAR + r"[^?!.]{0,100}\?", re.I
 )
 _WEATHER = re.compile(r"\bweather\b", re.I)
 _LOCAL_TIME = re.compile(r"\b(?:what time is it|what's the time|what is the time|current time|tell me the time)\b", re.I)
@@ -58,7 +66,7 @@ def should_search(text: str) -> bool:
     if (_WEATHER.search(text) or _LOCAL_TIME.search(text) or _LOCAL_DATE.search(text)
             or _LOCAL_MATH.search(text) or _LOCAL_CONVERSION.search(text)):
         return False
-    return bool(_EXPLICIT.search(text) or _RECENT.search(text) or _ROLE.search(text) or _CHANGING.search(text))
+    return bool(_EXPLICIT.search(text) or _RECENT.search(text) or _ROLE.search(text) or _CHANGING.search(text) or _YEAR_QUESTION.search(text))
 
 
 # Engines asked through the ddgs library, in tiers (owner decision 2026-12-08, from the research in
