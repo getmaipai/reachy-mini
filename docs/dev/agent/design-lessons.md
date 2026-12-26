@@ -826,3 +826,11 @@ The robot spoke without being asked between 06:49Z and 06:55Z. The robot-side ch
 2. Read Home's turns for the device in the same window, and the verdict Home gave each clip.
 3. Second suspect: Home's follow_up listening, `backend/src/lib/attentiveListening.ts`. It needs no wake word and treats "facing and in range" as addressed, so it may keep the robot answering with no new request.
 4. Home's quiet-check clip verdict rule was not found in code. If it lives Home-side, a clip should need the name or wake word and an echo guard against the robot's own recent reply.
+
+### AGENT-TALK-01 evidence: what opened each "ready to talk" (2026-12-26 log, read 16:58Z)
+
+- 06:49:31Z: soft wake. A quiet check sent 4.1 s of overheard speech to Home; the mic opened quietly, then "the words were not for the robot" closed it at 06:49:38.
+- 06:49:47Z: the one real wake word (WAKE 0.68, from 11 degrees left).
+- 06:51:40Z and 06:52:21Z: Home reconnects, not wake words. Home closed the voice connection ("Home voice stopped"), the agent reconnected, and "Home is back" reopened the mic with no one speaking. Home was restarting twice in a minute.
+- Separate, still open: "awake but not moving for 10 s: restarting the conversation" (revive) reopens the mic with no wake word. It fired at 06:53:28 and again at 16:53:19 and 16:56:33Z with the robot idle.
+- So the robot-side causes are soft wakes (held 30 s after a close by `65cfa602`), Home reconnects, and revive. Home's follow-up listening was not seen in this window.
