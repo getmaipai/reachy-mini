@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import threading
 import time
 
 from maipai_packages.wake_word_maker.engine import eval_kws, make_dataset, train_kws
 from maipai_packages.wake_word_maker.store import MIN_CLIPS, ClipError, WakeStore
+
+
+LOG = logging.getLogger(__name__)
 
 
 class WakeWordMaker:
@@ -63,6 +67,7 @@ class WakeWordMaker:
             result.write_text(json.dumps(checked, sort_keys=True) + "\n")
             self._set(state="done", step="done", message="Done. Look at the numbers, then install it or record more.", result=self._plain(checked))
         except Exception as error:  # the page shows a plain message; the cause stays in the log
+            LOG.exception("wake word training stopped")
             self._set(state="error", step="error", message=f"Training stopped: {error}")
 
     @staticmethod

@@ -132,3 +132,19 @@ def test_only_the_host_computer_may_record_and_bad_input_is_a_plain_message(tmp_
     assert status == 400 and "did not arrive whole" in payload["error"]
     status, payload = backend.route_post(f"{WAKEWORD}/clip", {"word": "Bad Word", "kind": "positive", "wav_b64": _b64(_word(1))}, True)
     assert status == 400 and "lowercase" in payload["error"]
+
+
+def test_a_failed_training_run_keeps_its_cause_in_the_log(tmp_path, monkeypatch, caplog):
+    import logging
+
+    from maipai_packages.wake_word_maker import flow
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("dataset is broken")
+
+    monkeypatch.setattr(flow.make_dataset, "build", broken)
+    maker = flow.WakeWordMaker(flow.WakeStore(tmp_path), background=False)
+    with caplog.at_level(logging.ERROR):
+        maker._run("robot")
+    assert maker.state()["status"]["state"] == "error"
+    assert any(record.exc_info and "dataset is broken" in str(record.exc_info[1]) for record in caplog.records)
