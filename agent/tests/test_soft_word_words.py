@@ -150,3 +150,39 @@ def test_a_real_clip_wakes_and_uses_one_of_the_hour_and_the_log_says_it_is_a_qui
     assert service.name_heard("NAME 1.00 words") is True and len(service.words_times) == 1
     text = " ".join(logged)
     assert "waking up (soft word), MaiPai Home answers" not in text and "quiet check" in text
+
+
+def _burst_service(monkeypatch):
+    service, events = rig(monkeypatch)
+    import agent_service
+    monkeypatch.setattr(agent_service, "SOFT_WORD_MODE", "words")
+    service.name_q = agent_service.queue.Queue()
+    service.cooldown = 0.0
+    asleep(service)
+    on(service)
+    clip = ({"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 900}, b"\x01\x00" * 16000)
+    monkeypatch.setattr(service, "take_overheard", lambda: clip)
+    monkeypatch.setattr(service, "_run", lambda fn, *a: fn(*a))
+    return service, agent_service
+
+
+def test_a_closed_conversation_holds_new_quiet_checks_so_the_robots_own_reply_cannot_start_another(monkeypatch):
+    """Cooldown ran from the wake start (15 s), so a long reply outlived it: its tail, or the room's echo, woke a new quiet check with no new human speech."""
+    service, agent_service = _burst_service(monkeypatch)
+    now = agent_service.time.time()
+    service.watch_conversation(now, open_now=True)          # a quiet wake that Home answered is open
+    service.watch_conversation(now + 20, open_now=False)    # and it closes
+    service._read_listener(_listener("BURST 1.4"))
+    service.take_names(now + 21, waiting=True)
+    assert getattr(service.home, "woke_by", None) is None
+    service._read_listener(_listener("BURST 1.4"))
+    service.take_names(now + 20 + agent_service.SOFT_HOLD_S + 1, waiting=True)
+    assert service.home.woke_by == "soft_word"
+
+
+def test_a_conversation_that_never_closed_sets_no_hold(monkeypatch):
+    service, agent_service = _burst_service(monkeypatch)
+    now = agent_service.time.time()
+    service.watch_conversation(now, open_now=False)         # asleep and idle: nothing closed
+    service.watch_conversation(now + 1, open_now=True)
+    assert service.soft_hold_until == 0.0

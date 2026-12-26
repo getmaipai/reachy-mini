@@ -81,6 +81,7 @@ SOFT_WORD_RUNS = SOFT_WORD_MODE in ("shadow", "on")   # the listener runs the na
 SOFT_WORD_ON = SOFT_WORD_MODE in ("on", "words")      # only then does the name wake the robot and Home hear the wake_soft_word capability
 WORDS_MIN_S = setting("AGENT_SOFT_WORDS_MIN_S", 0.9)      # words route: a burst this long or longer is a wake candidate; a burst counts 0.4 s of hang, so 0.5 s is a single click
 WORDS_MIN_CLIP_S = 0.4                                      # words route: the kept clip must hold this much sound, or there is nothing for Home to read
+SOFT_HOLD_S = setting("AGENT_SOFT_HOLD_S", 30.0)   # after a conversation closes, no quiet check for this long unless the wake word is said (the reply's tail or room echo is not new speech)
 SOFT_WINDOW_S = 8.0       # a quiet wake waits this long for Home (it drops after 6 s of silence); the wake listener stays on meanwhile
 WORDS_PER_HOUR = setting("AGENT_SOFT_WORDS_PER_HOUR", 120)  # words route: most quiet wakes in an hour, so a television costs the hub a bounded number of transcriptions
 import offline_alerts
@@ -2231,6 +2232,8 @@ class Companion:
             elif now < self.cooldown:
                 self.stats().ignored("name", "cooldown")
                 log(f"heard its name ({line}) {self.cooldown - now:.0f} s too soon after the last wake: ignored")
+            elif now < self.soft_hold_until:
+                self.stats().ignored("name", "after a conversation")
             elif SOFT_WORD_MODE == "words" and not self._soft().enabled:
                 pass            # Home has not turned the soft wake word on: a burst costs nothing and counts toward nothing
             elif SOFT_WORD_MODE == "words" and not self.words_allowed(now):
@@ -2242,6 +2245,18 @@ class Companion:
                     pass
             else:
                 self._run(self.name_heard, line)
+
+    soft_hold_until = 0.0
+    conversation_was_open = False
+
+    def watch_conversation(self, now, open_now=None):
+        """When a conversation closes, hold new quiet checks for SOFT_HOLD_S: the wake listener restarts at once, and the tail of the
+        robot's own reply, a television or the room's echo would open the next check with no new person speaking. The wake word is not held."""
+        if open_now is None:
+            open_now = bool(self.app_running or (self.home is not None and self.home.active))
+        if self.conversation_was_open and not open_now:
+            self.soft_hold_until = now + SOFT_HOLD_S
+        self.conversation_was_open = open_now
 
     words_times = None
     words_capped = False
@@ -2427,6 +2442,7 @@ class Companion:
                 self.stop_listener()
             if not busy:
                 self.return_mic()
+        self.watch_conversation(now)
         if not self.looking:
             self.take_names(now, waiting)
             while not self.wake_q.empty():
