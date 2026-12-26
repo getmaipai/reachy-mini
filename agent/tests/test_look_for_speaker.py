@@ -1,5 +1,7 @@
 """Someone speaks to her and no face is in view: she looks for them as a person would (owner, 2026-12-16)."""
+import asyncio
 import random
+from pathlib import Path
 
 import home_body
 import home_client
@@ -72,3 +74,49 @@ def test_words_meant_for_her_ask_for_a_look_even_when_the_voice_is_in_front():
     body.state("thinking", now=100.0)
     asked = [row for row in lines(body) if row.get("command") == "scan"]
     assert len(asked) == 1 and abs(asked[0]["yaw"] - 30.0) < 1
+
+
+def test_scan_search_steps_use_the_governed_speed_ceiling():
+    assert home_body.SCAN_DEG_PER_S <= motion_gate.CEILING_DEG_PER_S
+    assert home_body.scan_move_duration(0.0, 45.0) >= 45.0 / motion_gate.CEILING_DEG_PER_S
+
+
+def test_an_explicit_seek_bypasses_both_scan_gaps_and_can_use_a_yaw():
+    search = home_body.Search()
+    assert search.begin(0.0, 100.0, None, "automatic")
+    search.steps = []
+    assert search.begin(0.0, 101.0, None, "explicit", scan_on=True, voice_yaw=35.0, explicit=True)
+    assert search.steps[0][0] > 0
+
+
+def test_home_seek_and_look_at_speaker_issue_explicit_searches():
+    voice = home_client.HomeVoice()
+    voice.body = home_client.BodyFeatures(enabled=True)
+    voice.body.proc = FakeProc()
+    assert voice.perform_command({"name": "seek", "yaw_deg": 25}) is True
+    assert lines(voice.body)[0] == {"command": "scan", "yaw": 25.0, "explicit": True}
+    assert voice.perform_command({"name": "scan"}) is True
+    assert lines(voice.body)[0] == {"command": "scan", "explicit": True}
+
+
+def test_the_install_migrates_the_old_disabled_default_once():
+    root = Path(__file__).resolve().parents[1]
+    install = (root / "install.sh").read_text()
+    example = (root / "agent.env.example").read_text()
+    assert "if [ ! -e .scan-default-migrated ]; then" in install
+    assert "sed -i '/^AGENT_SCAN=0$/d' agent.env" in install
+    assert "# AGENT_SCAN=1" in example and "\nAGENT_SCAN=0\n" not in example
+
+
+def test_look_at_speaker_also_requests_a_search(monkeypatch):
+    voice = home_client.HomeVoice()
+    voice.body = home_client.BodyFeatures(enabled=True)
+    voice.body.proc = FakeProc()
+    monkeypatch.setattr(home_client.time, "monotonic", lambda: 100.0)
+    voice.body.turn_samples = [(99.5, 18.0), (99.7, 19.0), (99.9, 20.0)]
+    handler = voice.reply_handler(object(), None, None)
+    asyncio.run(handler.command({"name": "look_at_speaker"}))
+    assert lines(voice.body) == [
+        {"command": "turn_to", "yaw": 19.0},
+        {"command": "scan", "yaw": 19.0, "explicit": True},
+    ]

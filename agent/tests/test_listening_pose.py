@@ -66,6 +66,16 @@ def test_the_pose_follows_what_home_says_and_nothing_else():
         assert any(word in line for line in sent), (state, sent)
 
 
+def test_home_listening_and_doa_speech_raise_the_pose():
+    body = home_client.BodyFeatures(enabled=True)
+    body.proc = type("Alive", (), {"poll": lambda self: None})()
+    sent = []
+    body._enqueue = sent.append
+    body.state("listening", now=10.0)
+    body.on_poll(10.1, {"speech_detected": True, "angle": 1.5}, {"head_pose": {"yaw": 0.0}}, False, False)
+    assert any('"command": "listen_on"' in line for line in sent), sent
+
+
 def test_a_thought_with_no_answer_does_not_raise_the_pose_again():
     """A TV makes Home think and go back to listening all evening; that kept the pose up (owner, 2026-12-21)."""
     body = home_client.BodyFeatures()

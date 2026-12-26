@@ -90,6 +90,11 @@ def test_a_held_angle_is_not_a_fresh_reading():
     assert len(body.turn_samples) >= 1
 
 
+def test_readings_spread_thirty_degrees_can_still_form_one_speaker_group():
+    assert home_client.stable_target([(1.0, 10.0), (1.2, 34.0), (1.4, 40.0)], 1.4, max_age=1.0) == 34.0
+    assert home_client.stable_target([(1.0, 10.0), (1.2, 45.0), (1.4, 80.0)], 1.4, max_age=1.0) is None
+
+
 def test_minimum_gap_between_any_two_turns_and_thinking_after_early_turn():
     body = home_client.BodyFeatures(enabled=True)
     body.proc = FakeProc()
@@ -101,6 +106,23 @@ def test_minimum_gap_between_any_two_turns_and_thinking_after_early_turn():
         body.note_direction(102.0 + i * 0.2, 41.0)
     body.state("thinking", now=102.6)                 # an early turn went 1.8 s ago
     assert drain(body) == []
+
+
+def test_a_continuing_speaker_can_be_followed_after_the_short_settle():
+    body = home_client.BodyFeatures(enabled=True)
+    body.proc = FakeProc()
+    body.send_turn(0.0, 100.0)
+    drain(body)
+    body.turned = True
+    body.turning_until = 0.0
+    for i, target in enumerate((34.0, 40.0, 38.0)):
+        body.note_direction(104.0 + i * 0.2, target)
+    body.turn_early(104.5)
+    assert drain(body) == []                                    # under the rearm and minimum-turn gap
+    for i, target in enumerate((34.0, 40.0, 38.0)):
+        body.note_direction(105.1 + i * 0.2, target)
+    body.turn_early(105.5)
+    assert drain(body) == [pytest.approx(38.0)]
 
 
 def test_silence_rearms_not_every_listening():

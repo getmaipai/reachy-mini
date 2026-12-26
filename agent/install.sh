@@ -50,6 +50,11 @@ KIT="$HOME/maipai-agent"
 cd "$KIT"
 chmod +x local-commands-setup.sh run.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh governor.sh check.sh silent-start.sh brain-mode.sh stare-setup.sh
 [ -f agent.env ] || cp agent.env.example agent.env
+# One-time migration: the old example disabled search by writing AGENT_SCAN=0.
+if [ ! -e .scan-default-migrated ]; then
+  sed -i '/^AGENT_SCAN=0$/d' agent.env
+  touch .scan-default-migrated
+fi
 mkdir -p originals
 [ -e originals/startup_settings.json ] || { [ ! -e "$HOME/.config/reachy_mini/conversation_app/startup_settings.json" ] || cp -p "$HOME/.config/reachy_mini/conversation_app/startup_settings.json" originals/startup_settings.json; }
 [ -e originals/crontab ] || crontab -l > originals/crontab 2>/dev/null || true

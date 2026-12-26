@@ -59,12 +59,12 @@ NOSE_Y = 0.12                    # the detector reports the nose; holding it a l
 SEARCH_GAP_S = 30.0              # she looks for a speaker at most once per this long
 NO_FACE_SCAN_S = 2.0             # ... and only when no face has been in view for this long
 LOOK_CONFIRM_S = 1.0             # no face for this long after being spoken to before she looks away
-LOOK_DEG_PER_S = 70.0            # looking for a speaker: the soft start peaks at 1.5 times this, under the 120 a second ceiling
+LOOK_DEG_PER_S = 70.0            # non-search gaze steering
 # Pitch is positive nose down, so looking up is negative. A seated adult's eyes (about 1.2 m) are 7 to 14 degrees above a camera
 # about 0.95 m up at 1 to 2 m, so scans, voice turns and the home pose look 8 degrees up (the head also sags about 9 degrees
 # below what is asked, which the face steering already allows for).
 HOME_PITCH_DEG = -4.0
-SCAN_DEG_PER_S = 25.0            # a scan turns this fast on average (170 degrees one way in about 7 s): a sweep must never look like a spin
+SCAN_DEG_PER_S = min(25.0, motion_gate.CEILING_DEG_PER_S)  # every search segment stays inside the governor's speed ceiling
 SWEEP_SEGMENT_DEG = 45.0         # one eased move per segment, head and body together
 SWEEP_WIDE_DEG = 90.0            # a scan goes no wider than this unless a confirmed voice direction points further
 FREE_MOVE_MAX_DEG = 60.0         # every head move goes at most this far from where the head is now
@@ -362,6 +362,11 @@ def steps_toward(start, end):
     return [round(start + (end - start) * n / moves, 1) for n in range(1, moves)] + [end]
 
 
+def scan_move_duration(start, end):
+    """Duration for one search move, with its requested speed bounded by the motion governor."""
+    return max(0.4, abs(end - start) / SCAN_DEG_PER_S)
+
+
 class Search:
     """Spoken to and no face in view: look for them the way a person would, once per SEARCH_GAP_S.
 
@@ -379,8 +384,8 @@ class Search:
         self.finished = False       # a whole search ended with no face
         self.said = None            # when the "I can't see you" line was last said
 
-    def start(self, yaw, now, voice_yaw=None):
-        if self.steps or (self.last is not None and now - self.last < SEARCH_GAP_S):
+    def start(self, yaw, now, voice_yaw=None, explicit=False):
+        if self.steps or (not explicit and self.last is not None and now - self.last < SEARCH_GAP_S):
             return False
         self.last = now
         self.started, self.homing, self.at = now, False, yaw
@@ -403,9 +408,9 @@ class Search:
         """True when the search has used its SWEEP_MAX_S and has not yet started home: stop at once."""
         return bool(self.steps and not self.homing and self.started is not None and now - self.started >= SWEEP_MAX_S)
 
-    def begin(self, yaw, now, face, why, face_seen_at=None, scan_on=True, voice_yaw=None):
+    def begin(self, yaw, now, face, why, face_seen_at=None, scan_on=True, voice_yaw=None, explicit=False):
         """Start the one search unless a face is in view or was seen just now, or one ran lately; the log line, or None."""
-        if not scan_on or face is not None or (face_seen_at is not None and now - face_seen_at < NO_FACE_SCAN_S) or not self.start(yaw, now, voice_yaw):
+        if not scan_on or face is not None or (face_seen_at is not None and now - face_seen_at < NO_FACE_SCAN_S) or not self.start(yaw, now, voice_yaw, explicit):
             return None
         return f"turn: scanning, no face, {why}"
 
@@ -1343,7 +1348,7 @@ def main():
                     if queued is not None:
                         commands.put(queued)
                 elif item.get("command") == "scan":
-                    commands.put(("scan", item.get("yaw")))
+                    commands.put(("scan", item.get("yaw"), item.get("explicit") is True))
                 elif item.get("command") in ("listen_on", "listen_off"):
                     # Applied here, not in the movement loop: the pose starts the moment Home listens, whatever the head is doing.
                     set_listening_pose(item["command"] == "listen_on", str(item.get("why") or ""))
@@ -1478,6 +1483,7 @@ def main():
         last_face_seen = None     # monotonic time of the last face the camera found, for the voice scan's 60 s rule
         scan_wanted = False       # someone spoke to her: look for them if no face is in view
         voice_yaw = scan_since = None
+        scan_explicit = False
         cues = home_gestures.CueRunner()
         smile_events = queue.SimpleQueue()
         smile_reflex = None
@@ -1507,6 +1513,7 @@ def main():
                 if name == "scan":
                     scan_wanted = True
                     asked = command[1] if isinstance(command, tuple) else None
+                    scan_explicit = bool(command[2]) if isinstance(command, tuple) and len(command) > 2 else False
                     voice_yaw = float(asked) if isinstance(asked, (int, float)) else None
                     scan_since = None
                     continue
@@ -1759,7 +1766,8 @@ def main():
                     if face is not None or now - scan_since >= LOOK_CONFIRM_S:
                         scan_wanted = False
                         message = search.begin(facing(robot.get_current_head_pose())[0], now, face, "spoken to", last_face_seen,
-                                               scan_on=scan_enabled(), voice_yaw=voice_yaw)
+                                               scan_on=scan_enabled(), voice_yaw=voice_yaw, explicit=scan_explicit)
+                        scan_explicit = False
                         print(f"{time.strftime('%H:%M:%S')} {message or 'turn: not scanning (a face is in view, or one scan ran lately)'}"
                               f" faces={0 if face is None else 1} pitch={HOME_PITCH_DEG:.0f}", file=sys.stderr, flush=True)
                 heard_yaw = None                # a voice scan is asked for by Home's "thinking" only: an addressed turn, never any noise
@@ -1778,7 +1786,7 @@ def main():
                         threading.Thread(target=say_line, daemon=True, args=(
                             os.path.join(os.path.dirname(os.path.abspath(__file__)), "clips", CANT_SEE_CLIP), daemon_post)).start()
                     if goal is not None:
-                        duration = max(0.4, abs(goal[0] - facing(robot.get_current_head_pose())[0]) / LOOK_DEG_PER_S)
+                        duration = scan_move_duration(facing(robot.get_current_head_pose())[0], goal[0])
                         aim = head_owner.move(robot, manager, goal[0], goal[1], duration, together=True, source="voice scan")    # head and body in one move
                         hold.clear()                # looking for the voice's owner: the old face is behind us
                         busy_until = now + move_seconds() + search.dwell()

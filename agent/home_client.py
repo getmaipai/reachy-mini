@@ -313,6 +313,8 @@ class BodyFeatures:
         self.turning_until = 0.0        # readings taken while the head moves are motor noise
         self.prev_target = None         # the turn before last_target, to tell a reversal from a continuation
         self.last_scan = None           # monotonic time of the last scan asked for
+        self.home_listening = False
+        self.listening_speech_pose = False
         self.head_deg = None            # where the head pointed at the last poll
         self.turn_log = []              # (time, offset of the target from the head) of the turns sent, for the follows-the-head check
         self.ignore_until = 0.0         # no voice turn until then: the reading followed the head
@@ -326,6 +328,11 @@ class BodyFeatures:
     def on_poll(self, now, doa, full, mic_active, own_voice, loud=False, impulse=False, burst=None):
         """One direction poll: re-arm on silence, record a fresh reading, maybe turn early. Pure of the clock."""
         daemon = bool(doa.get("speech_detected")) if isinstance(doa, dict) else False
+        if self.home_listening and daemon and not self.listening_speech_pose:
+            self.listen_pose(True, "Home is listening and the robot hears speech")
+            self.listening_speech_pose = True
+        elif not self.home_listening or not daemon:
+            self.listening_speech_pose = False
         hearing = (daemon or mic_active) and not own_voice and now >= self.turning_until     # motors are not a voice
         self.heard_polls = self.heard_polls + 1 if hearing else 0
         if self.heard_polls >= HEARING_POLLS and now - self.heard_sent >= HEARING_EVERY_S:
@@ -427,6 +434,9 @@ class BodyFeatures:
         """Tell the body helper which conversation state Home is in, so it can move with it."""
         if not self.proc or self.proc.poll() is not None:
             return
+        self.home_listening = value == "listening"
+        if not self.home_listening:
+            self.listening_speech_pose = False
         if value == "thinking":
             self.turn_clock.start(now)
         elif value == "speaking":
@@ -687,6 +697,13 @@ class BodyFeatures:
             return
         self._enqueue(json.dumps({"command": "look_now"}) + "\n")
 
+    def seek(self, yaw=None):
+        """Explicitly ask the body to search, optionally starting toward a known voice direction."""
+        request = {"command": "scan", "explicit": True}
+        if isinstance(yaw, (int, float)) and not isinstance(yaw, bool) and math.isfinite(yaw):
+            request["yaw"] = round(max(-TURN_LIMIT_DEG, min(TURN_LIMIT_DEG, float(yaw))), 1)
+        return self.command(request)
+
     def command(self, item):
         """Pass a spoken movement command to the body helper. True when it was sent."""
         if not self.proc or self.proc.poll() is not None:
@@ -859,10 +876,10 @@ HEARING_POLLS = 3              # this many in a row before it counts as someone 
 TURN_READING_AGE_S = 1.0      # an early turn uses only readings this fresh
 SOUND_DIRECTION_S = 3.0        # a sound without a bearing of its own uses a direction reading this fresh
 TURN_WINDOW_S = 4.0           # direction readings older than this do not count toward a turn
-TURN_TOLERANCE_DEG = 20       # readings this far from the median still agree about who spoke
+TURN_TOLERANCE_DEG = 30       # a stable person's DoA can spread this far while they talk; wider disagreement is still rejected
 LAST_TARGET_S = 20.0          # "turn to me" may reuse a direction this old
 EARLY_TURN_SAMPLES = 3        # this many fresh agreeing readings (0.2 s apart) before turning mid-sentence
-TURN_REARM_S = 8.0            # a stretch of speech that runs on this long after a turn may turn the head again
+TURN_REARM_S = 5.0            # keep following one speaker after a short settle, but still require fresh agreeing readings
 SCAN_GAP_S = 30.0             # at most one look-for-the-speaker request per this long (Home's "thinking" means the speech was addressed to the robot)
 FREE_SPEED_DEG_S = 30.0         # no spoken move is faster than this
 LOOK_YAW_MAX_DEG, LOOK_PITCH_MAX_DEG = 60.0, 30.0     # a spoken look is small
@@ -1429,6 +1446,9 @@ class HomeVoice:
                 return False
             emit(f"VOLUME {level}")          # the kit sets it through the daemon and stores it in its settings
             return True
+        if name in ("scan", "seek"):
+            yaw = self._number(payload.get("yaw_deg", payload.get("yaw")), -TURN_LIMIT_DEG, TURN_LIMIT_DEG)
+            return self.body.seek(yaw)
         if name == "turn":
             yaw = self._number(payload.get("yaw_deg"), -180.0, 180.0)
             if yaw is None:
@@ -1488,7 +1508,12 @@ class HomeVoice:
                     idle.touch()
                     await voice._trace(self._socket(), "robot_action", payload.get("name"))
                 elif payload.get("name") == "look_at_speaker":
-                    voice.body.turn_to_speaker(time.monotonic())
+                    now = time.monotonic()
+                    direction = stable_target(voice.body.turn_samples, now)
+                    if direction is None:
+                        direction = voice.body.recent_direction(now, TURN_WINDOW_S)
+                    voice.body.turn_to_speaker(now)
+                    voice.body.seek(direction)
                 elif payload.get("name") == "send_clip":
                     if voice.clip.ask(payload):
                         idle.touch()            # the person is waiting for this answer
