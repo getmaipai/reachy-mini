@@ -42,6 +42,11 @@ restart_kit() {
     sleep 1
   done
   sleep 1
+  # Stock: the kit stays stopped. agent_service.py returns at once in Stock, so waiting for it below would read as "did not start" and roll back.
+  if grep -qx 'AGENT_BRAIN_MODE=stock' "$KIT/agent.env" 2>/dev/null; then
+    say "Stock selected; the agent is left stopped (brain-mode.sh agent or home starts it)"
+    return 0
+  fi
   setsid nohup "$KIT/run.sh" > "$KIT/restart.out" 2>&1 < /dev/null &
   local limit="${AGENT_START_WAIT:-120}" i=0
   # run.sh applies the motion governor before it starts the kit, and a newer governed_daemon.py makes that restart the daemon. The daemon puts

@@ -3062,11 +3062,19 @@ def main():
         time.sleep(0.05)
 
 
-if __name__ == "__main__":
+def run_until_done(run=None, pause=time.sleep):
+    """Run the service, restarting it 5 s after a crash. A normal return ends the loop: main() returns only when Stock is selected,
+    and calling it again at once was a busy loop (2026-12-26: 100% of a core and 20,000 log lines a second after a deploy in Stock)."""
     import traceback
+    run = run or main
     while True:
         try:
-            main()
+            run()
+            return
         except Exception:
             log("CRASH, restarting in 5 s: " + traceback.format_exc())
-            time.sleep(5)
+            pause(5)
+
+
+if __name__ == "__main__":
+    run_until_done()
