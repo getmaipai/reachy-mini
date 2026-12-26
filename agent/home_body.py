@@ -1,11 +1,12 @@
 """Stock Reachy body behavior for a live Home session. Run with the daemon's Python."""
+import os
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"   # onnxruntime phones home to Microsoft unless this is set before it is imported; the kit sends nothing out
 import collections
 import json
 import math
 import time
 import numpy as np
 import importlib
-import os
 import queue
 import random
 import signal

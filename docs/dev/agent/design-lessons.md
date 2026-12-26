@@ -16,6 +16,10 @@ Home closes port 3000 to the robot's tailnet tag. The leased ports expose only t
 
 Findings from building and testing MaiPai Agent on a real robot, written down because each one changes the final design. Each entry gives the symptom, the cause, what the kit does, and what the `host/` code must do. Dated 2026-12-09.
 
+## onnxruntime sends telemetry unless told not to (2026-12-26)
+
+On a Mac (arm64, onnxruntime 1.30.0 from PyPI), creating one `InferenceSession` made the process connect about 12 s later to a Microsoft telemetry address on port 443 and send about 5 KB. `onnxruntime.disable_telemetry_events()` did not stop it. Setting `ORT_DISABLE_TELEMETRY=1` before onnxruntime is imported stopped it (0 bytes, measured twice). Linux builds carry the same telemetry source file, but Linux and the robot (kit pin 1.32.0) were not measured. The kit now sets the variable at the top of `wake_listener.py`, `expression_model.py`, `home_body.py` and `agent_service.py`, and `run.sh` exports it. `agent/tests/test_ort_telemetry_off.py` fails when a file that can load a model skips it. Any new file that loads a model must set the variable above its first import.
+
 ## 1. The volume resets to 62 at unpredictable times
 
 - **Symptom:** the speaker sat at Pollen's default of 62 percent after a boot or a wake, even after the kit set it.

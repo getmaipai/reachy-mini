@@ -8,6 +8,8 @@ cd "$KIT" || exit 1
 for f in agent.log wake.log; do
   [ -f "$KIT/$f" ] && [ "$(stat -c %s "$KIT/$f" 2>/dev/null || echo 0)" -gt 5242880 ] && { tail -c 1048576 "$KIT/$f" > "$KIT/$f.1" && sync "$KIT/$f.1" && : > "$KIT/$f"; }
 done
+# onnxruntime phones home to Microsoft unless told not to; every process the kit starts inherits this (the modules also set it themselves).
+export ORT_DISABLE_TELEMETRY=1
 set -a
 [ -f "$KIT/agent.env" ] && . "$KIT/agent.env"
 set +a

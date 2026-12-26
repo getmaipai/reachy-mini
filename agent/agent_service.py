@@ -27,6 +27,8 @@ import time
 import urllib.request
 import datetime
 
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"   # onnxruntime phones home to Microsoft unless this is set before it is imported; the kit sends nothing out
+
 import functools
 import serial
 import reachy_eyes

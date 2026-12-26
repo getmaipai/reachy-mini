@@ -22,6 +22,13 @@ import subprocess
 import sys
 import time
 
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"   # onnxruntime phones home to Microsoft unless this is set before it is imported; the kit sends nothing out
+
+try:
+    import onnxruntime
+    onnxruntime.disable_telemetry_events()   # belt and braces; the variable above is what stops it
+except ImportError:
+    pass
 import numpy as np
 from maipai_bot_host.speech import onnx_wake
 
