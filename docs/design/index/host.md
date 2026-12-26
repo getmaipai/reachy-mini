@@ -70,7 +70,6 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_packages/coding_companion/state.py` (68): The agent's latest state, as the package keeps it. Only the newest state is kept (changes are coalesced).
 - `host/maipai_packages/home_assistant/__init__.py` (12): Home Assistant voice and camera snapshots, as an optional local package (off by default).
 - `host/maipai_packages/home_assistant/client.py` (197): The Home Assistant connection: conversation text in, speech text out; one camera picture on request.
-- `host/maipai_packages/home_assistant/shortcut.py` (40): One Home Assistant switch for a Shortcuts button: toggle a light, switch, fan or input boolean.
 - `host/maipai_packages/interpreter/__init__.py` (19): Interpreter (docs/plan/language-coach-and-interpreter.md, part A): you speak, the robot shows the translation 
 - `host/maipai_packages/interpreter/core.py` (197): The interpreter: a heard sentence goes to the owner's own model in one short request and comes back as a trans
 - `host/maipai_packages/interpreter/model.py` (27): The owner's own model as a plain function ``ask(prompt) -> text`` for the interpreter (an OpenAI-style chat ad
@@ -100,7 +99,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_packages/pantry/objects/pt.json` (108): no header
 - `host/maipai_packages/pantry/seed/` (30 files, .json): data files (first: `de-joke.json`)
 - `host/maipai_packages/wake_word_maker/__init__.py` (10): Make your own wake word on this computer: record clips on the settings page, train a small model, check it, in
-- `host/maipai_packages/wake_word_maker/flow.py` (86): Train, check and install: the steps the settings page walks through, run in the background so the page can sho
+- `host/maipai_packages/wake_word_maker/flow.py` (91): Train, check and install: the steps the settings page walks through, run in the background so the page can sho
 - `host/maipai_packages/wake_word_maker/store.py` (64): Clips on disk: one folder per word, positives and negatives, each a mono 16-bit 16 kHz WAV of about a second.
 - `host/maipai_packages/wake_word_maker/engine/__init__.py` (1): The small local wake-word trainer (features, dataset, training, checking). Copied from scripts/wakeword with o
 - `host/maipai_packages/wake_word_maker/engine/eval_kws.py` (72): Measure long-negative false accepts (one per wake event, 1.5 s refractory) and held-out positive recall.
@@ -108,7 +107,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_packages/wake_word_maker/engine/make_dataset.py` (153): Build an augmented, local train/validation dataset.
 - `host/maipai_packages/wake_word_maker/engine/train_kws.py` (102): Train a small NumPy MLP keyword classifier.
 - `host/maipai_packages/web_search/__init__.py` (5): Optional, off-by-default web search for recent spoken questions.
-- `host/maipai_packages/web_search/search.py` (453): Web search handler. Sources in order: Wikipedia API (plain facts), Google or Bing News RSS (recent news), then
+- `host/maipai_packages/web_search/search.py` (461): Web search handler. Sources in order: Wikipedia API (plain facts), Google or Bing News RSS (recent news), then
 - `host/personas/cooking.en.txt` (9): no header
 - `host/personas/cooking.es.txt` (9): no header
 - `host/scripts/link_ladder_unit_check.py` (109): LINK-STATE-01: run the offline ladder's body cues on the real unit.

@@ -11,4 +11,5 @@ The purpose of every script is in `scripts/INDEX.md` (generated from each script
 - `scripts/robot/` (17 files, .py, .sh): List the outside-the-home connections of the model processes on this computer (macOS and Linux, through lsof). (first: `brain_egress.py`)
 - `scripts/robot/tests/fixtures/` (3 files, .log, .txt): data files (first: `illusion-agent.log`)
 - `scripts/robot/tests/` (2 files, .py): Tests for illusion_check.py with log excerpts recorded from the robot on 2026-12-25 (spoken words never appear (first: `test_illusion_check.py`)
+- `scripts/tests/` (1 files, .py): scripts/timeout.sh: the perl fallback must not report success for a command a signal killed. (first: `test_timeout_sh.py`)
 - `scripts/udev/` (1 files, .sh): Give the daemon's service user serial access to the Reachy Eyes LED (first: `reachy-eyes-setup.sh`)

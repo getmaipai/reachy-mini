@@ -2,7 +2,7 @@
 
 Host tests by family (the first two words after `test_`). Regenerate: `python3 scripts/repo-map.py`.
 
-- support files under `host/tests/` (32): fixtures, goldens and helpers (chrome_cdp.py, conftest.py, eyes_fakes.py, firmware_order_cores.py, ...)
+- support files under `host/tests/` (24): fixtures, goldens and helpers (chrome_cdp.py, conftest.py, eyes_fakes.py, intent_utterances.json, ...)
 - `host/tests/test_alarm*` (1 files): ALARM-PLAY-01: the loop, expression, channel and clip hooks the alarm uses. (test_alarm_wiring.py)
 - `host/tests/test_app*` (2 files): Pointing Pollen's conversation app at the hosted service or a local front, and reading health of each end. (test_app_endpoint.py, test_app_link_ladder.py)
 - `host/tests/test_attention*` (1 files): S-EXPR-04: attention glue, driven from presence observations. (test_attention.py)
@@ -18,7 +18,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_character*` (1 files): A character's local voice id: the engine seam says what it offers, an unknown id falls back to the default wit (test_character_voice.py)
 - `host/tests/test_chat*` (2 files): Remembering small personal things across chats, and bringing one back (docs/design/mini-personality.md). (test_chat_memory.py, test_chat_memory_page.py)
 - `host/tests/test_check*` (1 files): The original repository key-scanner script is not part of this host checkout. (test_check_no_keys.py)
-- `host/tests/test_cli*` (1 files): The documented install path: `reachy-mini run` starts the host; the first-run config template ships. (test_cli_run_and_example.py)
+- `host/tests/test_cli*` (2 files): `python -m maipai_body.cli` must define every helper before it runs main(). (test_cli_module_run.py, test_cli_run_and_example.py)
 - `host/tests/test_clip*` (1 files): G4b: the render-side logic (stamping, packing), with a fake synthesizer. (test_clip_render.py)
 - `host/tests/test_coding*` (1 files): The coding companion takes its data folder and command constructor from the bot, not from the body package. (test_coding_companion_wiring.py)
 - `host/tests/test_connection*` (1 files): Losing the connection raises BodyLost once; nothing is retried silently. (test_connection_loss.py)
@@ -71,6 +71,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_moves*` (6 files): MOVES-01: the recorded moves package. (test_moves.py, test_moves_catalog.py, test_moves_live.py, and 3 more)
 - `host/tests/test_mumble*` (1 files): Patch UX16, the offline mumble: the pure C core and the Python reference give the same notes for the same text (test_mumble.py)
 - `host/tests/test_mute*` (1 files): MUTE-LOCAL-01: an on-robot unmute, so a hub mute can never strand the robot. (test_mute_local.py)
+- `host/tests/test_netcapture*` (1 files): capture_tcpdump never leaves tcpdump running: it would write the capture file until the disk is full. (test_netcapture_tcpdump_cleanup.py)
 - `host/tests/test_network*` (1 files): Reachy's part of the shared Network page (network_facts.py): the away card comes from this computer's own tail (test_network_facts.py)
 - `host/tests/test_no*` (4 files): A word a check rejects is never rebuilt from fragments to get past the check (the no-mention and banned-name c (test_no_evading_names.py, test_no_hardcoded_build_trees.py, test_no_unasked_hub.py, and 1 more)
 - `host/tests/test_nod*` (1 files): HUM-33: the host asks the run loop to nod on a thinking pause, with the shared calibrated nod. (test_nod_on_hold.py)
@@ -108,7 +109,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_sleep*` (3 files): SLEEP-AUTO-01: when the body sleeps and when arrival wakes it (UNMEASURED thresholds). (test_sleep_auto.py, test_sleep_state.py, test_sleep_wiring.py)
 - `host/tests/test_speaker*` (1 files): SPEAK-02 / SPEAK-04: the turn carries `speaker_evidence` and `present`, fused (test_speaker_evidence_turn.py)
 - `host/tests/test_spec*` (1 files): a standalone checkout resolves the shared spec from the vendored snapshot. (test_spec_root.py)
-- `host/tests/test_speech*` (7 files): VOICE-02: a stop word over playback cuts locally, cancels, keeps the prefix. (test_speech_barge.py, test_speech_capture.py, test_speech_health_push.py, and 4 more)
+- `host/tests/test_speech*` (6 files): VOICE-02: a stop word over playback cuts locally, cancels, keeps the prefix. (test_speech_barge.py, test_speech_capture.py, test_speech_pitch.py, and 3 more)
 - `host/tests/test_spoken*` (1 files): no header (test_spoken_text.py)
 - `host/tests/test_stand*` (2 files): The bench stand-in for the hub's robot-facing routes, and the link faults it injects. (test_stand_in_hub.py, test_stand_in_hub_knobs.py)
 - `host/tests/test_state*` (2 files): State frames: typed, ordered, and stamped on one monotonic clock. (test_state_feed.py, test_state_feed_drain.py)

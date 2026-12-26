@@ -67,12 +67,12 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/agent/robot-window-checklist.md` (45): Run the Tailscale robot window
 - `docs/dev/agent/setup.md` (79): Set up a computer to manage the robot
 - `docs/dev/agent/soft-word-words-route.md` (14): Soft wake word without a name model: the words route
-- `docs/dev/agent/updating.md` (23): Updating Pollen software and audio firmware with Spark
+- `docs/dev/agent/updating.md` (23): Updating Pollen software and audio firmware with MaiPai Agent
 - `docs/dev/agent/wifi.md` (59): How the robot handles several Wi-Fi networks and access points
 - `docs/dev/benches/humanism-bench.md` (11): Humanism bench
 - `docs/dev/benches/shared-look-result.md` (24): Shared look bench result (HUM-86)
 - `docs/dev/contributing.md` (27): Contribute to MaiPai for Reachy Mini
-- `docs/dev/index.md` (42): MaiPai for Reachy Mini: developer guide
+- `docs/dev/index.md` (43): MaiPai for Reachy Mini: developer guide
 - `docs/dev/local-ai/design-reachy-mini-2026-09-27.md` (704): Design record: Reachy Mini as a MaiPai Bot body (2026-09-27)
 - `docs/dev/local-ai/index.md` (36): Local AI without MaiPai Home: developer notes
 - `docs/dev/local-ai/reachy-mini-gap-audit-2026-09-27.md` (809): Reachy Mini gap audit (2026-09-27)
