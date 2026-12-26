@@ -3,7 +3,7 @@
 Every page under `docs/`; dated notes that were retired live in the history section. Regenerate: `python3 scripts/repo-map.py`.
 
 - `docs/.docs-gate-baseline.json` (5): no header
-- `docs/BACKLOG.md` (7): Backlog
+- `docs/BACKLOG.md` (72): Backlog
 - `docs/decisions/0001-keep-the-repo-independent.md` (24): Context
 - `docs/decisions/0002-use-the-shared-host-package.md` (24): Context
 - `docs/decisions/0003-keep-python.md` (24): Context
