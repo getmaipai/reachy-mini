@@ -631,9 +631,16 @@ def capture_tcpdump(
         proc = popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except FileNotFoundError as err:
         raise RuntimeError("tcpdump is not installed on this machine") from err
-    sleep(seconds)
-    proc.send_signal(signal.SIGINT)
-    proc.wait(timeout=10)
+    try:
+        sleep(seconds)
+    finally:
+        # Always stop tcpdump, also on Ctrl+C: left running it writes the capture until the disk is full.
+        proc.send_signal(signal.SIGINT)
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=10)
     return out
 
 
