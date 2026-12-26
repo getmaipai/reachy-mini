@@ -3,7 +3,7 @@
 Every page under `docs/`; dated notes that were retired live in the history section. Regenerate: `python3 scripts/repo-map.py`.
 
 - `docs/.docs-gate-baseline.json` (5): no header
-- `docs/BACKLOG.md` (5): Backlog
+- `docs/BACKLOG.md` (7): Backlog
 - `docs/decisions/0001-keep-the-repo-independent.md` (24): Context
 - `docs/decisions/0002-use-the-shared-host-package.md` (24): Context
 - `docs/decisions/0003-keep-python.md` (24): Context
@@ -64,6 +64,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/agent/index.md` (67): MaiPai Agent: developer notes
 - `docs/dev/agent/name-head.md` (57): Train and ship the Reachy name head
 - `docs/dev/agent/perception-benches.md` (29): Before you start
+- `docs/dev/agent/robot-window-checklist.md` (45): Run the Tailscale robot window
 - `docs/dev/agent/setup.md` (79): Set up a computer to manage the robot
 - `docs/dev/agent/soft-word-words-route.md` (14): Soft wake word without a name model: the words route
 - `docs/dev/agent/updating.md` (23): Updating Pollen software and audio firmware with Spark
