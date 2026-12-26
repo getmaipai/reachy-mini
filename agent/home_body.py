@@ -90,7 +90,6 @@ FIRST_FRAME_S = 1.0              # the first picture after waking goes up this s
 NECK_MAX_DEG = 50.0              # never more twist than this while the body is still on its way
 CAMERA_WARM_S = 4.0                # a camera just taken back gives black pictures for a moment
 DARK_MEAN = 45                     # measured: black wake-up pictures 33, the same room lit about 95
-SEARCH_HOLD_S = 5.0               # leave Home time to receive a picture inside its 8 s look_now window
 TURN_PICTURE_DEG = 12.0           # a turn this big changes what is in view: take another picture when the head arrives
 LOOK_NOW_GAP_S = 5.0              # at most one look_now frame per this many seconds
 
@@ -1142,20 +1141,6 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
             late = settled() - time.monotonic()            # the turn may have started while we waited
             if late > 0 and stopping.wait(min(late, started + ASK_MAX_WAIT_S - time.monotonic())):
                 break
-        if searching is not None and searching.is_set():
-            give_up = time.monotonic() + SEARCH_HOLD_S      # what it sees while looking for you is not your view
-            while searching.is_set() and time.monotonic() < give_up:
-                if count is not None:
-                    try:
-                        if count() > 0:                     # already in view: this is their view
-                            break
-                    except Exception:
-                        pass
-                if stopping.wait(0.1):
-                    break
-            if stopping.is_set():
-                break
-            searching.clear()                               # gave up: never leave the camera stuck
         if not succeeded and camera is not None and not wait_for_light(camera, stopping):
             break
         jpeg = camera.get_frame_jpeg() if camera is not None else None

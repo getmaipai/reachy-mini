@@ -640,8 +640,8 @@ def test_a_turn_gets_its_own_picture_even_right_after_another_and_before_any_upl
     assert not thread.is_alive()
 
 
-def test_no_picture_goes_to_home_while_the_robot_is_still_looking_for_you(monkeypatch):
-    """After waking it looked around for 8 s, and the answer used a picture taken during the search."""
+def test_camera_frames_are_not_held_during_a_voice_search(monkeypatch):
+    """Search motion can continue, but it cannot hold the camera lane Home uses for pictures."""
     import home_body
 
     posted = []
@@ -657,14 +657,10 @@ def test_no_picture_goes_to_home_while_the_robot_is_still_looking_for_you(monkey
                               kwargs={"look_now": look_now, "wake": look_now, "turned": turned, "searching": searching})
     thread.start()
     try:
-        time.sleep(0.4)
-        assert posted == []                                             # nothing it saw while looking around
-        home_body.picture_after_turn(look_now, turned, 0.0, searching)   # the head has arrived on them
-        deadline = time.perf_counter() + 2
+        deadline = time.perf_counter() + 0.5
         while not posted and time.perf_counter() < deadline:
             time.sleep(0.005)
-        time.sleep(0.2)
-        assert posted[0] in ("ask", "scene") and not searching.is_set()
+        assert posted and posted[0].startswith("scene")
     finally:
         stopping.set()
         look_now.set()
@@ -672,27 +668,26 @@ def test_no_picture_goes_to_home_while_the_robot_is_still_looking_for_you(monkey
     assert not thread.is_alive()
 
 
-def test_search_hold_is_short_and_a_face_releases_it_immediately(monkeypatch):
+def test_a_home_requested_picture_is_not_held_during_voice_search(monkeypatch):
     import home_body
 
-    assert home_body.SEARCH_HOLD_S <= 5.0
     posted = []
     monkeypatch.setattr(home_body.urllib.request, "urlopen",
                         lambda request, **kwargs: posted.append(purpose_of(request)) or FakeResponse(b"{}"))
     monkeypatch.setattr(home_body.home_pair, "ssl_context", lambda: None)
-    monkeypatch.setenv("AGENT_HOME_SCENE_S", "30")
-    monkeypatch.setattr(home_body, "FIRST_FRAME_S", 0.01)
-    stopping, searching = threading.Event(), threading.Event()
+    stopping, look_now, turned, searching = (threading.Event() for _ in range(4))
+    look_now.set()
+    turned.set()
     searching.set()
     thread = threading.Thread(target=home_body.run_camera, daemon=True,
                               args=(FakeCamera(), "https://home.example.com", "cookie=x", stopping),
-                              kwargs={"searching": searching, "count": lambda: 1})
+                              kwargs={"look_now": look_now, "wake": look_now, "turned": turned, "searching": searching})
     thread.start()
     try:
-        deadline = time.perf_counter() + 1.0
+        deadline = time.perf_counter() + 0.5
         while not posted and time.perf_counter() < deadline:
             time.sleep(0.005)
-        assert posted, "a visible face must release the search hold"
+        assert posted and posted[0].startswith("ask"), "a Home picture request must get a frame while voice search is held"
     finally:
         stopping.set()
         thread.join(2)
