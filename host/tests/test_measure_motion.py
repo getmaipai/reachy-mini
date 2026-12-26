@@ -197,3 +197,10 @@ def test_the_recorder_closes_its_feed_when_the_feed_itself_fails():
     recorder = FeedRecorder()
     recorder.run(_Client(feed))
     assert feed.closed is True
+
+
+def test_axis_peaks_exceeding_limits_reports_both_sides_of_one_axis():
+    both = [_s(0, pitch=math.radians(80)), _s(33, pitch=math.radians(-80))]
+    exceeded = axis_peaks_exceeding_limits(REACHY_MINI_PROFILE, both)
+    assert [name for name, _peak, _bound in exceeded] == ["head_pitch", "head_pitch"]
+    assert exceeded[0][1] > 0 > exceeded[1][1]

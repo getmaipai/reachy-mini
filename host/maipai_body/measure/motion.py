@@ -213,7 +213,7 @@ def axis_peaks_exceeding_limits(
             continue
         if max(values) > high:
             exceeded.append((axis_name, max(values), high))
-        elif min(values) < low:
+        if min(values) < low:
             exceeded.append((axis_name, min(values), low))
     return exceeded
 
