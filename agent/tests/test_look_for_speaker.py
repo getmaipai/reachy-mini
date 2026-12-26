@@ -121,3 +121,22 @@ def test_look_at_speaker_also_requests_a_search(monkeypatch):
         {"command": "turn_to", "yaw": 19.0},
         {"command": "scan", "yaw": 19.0, "explicit": True},
     ]
+
+
+def test_voice_search_holds_camera_and_explicit_seek_skips_confirmation():
+    import threading
+
+    searching = threading.Event()
+    scan_wanted, scan_since, explicit = home_body.start_voice_search(
+        searching, explicit=True, now=100.0)
+    assert searching.is_set()
+    assert scan_wanted is True and scan_since == 100.0 - home_body.LOOK_CONFIRM_S and explicit is True
+
+
+def test_voice_search_arrival_releases_camera_and_asks_for_frame():
+    import threading
+
+    searching, look_now, turned = threading.Event(), threading.Event(), threading.Event()
+    searching.set()
+    home_body.finish_voice_search(searching, look_now, turned)
+    assert not searching.is_set() and look_now.is_set() and turned.is_set()

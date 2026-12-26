@@ -1058,6 +1058,19 @@ def picture_after_turn(look_now, turned, delay, searching=None):
     timer.start()
 
 
+def start_voice_search(searching, explicit=False, now=None):
+    """Hold camera frames while an addressed voice search gets under way."""
+    searching.set()
+    return True, (time.monotonic() if now is None else now) - (LOOK_CONFIRM_S if explicit else 0.0), explicit
+
+
+def finish_voice_search(searching, look_now, turned):
+    """Release the camera hold and request a frame from the new view."""
+    searching.clear()
+    turned.set()
+    look_now.set()
+
+
 def trace_frame(kind, status, posted_at, held_s):
     """One timing row per picture in the turn trace: when, which kind, how long Home took. Never the picture. Off unless AGENT_TURN_TRACE is set."""
     path = os.environ.get("AGENT_TURN_TRACE")
@@ -1511,11 +1524,11 @@ def main():
                 name = command[0] if isinstance(command, tuple) else command
                 recenter.activity(time.monotonic())
                 if name == "scan":
-                    scan_wanted = True
                     asked = command[1] if isinstance(command, tuple) else None
                     scan_explicit = bool(command[2]) if isinstance(command, tuple) and len(command) > 2 else False
                     voice_yaw = float(asked) if isinstance(asked, (int, float)) else None
-                    scan_since = None
+                    scan_wanted, scan_since, scan_explicit = start_voice_search(
+                        searching, scan_explicit, time.monotonic())
                     continue
                 if name in MOVE_COMMANDS:
                     now = time.monotonic()
@@ -1768,6 +1781,8 @@ def main():
                         message = search.begin(facing(robot.get_current_head_pose())[0], now, face, "spoken to", last_face_seen,
                                                scan_on=scan_enabled(), voice_yaw=voice_yaw, explicit=scan_explicit)
                         scan_explicit = False
+                        if face is not None or not message:
+                            finish_voice_search(searching, look_now, turned)
                         print(f"{time.strftime('%H:%M:%S')} {message or 'turn: not scanning (a face is in view, or one scan ran lately)'}"
                               f" faces={0 if face is None else 1} pitch={HOME_PITCH_DEG:.0f}", file=sys.stderr, flush=True)
                 heard_yaw = None                # a voice scan is asked for by Home's "thinking" only: an addressed turn, never any noise
@@ -1781,6 +1796,8 @@ def main():
                     search.steps = []           # held or lying down: no sweep
                 if search.steps or face is not None:
                     goal = search.next(face, now)
+                    if face is not None and searching.is_set():
+                        finish_voice_search(searching, look_now, turned)
                     if search.take_finished(now) and say_cant_see_enabled():
                         print(f"{time.strftime('%H:%M:%S')} turn: swept the whole range, no face; saying so", file=sys.stderr, flush=True)
                         threading.Thread(target=say_line, daemon=True, args=(
@@ -1792,6 +1809,8 @@ def main():
                         busy_until = now + move_seconds() + search.dwell()
                         face_steer = FaceSteer()
                         print(f"{time.strftime('%H:%M:%S')} {scan_log('voice', goal[0], goal[1], 0 if face is None else 1)}", file=sys.stderr, flush=True)
+                        if not search.steps and searching.is_set():
+                            picture_after_turn(look_now, turned, duration + 0.3, searching)
                         face = None
                 step = face_steer.update(face)
                 goal = follow_goal(aim, step, getattr(face, "ts", None), facing(robot.get_current_head_pose()), face_lead) if step is not None else None
