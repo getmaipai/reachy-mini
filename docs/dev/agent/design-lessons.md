@@ -813,3 +813,12 @@ Owner report: the RIGHT antenna spun when turned by hand to wake the robot. What
 - The idle tick stopped the wake listener while a look's clip was being taken (the look runs on the busy thread, so the tick saw busy and took its stop branch): 6 lost clips in 9 minutes on 2026-12-26. `take_overheard` now sets `taking_overheard` and the tick asks `listener_may_stop()`.
 
 - After a conversation closes, the wake listener restarts at once and the 15 s soft-wake cooldown has usually run out during a long reply, so the reply's tail, a television or the room's echo opened a new quiet check with no new person speaking. `watch_conversation` now holds quiet checks for `AGENT_SOFT_HOLD_S` (30 s) after any close; the real wake word is not held. Unproven until the 2026-12-26 06:49 to 06:55 log can be read.
+
+### The robot "keeps talking" on 2026-12-26: cause unproven, next steps (2026-12-26)
+
+The robot spoke without being asked between 06:49Z and 06:55Z. The robot-side chain is fixed in `ec775354` (a 30 s hold on quiet checks after a conversation closes), but that fix is not deployed and was never shown to be the cause: the log for that window was not saved before the robot was powered off. Next powered session:
+
+1. Deploy `main` through the coordinator, then read `~/maipai-agent/agent.log` for 06:49 to 06:56Z of 2026-12-26: `grep -nE "ready to talk|waking up \(|heard its name|quiet check|not for the robot|asked|overheard:|say(ing)?|clip" agent.log`. Count the spoken turns and name what started each.
+2. Read Home's turns for the device in the same window, and the verdict Home gave each clip.
+3. Second suspect: Home's follow_up listening, `backend/src/lib/attentiveListening.ts`. It needs no wake word and treats "facing and in range" as addressed, so it may keep the robot answering with no new request.
+4. Home's quiet-check clip verdict rule was not found in code. If it lives Home-side, a clip should need the name or wake word and an echo guard against the robot's own recent reply.
