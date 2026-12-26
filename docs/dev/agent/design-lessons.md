@@ -809,3 +809,5 @@ Owner report: the RIGHT antenna spun when turned by hand to wake the robot. What
 ### A deploy in Stock started the agent in a busy loop (2026-12-26)
 
 `agent_service.py` ran `main()` inside `while True`, and `main()` returns at once when Stock is selected. A deploy made while the robot was in Stock restarted the kit, so the service called `main()` again without a pause: one full core and about 20,000 log lines a second (13 MB of `agent.log` in under a minute) until it was stopped by hand. Two fixes. `run_until_done` ends the loop on a normal return and still restarts 5 s after a crash (`agent/tests/test_stock_exit.py`). `deploy-remote.sh` leaves the agent stopped when `agent.env` says Stock, because a service that exits on purpose would otherwise read as "the kit did not start" and roll the deploy back. `brain-mode.sh agent` or `home` starts it.
+
+- The idle tick stopped the wake listener while a look's clip was being taken (the look runs on the busy thread, so the tick saw busy and took its stop branch): 6 lost clips in 9 minutes on 2026-12-26. `take_overheard` now sets `taking_overheard` and the tick asks `listener_may_stop()`.

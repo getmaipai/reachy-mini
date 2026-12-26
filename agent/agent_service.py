@@ -1606,6 +1606,13 @@ class Companion:
 
     soft_until = 0.0
 
+    taking_overheard = False   # True while take_overheard waits for the wake listener to hand over its clip
+
+    def listener_may_stop(self):
+        """The idle tick may let the wake listener go. Not while a look, a soft wake or a clip take needs it:
+        the listener answers the clip request, and killing it mid-wait lost the clip (6 times in 9 minutes, 2026-12-26)."""
+        return not self.looking and not self.soft_window() and not self.taking_overheard
+
     def soft_window(self):
         """True while a quiet wake waits for Home's answer or drop: the listener stays on so the wake word is never missed."""
         return time.monotonic() < self.soft_until
@@ -1646,6 +1653,7 @@ class Companion:
                     os.remove(path)
             with open(overheard_keeper.REQUEST, "w") as f:
                 json.dump({"look_started_s": time.monotonic() - 0.5, "window_s": self.overheard_window, "quiet": False}, f)
+            self.taking_overheard = True
             os.kill(self.listener.pid, signal.SIGUSR1)
             end = time.monotonic() + wait_s
             while time.monotonic() < end and not os.path.exists(overheard_keeper.META):
@@ -1670,6 +1678,8 @@ class Companion:
         except Exception as ex:
             log(f"overheard failed, waking without it: {type(ex).__name__}: {ex}")
             return None
+        finally:
+            self.taking_overheard = False
 
     def start_watcher(self):
         if self.watcher and self.watcher.poll() is None:
@@ -2412,7 +2422,7 @@ class Companion:
         self.stats_tick(time.monotonic(), bool(WAKE_WORD and waiting and not self.app_running and not (self.busy and self.busy.is_alive())))
         if WAKE_WORD and waiting and not self.app_running and not busy and now >= self.cooldown:
             self.start_listener()
-        elif not self.looking and not self.soft_window():
+        elif self.listener_may_stop():
             if self.listener:
                 self.stop_listener()
             if not busy:

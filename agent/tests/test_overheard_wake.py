@@ -97,3 +97,25 @@ def test_without_a_clip_nothing_is_sent():
     voice = home_client.HomeVoice()
     asyncio.run(voice.send_overheard(Socket()))
     assert sent == []
+
+
+def test_the_idle_tick_cannot_stop_the_listener_while_the_clip_is_taken(monkeypatch, tmp_path):
+    """The look runs on the busy thread, so the tick saw busy, took its 'stop the listener' branch and killed the
+    listener while take_overheard still waited for its answer (6 lost clips in 9 minutes on 2026-12-26)."""
+    service, events = rig(monkeypatch)
+    service.listener = Alive()
+    serve_with(monkeypatch, tmp_path, {"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 1200}, b"\x01\x00" * 32000)
+    allowed_during_wait = []
+    answer = __import__("agent_service").os.kill
+
+    def kill(pid, sig):
+        allowed_during_wait.append(service.listener_may_stop())    # what the tick asks while the clip is awaited
+        answer(pid, sig)
+
+    monkeypatch.setattr("agent_service.os.kill", kill)
+    service.looking = False
+    service.soft_until = 0.0
+    assert service.listener_may_stop() is True
+    assert service.take_overheard() is not None
+    assert allowed_during_wait == [False]
+    assert service.listener_may_stop() is True
