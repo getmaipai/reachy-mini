@@ -3,6 +3,7 @@
 Every page under `docs/`; dated notes that were retired live in the history section. Regenerate: `python3 scripts/repo-map.py`.
 
 - `docs/.docs-gate-baseline.json` (5): no header
+- `docs/BACKLOG.md` (5): Backlog
 - `docs/decisions/0001-keep-the-repo-independent.md` (24): Context
 - `docs/decisions/0002-use-the-shared-host-package.md` (24): Context
 - `docs/decisions/0003-keep-python.md` (24): Context
@@ -58,7 +59,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/prior-art/07-security-and-reverse-engineering.md` (194): Projects reviewed
 - `docs/design/results/robot-detect-bench.json` (9): no header
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
-- `docs/dev/agent/design-lessons.md` (815): the agent design lessons
+- `docs/dev/agent/design-lessons.md` (824): the agent design lessons
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
 - `docs/dev/agent/index.md` (66): MaiPai Agent: developer notes
 - `docs/dev/agent/name-head.md` (57): Train and ship the Reachy name head
