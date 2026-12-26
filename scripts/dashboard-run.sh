@@ -30,7 +30,7 @@ case "${1:-status}" in
     export MAIPAI_REACHY_FRONT_START="${MAIPAI_REACHY_FRONT_START:-bash $(cd "$(dirname "$0")/.." && pwd)/agent/route-a/serve.sh start}"   # the brain page starts Local Mini on a click when it is not running
     MAIPAI_REACHY_DAEMON_HOST="${MAIPAI_REACHY_DAEMON_HOST:-reachy-mini.local}" nohup caffeinate -i "$PY" -m maipai_body.reachy_dashboard --daemon-host "${MAIPAI_REACHY_DAEMON_HOST:-reachy-mini.local}" --host "$ADDR" --port "$PORT" > "$LOG" 2>&1 &
     echo $! > "$PID"
-    bash scripts/timeout.sh 60 bash -c "until curl -s -m3 -o /dev/null http://$ADDR:$PORT/; do :; done"
+    bash scripts/timeout.sh 60 bash -c "until curl -s -m3 -o /dev/null http://$ADDR:$PORT/; do sleep 1; done" || { echo "dashboard: did not answer at http://$ADDR:$PORT/ within 60 seconds, so the robot was not given its address. Read $LOG, fix the error it names, then run: bash scripts/dashboard-run.sh start"; exit 1; }
     curl -s -m5 -o /dev/null -w "dashboard: http %{http_code} at http://$ADDR:$PORT/\n" "http://$ADDR:$PORT/"
     link_set "http://$ADDR:$PORT/" || true
     ;;
