@@ -29,6 +29,7 @@ Start at [Mini AI and your own AI: developer notes](local-ai/index.md).
 
 - [Contributing](contributing.md)
 - [Design decisions](../decisions/index.md)
+- [Humanism bench](benches/humanism-bench.md) and the [shared look result](benches/shared-look-result.md)
 
 ## Source map
 
