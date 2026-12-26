@@ -5,6 +5,7 @@
 | AGENT-TALK-01 | Find and prove the cause of unprompted speech on 2026-12-26 (06:49Z to 06:55Z). Robot-side hold landed in `ec775354`; needs the agent log, Home's turns and a check of follow_up listening. Steps: `docs/dev/agent/design-lessons.md`. | open |
 | ROBOT-NET-PROOF-01 | Four proofs that need the robot on and a person in the room: leased-port switch with the four checks, spoken "Hey Reachy" over the leased path, phone-hotspot repeat, dashboard link check. Steps: `docs/dev/agent/robot-window-checklist.md`. Blocked on the owner: the robot's node key expired, so it needs a new auth key and key expiry turned off. | open |
 | ROBOT-NET-HELPER-01 | Root helper v4 (`ssh-keys-only`). Blocked on the owner typing the `pollen` password. | open |
+| REACHY-URGENT-01 | Robot side of the urgent tier. Declare `urgent_cues`, pin `maipai-bot-host` to the commit of `bot-host-v0.113.0`, write the smoke, fall, child-danger and crying detectors that send only a `Cue` (no words, pictures or sound) through `send_cue`, turn toward the cue, say Home's calm line, and ask "Are you okay?" after a fall through `send_answer`. Blocked by: not built; Home flag `urgent.enabled` is off by default and the proof needs a robot with a person in the room. Built by: this body (detectors), commons bot-host (sender, landed). Done when a test on the runtime path sends all seven kinds to a fake Home and a real unit is proven. | open |
 
 ## Bot parity, open rows
 
