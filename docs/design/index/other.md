@@ -45,7 +45,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/head_control.py` (11): The one owner of the head: commons `maipai_bot_host.presence.head_owner` (capability humane_motion). Re-export
 - `agent/home*` (11 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (18): The shape of this robot's moves: only the seam. Head leads, body follows, eased curves, the dip and the antenn
-- `agent/install.sh` (153): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
+- `agent/install.sh` (149): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/joint_limits.py` (62): The joint table: the top speed, top acceleration and follow gap of every Reachy Mini joint. The one place thes
 - `agent/link_watchdog.py` (56): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/local*` (2 files, .py, .sh): what offline commands (time, timer, volume, stop) need on the robot: packages and the keyword model. (first: `local-commands-setup.sh`)
@@ -62,6 +62,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/reply_listen.py` (40): A spoken question opens the microphone: this robot's side of the shared rule (maipai_bot_host.speech.reply_win
 - `agent/run.sh` (18): Start the kit service on the robot. cron calls this at boot and every
 - `agent/safety_alarm.py` (135): Home's `alarm` command, Reachy's seam: a chime and Home's recorded alarm line, loud, until Home says the alarm
+- `agent/scan-default-migrate.sh` (10): One-time removal of the old example's disabled search setting.
 - `agent/self_voice.py` (17): The robot never takes its own voice, or a replay of it, for a person. The guard is shared by every bot:
 - `agent/shared_look_runner.py` (106): HUM-84: when the person keeps looking off to one side, glance that way and back.
 - `agent/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
@@ -78,6 +79,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske
 - `agent/route-a/pins.env` (17): Interim front for Pollen's conversation app (slice 10). Labeled exception: it is retired when Local Mini moves
 - `agent/route-a/serve.sh` (80): run the interim front that lets Pollen's conversation app talk to Local Mini, on loopback, and reach the robot
+- `agent/system/05-scan-default.sh` (10): Usage: 05-scan-default.sh apply | undo | pre-deploy | post-deploy (run by agent-deploy.sh)
 - `agent/system/10-telemetry-off.sh` (27): turn Pollen's usage telemetry (PostHog) off through the daemon's own API, and confirm it in daemon_config.json
 - `agent/system/15-user-audio-off.sh` (21): stop the pollen user's own PipeWire and WirePlumber, which reset the speaker volume when an SSH login starts t
 - `agent/system/20-ports.sh` (74): let only the hub and the owner's computers reach the robot's SSH (22), daemon API (8000) and app page (7860).
@@ -114,7 +116,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
-- `agent/tests/test*` (146 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (147 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header
