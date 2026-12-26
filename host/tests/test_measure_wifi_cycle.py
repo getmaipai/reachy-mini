@@ -99,3 +99,21 @@ def test_a_wifi_trial_still_turns_the_radio_back_on_if_the_wait_is_interrupted()
             timeout_s=30.0,
         )
     assert ran == ["radio off", "radio on"]
+
+
+def test_the_radio_is_turned_back_on_when_the_off_command_fails():
+    # A hung or failed "off" command may already have dropped the radio: "on" must still run.
+    calls: list[str] = []
+
+    def runner(command: str) -> None:
+        calls.append(command)
+        if command == "radio off":
+            raise TimeoutError("off command hung")
+
+    clock = _Clock()
+    with pytest.raises(TimeoutError):
+        run_wifi_cycle_trial(
+            off_command="radio off", on_command="radio on", outage_s=1.0,
+            probe=lambda: True, runner=runner, clock=clock, sleep=clock.sleep,
+        )
+    assert calls == ["radio off", "radio on"]

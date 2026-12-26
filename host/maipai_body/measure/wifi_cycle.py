@@ -55,8 +55,8 @@ def run_wifi_cycle_trial(
     interval_s: float = 0.2,
     timeout_s: float = 120.0,
 ) -> dict[str, Any]:
-    runner(off_command)
     try:
+        runner(off_command)
         sleep(outage_s)
     finally:
         runner(on_command)
