@@ -672,6 +672,33 @@ def test_no_picture_goes_to_home_while_the_robot_is_still_looking_for_you(monkey
     assert not thread.is_alive()
 
 
+def test_search_hold_is_short_and_a_face_releases_it_immediately(monkeypatch):
+    import home_body
+
+    assert home_body.SEARCH_HOLD_S <= 5.0
+    posted = []
+    monkeypatch.setattr(home_body.urllib.request, "urlopen",
+                        lambda request, **kwargs: posted.append(purpose_of(request)) or FakeResponse(b"{}"))
+    monkeypatch.setattr(home_body.home_pair, "ssl_context", lambda: None)
+    monkeypatch.setenv("AGENT_HOME_SCENE_S", "30")
+    monkeypatch.setattr(home_body, "FIRST_FRAME_S", 0.01)
+    stopping, searching = threading.Event(), threading.Event()
+    searching.set()
+    thread = threading.Thread(target=home_body.run_camera, daemon=True,
+                              args=(FakeCamera(), "https://home.example.com", "cookie=x", stopping),
+                              kwargs={"searching": searching, "count": lambda: 1})
+    thread.start()
+    try:
+        deadline = time.perf_counter() + 1.0
+        while not posted and time.perf_counter() < deadline:
+            time.sleep(0.005)
+        assert posted, "a visible face must release the search hold"
+    finally:
+        stopping.set()
+        thread.join(2)
+    assert not thread.is_alive()
+
+
 def test_a_black_picture_from_a_camera_still_waking_up_is_not_sent(monkeypatch):
     """The first pictures after waking were black, and the answer to "what do you see" came from one."""
     import numpy as np
