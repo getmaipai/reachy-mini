@@ -30,7 +30,7 @@ MaiPai Agent is the interim kit that runs on a stock Reachy Mini Wireless today.
 | `silent-start.sh` | Makes the chat app start without its greeting (a copy of the default personality with a quiet greeting) |
 | `default-volume.sh` | Sets the speaker volume once at boot |
 | `mic-firmware.sh` | Flashes or reapplies the 2- or 6-channel microphone setup |
-| `check.sh` | Read-only robot checks for Spark, audio and Eyes state |
+| `check.sh` | Read-only robot checks for MaiPai Agent, audio and Eyes state |
 | `run.sh` | Starts the service under a lock so cron can restart it safely |
 | `install.sh` | Copies everything to `~/maipai-agent` on the robot, builds a venv, downloads the models, adds the cron lines |
 | `agent.env.example` | The settings (copied once to `agent.env`) |
@@ -41,7 +41,7 @@ MaiPai Agent is the interim kit that runs on a stock Reachy Mini Wireless today.
 - **Sleep:** after `AGENT_AUTO_SLEEP_MIN` quiet minutes it calls `stop-current-app`, then `goto_sleep`. While asleep it releases the microphone (`POST /api/media/release`) and runs `wake_listener.py`.
 - **Wake:** on `WAKE` it stops the listener, hands the microphone back (`/api/media/acquire`), sets the volume, then calls `/api/apps/start-app/reachy_mini_conversation_app`. The app plays Pollen's wake-up move. An antenna touch also wakes it.
 - **Wake word:** `wake_listener.py` reads 16 kHz mono audio with `arecord` and runs the openWakeWord feature models plus the "Hey Reachy" head with onnxruntime. Reading the sound card directly costs about 22% of one core; Pollen's WebRTC stream costs about 1.5 cores because it carries video. Near misses (score 0.2 up to the threshold) go to `wake.log` for tuning.
-- **Silent start:** see [The default personality](../stock-robot/default-personality.md#how-maipai-spark-makes-the-start-silent).
+- **Silent start:** see [The default personality](../stock-robot/default-personality.md#how-maipai-agent-makes-the-start-silent).
 - **Volume:** set before the chat app starts and 20 seconds after, because the app can start at Pollen's default of 62%.
 - **Eyes:** the service imports the eyes creator's library at a pinned commit, sends only what changed, checks `STATUS` every 5 seconds, and dims the eyes in a dark room (camera sensor exposure).
 

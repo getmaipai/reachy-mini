@@ -83,7 +83,7 @@ Everything on the robot, including the microphone array's processing, runs at 16
 
 - `daemon_config.json`: `startup_app` (`reachy_mini_conversation_app`), `first_wake_up_completed`, `telemetry_enabled` (true by default) and the last booted version.
 - `conversation_app/settings.json`: `language` (`auto`) and per-personality languages.
-- `conversation_app/user_personalities/`: personalities you create. Spark adds `silent_start` here.
+- `conversation_app/user_personalities/`: personalities you create. MaiPai Agent adds `silent_start` here.
 - `running_apps/`: one file per app running now.
 - `robot_name.json`, `telemetry_state.json`: private to the robot.
 

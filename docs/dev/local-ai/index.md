@@ -25,7 +25,7 @@ Everything here is design or untested code. Treat it as a plan until a page says
 | [Media stack (2026-10-05)](https://github.com/getmaipai/reachy-mini/blob/main/docs/dev/local-ai/reachy-mini-media-stack-2026-10-05.md) | Audio and camera paths |
 | [Research: MiniCPM 5 (2026-09-27)](https://github.com/getmaipai/reachy-mini/blob/main/docs/dev/local-ai/research-minicpm5-reachy-mini-2026-09-27.md) | A candidate local model |
 
-What testing MaiPai Agent taught us (volume resets, clock jumps, wake timing, shared sound card) is in [Spark design lessons](../agent/design-lessons.md). The reference for what the `host/` code has to match is [How the Reachy Mini Wireless works](../stock-robot/index.md), including the [rebuild guide](../stock-robot/rebuild-guide.md), which says where the local brain plugs in.
+What testing MaiPai Agent taught us (volume resets, clock jumps, wake timing, shared sound card) is in [MaiPai Agent design lessons](../agent/design-lessons.md). The reference for what the `host/` code has to match is [How the Reachy Mini Wireless works](../stock-robot/index.md), including the [rebuild guide](../stock-robot/rebuild-guide.md), which says where the local brain plugs in.
 
 ## Before this can ship: the child-present hold
 

@@ -120,13 +120,13 @@ That is the "hello there" you hear every time the robot wakes. An empty `greetin
 
 ## How MaiPai Agent makes the start silent
 
-Spark copies this personality into `user_personalities/silent_start/profile.md` and adds this header line:
+MaiPai Agent copies this personality into `user_personalities/silent_start/profile.md` and adds this header line:
 
 ```toml
 greeting = "Do not say anything yet. Stay completely silent until someone speaks to you first."
 ```
 
-It then writes `{"profile": "user_personalities/silent_start"}` to `startup_settings.json`. The model answers the greeting prompt by calling its `idle_do_nothing` tool, so nothing is spoken. Pollen's files are not touched. See [Spark](../agent/index.md).
+It then writes `{"profile": "user_personalities/silent_start"}` to `startup_settings.json`. The model answers the greeting prompt by calling its `idle_do_nothing` tool, so nothing is spoken. Pollen's files are not touched. See [Robot software: developer notes](../agent/index.md).
 
 ## Rebuilding it
 
