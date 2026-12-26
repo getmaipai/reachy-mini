@@ -21,7 +21,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import illusion_scenes  # noqa: E402
 
 DEFAULT_HOST = "pollen@reachy-mini.local"
-DEFAULT_KEY = os.path.expanduser("~/.ssh/id_claude_stadium")
+# The same key rule as scripts/status-push.sh: REACHY_SSH_KEY names another key file on a machine that has one.
+DEFAULT_KEY = os.environ.get("REACHY_SSH_KEY") or os.path.expanduser("~/.ssh/id_reachy_mini")
 FIRED, REFUSED, NOT_SEEN, NO_LINE = "FIRED", "REFUSED", "NOT SEEN", "NO LOG LINE YET"
 HOME_SIDE = "Home decides this and the robot logs no line for it; judge it by ear"
 
