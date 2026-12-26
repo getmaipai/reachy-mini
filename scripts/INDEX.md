@@ -55,7 +55,8 @@ One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). R
 - `scripts/status-url.txt`: the URL for the Reachy build-status dashboard artifact.
 - `scripts/test-changed.py`: Run only the host tests a change can affect: tests that name the changed module (import scan, cached in .runs/test-imports.json), same-name 
 - `scripts/test-changed.sh`: run only the host tests the change can affect (see scripts/test-changed.py). Usage: bash scripts/test-changed.sh [--list] [paths...]
-- `scripts/timeout.sh`: `timeout` for shells that do not have it. Usage: bash scripts/timeout.sh SECONDS command args... Exit 124 on a timeout, like GNU timeout.
+- `scripts/tests/`: folder; test_timeout_sh.py: scripts/timeout.sh: the perl fallback must not report success for a command a signal killed.
+- `scripts/timeout.sh`: `timeout` for shells that do not have it. Usage: bash scripts/timeout.sh SECONDS command args... Exit 124 on a timeout, like GNU timeout; a 
 - `scripts/typecheck.py`: Type check (mypy) of the files listed in scripts/typecheck-files.txt (bot-owned; a missing or empty list checks nothing). Imported modules a
 - `scripts/udev/`: folder; reachy-eyes-setup.sh: Give the daemon's service user serial access to the Reachy Eyes LED
 - `scripts/verify-agent-deploy.sh`: prove on the real robot that a deploy is stamped and hashed, the kit runs, and one command undoes it.
