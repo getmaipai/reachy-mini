@@ -1637,7 +1637,7 @@ class Companion:
         log("the words were not for the robot: back to sleep, quietly")
         self.home.sleep()
         self.app_running = False
-        self.cooldown = time.time() + 5
+        self.cooldown = time.time() + 2
 
     def take_overheard(self, wait_s=0.4):
         """What the person said just before the look, from the wake listener's memory: (meta, pcm) or None. Never raises."""

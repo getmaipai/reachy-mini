@@ -180,6 +180,25 @@ def test_a_closed_conversation_holds_new_quiet_checks_so_the_robots_own_reply_ca
     assert service.home.woke_by == "soft_word"
 
 
+def test_an_unconfirmed_soft_word_leaves_only_the_short_drop_cooldown(monkeypatch):
+    service, agent_service = _burst_service(monkeypatch)
+    service._wake_home("soft word")
+    assert service.cooldown > agent_service.time.time() + 14
+
+    service.soft_dropped()
+    remaining = service.cooldown - agent_service.time.time()
+    assert 0 <= remaining <= 2
+
+
+def test_a_confirmed_soft_word_keeps_the_full_cooldown_after_conversation(monkeypatch):
+    service, agent_service = _burst_service(monkeypatch)
+    now = agent_service.time.time()
+    service._wake_home("soft word")
+    service.watch_conversation(now, open_now=True)
+    service.watch_conversation(now + 20, open_now=False)
+    assert service.cooldown >= now + 14
+
+
 def test_a_conversation_that_never_closed_sets_no_hold(monkeypatch):
     service, agent_service = _burst_service(monkeypatch)
     now = agent_service.time.time()
