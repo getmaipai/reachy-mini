@@ -12,10 +12,10 @@ from maipai_bot_host import tailnet_devices
 
 STATUS = json.dumps({
     "BackendState": "Running",
-    "Self": {"DNSName": "Maipai-Studio.cow-tint.ts.net.", "HostName": "maipai-studio", "TailscaleIPs": ["100.101.102.103", "fd7a:115c:a1e0::1"], "Online": True},
+    "Self": {"DNSName": "Atlas-Hub.tail-example.ts.net.", "HostName": "atlas-hub", "TailscaleIPs": ["100.101.102.103", "fd7a:115c:a1e0::1"], "Online": True},
     "Peer": {
-        "k1": {"DNSName": "zeta.cow-tint.ts.net.", "HostName": "zeta", "TailscaleIPs": ["100.101.102.105"], "Online": False},
-        "k2": {"DNSName": "alpha.cow-tint.ts.net.", "HostName": "alpha", "TailscaleIPs": ["100.101.102.104"], "Online": True},
+        "k1": {"DNSName": "zeta.tail-example.ts.net.", "HostName": "zeta", "TailscaleIPs": ["100.101.102.105"], "Online": False},
+        "k2": {"DNSName": "alpha.tail-example.ts.net.", "HostName": "alpha", "TailscaleIPs": ["100.101.102.104"], "Online": True},
         "k3": {"DNSName": "", "HostName": "nameless", "TailscaleIPs": ["100.101.102.106"], "Online": True},
     },
 })
@@ -31,8 +31,8 @@ def runner(table: dict[tuple[str, ...], str | None]):
 def test_devices_this_computer_first_then_online_by_name_then_offline_and_the_dns_name_has_no_trailing_dot() -> None:
     out = tailnet_devices.devices(runner({("tailscale", "status", "--json"): STATUS}))
     assert out["ok"] is True
-    assert [d["short"] for d in out["devices"]] == ["maipai-studio", "alpha", "zeta"]
-    assert out["devices"][0] == {"name": "maipai-studio.cow-tint.ts.net", "short": "maipai-studio", "ip": "100.101.102.103", "online": True, "self": True}
+    assert [d["short"] for d in out["devices"]] == ["atlas-hub", "alpha", "zeta"]
+    assert out["devices"][0] == {"name": "atlas-hub.tail-example.ts.net", "short": "atlas-hub", "ip": "100.101.102.103", "online": True, "self": True}
     assert out["devices"][2]["online"] is False
 
 
@@ -59,12 +59,12 @@ def test_not_installed_and_not_signed_in_each_say_one_plain_line() -> None:
 @pytest.mark.parametrize(
     ("given", "address"),
     [
-        ("maipai-studio.cow-tint.ts.net", "100.101.102.103"),
-        ("Alpha.cow-tint.ts.net.", "100.101.102.104"),
+        ("atlas-hub.tail-example.ts.net", "100.101.102.103"),
+        ("Alpha.tail-example.ts.net.", "100.101.102.104"),
         ("alpha", "100.101.102.104"),
         ("100.64.0.7", "100.64.0.7"),
         ("192.168.1.5", ""),
-        ("nobody.cow-tint.ts.net", ""),
+        ("nobody.tail-example.ts.net", ""),
         ("", ""),
     ],
 )
