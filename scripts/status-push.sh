@@ -17,7 +17,7 @@ fi
 [ -f "$proofs" ] || proofs=/dev/null
 key="${REACHY_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 raw=$(ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=8 pollen@reachy-mini.local '
-echo "up=$(uptime -p)"; echo "wifi=$(nmcli -t -f ACTIVE,SSID dev wifi | sed -n s/^yes://p | head -1)"
+echo "up=$(uptime -p)"
 echo "journal=$(grep -rhs "^Storage=" /etc/systemd/journald.conf.d/ | tail -1)"
 echo "vol=$(curl -s localhost:8000/api/volume/current)"; echo "daemon=$(curl -s localhost:8000/api/daemon/status)"
 echo "temp=$(vcgencmd measure_temp 2>/dev/null)"; echo "throttled=$(vcgencmd get_throttled 2>/dev/null)"' 2>/dev/null)
@@ -33,7 +33,7 @@ def j(k, f):
     m = re.search(f, kv.get(k, "")); return m.group(1) if m else ""
 r = {"reachable": ok, "last_contact": open(last).read() if os.path.exists(last) else "never"}
 if ok:
-    r.update(uptime=kv.get("up", "").replace("up ", ""), wifi=kv.get("wifi", ""), volume=j("vol", r'"volume":\s*(\d+)'),
+    r.update(uptime=kv.get("up", "").replace("up ", ""), volume=j("vol", r'"volume":\s*(\d+)'),
              daemon_state=j("daemon", r'"state":"(\w+)"'), journal_persistent=kv.get("journal") == "Storage=persistent")
     v = j("daemon", r'"version":"([^"]+)"'); r["daemon_version"] = v
     r["cpu_temp"] = j("temp", r"temp=([^']+)") or "unknown"

@@ -4,11 +4,12 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "status_collect.py"
 
 
-def run_collect(tmp_path, proofs, monkeypatch, extra_env=None):
+def run_collect(tmp_path, proofs, monkeypatch, extra_env=None, robot=None):
     repo = tmp_path / "repo"
     (repo / "docs/design/reachy-experience").mkdir(parents=True)
     (repo / "docs/design/reachy-experience/daily-plan.md").write_text(
@@ -34,7 +35,8 @@ fi
     if extra_env:
         env.update(extra_env)
     out = tmp_path / "status/current.json"
-    subprocess.run([sys.executable, "-I", str(SCRIPT), str(repo), str(proofs), str(out)], env=env, check=True, capture_output=True, text=True)
+    args = [sys.executable, "-I", str(SCRIPT), str(repo), str(proofs), str(out)] + ([json.dumps(robot)] if robot is not None else [])
+    subprocess.run(args, env=env, check=True, capture_output=True, text=True)
     return json.loads(out.read_text())
 
 
@@ -47,6 +49,17 @@ class StatusCollectTests(unittest.TestCase):
       self.assertTrue(data["headline"].startswith("0 of 1 slices proven, 0 slices running, 1 workers running"))
       self.assertEqual([w["state"] for w in data["sessions"]], ["running", "finished"])
       self.assertEqual(data["worker_groups"]["reachy-multi-network-2aa19e"]["running"], 1)
+
+  def test_robot_facts_are_a_fixed_list_and_never_the_network_name(self):
+    # The status file is pushed to a page outside the home: the Wi-Fi name and any unknown key must stay out of it.
+    with tempfile.TemporaryDirectory() as d:
+      tmp_path = pathlib.Path(d)
+      (tmp_path / "empty.tsv").write_text("")
+      data = run_collect(tmp_path, tmp_path / "empty.tsv", None, robot={"reachable": True, "uptime": "2 hours", "wifi": "ExampleHomeNet", "hostname": "robot.example.com"})
+    self.assertEqual(data["robot"]["uptime"], "2 hours")
+    self.assertTrue(data["robot"]["reachable"])
+    self.assertNotIn("ExampleHomeNet", json.dumps(data))
+    self.assertNotIn("robot.example.com", json.dumps(data))
 
   def test_ledger_is_included_and_reports_not_done_items(self):
     with __import__("tempfile").TemporaryDirectory() as td:

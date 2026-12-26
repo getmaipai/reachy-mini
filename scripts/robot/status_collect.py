@@ -5,6 +5,9 @@ import json, re, subprocess, sys, datetime, pathlib
 
 repo, proofs, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
 robot = json.loads(sys.argv[4]) if len(sys.argv) > 4 else {}
+# This file is pushed to a page outside the home, so only these robot facts go in it: never the network name, an address or a host name.
+ROBOT_KEYS = ("reachable", "last_contact", "uptime", "volume", "daemon_state", "daemon_version", "journal_persistent", "cpu_temp", "throttled", "battery")
+robot = {k: robot[k] for k in ROBOT_KEYS if k in robot}
 now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 def doc(name):
     rel = "docs/design/reachy-experience/" + name
