@@ -1102,13 +1102,13 @@ def finish_voice_search(searching, look_now, turned):
 
 def trace_frame(kind, status, posted_at, held_s):
     """One timing row per picture in the turn trace: when, which kind, how long Home took. Never the picture. Off unless AGENT_TURN_TRACE is set."""
+    try:
+        import mind_tap
+        mind_tap.emit("sense", "frame_status", "Camera frame sent to Home", reason=str(kind), confidence=1.0 if status and status < 400 else 0.0 if status else None)
+    except Exception:
+        pass
     path = os.environ.get("AGENT_TURN_TRACE")
     if not path:
-        try:
-            import mind_tap
-            mind_tap.emit("sense", "frame_status", "Camera frame sent to Home", reason=str(kind), confidence=1.0 if status and status < 400 else 0.0 if status else None)
-        except Exception:
-            pass
         return
     try:
         row = {"t": round(time.time(), 2), "frame": kind, "status": status,
