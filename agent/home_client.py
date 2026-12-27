@@ -1282,10 +1282,10 @@ class HomeVoice:
                     await open_microphone()
                 await self.send_overheard(socket)
                 self.body.start(self.base, self.cookie)
-                await self.body.face_wake_voice()
-                if getattr(self.body, "listen_pose", None) is not None:
+                if self.woke in ("wake_word", "antenna", "stare") and getattr(self.body, "listen_pose", None) is not None:
                     # the microphone is open and Home is hearing it: the listening pose
                     self.body.listen_pose(True, f"woke by {self.woke or 'Home'}, Home hears the microphone")
+                await self.body.face_wake_voice()
                 self.session_running = True
                 try:
                     care_mood_unit.DEFAULT.care("talk")        # a conversation counts as care when Home's rule says so

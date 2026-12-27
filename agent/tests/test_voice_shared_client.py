@@ -4,6 +4,7 @@ import json
 import sys
 import types
 
+import pytest
 import home_client
 from maipai_bot_host.speech import duplex
 
@@ -43,6 +44,9 @@ class Body:
 
     async def face_wake_voice(self):
         self.calls.append("face_wake_voice")
+
+    def listen_pose(self, on, why):
+        self.calls.append(("listen_pose", on, why))
 
 
 def _voice():
@@ -126,3 +130,32 @@ def test_a_session_says_who_woke_it_counts_as_care_and_ends_on_homes_sleep(monke
     assert cared == ["talk"] and voice.cookie == "session=abc"
     assert voice.sleep_requested.is_set() and voice.sleep_reason == "" and voice.session_running is False
     assert "start" in voice.body.calls and "face_wake_voice" in voice.body.calls and "sleep" in voice.body.calls
+    assert voice.body.calls.index(next(c for c in voice.body.calls if isinstance(c, tuple) and c[0] == "listen_pose")) < voice.body.calls.index("face_wake_voice")
+
+
+@pytest.mark.parametrize("woke,expected", [("wake_word", True), ("antenna", True), ("stare", True), ("soft_word", False), (None, False)])
+def test_open_pose_only_acknowledges_a_person_wake_and_precedes_face_read(monkeypatch, woke, expected):
+    class Client:
+        cookie = "session=abc"
+        socket = Socket([])
+
+        async def run(self, mic, handler, player, *, hello=None, on_open=None, on_first_block=None, tasks=()):
+            await on_open()
+            return "sleep"
+
+    voice = _voice()
+    voice.base, voice.cookie, voice.woke, voice.idle_seconds = "http://192.0.2.20:8787", None, woke, 60.0
+    voice.session_running = False
+    voice.capture_cmd = [sys.executable, "-c", "import time; time.sleep(0.05)"]
+    voice.playback_cmd = [sys.executable, "-c", "import sys; sys.stdin.read()"]
+    voice.paired = lambda: True
+    voice.check_in_soon = lambda: None
+    voice.duplex_client = lambda: Client()
+    async def no_overheard(socket): return None
+    voice.send_overheard = no_overheard
+    monkeypatch.setattr(home_client.HomeVoice, "_play", lambda self, player, playback, stop, body: None)
+    asyncio.run(voice.session(0.0))
+    pose_indexes = [i for i, c in enumerate(voice.body.calls) if isinstance(c, tuple) and c[0] == "listen_pose"]
+    assert bool(pose_indexes) is expected
+    if expected:
+        assert pose_indexes[0] < voice.body.calls.index("face_wake_voice")

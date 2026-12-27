@@ -1190,6 +1190,7 @@ class Companion:
     swayed_until = 0.0                # monotonic time the last sway move ends
     head = head_control.HeadController(head_control.NeverHolding, None, (0.0, 0.0))    # the head's one owner, asked for the sway
     looking = False                   # True while a look-around runs: the wake listener keeps listening then
+    soft_check_open = False
 
     def __init__(self):
         self.app = startup_app()
@@ -1206,12 +1207,20 @@ class Companion:
         self.wake_q = queue.Queue()
         self.name_q = queue.Queue()       # NAME <score> lines: the robot's name heard in a sentence (soft wake word)
         self.cooldown = 0.0
+        self.soft_check_open = False
+        self._soft_check_lock = threading.Lock()
         # A crash may have left the microphone released: count it as ours so
         # the first tick hands it back unless the robot is asleep.
         self.mic_borrowed = True
         self.retry_at = 0.0
         self.return_at = 0.0          # no microphone hand-back retry before this time
         self.survey = survey.Trigger()
+
+    def _quiet_check_lock(self):
+        lock = getattr(self, "_soft_check_lock", None)
+        if lock is None:
+            lock = self._soft_check_lock = threading.Lock()
+        return lock
 
     def activity(self, now):
         self.last_talk = time.monotonic()
@@ -1311,6 +1320,9 @@ class Companion:
             log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
         self.asked = not offline
         move = not (GUARD.faulted or self.handled or why == "soft word")   # stuck, held or fallen: it still hears and answers, without moving; a soft word lifts the head only once Home takes it up
+        if why != "soft word":
+            with self._quiet_check_lock():
+                self.soft_check_open = False
         if move:
             try:
                 enable_wake_motors()
@@ -1320,6 +1332,13 @@ class Companion:
             self.soft_until = time.monotonic() + SOFT_WINDOW_S    # a quiet wake: the listener keeps hearing "Hey Reachy" beside Home's client (dsnoop is shared)
         else:
             self.stop_listener()          # the wake listener holds the microphone until here
+        listening_pose = move and not self.last_asleep and why in ("wake word", "antenna touch")
+        if listening_pose:
+            try:
+                post("/api/move/goto", {"antennas": [0.25, -0.25], "duration": 0.3})
+                log("listening antennas up (wake)")
+            except Exception as ex:
+                log(f"could not raise listening antennas: {ex}. The wake still continues.")
         if not offline:
             bearing = BEARINGS.at_wake(self.heard_at) if why == "wake word" and self.heard_at else None
             if why == "wake word":
@@ -1331,7 +1350,7 @@ class Companion:
             self.app_running = True
         threading.Thread(target=self._camera_back, daemon=True).start()
         try:
-            if move and why not in ("resume", "look"):      # the head is already up
+            if move and not listening_pose and why not in ("resume", "look"):      # the head is already up
                 post("/api/move/play/wake_up")
         except Exception as ex:
             log(f"could not start the head lift: {ex}. The robot still hears you.")
@@ -1601,6 +1620,8 @@ class Companion:
         else:
             log(f"heard its name ({score:.2f}): waking quietly, Home decides whether it was meant for it")
         self.stats().name_wake()
+        with self._quiet_check_lock():
+            self.soft_check_open = True
         if wake.clip is not None:
             self.pending_overheard = ({"ok": True, "started_ms_ago": wake.clip.started_ms_ago, "ended_ms_ago": wake.clip.ended_ms_ago}, wake.clip.pcm)
         self.cooldown = time.time() + 15
@@ -1623,6 +1644,8 @@ class Companion:
     def soft_engaged(self):
         """Home took the soft wake up (answered, asked or noticed): now the head lifts."""
         self.soft_until = 0.0
+        with self._quiet_check_lock():
+            self.soft_check_open = False
         if self.handled or GUARD.faulted:
             return
         try:
@@ -1639,7 +1662,7 @@ class Companion:
         self.app_running = False
         self.cooldown = time.time() + 2
 
-    def take_overheard(self, wait_s=0.4):
+    def take_overheard(self, wait_s=1.5):
         """What the person said just before the look, from the wake listener's memory: (meta, pcm) or None. Never raises."""
         import overheard_keeper
         import shared_look_runner
@@ -2256,9 +2279,12 @@ class Companion:
         robot's own reply, a television or the room's echo would open the next check with no new person speaking. The wake word is not held."""
         if open_now is None:
             open_now = bool(self.app_running or (self.home is not None and self.home.active))
-        if self.conversation_was_open and not open_now:
-            self.soft_hold_until = now + SOFT_HOLD_S
-        self.conversation_was_open = open_now
+        with self._quiet_check_lock():
+            if self.conversation_was_open and not open_now:
+                if not getattr(self, "soft_check_open", False):
+                    self.soft_hold_until = now + SOFT_HOLD_S
+                self.soft_check_open = False
+            self.conversation_was_open = open_now
 
     words_times = None
     words_capped = False
@@ -2346,6 +2372,10 @@ class Companion:
     def watch_motion(self, now, state, asleep):
         """Never leave the robot sitting up and frozen, whatever the cause: restart the conversation, then lie down."""
         if self.home is None or self.stillness is None:
+            return
+        proc = getattr(self.home, "proc", None)
+        if self.home.active and proc is not None and proc.poll() is None:
+            self.stillness = Stillness()
             return
         busy = self.busy and self.busy.is_alive()
         if self.handled or asleep or busy or self.resting is not None or self.reconnecting() or state.get("control_mode") == "disabled" or now < self.cooldown:

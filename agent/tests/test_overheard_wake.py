@@ -1,6 +1,7 @@
 """Overheard: a held look hands what was said just before it to the Home voice connection."""
 import asyncio
 import json
+import threading
 
 import pytest
 
@@ -56,6 +57,31 @@ def test_off_takes_nothing(monkeypatch, tmp_path):
     service._quiet("no one talked", 0.3)
     service.stare_seen()
     assert service.home.overheard is None
+
+
+def test_listener_clip_answer_after_eight_tenths_second_is_accepted(monkeypatch, tmp_path):
+    import agent_service
+    service, _ = __import__("test_stare_rest").rig(monkeypatch)
+    logged = []
+    monkeypatch.setattr(agent_service, "log", logged.append)
+    service.listener = Alive()
+    pcm = b"\x01\x00" * 32000
+    for name, value in (("REQUEST", tmp_path / "req.json"), ("CLIP", tmp_path / "clip.pcm"), ("META", tmp_path / "meta.json")):
+        monkeypatch.setattr(ok, name, str(value))
+    worker = None
+    def answer():
+        threading.Event().wait(0.8)
+        (tmp_path / "clip.pcm").write_bytes(pcm)
+        (tmp_path / "meta.json").write_text(json.dumps({"ok": True, "started_ms_ago": 1000, "ended_ms_ago": 200}))
+    def wake_listener(pid, sig):
+        nonlocal worker
+        worker = threading.Thread(target=answer)
+        worker.start()
+    monkeypatch.setattr("agent_service.os.kill", wake_listener)
+    clip = service.take_overheard()
+    assert worker is not None
+    worker.join()
+    assert clip == ({"ok": True, "started_ms_ago": 1000, "ended_ms_ago": 200}, pcm), logged
 
 
 def test_it_is_on_until_home_says_off(monkeypatch):

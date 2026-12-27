@@ -38,6 +38,8 @@ def companion(monkeypatch, events):
     service.last_talk = 0
     service.cooldown = 0
     service.home = FakeHome()
+    service.last_asleep = False
+    service.mic_borrowed = False
     monkeypatch.setattr(agent_service, "log", lambda message: events.append(("log", message)))
     monkeypatch.setattr(service, "stop_listener", lambda: events.append(("stop_listener", None)))
     monkeypatch.setattr(service, "return_mic", lambda: events.append(("return_mic", None)))
@@ -57,7 +59,7 @@ def test_home_wake_never_starts_the_chat_app(monkeypatch):
     posts = [path for kind, path in events if kind == "post"]
     assert not any("start-app" in path for path in posts)
     assert service.home.said == ["wake"]
-    assert "/api/move/play/wake_up" in posts and "/api/motors/set_mode/enabled" in posts
+    assert "/api/move/goto" in posts and "/api/motors/set_mode/enabled" in posts
 
 
 def test_home_wake_frees_the_microphone_before_the_client_listens(monkeypatch):
@@ -66,7 +68,48 @@ def test_home_wake_frees_the_microphone_before_the_client_listens(monkeypatch):
     service.home.wake = lambda since=None: events.append(("home", "wake"))
     service._wake_and_chat("wake word")
     assert events.index(("stop_listener", None)) < events.index(("home", "wake"))
-    assert events.index(("home", "wake")) < events.index(("post", "/api/move/play/wake_up"))   # hearing does not wait for the head
+    assert events.index(("post", "/api/move/goto")) < events.index(("home", "wake"))   # listening pose does not wait for the body helper
+
+
+@pytest.mark.parametrize("why", ["wake word", "antenna touch"])
+@pytest.mark.parametrize("offline", [False, True])
+def test_awake_person_wake_posts_listening_pose_before_home_wake(monkeypatch, why, offline):
+    events = []
+    service = companion(monkeypatch, events)
+    monkeypatch.setattr(agent_service, "post", lambda path, *a, **k: events.append(("post", path, a[0] if a else k)))
+    service.last_asleep = False
+    service.home_gone = offline
+    service.local = object()
+    service._local_command = lambda: events.append(("local", "command"))
+    service.home.wake = lambda *a: events.append(("home", "wake"))
+    service._wake_home(why)
+    posts = [e for e in events if e[0] == "post"]
+    pose = next(e for e in posts if e[1] == "/api/move/goto")
+    assert pose[2] == {"antennas": [0.25, -0.25], "duration": 0.3}
+    assert events.index(pose) < events.index(("local", "command") if offline else ("home", "wake"))
+    assert not any(e[1] == "/api/move/play/wake_up" for e in posts)
+
+
+def test_a_failed_listening_pose_post_does_not_stop_the_wake(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    service.home.wake = lambda *a: events.append(("home", "wake"))
+    def fail_pose(path, *args, **kwargs):
+        if path == "/api/move/goto":
+            raise OSError("daemon unavailable")
+        events.append(("post", path))
+    monkeypatch.setattr(agent_service, "post", fail_pose)
+    service._wake_home("wake word")
+    assert ("home", "wake") in events
+    assert any(kind == "log" and "daemon unavailable" in message and "wake still continues" in message for kind, message in events)
+
+
+def test_sleep_wake_keeps_wake_up_move(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    service.last_asleep = True
+    service._wake_home("wake word")
+    assert ("post", "/api/move/play/wake_up") in events
 
 
 def test_a_home_session_counts_as_awake_and_talking(monkeypatch):
@@ -198,15 +241,24 @@ def run_for(service, seconds, start=0.0, state=lambda t: reading(), asleep=False
         service.watch_motion(start + step, state(step), asleep)
 
 
-@pytest.mark.parametrize("active", [True, False])
-def test_a_robot_sitting_up_without_moving_is_revived(monkeypatch, active):
-    """Whatever stopped it, a session or none: frozen is never left alone."""
+@pytest.mark.parametrize("active, alive, revive", [(True, True, False), (True, False, True), (False, False, True)])
+def test_a_robot_sitting_up_without_moving_is_revived(monkeypatch, active, alive, revive):
+    """Keep a live Home session; revive a dead client or absent session."""
     events = []
     service = watched(monkeypatch, events, active)
+    service.home.proc = type("Proc", (), {"poll": lambda self: None if alive else 1})()
     run_for(service, agent_service.STILL_S - 1)
     assert events == []
     run_for(service, 4, start=agent_service.STILL_S - 1)
-    assert events == ["_revive"]
+    assert events == (["_revive"] if revive else [])
+
+
+def test_a_live_session_resets_stillness_without_reviving(monkeypatch):
+    events = []
+    service = watched(monkeypatch, events, True)
+    service.home.proc = type("Proc", (), {"poll": lambda self: None})()
+    run_for(service, agent_service.STILL_S * 3)
+    assert events == [] and service.stillness.since is None
 
 
 def test_a_robot_that_stays_frozen_is_laid_down(monkeypatch):

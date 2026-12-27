@@ -849,3 +849,11 @@ The listening pose used to start only on wake and after an answer. Home listenin
 ## The camera's field of view, measured (2026-12-26)
 
 The camera captures 1280x720, and three different widths were in the code and docs (70, 87.6 from the SDK's calibration scaled to 720p, and 102 from a 640 over 518 pinhole). Measured on the robot from live frames, by matching two frames a known head angle apart (phase correlation of the middle of the picture against the pose the daemon reported, 4 pairs sideways and 22 up and down, no command sent and no picture saved): the focal length is about 834 pixels sideways and 890 up and down, so the view is about **75 degrees wide and 44 tall**. The SDK's scaled calibration gives 667 by 556 pixels, which cannot be right for square pixels. `CAMERA_HFOV_DEG` and `CAMERA_VFOV_DEG` in `home_client.py` are the one declaration the search uses; the older 640 over 518 pinhole in the voice evidence code is still in place and wrong.
+
+## Listening and quiet checks (2026-12-26)
+
+1. A live Home voice process is already a healthy conversation; motion recovery resets its stillness timer instead of restarting it. A missing or dead voice process still gets revived.
+2. A quiet check opened by a soft name is tracked across the Home client thread and tick thread. If Home drops it, closing it adds no 30 second name hold. Engagement or any other wake makes it a real conversation, which keeps the hold.
+3. When already awake, a wake word or antenna touch posts the heard pose (`[0.25, -0.25]`, 0.3 seconds) before Home opens. From sleep, the existing wake move remains. The pose also runs for local commands while Home is away.
+4. Home raises the listening pose only for wake word, antenna or stare sessions, immediately after body start and before the face read. Soft checks and reconnects do not claim a person is talking to the robot.
+5. The wake listener handoff waits up to 1.5 seconds. It previously timed out at 0.4 seconds and could discard a quiet clip containing the robot's name.

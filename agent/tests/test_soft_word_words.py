@@ -2,6 +2,7 @@
 the home network, and Home decides whether the robot was called by name. Home says on with robot.wake.soft_word; until then nothing happens."""
 import io
 import pathlib
+import threading
 
 import home_report
 from test_soft_word_wake import asleep, on
@@ -172,12 +173,38 @@ def test_a_closed_conversation_holds_new_quiet_checks_so_the_robots_own_reply_ca
     now = agent_service.time.time()
     service.watch_conversation(now, open_now=True)          # a quiet wake that Home answered is open
     service.watch_conversation(now + 20, open_now=False)    # and it closes
+    assert service.soft_hold_until == now + 20 + agent_service.SOFT_HOLD_S
     service._read_listener(_listener("BURST 1.4"))
     service.take_names(now + 21, waiting=True)
     assert getattr(service.home, "woke_by", None) is None
     service._read_listener(_listener("BURST 1.4"))
     service.take_names(now + 20 + agent_service.SOFT_HOLD_S + 1, waiting=True)
     assert service.home.woke_by == "soft_word"
+
+
+def test_a_dropped_quiet_check_does_not_hold_the_next_name(monkeypatch):
+    service, agent_service = _burst_service(monkeypatch)
+    now = agent_service.time.time()
+    service.soft_check_open = True     # name_heard set this before the quiet Home session opened
+    service._wake_home("soft word")
+    service.watch_conversation(now, open_now=True)
+    gate = threading.Barrier(2)
+    dropped = threading.Thread(target=lambda: (gate.wait(), service.soft_dropped()))
+    dropped.start()
+    gate.wait()
+    service.watch_conversation(now + 1, open_now=False)
+    dropped.join()
+    assert service.soft_hold_until == 0.0
+
+
+def test_a_real_wake_clears_the_quiet_check_marker_and_keeps_the_hold(monkeypatch):
+    service, agent_service = _burst_service(monkeypatch)
+    now = agent_service.time.time()
+    service._wake_home("soft word")
+    service._wake_home("wake word")
+    service.watch_conversation(now, open_now=True)
+    service.watch_conversation(now + 1, open_now=False)
+    assert service.soft_hold_until == now + 1 + agent_service.SOFT_HOLD_S
 
 
 def test_an_unconfirmed_soft_word_leaves_only_the_short_drop_cooldown(monkeypatch):
@@ -194,6 +221,7 @@ def test_a_confirmed_soft_word_keeps_the_full_cooldown_after_conversation(monkey
     service, agent_service = _burst_service(monkeypatch)
     now = agent_service.time.time()
     service._wake_home("soft word")
+    service.soft_engaged()
     service.watch_conversation(now, open_now=True)
     service.watch_conversation(now + 20, open_now=False)
     assert service.cooldown >= now + 14
