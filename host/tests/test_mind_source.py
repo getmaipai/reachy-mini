@@ -1,6 +1,5 @@
 import base64
 import json
-import threading
 import time
 from types import SimpleNamespace
 

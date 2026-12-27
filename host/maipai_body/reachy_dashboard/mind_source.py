@@ -5,7 +5,6 @@ import base64
 import json
 import subprocess
 import threading
-import time
 
 from maipai_body.reachy_dashboard.robot_agent import _ssh_argv, _resolve_key
 

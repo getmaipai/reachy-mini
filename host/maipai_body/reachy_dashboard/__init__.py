@@ -282,19 +282,16 @@ def _post_route(handler, path: str, body: dict) -> bool:
     return brain_switch.post_route(handler, path, body)
 
 
-_dashboard_hook_values = dict(
-    static_dir=STATIC_DIR,
-    settings_prefixes=("/assets/brand/", "/api/reachy-mini/", "/health"),
-    body_factory=_body_factory,
-    get_route=_get_route,
-    post_route=_post_route,
+_seams.set_dashboard_hooks(
+    DashboardHooks(
+        static_dir=STATIC_DIR,
+        settings_prefixes=("/assets/brand/", "/api/reachy-mini/", "/health"),
+        body_factory=_body_factory,
+        get_route=_get_route,
+        post_route=_post_route,
+        mind_source=_mind_source,
+    )
 )
-# The commons pin in this checkout predates the mind view. Keep imports and
-# host tests usable until the coordinator advances the pin to bot-host 0.115.0.
-import inspect as _inspect
-if "mind_source" in _inspect.signature(DashboardHooks).parameters:
-    _dashboard_hook_values["mind_source"] = _mind_source
-_seams.set_dashboard_hooks(DashboardHooks(**_dashboard_hook_values))
 
 
 def _make_settings(args: argparse.Namespace, language: str, client=None):
