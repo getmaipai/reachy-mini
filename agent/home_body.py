@@ -396,6 +396,7 @@ class Search:
         self.at = 0.0               # the yaw of the last step handed out
         self.last = None
         self.running = False        # kept for the loop's check; a search is just its steps
+        self.explicit = False       # only a search explicitly requested with seek survives a sound cue
         self.started = None         # when the search in progress began (SWEEP_MAX_S counts from here)
         self.homing = False         # the way back to rest has begun
         self.finished = False       # a whole search ended with no face
@@ -406,6 +407,7 @@ class Search:
             return False
         self.last = now
         self.started, self.homing, self.at = now, False, yaw
+        self.explicit = bool(explicit)
         heard = voice_yaw if voice_yaw is not None and abs(voice_yaw) >= TURN_MIN_DEG else yaw
         side = -1.0 if heard < -TURN_MIN_DEG else 1.0 if heard > TURN_MIN_DEG else self.rng.choice((-1.0, 1.0))
         stops = []
@@ -1326,13 +1328,13 @@ def cues_ready_line():
 def run_due_cues(cues, head_owner, robot, manager, now):
     """Perform the cue steps that are due, each asked of the one head owner. Returns the aim after them, or None when none ran.
 
-    The first step of a glance (a sound, a look about) may be refused: a face in view keeps the head. The step back is always allowed."""
+    A look-about's first step may be refused when a face is held. Sound and startle use the cue owner; the step back is always allowed."""
     kind = cues.kind
     steps = cues.due(now)
     aim = None
     for index, step in enumerate(steps):
         outward = kind in home_gestures.GLANCES + ("startle",) and step[0] == "head" and index == 0
-        source = ("sound" if kind in ("sound", "startle") else "glance") if outward else "cue"
+        source = ("cue" if kind in ("sound", "startle") else "glance") if outward else "cue"
         if index == 0 and not getattr(cues, "announced", True):
             cues.announced = True
             print(f"{time.strftime('%H:%M:%S')} cue: {kind}" + (f" ({cues.why})" if getattr(cues, "why", None) else "") + " ran", file=sys.stderr, flush=True)
@@ -1720,6 +1722,14 @@ def main():
                             picture_after_turn(look_now, turned, duration + 0.3, searching)
                         print(f"{stamp} turn: head {current_yaw:.1f} -> {yaw:.1f} deg", file=sys.stderr, flush=True)
                 elif name == "cue":
+                    if command[1] == "sound":
+                        if scan_wanted and not scan_explicit:
+                            scan_wanted = False
+                            finish_voice_search(searching, look_now, turned)
+                        if search.steps and not search.explicit:
+                            search.steps = []
+                            search.running = False
+                            finish_voice_search(searching, look_now, turned)
                     blocked = None
                     if manager is None:
                         blocked = "no movement manager"

@@ -190,6 +190,8 @@ The patch also has to come off (2026-12-14). `brain-mode.sh stock` runs `camera-
 
 ## 18. A Home session ends when asked or after the quiet minutes (2026-12-13)
 
+- **A non-speech sound is a glance, not proof someone spoke (2026-12-27).** A sound cue ends a pending or running non-explicit voice search and takes the head through the cue owner, including when a face is held. The glance returns to its starting direction; an explicit seek search continues.
+
 - The idle clock reads `AGENT_HOME_IDLE_S` when it is set and otherwise `AGENT_AUTO_SLEEP_MIN` times 60, so a Home session stays open for the same ten quiet minutes as the rest of the agent instead of dropping after 60 s; zero or less means it never expires on its own.
 - The client says why: a bare `SLEEP` when Home sent the sleep command or the kit said "sleep", and `SLEEP quiet` when the idle clock ran out; the kit logs "Home requested sleep" or "no one talked for N min" to match.
 - **Restarting the kit while the robot sits up left it deaf (2026-12-14).** The wake word listener ran only while asleep. In Home mode it now also runs when no conversation is open.

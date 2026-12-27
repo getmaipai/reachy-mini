@@ -76,7 +76,7 @@ def test_a_nonsense_bearing_is_ignored_and_a_far_one_is_clamped(monkeypatch):
     assert lines_of(v) == [{"command": "sound", "yaw_deg": home_client.LOOK_YAW_MAX_DEG}]
 
 
-def test_with_a_face_held_a_sound_does_not_pull_the_head_away(monkeypatch):
+def test_with_a_face_held_a_sound_glances_then_returns(monkeypatch):
     quiet(monkeypatch)
     tick = [0]
 
@@ -88,8 +88,41 @@ def test_with_a_face_held_a_sound_does_not_pull_the_head_away(monkeypatch):
     manager, stdin = start_with_a_face(monkeypatch)
     time.sleep(0.5)                                                # the face is held by now
     stdin.lines.append(json.dumps({"command": "sound", "yaw_deg": -50.0}))
-    time.sleep(2.0)
-    assert all(abs(y) < 10.0 for y in yaws(manager))
+    assert wait_for(lambda: any(yaw < -40.0 for yaw in yaws(manager)), 4.0)
+    assert wait_for(lambda: abs(yaws(manager)[-1]) < 10.0, 4.0)
+
+
+def test_sound_cancels_a_pending_voice_search_and_glances_back(monkeypatch, capsys):
+    quiet(monkeypatch)
+    monkeypatch.setenv("AGENT_SCAN", "1")
+    manager, stdin = start(monkeypatch)
+    stdin.lines.extend((json.dumps({"command": "scan"}),
+                        json.dumps({"command": "sound", "yaw_deg": 40.0})))
+    assert wait_for(lambda: len(yaws(manager)) >= 2, 6.0)
+    seen = yaws(manager)
+    assert max(seen) > 30.0
+    assert max(seen) <= 45.0
+    assert wait_for(lambda: abs(yaws(manager)[-1]) <= 6.0, 6.0)
+    assert "turn: scanning" not in capsys.readouterr().err
+
+
+def test_sound_outward_step_runs_with_a_face_held_and_returns(monkeypatch, capsys):
+    quiet(monkeypatch)
+    monkeypatch.setenv("AGENT_SCAN", "1")
+    tick = [0]
+
+    def face(opener=None):
+        tick[0] += 1
+        return (0.0, 0.001 * (tick[0] % 5))
+
+    monkeypatch.setattr(home_body, "face_target", face)
+    manager, stdin = start_with_a_face(monkeypatch)
+    time.sleep(0.5)
+    stdin.lines.append(json.dumps({"command": "sound", "yaw_deg": 40.0}))
+    assert wait_for(lambda: len(yaws(manager)) >= 2, 6.0)
+    assert any(yaw == pytest.approx(40.0, abs=1.0) for yaw in yaws(manager))
+    assert wait_for(lambda: abs(yaws(manager)[-1]) <= 6.0, 6.0)
+    assert "refused" not in capsys.readouterr().err
 
 
 def test_a_sound_outranks_a_look_about_and_the_head_returns_to_where_it_rested():
