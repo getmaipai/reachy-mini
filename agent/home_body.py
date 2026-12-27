@@ -1068,8 +1068,7 @@ def send_speaking_frames(camera, base, cookie, stopping, robot=None):
         request = urllib.request.Request(target + "/api/devices/me/vision?" + _scene_picture_query(picture_query("speaking", pose)), data=jpeg, method="POST",
                                          headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
         try:
-            with urllib.request.urlopen(request, timeout=10.0, context=home_pair.ssl_context()) as response:
-                _mind_seen(response.read())
+            _mind_reply(urllib.request.urlopen(request, timeout=10.0, context=home_pair.ssl_context()))
         except Exception:
             return
 
@@ -1132,10 +1131,10 @@ def _mind_seen(reply):
                 return ("Objects: " + ", ".join(labels))[:300]
             boxes = []
             for item in objects:
-                if not isinstance(item, dict) or not isinstance(item.get("box"), dict):
+                box = item.get("box") if isinstance(item, dict) else None
+                if not isinstance(box, list) or len(box) != 4:      # Home sends [x, y, w, h], each a share of the picture
                     continue
-                box = item["box"]
-                boxes.append({"label": str(item.get("label", "object")), "x": box.get("x"), "y": box.get("y"), "w": box.get("w"), "h": box.get("h")})
+                boxes.append({"label": str(item.get("label", "object"))[:80], **dict(zip("xywh", box))})
             if boxes:
                 mind_tap.emit("think", "objects", object_summary(), boxes=boxes[:30])
             else:
@@ -1145,6 +1144,15 @@ def _mind_seen(reply):
             mind_tap.emit("think", "room", "Room: " + room.strip()[:294])
     except Exception:
         pass
+
+
+def _mind_reply(response):
+    """Close a picture reply, reading it first only when the Mind page is watching."""
+    try:
+        if mind_tap._watch():
+            _mind_seen(response.read())
+    finally:
+        response.close()
 
 
 def _scene_picture_query(query):
@@ -1218,8 +1226,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                     request = urllib.request.Request(target + "/api/devices/me/vision?" + query, data=jpeg, method="POST",
                                                      headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
                     try:
-                        with urllib.request.urlopen(request, timeout=15.0, context=home_pair.ssl_context()) as response:
-                            _mind_seen(response.read())
+                        _mind_reply(urllib.request.urlopen(request, timeout=15.0, context=home_pair.ssl_context()))
                     except Exception as exc:
                         print(f"find upload failed: {type(exc).__name__}", file=sys.stderr, flush=True)
                 continue

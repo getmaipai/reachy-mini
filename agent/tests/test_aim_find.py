@@ -84,7 +84,7 @@ def test_mind_seen_is_watch_only_and_reports_summaries_and_boxes(monkeypatch):
     monkeypatch.setattr(home_body.mind_tap, "event", lambda lane, kind, summary, **kw: events.append((lane, kind, summary() if callable(summary) else summary, kw)))
     monkeypatch.setattr(home_body.mind_tap, "emit", lambda lane, kind, summary, **kw: events.append((lane, kind, summary() if callable(summary) else summary, kw)))
     payload = json.dumps({"seen": {"names": ["Rin"], "objects": [{"label": "cup", "count": 2, "uncertain": False,
-                              "box": {"x": .1, "y": .2, "w": .3, "h": .4}}], "unknown": 1, "room": "kitchen"}})
+                              "box": [.1, .2, .3, .4]}], "unknown": 1, "room": "kitchen"}})
     home_body._mind_seen(payload)
     assert not events
     assert home_body._scene_picture_query("purpose=scene") == "purpose=scene"
