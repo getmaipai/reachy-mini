@@ -23,7 +23,7 @@ from maipai_bot_host.presence.first_sign import (  # noqa: E402, F401  (the watc
     FirstSign,
 )
 # What the body does about a hand (motors rest, lines, own move, hard move) is shared too: presence.handling_reaction.
-import mind_tap
+from maipai_bot_host import mind_tap
 from maipai_bot_host.presence import handling_reaction as _shared  # noqa: E402
 from maipai_bot_host.presence.handling_reaction import (  # noqa: E402, F401  (the watch and its tests read these here)
     HARD_READINGS,

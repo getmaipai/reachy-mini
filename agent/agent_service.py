@@ -23,7 +23,7 @@ import subprocess
 import sys
 import threading
 import types
-import mind_tap
+from maipai_bot_host import mind_tap
 import time
 import urllib.request
 import datetime

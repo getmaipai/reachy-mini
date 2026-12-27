@@ -45,13 +45,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_body/people/replay.py` (90): Replay a recorded scene into the host's turn path against a Home dev hub (HP1, proof line `people-gate-v0`).
 - `host/maipai_body/people/source_evidence.py` (106): Turn face boxes and the array's direction angle into the `source_evidence` Home's turn route reads (gate v0).
 - `host/maipai_body/people/turn_session.py` (28): Carries `source_evidence` on the turn stream without touching the shared TurnClient (commons stays unedited; p
-- `host/maipai_body/reachy_dashboard/__init__.py` (304): EXPR-05: a body-agnostic web dashboard.
-- `host/maipai_body/reachy_dashboard/__main__.py` (6): ``python -m maipai_body.reachy_dashboard``: serve the Reachy Mini dashboard (the launcher is shared; this robo
-- `host/maipai_body/reachy_dashboard/brain_switch.py` (307): The brain page logic and routes: one click points Pollen's conversation app on the robot at Stock or Local Min
-- `host/maipai_body/reachy_dashboard/pages.py` (35): The pages of this dashboard, each wrapped by the shared layout (``maipai_bot_host.dashboard_shell.apply``): th
-- `host/maipai_body/reachy_dashboard/robot_agent.py` (469): The dashboard's link to the agent kit on the robot, over SSH.
-- `host/maipai_body/reachy_dashboard/usage_settings.py` (91): Dashboard controls for Reachy daemon usage telemetry.
-- `host/maipai_body/reachy_dashboard/wiring.py` (60): Attach the settings features that are available in both host and dashboard servers.
+- `host/maipai_body/reachy_dashboard/` (package, 8 files): EXPR-05: a body-agnostic web dashboard.. Modules: __main__, brain_switch, mind_source, pages, robot_agent, usage_settings, wiring
 - `host/maipai_body/selftest/__init__.py` (4): The robot's self-test: the runner, the report and the terminal command are shared (``maipai_bot_host.selftest`
 - `host/maipai_body/selftest/__main__.py` (6): Run the robot's self-test from a terminal: ``python -m maipai_body.selftest``.
 - `host/maipai_body/static/brain.html` (84): brain-banner, #brain-message { margin: 12px 0; padding: 10px; border-radius: 10px; }

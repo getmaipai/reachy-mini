@@ -63,6 +63,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_local*` (2 files): LINK-STATE-01 rung 1 on Reachy: time, timer, volume and stop answered on the robot, behind a switch. (test_local_commands_wiring.py, test_local_tools.py)
 - `host/tests/test_measure*` (12 files): M-R4: battery. Runtime by the clock from full to the LED's red, whether any (test_measure_battery.py, test_measure_cue_motion.py, test_measure_kws.py, and 9 more)
 - `host/tests/test_memory*` (1 files): The memory notes package: plain per-person files, remember and forget on request, off by default. (test_memory_notes.py)
+- `host/tests/test_mind*` (1 files): no header (test_mind_source.py)
 - `host/tests/test_mini*` (5 files): First run of the built-in Mini AI in a temp folder with a mocked downloader: the suggested tier, the written c (test_mini_first_install.py, test_mini_home_routes.py, test_mini_personality.py, and 2 more)
 - `host/tests/test_more*` (1 files): Patches UX21 to UX25 and UX27 to UX31 (Higher or Lower, Reversi, Fleet Hunt, Paddle Ball, the flyer, Balance,  (test_more_games_cores.py)
 - `host/tests/test_motion*` (5 files): MOVE-CARRY-01a: the deterministic motion state from scripted IMU readings. (test_motion_state.py, test_motion_state_carry.py, test_motion_state_hold.py, and 2 more)

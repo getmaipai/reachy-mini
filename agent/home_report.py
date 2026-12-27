@@ -7,7 +7,7 @@ and its sign-in. There is no battery percentage and no fan reading on this robot
 the voltage and is marked estimated.
 """
 import os
-import mind_tap
+from maipai_bot_host import mind_tap
 import threading
 import urllib.request
 import time

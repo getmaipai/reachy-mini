@@ -32,7 +32,7 @@ class MindSource:
     def _run(self):
         delay = 1
         while not self.stop_event.is_set():
-            command = "~/maipai-agent/.venv/bin/python ~/maipai-agent/mind_stream.py"
+            command = "~/maipai-agent/.venv/bin/python -m maipai_bot_host.mind_stream"
             argv = self._runner_argv(command)
             try:
                 self.process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)

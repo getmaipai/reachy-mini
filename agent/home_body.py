@@ -26,7 +26,7 @@ from maipai_bot_host.aim import AimLimits, Pose, parse_aim, picture_query
 import humane_move
 import motion_gate
 import speaker
-import mind_tap
+from maipai_bot_host import mind_tap
 from motion_gate import YAW_LIMIT_DEG, MOVE_SETTLE_S   # the limits live in motion_gate.py, the one gate
 
 

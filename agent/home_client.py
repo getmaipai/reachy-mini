@@ -58,7 +58,7 @@ import owner_volume
 import reply_listen
 import self_voice
 import speaker
-import mind_tap
+from maipai_bot_host import mind_tap
 
 RATE = 16000
 HERE = os.path.dirname(os.path.abspath(__file__))
