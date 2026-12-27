@@ -325,6 +325,8 @@ class BodyFeatures:
         self.turned = False             # one early turn per stretch of speech
         self._why = None                # the last reason logged for no turn
         self.last_target = None         # (monotonic time, degrees) of the last turn sent
+        self._last_lock_target = None   # speaking lock belongs to this body process
+        self._heard_target = None       # voice bearing belongs to this conversation
         self.turning_until = 0.0        # readings taken while the head moves are motor noise
         self.prev_target = None         # the turn before last_target, to tell a reversal from a continuation
         self.last_scan = None           # monotonic time of the last scan asked for
@@ -757,6 +759,8 @@ class BodyFeatures:
 
     def sleep(self):
         self.turn_clock.end()
+        self._last_lock_target = None
+        self._heard_target = None
         if self.proc and self.proc.poll() is None:
             self._command("quit")
             self._enqueue(None)               # the sentinel goes in after "quit"; _enqueue never blocks, even on a full queue

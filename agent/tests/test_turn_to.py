@@ -202,6 +202,29 @@ def test_answering_a_person_sixty_degrees_away_sends_a_locked_turn():
     assert len(locked_turns) == 1 and locked_turns[0]["yaw"] == pytest.approx(60.0)
 
 
+def test_sleep_clears_speaking_lock_for_new_body_process():
+    import home_client
+
+    body = home_client.BodyFeatures(enabled=True)
+    body.proc = FakeProc()
+    body.proc.terminate = body.proc.kill = lambda: None
+    body.proc.wait = lambda timeout=None: 0
+    body._last_lock_target = 40.0
+    body._heard_target = 40.0
+    body.sleep()
+    assert body._last_lock_target is None
+    assert body._heard_target is None
+
+    # A new helper process belongs to a new conversation. Its first speaker bearing must lock,
+    # even when it is close to the previous conversation's direction.
+    body.proc = FakeProc()
+    body._heard_target = 42.0
+    body.state("speaking")
+    lines = [json.loads(line) for line in body.lines.queue if line]   # None ends the old helper's queue
+    locked_turns = [line for line in lines if line.get("lock") is True]
+    assert len(locked_turns) == 1 and locked_turns[0]["yaw"] == pytest.approx(42.0)
+
+
 def test_thinking_turn_never_locks():
     import home_client
 
