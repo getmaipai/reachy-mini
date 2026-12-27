@@ -38,6 +38,7 @@ import urllib.request
 
 import numpy as np
 from maipai_bot_host import turn_clock
+from maipai_bot_host.aim import AimLimits, geometry_hello
 from maipai_bot_host.speech.duplex import DuplexClient, DuplexFault, DuplexHandler, DuplexPlayer, hold, ws_url  # noqa: F401  (the agent and its tests read ws_url here)
 
 from maipai_bot_host.presence.overheard_wire import OverheardClip, send as send_overheard
@@ -77,6 +78,19 @@ HOME_HOLD_S = 0.6          # let go this long after the last block
 PLAYBACK = f"aplay -q -D reachymini_audio_sink -f S16_LE -r {RATE} -c 2 -t raw --buffer-time=100000"
 PAIR_HINT = "run ~/maipai-agent/.venv/bin/python ~/maipai-agent/home_pair.py on the robot and approve the code in Home"
 LINE_DIR = "/tmp/maipai-lines"      # where a line Home recorded for a moment of being handled lands
+CAMERA_HFOV_DEG = 87.6  # measured; see design-lessons
+CAMERA_VFOV_DEG = 58.0  # measured; see design-lessons
+
+
+def geometry_hello_for_robot():
+    return geometry_hello(CAMERA_HFOV_DEG, CAMERA_VFOV_DEG, AimLimits(
+        -motion_gate.YAW_LIMIT_DEG, motion_gate.YAW_LIMIT_DEG,
+        motion_gate.PITCH_MIN_DEG, motion_gate.PITCH_MAX_DEG, home_body_free_speed()))
+
+
+def home_body_free_speed():
+    from home_body import FREE_MOVE_DEG_PER_S
+    return FREE_MOVE_DEG_PER_S
 
 
 def emit(line):
@@ -1315,6 +1329,7 @@ class HomeVoice:
             hello = {"woke": self.woke} if self.woke else None
             if self.said and time.monotonic() - self.said_at <= reply_listen.SAID_FRESH_S:
                 hello = dict(hello or {}, said=self.said)       # only a line said just now: an old one is nothing to answer
+            hello = dict(hello or {}, **geometry_hello_for_robot())
             self.said = None
             try:
                 outcome = await client.run(held, handler, player, hello=hello, on_open=opened, tasks=extra,
@@ -1470,6 +1485,20 @@ class HomeVoice:
             return self.body.command({"command": "sound", "yaw_deg": yaw})
         if name == "face_front":
             return self.body.command({"command": "face_front", "max_deg_per_s": cap})
+        if name == "aim":
+            from maipai_bot_host.aim import parse_aim
+            from home_body import FREE_MOVE_DEG_PER_S
+            limits = AimLimits(-motion_gate.YAW_LIMIT_DEG, motion_gate.YAW_LIMIT_DEG,
+                               motion_gate.PITCH_MIN_DEG, motion_gate.PITCH_MAX_DEG, FREE_MOVE_DEG_PER_S)
+            aim = parse_aim(payload, limits)
+            if aim is None:
+                return False
+            item = {"command": "aim", "aim_id": aim.aim_id, "max_deg_per_s": aim.max_deg_per_s, "hold_s": aim.hold_s}
+            if aim.yaw_deg is not None:
+                item["yaw_deg"] = aim.yaw_deg
+            if aim.pitch_deg is not None:
+                item["pitch_deg"] = aim.pitch_deg
+            return self.body.command(item)
         if name == "hold_still":
             seconds = self._number(payload.get("seconds", 30.0), 1.0, 120.0)
             if seconds is None:

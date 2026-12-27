@@ -16,6 +16,10 @@ Home closes port 3000 to the robot's tailnet tag. The leased ports expose only t
 
 Findings from building and testing MaiPai Agent on a real robot, written down because each one changes the final design. Each entry gives the symptom, the cause, what the kit does, and what the `host/` code must do. Dated 2026-12-09.
 
+## Use one absolute aim for a requested picture
+
+A Home turn followed by `look_by` could cancel the turn: each command replaced the earlier queued movement. `look_by` also adds pitch to the current head angle, so asking for level after a head tilt did not mean pitch zero. Use the `aim` command for a picture request. It replaces earlier movement with one absolute head pose, keeps the pose until speech or its hold time ends, and sends one fresh picture after arrival.
+
 ## onnxruntime sends telemetry unless told not to (2026-12-26)
 
 On a Mac (arm64, onnxruntime 1.30.0 from PyPI), creating one `InferenceSession` made the process connect about 12 s later to a Microsoft telemetry address on port 443 and send about 5 KB. `onnxruntime.disable_telemetry_events()` did not stop it. Setting `ORT_DISABLE_TELEMETRY=1` before onnxruntime is imported stopped it (0 bytes, measured twice). Linux builds carry the same telemetry source file, but Linux and the robot (kit pin 1.32.0) were not measured. The kit now sets the variable at the top of `wake_listener.py`, `expression_model.py`, `home_body.py` and `agent_service.py`, and `run.sh` exports it. `agent/tests/test_ort_telemetry_off.py` fails when a file that can load a model skips it. Any new file that loads a model must set the variable above its first import.

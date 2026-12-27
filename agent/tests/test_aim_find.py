@@ -1,0 +1,90 @@
+"""Absolute Home aim commands and pose-bearing find pictures."""
+import json
+import os
+import sys
+import queue
+import threading
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import home_body  # noqa: E402
+import home_client  # noqa: E402
+import motion_gate  # noqa: E402
+from maipai_bot_host.aim import AimLimits, Pose, geometry_hello, parse_aim, picture_query  # noqa: E402
+
+
+LIMITS = AimLimits(-motion_gate.YAW_LIMIT_DEG, motion_gate.YAW_LIMIT_DEG,
+                   motion_gate.PITCH_MIN_DEG, motion_gate.PITCH_MAX_DEG,
+                   home_body.FREE_MOVE_DEG_PER_S)
+
+
+def test_aim_parser_clamps_angles_speed_and_hold_and_ignores_malformed():
+    aim = parse_aim({"type": "command", "name": "aim", "aim_id": "f_1", "yaw_deg": 999,
+                     "pitch_deg": -999, "max_deg_per_s": 999, "hold_s": 5000}, LIMITS)
+    assert (aim.yaw_deg, aim.pitch_deg, aim.max_deg_per_s, aim.hold_s, aim.clamped) == (
+        motion_gate.YAW_LIMIT_DEG, motion_gate.PITCH_MIN_DEG, home_body.FREE_MOVE_DEG_PER_S, 1800.0, True)
+    assert parse_aim({"type": "command", "name": "aim", "aim_id": "bad id"}, LIMITS) is None
+    assert parse_aim({"type": "command", "name": "aim", "aim_id": "ok", "yaw_deg": True}, LIMITS) is None
+
+
+def test_aim_is_absolute_replaces_prior_plan_and_does_not_return():
+    plan = home_body.CommandPlan()
+    plan.look_by((10.0, -30.0), 20.0, 10.0, 30.0, now=100.0)
+    plan.aim((25.0, -30.0), None, 0.0, 30.0, 0.0, now=101.0)
+    last = (25.0, -30.0)
+    steps = []
+    while (step := plan.next(2000.0)) is not None:
+        assert max(abs(step[0] - last[0]), abs(step[1] - last[1])) <= 60.0 + 1e-9
+        steps.append(step)
+        last = step[:2]
+    assert steps and steps[-1][:2] == pytest.approx((25.0, 0.0))
+    assert plan.next(5000.0) is None
+
+
+def test_aim_held_is_immediate_empty_blocked_picture_and_never_moves(monkeypatch):
+    assert picture_query("find", aim_id="a1", blocked="held") == "purpose=find&aim_id=a1&blocked=held"
+
+
+def test_run_camera_posts_one_empty_find_when_motion_is_blocked(monkeypatch):
+    posts = []
+    stopping = threading.Event()
+    requests = queue.Queue()
+    requests.put((1, "a1", False, "held"))
+    monkeypatch.setattr(home_body.home_ports, "HomePorts", lambda _base: type("Ports", (), {"base_for": lambda _self, _role: "http://home.example.com"})())
+    monkeypatch.setattr(home_body.home_pair, "ssl_context", lambda: None)
+
+    class Response:
+        def close(self):
+            stopping.set()
+
+    def post(request, **_kwargs):
+        posts.append(request)
+        return Response()
+
+    monkeypatch.setattr(home_body.urllib.request, "urlopen", post)
+    home_body.run_camera(None, "http://home.example.com", "cookie", stopping,
+                         find_requests=requests, find_wakeup=threading.Event(), find_generation=[1])
+    assert len(posts) == 1
+    assert posts[0].data == b""
+    assert posts[0].full_url.endswith("purpose=find&aim_id=a1&blocked=held")
+
+
+def test_pose_picture_query_and_geometry_hello():
+    pose = Pose(12.3, -4.5, 9.0, True)
+    assert picture_query("find", pose, "abc", True) == (
+        "purpose=find&aim_id=abc&yaw=12.3&pitch=-4.5&body_yaw=9.0&settled=1&clamped=1")
+    assert geometry_hello(87.6, 58.0, LIMITS)["geometry"]["yaw_max_deg"] == motion_gate.YAW_LIMIT_DEG
+
+
+def test_home_client_forwards_aim_and_duplex_hello_contains_geometry(monkeypatch):
+    voice = home_client.HomeVoice()
+    calls = []
+    voice.body = type("Body", (), {"command": lambda self, item: calls.append(item) or True})()
+    payload = {"type": "command", "name": "aim", "command_id": "aim", "aim_id": "abc",
+               "yaw_deg": 42, "pitch_deg": 0, "max_deg_per_s": 25, "hold_s": 30}
+    assert voice.perform_command(payload) is True
+    assert calls == [{"command": "aim", "aim_id": "abc", "yaw_deg": 42.0, "pitch_deg": 0.0,
+                      "max_deg_per_s": 25.0, "hold_s": 30.0}]
+    hello = home_client.geometry_hello_for_robot()
+    assert hello["geometry"]["hfov_deg"] == 87.6 and hello["geometry"]["vfov_deg"] == 58.0

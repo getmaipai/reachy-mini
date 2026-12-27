@@ -22,6 +22,7 @@ import home_hold
 import head_control
 import gaze as gaze_mod
 from maipai_bot_host.presence import idle_gaze
+from maipai_bot_host.aim import AimLimits, Pose, parse_aim, picture_query
 import humane_move
 import motion_gate
 import speaker
@@ -40,7 +41,7 @@ def open_robot(factory):
 DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"   # a test points it at a stand-in daemon
 LOOP_S = 0.02                     # the motion loop wakes this often and drains everything waiting
 COMMANDS = ("hearing", "listen_on", "listen_off", "listening", "thinking", "speak", "stop", "quit", "look_up", "scan", "ponder")
-MOVE_COMMANDS = ("turn_by", "look_by", "face_front", "hold_still")      # Home's spoken commands, passed with their numbers
+MOVE_COMMANDS = ("turn_by", "look_by", "face_front", "hold_still", "aim")      # Home's spoken commands, passed with their numbers
 LOOK_UP_GAP_S = 20.0              # at most one look_up command per this many seconds
 LOOK_UP_MAX_RUN = 3               # ... and at most this many in a row until a face is seen or person goes false
 TURN_GAP_S = 1.5                  # at least this long between two turns toward a speaker
@@ -70,7 +71,7 @@ SWEEP_WIDE_DEG = 90.0            # a scan goes no wider than this unless a confi
 FREE_MOVE_MAX_DEG = 60.0         # every head move goes at most this far from where the head is now
 FREE_MOVE_DEG_PER_S = 75.0       # ... and at most this fast on average; humane_move keeps the peak under the 120 a second ceiling
 FRONT_LIMIT_DEG = 90.0           # no source other than a voice takes the head past this far from straight ahead
-VOICE_SOURCES = ("voice", "spoken")    # sources whose name starts with one of these may go past FRONT_LIMIT_DEG
+VOICE_SOURCES = ("voice", "spoken", "aim")    # sources whose name starts with one of these may go past FRONT_LIMIT_DEG
 RECENTER_DEG_PER_S = 20.0
 BIG_TURN_DEG = 45.0              # a turn bigger than this is one slow move, not retargeted while it runs
 SWEEP_MAX_S = 10.0                # every scan, wake or voice, ends by this long after it starts, then goes back to the front
@@ -310,6 +311,16 @@ class CommandPlan:
     def face_front(self, current, max_dps, now):
         self._release()
         self.steps = self._segments(current, (0.0, HOME_PITCH_DEG), self._speed(max_dps))
+
+    def aim(self, current, yaw_deg, pitch_deg, max_dps, hold_s, now):
+        """Replace all earlier movement with one absolute, non-returning pose."""
+        self._release()
+        speed = self._speed(max_dps)
+        end = (current[0] if yaw_deg is None else yaw_deg,
+               current[1] if pitch_deg is None else pitch_deg)
+        self.steps = self._segments(current, end, speed)
+        self.aim_hold_s = max(0.0, min(1800.0, hold_s))
+        self.still_until = 0.0
 
     def hold_still(self, now, seconds):
         self.steps, self.back, self.back_at = [], None, None
@@ -1028,7 +1039,7 @@ SPEAKING_FRAMES = 5             # pictures sent while somebody talks, so Home ca
 SPEAKING_GAP_S = 0.3
 
 
-def send_speaking_frames(camera, base, cookie, stopping):
+def send_speaking_frames(camera, base, cookie, stopping, robot=None):
     """A few quick pictures of the one person who just started talking. Home keeps none of them; a failure is not worth a retry."""
     for _ in range(SPEAKING_FRAMES):
         if stopping.wait(SPEAKING_GAP_S):
@@ -1037,7 +1048,11 @@ def send_speaking_frames(camera, base, cookie, stopping):
         if not jpeg:
             return
         target = home_ports.HomePorts(base).base_for("vision")
-        request = urllib.request.Request(target + "/api/devices/me/vision?purpose=speaking", data=jpeg, method="POST",
+        pose = None
+        if robot is not None:
+            head_pose = facing(robot.get_current_head_pose())
+            pose = Pose(head_pose[0], head_pose[1], math.degrees(robot.get_current_joint_positions()[0][0]), True)
+        request = urllib.request.Request(target + "/api/devices/me/vision?" + picture_query("speaking", pose), data=jpeg, method="POST",
                                          headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
         try:
             urllib.request.urlopen(request, timeout=10.0, context=home_pair.ssl_context()).close()
@@ -1084,7 +1099,7 @@ def trace_frame(kind, status, posted_at, held_s):
         pass                                   # a diagnostic must never affect the camera
 
 
-def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stopped=None, look_now=None, settled=None, count=None, wake=None, turned=None, searching=None):
+def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stopped=None, look_now=None, settled=None, count=None, wake=None, turned=None, searching=None, find_requests=None, find_wakeup=None, find_generation=None):
     """Post a frame to Home on its own clock, so motion never waits on the network.
 
     wake is the event an ask sets: the wait between background pictures ends the moment it is set, so
@@ -1100,7 +1115,54 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
     due = None                    # monotonic time the next background picture is due, while a wait is running
     scene_url = base + "/api/devices/me/vision?purpose=scene"
     ask_url = base + "/api/devices/me/vision?purpose=ask"
+    latest_find = find_generation if find_generation is not None else [0]
+
+    def current_pose():
+        if robot is None:
+            return None
+        try:
+            head_pose = facing(robot.get_current_head_pose())
+            body_yaw = math.degrees(robot.get_current_joint_positions()[0][0])
+            return Pose(head_pose[0], head_pose[1], body_yaw, settled is None or time.monotonic() >= settled())
+        except Exception:
+            return None
     while not stopping.is_set():
+        if find_requests is not None:
+            try:
+                find = find_requests.get_nowait()
+                if find[0] != latest_find[0]:
+                    continue
+                if look_now is not None:
+                    look_now.clear()
+                if find[1] is not None:
+                    aim_id, clamped, blocked = find[1:]
+                    target = home_ports.HomePorts(base).base_for("vision")
+                    request = urllib.request.Request(target + "/api/devices/me/vision?" + picture_query("find", aim_id=aim_id, clamped=clamped, blocked=blocked),
+                                                     data=b"", method="POST", headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
+                    try:
+                        urllib.request.urlopen(request, timeout=15.0, context=home_pair.ssl_context()).close()
+                    except Exception as exc:
+                        print(f"find upload failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                    continue
+                seq, aim_id, clamped, pose = find
+                while not stopping.is_set() and seq == latest_find[0] and (settled is not None and time.monotonic() < settled()):
+                    stopping.wait(0.05)
+                if seq != latest_find[0]:
+                    continue
+                jpeg = camera.get_frame_jpeg() if camera is not None else None
+                if jpeg and seq == latest_find[0]:
+                    actual = pose() if callable(pose) else pose
+                    target = home_ports.HomePorts(base).base_for("vision")
+                    query = picture_query("find", actual, aim_id, clamped)
+                    request = urllib.request.Request(target + "/api/devices/me/vision?" + query, data=jpeg, method="POST",
+                                                     headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
+                    try:
+                        urllib.request.urlopen(request, timeout=15.0, context=home_pair.ssl_context()).close()
+                    except Exception as exc:
+                        print(f"find upload failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                continue
+            except queue.Empty:
+                pass
         asked = arrived = False
         if look_now is not None and look_now.is_set():
             look_now.clear()
@@ -1160,6 +1222,12 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                     people = count()        # with 0, Home will not claim to see anyone
                 except Exception:
                     pass
+            pose = current_pose()
+            if pose is not None:
+                parsed_url = urllib.parse.urlsplit(url)
+                query = urllib.parse.parse_qsl(parsed_url.query, keep_blank_values=True) + list(pose.query().items())
+                url = urllib.parse.urlunsplit((parsed_url.scheme, parsed_url.netloc, parsed_url.path,
+                                              urllib.parse.urlencode(query), parsed_url.fragment))
             request = urllib.request.Request(
                 url if people is None else f"{url}&people={min(20, people)}", data=jpeg, method="POST",
                 headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
@@ -1185,7 +1253,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                     except Exception:
                         pass                          # an unreadable reply or face report just means no look_up
             if asked and people == 1:       # on their own thread: the next picture must not wait for these
-                threading.Thread(target=send_speaking_frames, args=(camera, base, cookie, stopping), daemon=True).start()
+                threading.Thread(target=send_speaking_frames, args=(camera, base, cookie, stopping, robot), daemon=True).start()
         except urllib.error.HTTPError as exc:
             trace_frame(kind, exc.code, posted_at, held_s)
             if exc.code == 403:
@@ -1201,7 +1269,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
             print(f"scene upload failed: {type(exc).__name__}", file=sys.stderr, flush=True)
 
 
-def send_shared_look(camera, base, cookie, stopping, yaw, wait_s):
+def send_shared_look(camera, base, cookie, stopping, yaw, wait_s, robot=None):
     """HUM-84/HUM-86: one scene picture of where the person was looking, taken once the glance has arrived, delivered once."""
     import shared_look_runner
     if stopping.wait(wait_s):
@@ -1212,7 +1280,11 @@ def send_shared_look(camera, base, cookie, stopping, yaw, wait_s):
 
     def post():
         target = home_ports.HomePorts(base).base_for("vision")
-        request = urllib.request.Request(f"{target}/api/devices/me/vision?purpose=shared_look&bearing_deg={yaw:.0f}", data=jpeg, method="POST",
+        head_pose = facing(robot.get_current_head_pose()) if robot is not None else (0.0, 0.0)
+        body_yaw = math.degrees(robot.get_current_joint_positions()[0][0]) if robot is not None else 0.0
+        pose = Pose(head_pose[0], head_pose[1], body_yaw, True)
+        query = picture_query("shared_look", pose) + f"&bearing_deg={yaw:.0f}"
+        request = urllib.request.Request(f"{target}/api/devices/me/vision?{query}", data=jpeg, method="POST",
                                          headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})   # Origin as the scene upload sends it
         with urllib.request.urlopen(request, timeout=15, context=home_pair.ssl_context()):
             pass
@@ -1470,8 +1542,12 @@ def main():
 
         if detector is not None and manager is not None:
             searching.set()
+        find_requests = queue.Queue()
+        find_generation = [0]
         threading.Thread(target=run_camera, args=(camera, base, cookie, stopping, robot, commands),
-                         kwargs={"look_now": look_now, "wake": look_now, "turned": turned, "searching": searching, "settled": lambda: head[0], "count": count_faces}, daemon=True).start()
+                         kwargs={"look_now": look_now, "wake": look_now, "turned": turned, "searching": searching,
+                                 "settled": lambda: head[0], "count": count_faces, "find_requests": find_requests,
+                                 "find_generation": find_generation}, daemon=True).start()
         wobbling = True
         last_command = None
         last_turn_at = None       # monotonic time of the last queued turn_to, if any
@@ -1484,6 +1560,8 @@ def main():
         recenter = Recenter(start=time.monotonic())
         outside = OutsideMove()      # another program moving the head: follow it instead of fighting it
         spoken = CommandPlan()    # moves Home asked for by voice
+        pending_find = None
+        spoken.aim_seq = 0
         last_face_seen = None     # monotonic time of the last face the camera found, for the voice scan's 60 s rule
         scan_wanted = False       # someone spoke to her: look for them if no face is in view
         voice_yaw = scan_since = None
@@ -1528,7 +1606,32 @@ def main():
                     search.steps = []
                     scan = None                  # a spoken move replaces anything the robot was doing on its own
                     here = facing(robot.get_current_head_pose())
-                    if name == "turn_by":
+                    if name == "aim":
+                        parsed = parse_aim({"type": "command", "name": "aim", **item}, AimLimits(
+                            -YAW_LIMIT_DEG, YAW_LIMIT_DEG, motion_gate.PITCH_MIN_DEG, motion_gate.PITCH_MAX_DEG,
+                            FREE_MOVE_DEG_PER_S))
+                        if parsed is None:
+                            continue
+                        cues.cancel()
+                        hold.clear()
+                        search.steps = []
+                        scan = None
+                        spoken.aim(here, parsed.yaw_deg, parsed.pitch_deg, parsed.max_deg_per_s, parsed.hold_s, now)
+                        spoken.aim_hold_active = parsed.hold_s > 0
+                        spoken.aim_seq += 1
+                        find_generation[0] = spoken.aim_seq
+                        pending_find = (parsed.aim_id, parsed.clamped)
+                        import handling_watch
+                        if handling_watch.blocked():
+                            spoken.steps = []
+                            blocked = "held"
+                            find_requests.put((spoken.aim_seq, parsed.aim_id, parsed.clamped, blocked))
+                            look_now.set()
+                            pending_find = None
+                        elif manager is None:
+                            spoken.steps = []
+                            pending_find = None
+                    elif name == "turn_by":
                         spoken.turn_by(here[0], item.get("yaw_deg", 0.0), item.get("max_deg_per_s"), now)
                     elif name == "look_by":
                         spoken.look_by(here, item.get("yaw_deg", 0.0), item.get("pitch_deg", 0.0), item.get("max_deg_per_s"), now)
@@ -1650,6 +1753,9 @@ def main():
                         cues.greet(aim, time.monotonic(), why="ponder")
                     continue
                 if name == "hearing":
+                    if getattr(spoken, "aim_hold_active", False):
+                        spoken._release()
+                        spoken.aim_hold_active = False
                     note_presence()
                     keep_listening_pose()
                     continue
@@ -1761,7 +1867,7 @@ def main():
                                     # Once the head is there: the turn takes at least GLANCE_MIN_S, and the picture used to be taken in it.
                                     wait_s = max(home_gestures.GLANCE_MIN_S, abs(glance - aim[0]) / home_gestures.GLANCE_DEG_PER_S) + 0.3
                                     threading.Thread(target=send_shared_look, daemon=True,
-                                                     args=(camera, base, cookie, stopping, glance, wait_s)).start()
+                                                     args=(camera, base, cookie, stopping, glance, wait_s, robot)).start()
                     except ImportError as exc:
                         report("following a look", exc)
                         follow_on.clear()
@@ -1818,6 +1924,15 @@ def main():
                     hold.clear()
                     busy_until = now + move_seconds() + MOVE_SETTLE_S
                     face_steer = FaceSteer()
+            if manager is not None and pending_find is not None and not spoken.busy() and now >= busy_until and last_command != "speak":
+                aim_id, clamped = pending_find
+                joints = robot.get_current_joint_positions()
+                pose_now = facing(robot.get_current_head_pose())
+                reached = Pose(pose_now[0], pose_now[1], math.degrees(joints[0][0]), True)
+                find_requests.put((spoken.aim_seq, aim_id, clamped, reached))
+                look_now.set()
+                pending_find = None
+                spoken.still_until = now + getattr(spoken, "aim_hold_s", 0.0)
             if manager is not None and smile_reflex is not None and not smile_events.empty():
                 smile_events.get_nowait()
                 import handling_watch

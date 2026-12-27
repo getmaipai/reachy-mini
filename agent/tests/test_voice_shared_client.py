@@ -117,7 +117,12 @@ def test_a_session_says_who_woke_it_counts_as_care_and_ends_on_homes_sleep(monke
     voice.send_overheard = no_overheard
     monkeypatch.setattr(home_client.HomeVoice, "_play", lambda self, player, playback, stop, body: None)
     asyncio.run(voice.session(0.0))
-    assert ran["hello"] == {"woke": "wake_word"} and ran["tasks"] >= 4 and isinstance(ran["handler"], duplex.DuplexHandler)
+    assert ran["hello"]["woke"] == "wake_word"
+    assert ran["hello"]["geometry"] == {
+        "hfov_deg": 87.6, "vfov_deg": 58.0, "yaw_min_deg": -170.0, "yaw_max_deg": 170.0,
+        "pitch_min_deg": -30.0, "pitch_max_deg": 25.0,
+    }
+    assert ran["tasks"] >= 4 and isinstance(ran["handler"], duplex.DuplexHandler)
     assert cared == ["talk"] and voice.cookie == "session=abc"
     assert voice.sleep_requested.is_set() and voice.sleep_reason == "" and voice.session_running is False
     assert "start" in voice.body.calls and "face_wake_voice" in voice.body.calls and "sleep" in voice.body.calls
