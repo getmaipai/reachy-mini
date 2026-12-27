@@ -315,12 +315,19 @@ class CommandPlan:
     def aim(self, current, yaw_deg, pitch_deg, max_dps, hold_s, now):
         """Replace all earlier movement with one absolute, non-returning pose."""
         self._release()
+        self.aim_hold_active = hold_s > 0
         speed = self._speed(max_dps)
         end = (current[0] if yaw_deg is None else yaw_deg,
                current[1] if pitch_deg is None else pitch_deg)
         self.steps = self._segments(current, end, speed)
         self.aim_hold_s = max(0.0, min(1800.0, hold_s))
         self.still_until = 0.0
+
+    def release_aim_hold(self, now):
+        """A voice ends the hold after a search. While the head is still turning there is no hold to end."""
+        if getattr(self, "aim_hold_active", False) and self.holding(now):
+            self._release()
+            self.aim_hold_active = False
 
     def hold_still(self, now, seconds):
         self.steps, self.back, self.back_at = [], None, None
@@ -1134,7 +1141,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                     continue
                 if look_now is not None:
                     look_now.clear()
-                if find[1] is not None:
+                if isinstance(find[3], str):                  # a refusal: (seq, aim_id, clamped, "held"), no picture
                     aim_id, clamped, blocked = find[1:]
                     target = home_ports.HomePorts(base).base_for("vision")
                     request = urllib.request.Request(target + "/api/devices/me/vision?" + picture_query("find", aim_id=aim_id, clamped=clamped, blocked=blocked),
@@ -1617,7 +1624,6 @@ def main():
                         search.steps = []
                         scan = None
                         spoken.aim(here, parsed.yaw_deg, parsed.pitch_deg, parsed.max_deg_per_s, parsed.hold_s, now)
-                        spoken.aim_hold_active = parsed.hold_s > 0
                         spoken.aim_seq += 1
                         find_generation[0] = spoken.aim_seq
                         pending_find = (parsed.aim_id, parsed.clamped)
@@ -1753,9 +1759,7 @@ def main():
                         cues.greet(aim, time.monotonic(), why="ponder")
                     continue
                 if name == "hearing":
-                    if getattr(spoken, "aim_hold_active", False):
-                        spoken._release()
-                        spoken.aim_hold_active = False
+                    spoken.release_aim_hold(time.monotonic())
                     note_presence()
                     keep_listening_pose()
                     continue

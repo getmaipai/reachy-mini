@@ -78,8 +78,8 @@ HOME_HOLD_S = 0.6          # let go this long after the last block
 PLAYBACK = f"aplay -q -D reachymini_audio_sink -f S16_LE -r {RATE} -c 2 -t raw --buffer-time=100000"
 PAIR_HINT = "run ~/maipai-agent/.venv/bin/python ~/maipai-agent/home_pair.py on the robot and approve the code in Home"
 LINE_DIR = "/tmp/maipai-lines"      # where a line Home recorded for a moment of being handled lands
-CAMERA_HFOV_DEG = 87.6  # measured; see design-lessons
-CAMERA_VFOV_DEG = 58.0  # measured; see design-lessons
+CAMERA_HFOV_DEG = 75.0  # measured from real frames at 1280x720; see design-lessons
+CAMERA_VFOV_DEG = 44.0  # measured; see design-lessons
 
 
 def geometry_hello_for_robot():

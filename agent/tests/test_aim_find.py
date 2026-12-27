@@ -74,7 +74,7 @@ def test_pose_picture_query_and_geometry_hello():
     pose = Pose(12.3, -4.5, 9.0, True)
     assert picture_query("find", pose, "abc", True) == (
         "purpose=find&aim_id=abc&yaw=12.3&pitch=-4.5&body_yaw=9.0&settled=1&clamped=1")
-    assert geometry_hello(87.6, 58.0, LIMITS)["geometry"]["yaw_max_deg"] == motion_gate.YAW_LIMIT_DEG
+    assert geometry_hello(75.0, 44.0, LIMITS)["geometry"]["yaw_max_deg"] == motion_gate.YAW_LIMIT_DEG
 
 
 def test_home_client_forwards_aim_and_duplex_hello_contains_geometry(monkeypatch):
@@ -87,4 +87,39 @@ def test_home_client_forwards_aim_and_duplex_hello_contains_geometry(monkeypatch
     assert calls == [{"command": "aim", "aim_id": "abc", "yaw_deg": 42.0, "pitch_deg": 0.0,
                       "max_deg_per_s": 25.0, "hold_s": 30.0}]
     hello = home_client.geometry_hello_for_robot()
-    assert hello["geometry"]["hfov_deg"] == 87.6 and hello["geometry"]["vfov_deg"] == 58.0
+    assert hello["geometry"]["hfov_deg"] == 75.0 and hello["geometry"]["vfov_deg"] == 44.0
+
+
+def test_run_camera_posts_the_picture_with_the_reached_pose(monkeypatch):
+    posts = []
+    stopping = threading.Event()
+    requests = queue.Queue()
+    requests.put((1, "a2", False, Pose(12.0, 0.0, 3.0, True)))
+    monkeypatch.setattr(home_body.home_ports, "HomePorts", lambda _base: type("Ports", (), {"base_for": lambda _self, _role: "http://home.example.com"})())
+    monkeypatch.setattr(home_body.home_pair, "ssl_context", lambda: None)
+
+    class Response:
+        def close(self):
+            stopping.set()
+
+    def post(request, **_kwargs):
+        posts.append(request)
+        return Response()
+
+    camera = type("Camera", (), {"get_frame_jpeg": lambda _self: b"jpeg"})()
+    monkeypatch.setattr(home_body.urllib.request, "urlopen", post)
+    home_body.run_camera(camera, "http://home.example.com", "cookie", stopping,
+                         find_requests=requests, find_generation=[1])
+    assert [p.data for p in posts] == [b"jpeg"]
+    assert posts[0].full_url.endswith("purpose=find&aim_id=a2&yaw=12.0&pitch=0.0&body_yaw=3.0&settled=1")
+
+
+def test_a_voice_releases_the_hold_only_after_the_head_has_arrived():
+    plan = home_body.CommandPlan()
+    plan.aim((0.0, -30.0), 100.0, 0.0, 60.0, 30.0, now=0.0)
+    plan.release_aim_hold(now=0.1)
+    assert plan.busy(), "noise while turning must not cancel the aim"
+    plan.steps = []
+    plan.still_until = 50.0
+    plan.release_aim_hold(now=1.0)
+    assert not plan.holding(1.0)
