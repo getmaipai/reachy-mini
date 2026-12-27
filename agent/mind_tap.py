@@ -7,10 +7,12 @@ import time
 _checked = 0.0
 _active = False
 _root = None
+_watch_was = False
+_last_state = {}
 
 
 def _watch():
-    global _checked, _active, _root
+    global _checked, _active, _root, _watch_was
     now = time.time()
     if now - _checked >= 1:
         _checked = now
@@ -19,13 +21,15 @@ def _watch():
             _active = now - os.stat(os.path.join(_root, "watch")).st_mtime <= 10
         except OSError:
             _active = False
+    if _active and not _watch_was:
+        for key, (value, changed, reason) in tuple(_last_state.items()):
+            _write("do", key, value, reason=reason, t=changed)
+    _watch_was = _active
     return _active
 
 
-def emit(lane, kind, summary, **extra):
+def _write(lane, kind, summary, **extra):
     try:
-        if not _watch():
-            return
         os.makedirs(_root, mode=0o700, exist_ok=True)
         os.chmod(_root, 0o700)
         path = os.path.join(_root, "events.jsonl")
@@ -35,7 +39,7 @@ def emit(lane, kind, summary, **extra):
                 tail = f.read().splitlines(keepends=True)
             with open(path, "wb") as f:
                 f.writelines(tail[1:])
-        row = {"lane": lane, "kind": kind, "summary": str(summary)[:300], "t": time.time()}
+        row = {"lane": lane, "kind": kind, "summary": str(summary)[:300], "t": extra.pop("t", time.time())}
         extra = {key: value for key, value in extra.items() if value is not None}
         if "reason" in extra: extra["reason"] = str(extra["reason"])[:120] or "unspecified"
         row.update(extra)
@@ -45,6 +49,18 @@ def emit(lane, kind, summary, **extra):
         os.chmod(path, 0o600)
     except Exception:
         pass
+
+
+def emit(lane, kind, summary, **extra):
+    try:
+        if _watch():
+            _write(lane, kind, summary, **extra)
+    except Exception:
+        pass
+
+
+def tick():
+    _watch()
 
 
 def frame(jpeg):
@@ -65,14 +81,15 @@ def frame(jpeg):
         pass
 
 
-_last_state = {}
-def _state(key, value, reason, interval=0.5):
-    now = time.monotonic()
+def _state(key, value, reason):
+    now = time.time()
     prior = _last_state.get(key)
-    if prior and prior[0] == value and now - prior[1] < interval:
+    if prior and prior[0] == value:
         return
-    _last_state[key] = (value, now)
-    emit("do", key, value, reason=str(reason)[:120])
+    watching = _watch()
+    _last_state[key] = (value, now, str(reason)[:120])
+    if watching:
+        _write("do", key, value, reason=str(reason)[:120], t=now)
 
 def mode(summary, reason):
     if summary not in {"starting", "idle", "listening", "thinking", "speaking", "reconnecting", "sleeping"}: return

@@ -1146,6 +1146,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
         except Exception:
             return None
     while not stopping.is_set():
+        mind_tap.tick()
         if find_requests is not None:
             try:
                 find = find_requests.get_nowait()
@@ -1154,6 +1155,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                 if look_now is not None:
                     look_now.clear()
                 if isinstance(find[3], str):                  # a refusal: (seq, aim_id, clamped, "held"), no picture
+                    mind_tap.event("do", "find_request", "taken", reason="head refused")
                     aim_id, clamped, blocked = find[1:]
                     target = home_ports.HomePorts(base).base_for("vision")
                     request = urllib.request.Request(target + "/api/devices/me/vision?" + picture_query("find", aim_id=aim_id, clamped=clamped, blocked=blocked),
@@ -1163,6 +1165,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                     except Exception as exc:
                         print(f"find upload failed: {type(exc).__name__}", file=sys.stderr, flush=True)
                     continue
+                mind_tap.event("do", "find_request", "taken")
                 seq, aim_id, clamped, pose = find
                 while not stopping.is_set() and seq == latest_find[0] and (settled is not None and time.monotonic() < settled()):
                     stopping.wait(0.05)
@@ -1633,6 +1636,7 @@ def main():
                     asked = command[1] if isinstance(command, tuple) else None
                     scan_explicit = bool(command[2]) if isinstance(command, tuple) and len(command) > 2 else False
                     voice_yaw = float(asked) if isinstance(asked, (int, float)) else None
+                    mind_tap.activity("searching", "head owner started a search")
                     scan_wanted, scan_since, scan_explicit = start_voice_search(
                         searching, scan_explicit, time.monotonic())
                     continue
@@ -1729,8 +1733,10 @@ def main():
                         reason = "already there"
                     elif head_owner.refusal("voice clear" if clear else "voice", now, change):
                         reason = "holding a face"
+                        mind_tap.event("think", "decision", "head refused", reason=reason)
                         heard_yaw = None            # no look around toward that voice: the head stays on the person
                     if reason:
+                        mind_tap.event("do", "move_skipped", reason, reason=reason)
                         if searching.is_set():
                             picture_after_turn(look_now, turned, 0.5, searching)
                         print(f"{stamp} turn: skipped ({reason}) head {current_yaw:.1f} -> {yaw:.1f} deg",
@@ -1778,6 +1784,8 @@ def main():
                     else:
                         reason = cues.start(command[1], home_gestures.bearing_yaw_deg(command[2]), aim, time.monotonic(), blocked)
                     outcome = "started" if reason is None else f"skipped ({reason})"
+                    if reason is not None:
+                        mind_tap.event("do", "move_skipped", reason, reason=reason)
                     if command[1] in GESTURE_CUES:
                         outcome = "ran" if reason is None else f"held, {reason}"
                         print(f"{time.strftime('%H:%M:%S')} gesture: {command[1]} {outcome}", file=sys.stderr, flush=True)
@@ -1853,6 +1861,7 @@ def main():
                     goal = (stop, SCAN_PITCH_DEG) if stop is not None else scan.target()
                     current = facing(robot.get_current_head_pose())[0]
                     duration = max(0.4, abs(goal[0] - current) / SCAN_DEG_PER_S)
+                    mind_tap.activity("searching", "head owner started wake scan")
                     aim = head_owner.move(robot, manager, goal[0], goal[1], duration, together=True, source="wake scan")
                     hold.clear()                    # looking around: what was held before says nothing now
                     busy_until = time.monotonic() + move_seconds() + SCAN_DWELL_S     # the head is there; the body follows
@@ -1957,6 +1966,8 @@ def main():
                 goal = follow_goal(aim, step, getattr(face, "ts", None), facing(robot.get_current_head_pose()), face_lead) if step is not None else None
                 if goal is not None:
                     duration = max(0.35, abs(step[0]) / 60)
+                    mind_tap.activity("following face", "head owner follows a face")
+                    mind_tap.event("think", "decision", "face lock-on", reason="face detected")
                     aim = head_owner.move(robot, manager, goal[0], goal[1], duration, source="face lock")      # a face lock follows the person
                     busy_until = now + (move_seconds() + MOVE_SETTLE_S if move_seconds() else 0.0)   # a glide never stops to settle
                 if step is not None and move_seconds():
@@ -1986,11 +1997,13 @@ def main():
                     and not spoken.holding(now) and last_command != "speak" and now >= busy_until):
                 goal = recenter.update(now, None, aim, False)
                 if goal is not None:
+                    mind_tap.activity("recentering", "head owner started recenter")
                     aim = head_owner.move(robot, manager, goal[0], goal[1], recenter_seconds(max(abs(aim[0]), abs(aim[1]))), source="recenter")    # a slow eased move toward the front, 60 degrees at most
                     hold.clear()
                     busy_until = now + 2 * move_seconds() + MOVE_SETTLE_S
                     face_steer = FaceSteer()
                     print(f"{time.strftime('%H:%M:%S')} turn: recentering, idle", file=sys.stderr, flush=True)
+                    mind_tap.activity("idle", "head owner went idle")
             stopping.wait(LOOP_S)
     finally:
         mind_camera_stop.set()

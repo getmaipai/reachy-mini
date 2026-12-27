@@ -1645,9 +1645,13 @@ class HomeVoice:
             return
         if not self.reply_started and player.position_ms() > 0:
             self.reply_started = True
+            self._mind_play_started = time.monotonic()
+            mind_tap.event("do", "speaking", "started")
             await self._trace(socket, "robot_play_started")
         if self.reply_started and self.reply_all_sent and player.drained():
             await self._trace(socket, "robot_play_finished")
+            duration = max(0.0, time.monotonic() - getattr(self, "_mind_play_started", time.monotonic()))
+            mind_tap.event("do", "speaking", "finished", reason=f"duration {duration:.2f} s")
             self.reply_trace = None
 
     async def _direction(self, socket, player):
@@ -1681,6 +1685,11 @@ class HomeVoice:
                                    impulse=bool(burst and burst["impulse"]), burst=burst)
                 direction = room_direction(doa, full)
                 own = self.body.voice_guard.active(time.monotonic())
+                if own and not getattr(self, "_mind_self_voice", False):
+                    self._mind_self_voice = True
+                    mind_tap.event("sense", "self_voice", "active")
+                elif not own:
+                    self._mind_self_voice = False
                 if direction is not None and player.ahead_s() <= 0 and not own:
                     await socket.send(json.dumps(source_feed.direction_message(direction)))
                 if own and self.evidence_on and player.ahead_s() <= 0:

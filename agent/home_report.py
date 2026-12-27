@@ -10,6 +10,7 @@ import os
 import mind_tap
 import threading
 import urllib.request
+import time
 
 from maipai_bot_host import health_record as _health
 from maipai_bot_host import power_panel
@@ -24,6 +25,15 @@ CPU_WARN_C, CPU_FAILED_C = 75.0, 85.0       # starting values: the processor slo
 # (volts, minutes left) from one discharge run; above the last point the time is "at least"
 CURVE = ((6.0, 7), (6.1, 12), (6.2, 30), (6.3, 50), (6.4, 60))
 _LIMITS = {"temp_warn_c": CPU_WARN_C, "temp_failed_c": CPU_FAILED_C}
+_mind_records = {}
+
+
+def _mind_record(kind, value):
+    now = time.monotonic()
+    prior, sent = _mind_records.get(kind, (None, -float("inf")))
+    if value != prior or now - sent >= 5.0:
+        mind_tap.event("sense", kind, str(value), reason="changed" if value != prior else "5 second refresh")
+        _mind_records[kind] = (value, now)
 
 
 def power_record(data, now):
@@ -112,6 +122,10 @@ def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=No
         connected=asleep is not None, resting=bool(asleep), in_turn=bool(talking), turn_state=voice, muted=False, tracking=bool(talking),
         reconnecting=bool(reconnecting), default_turn="listening", power=power or {"state": "unknown"}, health=health or {},
         null_battery=False, app_version=agent_version(), daemon_version=daemon_version, capabilities=capabilities)
+    if power:
+        _mind_record("power", f"{power.get('volts')} V; {power.get('state')}")
+    if health:
+        _mind_record("health", health.get("state", "unknown"))
     for missing, keys in ((not power, ("power", "on_battery", "battery_level")), (not health, ("health",))):
         if missing:
             for key in keys:

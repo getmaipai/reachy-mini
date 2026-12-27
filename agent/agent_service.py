@@ -1313,6 +1313,9 @@ class Companion:
     def _wake_home(self, why):
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
         self._end_rest()
+        mind_tap.mode("idle", "awake with no active session")
+        bearing = BEARINGS.at_wake(self.heard_at) if why == "wake word" and self.heard_at else None
+        mind_tap.event("sense", "wake", why, reason="no clear direction" if bearing is None else f"{bearing:.0f}")
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
         self.quiet_ready = why in ("revive", "resume", "look", "announce", "soft word", "question asked")       # a look wakes it softly: no chime
         if why == "soft word":
@@ -1341,7 +1344,6 @@ class Companion:
             except Exception as ex:
                 log(f"could not raise listening antennas: {ex}. The wake still continues.")
         if not offline:
-            bearing = BEARINGS.at_wake(self.heard_at) if why == "wake word" and self.heard_at else None
             if why == "wake word":
                 log("wake word came from " + ("no clear direction" if bearing is None else f"{bearing:.0f} degrees (left is positive)"))
             since = self.heard_at if why == "wake word" else None
@@ -1613,7 +1615,8 @@ class Companion:
         words = "words" in str(line)
         if words and (wake.clip is None or len(wake.clip.pcm) < WORDS_MIN_CLIP_S * 32000):
             soft.quiet_until = 0.0                                  # a click must not shut out the real words that follow it
-            self.stats().ignored("name", "no speech to send")      # a click or a cough: nothing for Home to read, so nobody is woken
+            self.stats().ignored("name", "no speech to send")
+            mind_tap.event("think", "decision", "soft wake dropped", reason="no speech to send")      # a click or a cough: nothing for Home to read, so nobody is woken
             return False
         if words:
             self.words_used(time.time())
@@ -1656,6 +1659,7 @@ class Companion:
             log(f"could not lift the head after the soft wake: {ex}. It still hears and answers.")
 
     def soft_dropped(self):
+        mind_tap.event("think", "decision", "soft wake dropped", reason="Home declined")
         """Home judged the words were not for the robot: close the conversation with no sound and no move."""
         self.soft_until = 0.0
         log("the words were not for the robot: back to sleep, quietly")
@@ -2255,15 +2259,19 @@ class Companion:
             line = names.get()
             if not waiting or self.app_running:
                 self.stats().ignored("name", "conversation")
+                mind_tap.event("think", "decision", "sound ignored", reason="conversation active")
             elif now < self.cooldown:
                 self.stats().ignored("name", "cooldown")
+                mind_tap.event("think", "decision", "sound ignored", reason="wake cooldown")
                 log(f"heard its name ({line}) {self.cooldown - now:.0f} s too soon after the last wake: ignored")
             elif now < self.soft_hold_until:
                 self.stats().ignored("name", "after a conversation")
+                mind_tap.event("think", "decision", "sound ignored", reason="post conversation hold")
             elif SOFT_WORD_MODE == "words" and not self._soft().enabled:
                 pass            # Home has not turned the soft wake word on: a burst costs nothing and counts toward nothing
             elif SOFT_WORD_MODE == "words" and not self.words_allowed(now):
                 self.stats().ignored("name", "hourly limit")
+                mind_tap.event("think", "decision", "sound ignored", reason="hourly limit")
             elif SOFT_WORD_MODE == "shadow":
                 try:
                     self.shadow().hit(time.monotonic(), float(str(line).split()[1]))
@@ -2490,6 +2498,7 @@ class Companion:
                     continue
                 if not (waiting and not self.app_running):
                     self.stats().ignored("wake word", "conversation")        # counted, never silent
+                    mind_tap.event("think", "decision", "sound ignored", reason="conversation active")
                 if waiting and not self.app_running:
                     log(f"heard the wake word ({heard})")
                     self.stats().wake()

@@ -70,3 +70,28 @@ def test_hook_helpers_emit_valid_events(monkeypatch, tmp_path):
     event = json.loads((tmp_path / "events.jsonl").read_text().splitlines()[0])
     assert event["lane"] == "do" and event["kind"] == "mode"
     assert len(event["summary"]) <= 300 and len(event["reason"]) <= 120
+
+
+def test_state_changes_are_kept_unwatched_and_replayed_with_change_time(monkeypatch, tmp_path):
+    tap = load(monkeypatch, tmp_path)
+    tap.mode("idle", "started")
+    changed = tap._last_state["mode"][1]
+    tap.mode("listening", "wake")
+    changed = tap._last_state["mode"][1]
+    assert not (tmp_path / "events.jsonl").exists()
+    (tmp_path / "watch").touch()
+    tap._checked = 0
+    tap.tick()
+    rows = [json.loads(line) for line in (tmp_path / "events.jsonl").read_text().splitlines()]
+    assert [(row["kind"], row["summary"]) for row in rows] == [("mode", "listening")]
+    assert rows[0]["t"] == changed
+
+
+def test_unchanged_state_is_not_reemitted(monkeypatch, tmp_path):
+    tap = load(monkeypatch, tmp_path)
+    (tmp_path / "watch").touch()
+    tap.mode("idle", "started")
+    tap.mode("idle", "repeat")
+    tap.tick()
+    rows = [json.loads(line) for line in (tmp_path / "events.jsonl").read_text().splitlines()]
+    assert len(rows) == 1
