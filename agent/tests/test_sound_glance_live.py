@@ -96,7 +96,7 @@ def test_sound_cancels_a_pending_voice_search_and_glances_back(monkeypatch, caps
     quiet(monkeypatch)
     monkeypatch.setenv("AGENT_SCAN", "1")
     manager, stdin = start(monkeypatch)
-    stdin.lines.extend((json.dumps({"command": "scan"}),
+    stdin.lines.extend((json.dumps({"command": "scan", "explicit": True}),
                         json.dumps({"command": "sound", "yaw_deg": 40.0})))
     assert wait_for(lambda: len(yaws(manager)) >= 2, 6.0)
     seen = yaws(manager)

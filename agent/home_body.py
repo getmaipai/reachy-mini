@@ -59,6 +59,7 @@ FACE_PITCH_DEG = 16.0            # measured: 18 to 20 degrees per unit of pictur
 NOSE_Y = 0.12                    # the detector reports the nose; holding it a little low in the picture puts the eyes in the middle
 SEARCH_GAP_S = 30.0              # she looks for a speaker at most once per this long
 NO_FACE_SCAN_S = 2.0             # ... and only when no face has been in view for this long
+SOUND_OVER_SEEK_S = 2.0          # a sound cue this soon after a search began replaces it
 LOOK_CONFIRM_S = 1.0             # no face for this long after being spoken to before she looks away
 LOOK_DEG_PER_S = 70.0            # non-search gaze steering
 # Pitch is positive nose down, so looking up is negative. A seated adult's eyes (about 1.2 m) are 7 to 14 degrees above a camera
@@ -1723,10 +1724,12 @@ def main():
                         print(f"{stamp} turn: head {current_yaw:.1f} -> {yaw:.1f} deg", file=sys.stderr, flush=True)
                 elif name == "cue":
                     if command[1] == "sound":
-                        if scan_wanted and not scan_explicit:
-                            scan_wanted = False
+                        # Home asks for a search and then the glance for a bark (duplexSession "dog_barking"): the glance wins over
+                        # a search still pending, or one that only just began. A seek already under way carries on.
+                        if scan_wanted:
+                            scan_wanted = scan_explicit = False
                             finish_voice_search(searching, look_now, turned)
-                        if search.steps and not search.explicit:
+                        if search.steps and (not search.explicit or time.monotonic() - search.started < SOUND_OVER_SEEK_S):
                             search.steps = []
                             search.running = False
                             finish_voice_search(searching, look_now, turned)

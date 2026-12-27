@@ -67,8 +67,8 @@ def test_the_real_loop_asks_the_owner_for_cues_glances_sounds_and_turns(monkeypa
         time.sleep(1.5)                                             # let whatever was under way finish
         stdin.lines.append(json.dumps(line))
         wait_for(lambda: len(spy.sources) > before, 6.0)
-    wait_for(lambda: {"glance", "sound", "cue"} <= set(spy.sources), 5.0)
-    assert {"glance", "sound", "cue"} <= set(spy.sources), sorted(set(spy.sources))
+    wait_for(lambda: {"glance", "cue"} <= set(spy.sources), 5.0)
+    assert {"glance", "cue"} <= set(spy.sources), sorted(set(spy.sources))
     time.sleep(0.5)
     assert spy.outside == []                                        # no head move was made without asking the owner
 

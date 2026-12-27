@@ -859,3 +859,5 @@ The camera captures 1280x720, and three different widths were in the code and do
 3. When already awake, a wake word or antenna touch posts the heard pose (`[0.25, -0.25]`, 0.3 seconds) before Home opens. From sleep, the existing wake move remains. The pose also runs for local commands while Home is away.
 4. Home raises the listening pose only for wake word, antenna or stare sessions, immediately after body start and before the face read. Soft checks and reconnects do not claim a person is talking to the robot.
 5. The wake listener handoff waits up to 1.5 seconds. It previously timed out at 0.4 seconds and could discard a quiet clip containing the robot's name.
+
+For a bark Home sends `seek` (an explicit search) and then `glance_sound`. The body helper drops a search that is still pending, or only just began (`SOUND_OVER_SEEK_S`), when the sound glance arrives, so the glance runs and no search sweeps behind.
