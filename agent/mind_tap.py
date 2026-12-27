@@ -41,7 +41,7 @@ def _write(lane, kind, summary, **extra):
                 f.writelines(tail[1:])
         row = {"lane": lane, "kind": kind, "summary": str(summary)[:300], "t": extra.pop("t", time.time())}
         extra = {key: value for key, value in extra.items() if value is not None}
-        if "reason" in extra: extra["reason"] = str(extra["reason"])[:120] or "unspecified"
+        if "reason" in extra: extra["reason"] = str(extra["reason"])[:120]
         row.update(extra)
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         with os.fdopen(fd, "a") as f:
@@ -97,5 +97,23 @@ def mode(summary, reason):
 
 def activity(summary, reason): _state("body_activity", summary, reason)
 
+# Kinds read in fast loops: the same line again within this many seconds is dropped.
+_REPEAT_S = {"face": 0.5, "heard_sound": 0.5, "handling": 5.0}
+_said = {}
+
+
 def event(lane, kind, summary, reason=""):
-    emit(lane, kind, summary, reason=str(reason)[:120])
+    """Never raises and never changes the caller. Pass a callable for text that has to be built: it is called only while watched."""
+    try:
+        if not _watch():
+            return
+        summary = summary() if callable(summary) else summary
+        reason = reason() if callable(reason) else reason
+        now = time.monotonic()
+        prior = _said.get(kind)
+        if kind in _REPEAT_S and prior and prior[0] == summary and now - prior[1] < _REPEAT_S[kind]:
+            return
+        _said[kind] = (summary, now)
+        emit(lane, kind, summary, reason=str(reason)[:120] or None)
+    except Exception:
+        pass

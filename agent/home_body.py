@@ -139,7 +139,7 @@ def face_target(opener=urllib.request.urlopen):
             return None
         found = Reading((float(face["x"]), float(face["y"])))
         found.ts = face.get("ts")
-        mind_tap.event("sense", "face", f"face position x={found[0]:.2f} y={found[1]:.2f}")
+        mind_tap.event("sense", "face", lambda: f"face position x={found[0]:.2f} y={found[1]:.2f}")
         return found
     except Exception:
         return None
@@ -218,7 +218,7 @@ def plan_move(now_yaw, now_pitch, yaw, pitch, duration, source):
 def move_log(source, now_yaw, yaw, pitch, seconds, now_pitch=None):
     """One line for home.log: who moved the head, from where to where, and for how long."""
     tilt = f"{pitch:.1f}" if now_pitch is None else f"{now_pitch:.1f} -> {pitch:.1f}"
-    mind_tap.event("do", "head_move", f"target yaw {yaw:.1f}, pitch {pitch:.1f}; source {source}")
+    mind_tap.event("do", "head_move", lambda: f"target yaw {yaw:.1f}, pitch {pitch:.1f}; source {source}")
     return f"move: {source} head {now_yaw:.1f} -> {yaw:.1f} deg, pitch {tilt}, {seconds:.1f} s"
 
 
@@ -1100,12 +1100,7 @@ def finish_voice_search(searching, look_now, turned):
 
 def trace_frame(kind, status, posted_at, held_s):
     """One timing row per picture in the turn trace: when, which kind, how long Home took. Never the picture. Off unless AGENT_TURN_TRACE is set."""
-    try:
-        import mind_tap
-        elapsed = round((time.perf_counter() - posted_at) * 1000)
-        mind_tap.event("sense", "frame_status", f"{kind}; HTTP {status}; {elapsed} ms", reason="camera report")
-    except Exception:
-        pass
+    mind_tap.event("sense", "frame_status", lambda: f"{kind}; HTTP {status}; {round((time.perf_counter() - posted_at) * 1000)} ms", reason="camera report")
     path = os.environ.get("AGENT_TURN_TRACE")
     if not path:
         return
@@ -1348,7 +1343,7 @@ def run_due_cues(cues, head_owner, robot, manager, now):
     for index, step in enumerate(steps):
         outward = kind in home_gestures.GLANCES + ("startle",) and step[0] == "head" and index == 0
         source = ("cue" if kind in ("sound", "startle") else "glance") if outward else "cue"
-        mind_tap.event("do", "head_move", f"target yaw {step[0]:.1f}, pitch {step[1]:.1f}; source {source}")
+        mind_tap.event("do", "head_move", lambda: "cue step " + " ".join(str(v) for v in step) + f"; source {source}")
         if index == 0 and not getattr(cues, "announced", True):
             cues.announced = True
             print(f"{time.strftime('%H:%M:%S')} cue: {kind}" + (f" ({cues.why})" if getattr(cues, "why", None) else "") + " ran", file=sys.stderr, flush=True)
@@ -1478,7 +1473,7 @@ def main():
     robot = open_robot(lambda **kwargs: ReachyMini(connection_mode="localhost_only", log_level="ERROR", **kwargs))
     cap_set_target(robot)     # before anything can move: every target from here on passes the speed ceiling
     camera = None
-    mind_camera_stop = threading.Event()
+    mind_camera_stop = []     # filled to stop the Mind page's picture thread (not an Event: tests count the helper's events)
     mind_camera_thread = None
     wobbler = None
     manager = None
@@ -1492,14 +1487,13 @@ def main():
         if camera is not None:
             def mind_camera_feed():
                 try:
-                    import mind_tap
-                    while not mind_camera_stop.is_set():
+                    while not mind_camera_stop:
                         try:
                             if mind_tap._watch():
                                 mind_tap.frame(camera.get_frame_jpeg())
                         except Exception:
                             pass
-                        mind_camera_stop.wait(0.5)
+                        time.sleep(0.5)
                 except Exception:
                     pass
             mind_camera_thread = threading.Thread(target=mind_camera_feed, daemon=True)
@@ -2006,7 +2000,7 @@ def main():
                     mind_tap.activity("idle", "head owner went idle")
             stopping.wait(LOOP_S)
     finally:
-        mind_camera_stop.set()
+        mind_camera_stop.append(True)
         if mind_camera_thread is not None:
             mind_camera_thread.join(timeout=1)
         try:

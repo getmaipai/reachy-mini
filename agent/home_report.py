@@ -123,9 +123,9 @@ def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=No
         reconnecting=bool(reconnecting), default_turn="listening", power=power or {"state": "unknown"}, health=health or {},
         null_battery=False, app_version=agent_version(), daemon_version=daemon_version, capabilities=capabilities)
     if power:
-        _mind_record("power", f"{power.get('volts')} V; {power.get('state')}")
+        _mind_record("power", " ".join(f"{k}={v}" for k, v in power.items()))
     if health:
-        _mind_record("health", health.get("state", "unknown"))
+        _mind_record("health", str(health.get("state", "unknown")))
     for missing, keys in ((not power, ("power", "on_battery", "battery_level")), (not health, ("health",))):
         if missing:
             for key in keys:

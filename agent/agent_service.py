@@ -1313,9 +1313,7 @@ class Companion:
     def _wake_home(self, why):
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
         self._end_rest()
-        mind_tap.mode("idle", "awake with no active session")
-        bearing = BEARINGS.at_wake(self.heard_at) if why == "wake word" and self.heard_at else None
-        mind_tap.event("sense", "wake", why, reason="no clear direction" if bearing is None else f"{bearing:.0f}")
+        mind_tap.event("sense", "wake", why)
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
         self.quiet_ready = why in ("revive", "resume", "look", "announce", "soft word", "question asked")       # a look wakes it softly: no chime
         if why == "soft word":
@@ -1344,6 +1342,7 @@ class Companion:
             except Exception as ex:
                 log(f"could not raise listening antennas: {ex}. The wake still continues.")
         if not offline:
+            bearing = BEARINGS.at_wake(self.heard_at) if why == "wake word" and self.heard_at else None
             if why == "wake word":
                 log("wake word came from " + ("no clear direction" if bearing is None else f"{bearing:.0f} degrees (left is positive)"))
             since = self.heard_at if why == "wake word" else None
@@ -1659,8 +1658,8 @@ class Companion:
             log(f"could not lift the head after the soft wake: {ex}. It still hears and answers.")
 
     def soft_dropped(self):
-        mind_tap.event("think", "decision", "soft wake dropped", reason="Home declined")
         """Home judged the words were not for the robot: close the conversation with no sound and no move."""
+        mind_tap.event("think", "decision", "soft wake dropped", reason="Home declined")
         self.soft_until = 0.0
         log("the words were not for the robot: back to sleep, quietly")
         self.home.sleep()
@@ -2731,7 +2730,6 @@ def app_version():
 
 
 def main():
-    mind_tap.mode("starting", "MaiPai Agent service started")
     if setting("AGENT_BRAIN_MODE", "agent") == "stock":
         log("Stock is selected; agent behavior is disabled")
         return

@@ -385,7 +385,7 @@ class BodyFeatures:
                     self.reflex_done = True
                     self.stretch_reacted = True
                     self.last_reflex = now
-                    mind_tap.event("sense", "heard_sound", f"direction {round(heard, 1)} degrees; speech")
+                    mind_tap.event("sense", "heard_sound", lambda: f"direction {round(heard, 1)} degrees; speech")
                     self._sound_cue({"command": "sound", "yaw_deg": round(heard, 1)}, now)      # a glance toward it and back; a held angle is never a direction: only a fresh reading counts
                     print(f"sound: glance toward {heard:.0f} deg (a fresh bearing)", file=sys.stderr, flush=True)
         decision = "no reaction"
@@ -932,10 +932,7 @@ EVIDENCE_FACE_KEEP_S = 1.5         # a face seen this recently still counts, wit
 def trace_turn(path, doa, full, playing):
     """One row of what the head is doing: angles only, never audio or words. Off unless AGENT_TURN_TRACE is set."""
     try:
-        try:
-            mind_tap.event("sense", "heard_sound", "direction sampled; " + ("speech" if doa.get("speech_detected") else "not speech"), reason="sound direction changed")
-        except Exception:
-            pass
+        mind_tap.event("sense", "heard_sound", lambda: "direction sampled; " + ("speech" if doa.get("speech_detected") else "not speech"), reason="sound direction changed")
         if os.path.exists(path) and os.path.getsize(path) > TRACE_MAX_BYTES:
             os.replace(path, path + ".1")
         try:
@@ -1651,7 +1648,7 @@ class HomeVoice:
         if self.reply_started and self.reply_all_sent and player.drained():
             await self._trace(socket, "robot_play_finished")
             duration = max(0.0, time.monotonic() - getattr(self, "_mind_play_started", time.monotonic()))
-            mind_tap.event("do", "speaking", "finished", reason=f"duration {duration:.2f} s")
+            mind_tap.event("do", "speaking", "finished", reason=lambda: f"duration {duration:.2f} s")
             self.reply_trace = None
 
     async def _direction(self, socket, player):
@@ -1798,6 +1795,11 @@ async def main():
 
     threading.Thread(target=read_commands, daemon=True).start()
     voice = HomeVoice()
+    async def mind_ticks():       # so a viewer who opens the Mind page sees the current mode at once
+        while True:
+            mind_tap.tick()
+            await asyncio.sleep(1)
+    ticking = asyncio.ensure_future(mind_ticks())  # noqa: F841  (kept so the task is not collected)
     paired = voice.paired()
     mind_tap.mode("idle", "Home session started")
     emit("UP paired" if paired else "UP unpaired")
