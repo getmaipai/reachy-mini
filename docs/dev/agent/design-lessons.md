@@ -868,3 +868,7 @@ The dashboard mind view opens a short lived watch window on the robot. The tap w
 
 A hook must not be able to change what the robot does: a text format error in one stopped head moves in tests. Text that has to be built is passed as a function, called inside the tap's own error guard and only while watched.
 Mind word and Home vision hooks stay behind `_watch()`; scene summaries are requested only for an open viewer.
+
+## Stay with the person who prompted (2026-12-27)
+
+Home's wake bearing now starts a person lock. If no bearing is available, the first face followed starts it. The shared head owner refuses voice turns, search, idle recentering and ordinary glances while that lock is active; it allows a sudden sound glance and its return. A spoken movement request releases the lock. When Home answers a different direction at least 45 degrees away, the body takes a new lock before turning. The robot is off; these paths are covered by tests but have not been validated on hardware.

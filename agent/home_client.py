@@ -461,12 +461,18 @@ class BodyFeatures:
         elif value == "listening":
             self.turn_clock.end(now)
         if value == "speaking":
+            heard = getattr(self, "_heard_target", None)
+            locked = getattr(self, "_last_lock_target", None)
+            if heard is not None and (locked is None or abs(heard - locked) >= 45.0):
+                self.send_turn(heard, time.monotonic(), lock=True)
+                self._last_lock_target = heard
             self._command("speak")
         elif value in ("listening", "thinking"):
             if value == "listening":
                 self._why = None            # only a stretch of silence re-arms the early turn, not every listening
             if value == "thinking":
                 heard = None
+                self._heard_target = None
                 now = time.monotonic() if now is None else now
                 target = stable_target(self.turn_samples, now)
                 fresh = [reading for when, reading in self.turn_samples if now - when <= TURN_WINDOW_S]
@@ -477,6 +483,7 @@ class BodyFeatures:
                 elif target is not None:
                     clear = self.is_clear(target, now)
                     heard = target
+                    self._heard_target = target
                     vetted = self.vet_voice_turn(target, now, clear)
                     if vetted is not None:
                         print(f"turn: samples={len(fresh)} spread=[{min(fresh):.1f},{max(fresh):.1f}] "
@@ -657,7 +664,7 @@ class BodyFeatures:
         agree = [t for when, t in self.turn_samples if now - when <= TURN_WINDOW_S and abs(t - target) <= TURN_TOLERANCE_DEG]
         return len(agree) >= REVERSE_READINGS
 
-    def send_turn(self, target, now, clear=False):
+    def send_turn(self, target, now, clear=False, lock=False):
         self.prev_target = self.head_deg if self.head_deg is not None else (self.last_target[1] if self.last_target else None)
         if self.head_deg is not None:
             self.turn_log = (list(self.turn_log) + [(now, target - self.head_deg)])[-4:]
@@ -666,6 +673,9 @@ class BodyFeatures:
         command = {"command": "turn_to", "yaw": target}
         if clear:
             command["clear"] = True         # the body may switch away from a held face for this speaker
+        if lock:
+            command["lock"] = True
+            self._last_lock_target = target
         self._enqueue(json.dumps(command) + "\n")
         self.turn_samples = []          # the turn used these readings; start fresh next time
         self.turning_until = now + TURN_SETTLE_S
@@ -674,7 +684,7 @@ class BodyFeatures:
         """Face the voice that woke the robot. The daemon still holds that direction just after the wake word."""
         target = head_target_deg(doa, full, mic_active=True)
         if target is not None:
-            self.send_turn(target, now, clear=True)
+            self.send_turn(target, now, clear=True, lock=True)
         else:
             print("turn: the wake read gave no usable direction", file=sys.stderr, flush=True)
 
@@ -688,7 +698,7 @@ class BodyFeatures:
         bearing, self.wake_bearing = self.wake_bearing, None
         if bearing is not None:
             print(f"turn: wake bearing {bearing:.1f} deg, heard while the wake word was said", file=sys.stderr, flush=True)
-            self.send_turn(max(-TURN_LIMIT_DEG, min(TURN_LIMIT_DEG, bearing)), time.monotonic(), clear=True)
+            self.send_turn(max(-TURN_LIMIT_DEG, min(TURN_LIMIT_DEG, bearing)), time.monotonic(), clear=True, lock=True)
             return
         loop = asyncio.get_running_loop()
         doa = full = None

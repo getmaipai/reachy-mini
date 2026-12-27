@@ -186,6 +186,35 @@ def test_thinking_state_sends_turn_to_before_the_state_command(monkeypatch):
     assert body.turn_samples == []                      # the turn consumed the readings
 
 
+def test_answering_a_person_sixty_degrees_away_sends_a_locked_turn():
+    import home_client
+
+    body = home_client.BodyFeatures(enabled=True)
+    body.proc = FakeProc()
+    body._last_lock_target = 0.0
+    now = time.monotonic()
+    for offset in (0.1, 0.2, 0.3):
+        body.note_direction(now - offset, 60.0)
+    body.state("thinking", now)
+    body.state("speaking", now + 0.1)
+    lines = [json.loads(line) for line in body.lines.queue if '"scan"' not in line]
+    locked_turns = [line for line in lines if line.get("lock") is True]
+    assert len(locked_turns) == 1 and locked_turns[0]["yaw"] == pytest.approx(60.0)
+
+
+def test_thinking_turn_never_locks():
+    import home_client
+
+    body = home_client.BodyFeatures(enabled=True)
+    body.proc = FakeProc()
+    now = time.monotonic()
+    for offset in (0.1, 0.2, 0.3):
+        body.note_direction(now - offset, 20.0)
+    body.state("thinking", now)
+    turn = next(json.loads(line) for line in body.lines.queue if '"turn_to"' in line)
+    assert "lock" not in turn
+
+
 def test_thinking_state_without_enough_readings_sends_no_turn(monkeypatch):
     import home_client
 
@@ -403,6 +432,25 @@ def test_turn_to_moves_head_and_body_together_and_holds(monkeypatch):
     assert move.start_antennas == (0.1, -0.1)
     assert manager.robot.weights == ["off", home_body.DETECT_WEIGHT]   # reconnected, and it never gets the head
     assert manager.tracking == []
+
+
+def test_turn_to_lock_true_locks_owner_before_moving(monkeypatch):
+    import home_body
+
+    locked = []
+    real_lock = home_body.head_control.HeadController.lock
+    def lock(owner, yaw):
+        locked.append(yaw)
+        return real_lock(owner, yaw)
+    monkeypatch.setattr(home_body.head_control.HeadController, "lock", lock)
+    holder = {}
+    run_main(monkeypatch, [json.dumps({"command": "turn_to", "yaw": 60.0, "lock": True})], holder)
+    manager = holder["manager"]
+    deadline = time.monotonic() + 5
+    while not manager.moves and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert locked == [60.0]
+    assert manager.moves and manager.moves[0].target_head_pose[-1] == 60.0
 
 
 def test_turn_to_is_skipped_right_after_speak(monkeypatch):
