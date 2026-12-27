@@ -1545,7 +1545,8 @@ class Companion:
         if not on or self.handled or GUARD.faulted or now - self.resting > STARE_REST_MIN * 60:
             return self._sleep_home("done resting")
         self.start_watcher()
-        if now >= self.rest_sway_at:
+        import thermal_shed
+        if not thermal_shed.SHED.idle_still and now >= self.rest_sway_at:
             self.rest_sway_at = now + REST_SWAY_S
             self._sway()
 
@@ -2081,7 +2082,8 @@ class Companion:
 
     def _sway(self):
         """A slow look to one side and then the other while waiting: never sitting up frozen."""
-        if self.handled:
+        import thermal_shed
+        if self.handled or thermal_shed.SHED.idle_still:
             return
         try:
             if self.sway is None:
@@ -2114,6 +2116,9 @@ class Companion:
     def rest_gesture_play(self, cue):
         """A nod (the head dips and returns) or a perk (a small tilt and back), from where the head is now, through the one head owner
         and the daemon's governed motion: the same path as the rest sway."""
+        import thermal_shed
+        if thermal_shed.SHED.gestures_suspended:
+            return
         self.rest_gesture_at = time.monotonic()
 
         def play():

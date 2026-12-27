@@ -1179,6 +1179,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
     last_asked_at = None          # monotonic time of the last posted ask frame, if any
     heard_at = 0.0                # when that ask was heard, on the trace's own clock
     due = None                    # monotonic time the next background picture is due, while a wait is running
+    last_frame_at = None
     scene_url = base + "/api/devices/me/vision?purpose=scene"
     ask_url = base + "/api/devices/me/vision?purpose=ask"
     latest_find = find_generation if find_generation is not None else [0]
@@ -1272,11 +1273,17 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
             late = settled() - time.monotonic()            # the turn may have started while we waited
             if late > 0 and stopping.wait(min(late, started + ASK_MAX_WAIT_S - time.monotonic())):
                 break
+        import thermal_shed
+        if not thermal_shed.SHED.background_due(time.monotonic(), last_frame_at, urgent=asked or arrived):
+            if stopping.wait(max(0.01, 1.0 / thermal_shed.SHED.vision_hz - (time.monotonic() - (last_frame_at or time.monotonic())))):
+                break
+            continue
         if not succeeded and camera is not None and not wait_for_light(camera, stopping):
             break
         jpeg = camera.get_frame_jpeg() if camera is not None else None
         if not jpeg:
             continue
+        last_frame_at = time.monotonic()
         kind, posted_at = ("ask" if asked else "scene"), time.perf_counter()
         held_s = posted_at - heard_at if asked else None      # speech start to the picture being taken
         try:
@@ -1408,9 +1415,9 @@ def run_due_cues(cues, head_owner, robot, manager, now):
 TIME_SCALE = float(os.environ.get("AGENT_TIME_SCALE", "1") or 1)    # tests only: the idle look-about schedule runs this many times faster
 
 
-def idle_gaze_step(gaze, cues, hold, aim, now, busy, interest_on=False):
+def idle_gaze_step(gaze, cues, hold, aim, now, busy, interest_on=False, idle_still=False):
     """Start a slow look about when the robot is awake and idle: no face held, nothing under way. True when one started."""
-    if interest_on or busy or cues.active() or hold.holding(now) or room_is_empty():        # interest_on (robot.gaze_interest, HUM-95): no random look about or look back to an empty place
+    if idle_still or interest_on or busy or cues.active() or hold.holding(now) or room_is_empty():        # interest_on (robot.gaze_interest, HUM-95): no random look about or look back to an empty place
         return False
     started = []
     seam = gaze_mod.ReachyGaze(lambda _kind, yaw, seconds: started.append(cues.start("about", yaw, aim, now, hold=seconds) is None))
@@ -1870,9 +1877,10 @@ def main():
                     face_steer = FaceSteer(chasing=True)      # after the cue, settle on the face once
                 busy_until = max(busy_until, cues.busy_until)  # no face steering while a cue is under way
                 import handling_watch
+                import thermal_shed
                 if idle_gaze_step(gaze, cues, hold, aim, time.monotonic(), scan is not None or search.steps or searching.is_set()
                                   or spoken.busy() or last_command == "speak" or handling_watch.blocked() or time.monotonic() < busy_until,
-                                  interest_on=gaze_interest.is_set()):
+                                  interest_on=gaze_interest.is_set(), idle_still=thermal_shed.SHED.idle_still):
                     busy_until = max(busy_until, cues.busy_until)
             now = time.monotonic()
             head[0] = busy_until

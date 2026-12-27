@@ -6,6 +6,10 @@ summary: "Lessons from testing the MaiPai Agent on Reachy Mini, including reliab
 ---
 # the agent design lessons
 
+## Thermal load shedding is not yet proven on the robot
+
+The agent uses the shared thermal governor to slow background vision, pause gestures, and stop idle looks as the computer heats up. Offline tests cover the hooks and cooling recovery. This behavior has not yet been proven on a Reachy Mini robot.
+
 This page records reliability findings from testing the MaiPai Agent on Reachy Mini.
 
 ## Home calls use the ports Home leased to this robot (2026-12-22)
