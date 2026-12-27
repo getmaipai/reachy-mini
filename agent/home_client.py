@@ -921,7 +921,7 @@ TURN_LIMIT_DEG = motion_gate.YAW_LIMIT_DEG   # body plus head reach about 225 de
 TRACE_MAX_BYTES = 4_000_000
 FACE_URL = DAEMON_API + "/api/media/tracking/face"
 EVIDENCE_HALF_VIEW_DEG = 30.0      # the camera is taken to cover a voice this close to where the head points (the lens sees about 51 each way)
-EVIDENCE_TAN_HALF_FOV = 640 / 518  # the same pinhole as host/maipai_body/people/source_evidence.py
+EVIDENCE_TAN_HALF_FOV = math.tan(math.radians(CAMERA_HFOV_DEG / 2))  # the one measured camera width
 EVIDENCE_FACE_KEEP_S = 1.5         # a face seen this recently still counts, with its age
 
 

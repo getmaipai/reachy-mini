@@ -123,3 +123,11 @@ def test_a_voice_releases_the_hold_only_after_the_head_has_arrived():
     plan.still_until = 50.0
     plan.release_aim_hold(now=1.0)
     assert not plan.holding(1.0)
+
+
+def test_a_face_bearing_uses_the_one_measured_camera_width():
+    import math
+
+    import home_client
+
+    assert home_client.EVIDENCE_TAN_HALF_FOV == pytest.approx(math.tan(math.radians(home_client.CAMERA_HFOV_DEG / 2)))

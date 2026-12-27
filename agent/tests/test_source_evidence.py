@@ -35,13 +35,13 @@ def test_a_face_in_the_middle_of_the_picture_is_at_the_voice_the_head_faces():
                       "faces": [{"bearing_deg": 20.0, "age_ms": 0.0}], "head_yaw_deg": 20.0, "looked": True}
 
 
-def test_a_face_at_the_edge_of_the_picture_is_about_fifty_degrees_off_the_head():
+def test_a_face_at_the_edge_of_the_picture_is_half_the_camera_width_off_the_head():
     import home_client
     ev = home_client.SourceEvidence()
     right = ev.sample(doa(90), full(0), face(1.0), now=1.0, settled=True, t_ns=1)
-    assert right["faces"][0]["bearing_deg"] == pytest.approx(-51.0, abs=0.5)      # right of the picture is a negative bearing
+    assert right["faces"][0]["bearing_deg"] == pytest.approx(-37.5, abs=0.5)      # right of the picture is a negative bearing
     left = home_client.SourceEvidence().sample(doa(90), full(0), face(-0.5), now=1.0, settled=True, t_ns=1)
-    assert left["faces"][0]["bearing_deg"] == pytest.approx(31.7, abs=0.5)
+    assert left["faces"][0]["bearing_deg"] == pytest.approx(21.0, abs=0.5)
 
 
 def test_no_speech_or_missing_state_gives_no_sample():
