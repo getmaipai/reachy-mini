@@ -26,6 +26,7 @@ from maipai_bot_host.aim import AimLimits, Pose, parse_aim, picture_query
 import humane_move
 import motion_gate
 import speaker
+import mind_tap
 from motion_gate import YAW_LIMIT_DEG, MOVE_SETTLE_S   # the limits live in motion_gate.py, the one gate
 
 
@@ -138,6 +139,7 @@ def face_target(opener=urllib.request.urlopen):
             return None
         found = Reading((float(face["x"]), float(face["y"])))
         found.ts = face.get("ts")
+        mind_tap.event("sense", "face", f"face position x={found[0]:.2f} y={found[1]:.2f}")
         return found
     except Exception:
         return None
@@ -216,11 +218,7 @@ def plan_move(now_yaw, now_pitch, yaw, pitch, duration, source):
 def move_log(source, now_yaw, yaw, pitch, seconds, now_pitch=None):
     """One line for home.log: who moved the head, from where to where, and for how long."""
     tilt = f"{pitch:.1f}" if now_pitch is None else f"{now_pitch:.1f} -> {pitch:.1f}"
-    try:
-        import mind_tap
-        mind_tap.emit("do", "head_move", "Head aim updated", reason=str(source)[:100])
-    except Exception:
-        pass
+    mind_tap.event("do", "head_move", f"target yaw {yaw:.1f}, pitch {pitch:.1f}; source {source}")
     return f"move: {source} head {now_yaw:.1f} -> {yaw:.1f} deg, pitch {tilt}, {seconds:.1f} s"
 
 
@@ -1104,7 +1102,8 @@ def trace_frame(kind, status, posted_at, held_s):
     """One timing row per picture in the turn trace: when, which kind, how long Home took. Never the picture. Off unless AGENT_TURN_TRACE is set."""
     try:
         import mind_tap
-        mind_tap.emit("sense", "frame_status", "Camera frame sent to Home", reason=str(kind), confidence=1.0 if status and status < 400 else 0.0 if status else None)
+        elapsed = round((time.perf_counter() - posted_at) * 1000)
+        mind_tap.event("sense", "frame_status", f"{kind}; HTTP {status}; {elapsed} ms", reason="camera report")
     except Exception:
         pass
     path = os.environ.get("AGENT_TURN_TRACE")
@@ -1346,6 +1345,7 @@ def run_due_cues(cues, head_owner, robot, manager, now):
     for index, step in enumerate(steps):
         outward = kind in home_gestures.GLANCES + ("startle",) and step[0] == "head" and index == 0
         source = ("cue" if kind in ("sound", "startle") else "glance") if outward else "cue"
+        mind_tap.event("do", "head_move", f"target yaw {step[0]:.1f}, pitch {step[1]:.1f}; source {source}")
         if index == 0 and not getattr(cues, "announced", True):
             cues.announced = True
             print(f"{time.strftime('%H:%M:%S')} cue: {kind}" + (f" ({cues.why})" if getattr(cues, "why", None) else "") + " ran", file=sys.stderr, flush=True)

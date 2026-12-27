@@ -11,7 +11,7 @@ _root = None
 
 def _watch():
     global _checked, _active, _root
-    now = time.monotonic()
+    now = time.time()
     if now - _checked >= 1:
         _checked = now
         _root = os.environ.get("MAIPAI_MIND_DIR", "/dev/shm/maipai-mind")
@@ -36,6 +36,8 @@ def emit(lane, kind, summary, **extra):
             with open(path, "wb") as f:
                 f.writelines(tail[1:])
         row = {"lane": lane, "kind": kind, "summary": str(summary)[:300], "t": time.time()}
+        extra = {key: value for key, value in extra.items() if value is not None}
+        if "reason" in extra: extra["reason"] = str(extra["reason"])[:120] or "unspecified"
         row.update(extra)
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         with os.fdopen(fd, "a") as f:
@@ -61,3 +63,22 @@ def frame(jpeg):
             except OSError: pass
     except Exception:
         pass
+
+
+_last_state = {}
+def _state(key, value, reason, interval=0.5):
+    now = time.monotonic()
+    prior = _last_state.get(key)
+    if prior and prior[0] == value and now - prior[1] < interval:
+        return
+    _last_state[key] = (value, now)
+    emit("do", key, value, reason=str(reason)[:120])
+
+def mode(summary, reason):
+    if summary not in {"starting", "idle", "listening", "thinking", "speaking", "reconnecting", "sleeping"}: return
+    _state("mode", summary, reason)
+
+def activity(summary, reason): _state("body_activity", summary, reason)
+
+def event(lane, kind, summary, reason=""):
+    emit(lane, kind, summary, reason=str(reason)[:120])

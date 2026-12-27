@@ -7,12 +7,12 @@ import subprocess
 import threading
 import time
 
-from maipai_body.reachy_dashboard.robot_agent import _default_runner, _resolve_key
+from maipai_body.reachy_dashboard.robot_agent import _ssh_argv, _resolve_key
 
 
 class MindSource:
     def __init__(self, server):
-        kit = server.body.extras.get("robot_agent")
+        kit = server.extras.get("robot_agent")
         self.host = getattr(kit, "host", "reachy-mini.local")
         self.key = _resolve_key(getattr(kit, "key", None))
         self.publish = None
@@ -33,15 +33,10 @@ class MindSource:
     def _run(self):
         delay = 1
         while not self.stop_event.is_set():
-            argv = ["ssh"]
-            if self.key:
-                from pathlib import Path
-                path = Path(self.key).expanduser()
-                if path.exists(): argv += ["-i", str(path)]
-            argv += ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "AddressFamily=inet",
-                     f"pollen@{self.host}", "~/maipai-agent/.venv/bin/python ~/maipai-agent/mind_stream.py"]
+            command = "~/maipai-agent/.venv/bin/python ~/maipai-agent/mind_stream.py"
+            argv = self._runner_argv(command)
             try:
-                self.process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                self.process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
                 delay = 1
                 for line in self.process.stdout:
                     if self.stop_event.is_set(): break
@@ -61,19 +56,30 @@ class MindSource:
                 self.process = None
             if not self.stop_event.wait(delay): delay = min(delay * 2, 30)
 
+    def _runner_argv(self, command):
+        return _ssh_argv(self.host, self.key, command)
+
     def stop(self):
         self.stop_event.set()
-        if self.process and self.process.poll() is None: self.process.terminate()
+        if self.process and self.process.poll() is None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=1)
+            except Exception:
+                self.process.kill()
         if self.thread: self.thread.join(timeout=2)
 
     def senses(self):
         unavailable = "Home keeps these private; its rules do not let a page show them."
-        return ([{"id": x, "label": label, "available": True, "why": ""} for x, label in (
+        result = ([{"id": x, "label": label, "available": True, "why": ""} for x, label in (
             ("camera", "Camera"), ("hearing", "Hearing and sound direction"), ("handling", "Touch and tilt"),
             ("power", "Power and health"), ("motion", "Motion and aim"), ("decisions", "Decisions"))] +
             [{"id": x, "label": label, "available": False, "why": unavailable} for x, label in (
                 ("words", "Words heard and said"), ("identities", "Names, objects and rooms"), ("home", "Why Home answered or not"))] +
             [{"id": x, "label": label, "available": False, "why": "No brain on this bot reports it yet."} for x, label in (("recall", "Recall"), ("reasoning", "Reasoning"))])
+        if self.error:
+            result.append({"id": "link", "label": "Robot link", "available": False, "why": self.error})
+        return result
 
 
 def mind_source(server):

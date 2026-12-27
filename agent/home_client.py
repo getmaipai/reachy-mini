@@ -58,6 +58,7 @@ import owner_volume
 import reply_listen
 import self_voice
 import speaker
+import mind_tap
 
 RATE = 16000
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -384,6 +385,7 @@ class BodyFeatures:
                     self.reflex_done = True
                     self.stretch_reacted = True
                     self.last_reflex = now
+                    mind_tap.event("sense", "heard_sound", f"direction {round(heard, 1)} degrees; speech")
                     self._sound_cue({"command": "sound", "yaw_deg": round(heard, 1)}, now)      # a glance toward it and back; a held angle is never a direction: only a fresh reading counts
                     print(f"sound: glance toward {heard:.0f} deg (a fresh bearing)", file=sys.stderr, flush=True)
         decision = "no reaction"
@@ -448,6 +450,7 @@ class BodyFeatures:
         """Tell the body helper which conversation state Home is in, so it can move with it."""
         if not self.proc or self.proc.poll() is not None:
             return
+        mind_tap.mode(value, "Home state message")
         self.home_listening = value == "listening"
         if not self.home_listening:
             self.listening_speech_pose = False
@@ -728,6 +731,7 @@ class BodyFeatures:
 
     def cue(self, name, bearing_rad, now):
         """Pass a silent body cue from Home to the body helper. True when it was sent."""
+        mind_tap.event("do", "cue", "cue received from Home")
         if name not in CUE_NAMES or not self.proc or self.proc.poll() is not None:
             return False
         item = {"command": "cue", "cue": name}
@@ -929,8 +933,7 @@ def trace_turn(path, doa, full, playing):
     """One row of what the head is doing: angles only, never audio or words. Off unless AGENT_TURN_TRACE is set."""
     try:
         try:
-            import mind_tap
-            mind_tap.emit("sense", "direction", "Sound direction sampled", reason="speech activity" if doa.get("speech_detected") else "ambient")
+            mind_tap.event("sense", "heard_sound", "direction sampled; " + ("speech" if doa.get("speech_detected") else "not speech"), reason="sound direction changed")
         except Exception:
             pass
         if os.path.exists(path) and os.path.getsize(path) > TRACE_MAX_BYTES:
@@ -1752,6 +1755,7 @@ class HomeVoice:
         try:
             await self.session(woke_at)
             if self.sleep_requested.is_set():
+                mind_tap.mode("sleeping", "asleep command" if self.sleep_reason != "quiet" else "quiet timeout")
                 emit(f"SLEEP {self.sleep_reason}".strip())
         except asyncio.CancelledError:
             emit("CLOSED asleep")
@@ -1786,6 +1790,7 @@ async def main():
     threading.Thread(target=read_commands, daemon=True).start()
     voice = HomeVoice()
     paired = voice.paired()
+    mind_tap.mode("idle", "Home session started")
     emit("UP paired" if paired else "UP unpaired")
     if paired and voice.base:
         def warm():     # sign in now, so the first wake does not wait for it
@@ -1804,6 +1809,7 @@ async def main():
                 said = ""
                 if away:
                     away = False
+                    mind_tap.mode("idle", "Home link restored")
                     emit("HOME back")
                 result = await loop.run_in_executor(None, voice.sync_clips)
                 if result == "updated" or (result != clips_said and result not in ("same", "none")):
@@ -1815,6 +1821,7 @@ async def main():
                     print(f"check-in failed: {fault}", file=sys.stderr, flush=True)
                 if not away and home_pair.unreachable(str(fault)):
                     away = True
+                    mind_tap.mode("reconnecting", "Home link lost")
                     emit("HOME away")
             await asyncio.sleep(AWAY_CHECK_IN_S if away else CHECK_IN_S)
 

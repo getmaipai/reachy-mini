@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import time
+import select
 
 ROOT = os.environ.get("MAIPAI_MIND_DIR", "/dev/shm/maipai-mind")
 
@@ -12,16 +13,21 @@ def main():
     watch = os.path.join(ROOT, "watch")
     events = os.path.join(ROOT, "events.jsonl")
     frame = os.path.join(ROOT, "frame.jpg")
-    offset = 0
+    offset = None
     stamp = None
     try:
         while True:
             os.makedirs(ROOT, mode=0o700, exist_ok=True)
             os.chmod(ROOT, 0o700)
-            with open(watch, "a"):
-                os.utime(watch, None)
-            os.chmod(watch, 0o600)
+            if not hasattr(main, "_touch") or time.monotonic() - main._touch >= 2:
+                with open(watch, "a"):
+                    os.utime(watch, None)
+                os.chmod(watch, 0o600)
+                main._touch = time.monotonic()
             try:
+                size = os.path.getsize(events)
+                if offset is None or size < offset:
+                    offset = size if offset is None else 0
                 with open(events, "r") as source:
                     source.seek(offset)
                     for line in source:
@@ -40,7 +46,12 @@ def main():
                     stamp = current
             except OSError:
                 pass
-            time.sleep(2)
+            try:
+                ready, _, _ = select.select([sys.stdin], [], [], 0.2)
+                if ready and not sys.stdin.readline(): return
+            except (OSError, ValueError, AttributeError):
+                return
+
     except (BrokenPipeError, OSError, KeyboardInterrupt):
         return
 

@@ -59,25 +59,22 @@ SETTINGS = {
 }
 
 
+def _ssh_argv(host: str, key: str | None, command: str):
+    """Build the standard kit SSH argv for a command or stream."""
+    argv = ["ssh"]
+    if key:
+        path = Path(key).expanduser()
+        if path.exists():
+            argv += ["-i", str(path)]
+    argv += ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "AddressFamily=inet", f"pollen@{host}", command]
+    return argv
+
+
 def _default_runner(host: str, key: str | None):
     """Run one command on the robot over ssh and hand back ``(returncode, stdout, stderr)``."""
 
     def run(command: str, stdin: str | None = None):
-        argv = ["ssh"]
-        if key:
-            path = Path(key).expanduser()
-            if path.exists():
-                argv += ["-i", str(path)]
-        argv += [
-            "-o",
-            "BatchMode=yes",
-            "-o",
-            "ConnectTimeout=5",
-            "-o",
-            "AddressFamily=inet",  # the .local name also gives an IPv6 address that never answers: 8 s lost on every login
-            f"pollen@{host}",
-            command,
-        ]
+        argv = _ssh_argv(host, key, command)
         try:
             done = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=30)
         except subprocess.TimeoutExpired:

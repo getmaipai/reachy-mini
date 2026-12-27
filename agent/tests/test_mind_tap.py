@@ -49,3 +49,24 @@ def test_stream_exits_when_stdout_closes(monkeypatch, tmp_path):
     monkeypatch.setattr(mind_stream.sys, "stdout", Closed())
     monkeypatch.setattr(mind_stream.time, "sleep", lambda _: None)
     mind_stream.main()
+
+
+def test_old_watch_is_off_and_writes_nothing(monkeypatch, tmp_path):
+    import time
+    tap = load(monkeypatch, tmp_path)
+    watch = tmp_path / "watch"
+    watch.touch()
+    old = time.time() - 30
+    os.utime(watch, (old, old))
+    tap.emit("sense", "test", "safe")
+    assert list(tmp_path.iterdir()) == [watch]
+
+
+def test_hook_helpers_emit_valid_events(monkeypatch, tmp_path):
+    tap = load(monkeypatch, tmp_path)
+    (tmp_path / "watch").touch()
+    tap.mode("idle", "test trigger")
+    tap.activity("holding", "person picked it up")
+    event = json.loads((tmp_path / "events.jsonl").read_text().splitlines()[0])
+    assert event["lane"] == "do" and event["kind"] == "mode"
+    assert len(event["summary"]) <= 300 and len(event["reason"]) <= 120

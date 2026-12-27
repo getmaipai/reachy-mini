@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 import types
+import mind_tap
 import time
 import urllib.request
 import datetime
@@ -145,15 +146,6 @@ def record_turn(word, text, tracing, path=TURNS_LOG):
 
 def log(msg):
     _append(LOG, f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
-    try:
-        import mind_tap
-        lowered = str(msg).lower()
-        lane = "do" if any(word in lowered for word in ("move", "play", "sleep", "wake")) else "think"
-        kind = "log"
-        # Log strings can contain speech, names, or identifiers. Never forward their text.
-        mind_tap.emit(lane, kind, "MaiPai Agent log activity")
-    except Exception:
-        pass
 
 
 # ---------- looks ----------
@@ -2730,6 +2722,7 @@ def app_version():
 
 
 def main():
+    mind_tap.mode("starting", "MaiPai Agent service started")
     if setting("AGENT_BRAIN_MODE", "agent") == "stock":
         log("Stock is selected; agent behavior is disabled")
         return
