@@ -1390,13 +1390,13 @@ def cues_ready_line():
 def run_due_cues(cues, head_owner, robot, manager, now):
     """Perform the cue steps that are due, each asked of the one head owner. Returns the aim after them, or None when none ran.
 
-    A look-about's first step may be refused when a face is held. Sound and startle use the cue owner; the step back is always allowed."""
+    A look-about's first step may be refused when a face is held. The glance Home asks for (sound) uses the cue owner, a startle does not; the step back is always allowed."""
     kind = cues.kind
     steps = cues.due(now)
     aim = None
     for index, step in enumerate(steps):
         outward = kind in home_gestures.GLANCES + ("startle",) and step[0] == "head" and index == 0
-        source = ("cue" if kind in ("sound", "startle") else "glance") if outward else "cue"
+        source = ({"sound": "cue", "startle": "sound"}.get(kind, "glance")) if outward else "cue"
         mind_tap.event("do", "head_move", lambda: "cue step " + " ".join(str(v) for v in step) + f"; source {source}")
         if index == 0 and not getattr(cues, "announced", True):
             cues.announced = True
