@@ -1,0 +1,80 @@
+"""Duck typed bridge from the dashboard mind view to the MaiPai Agent tap."""
+from __future__ import annotations
+
+import base64
+import json
+import subprocess
+import threading
+import time
+
+from maipai_body.reachy_dashboard.robot_agent import _default_runner, _resolve_key
+
+
+class MindSource:
+    def __init__(self, server):
+        kit = server.body.extras.get("robot_agent")
+        self.host = getattr(kit, "host", "reachy-mini.local")
+        self.key = _resolve_key(getattr(kit, "key", None))
+        self.publish = None
+        self.frame = None
+        self.process = None
+        self.thread = None
+        self.stop_event = threading.Event()
+        self.error = None
+
+    def start(self, publish, frame):
+        self.publish, self.frame = publish, frame
+        self.stop_event.clear()
+        if self.thread and self.thread.is_alive():
+            return
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self):
+        delay = 1
+        while not self.stop_event.is_set():
+            argv = ["ssh"]
+            if self.key:
+                from pathlib import Path
+                path = Path(self.key).expanduser()
+                if path.exists(): argv += ["-i", str(path)]
+            argv += ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "AddressFamily=inet",
+                     f"pollen@{self.host}", "~/maipai-agent/.venv/bin/python ~/maipai-agent/mind_stream.py"]
+            try:
+                self.process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                delay = 1
+                for line in self.process.stdout:
+                    if self.stop_event.is_set(): break
+                    try:
+                        item = json.loads(line)
+                        if "frame" in item: self.frame(base64.b64decode(item["frame"]))
+                        else: self.publish(item)
+                    except Exception:
+                        continue
+                code = self.process.wait(timeout=1)
+                self.error = f"mind stream exited with status {code}"
+            except Exception as exc:
+                self.error = f"mind stream connection failed: {type(exc).__name__}; check SSH access and the MaiPai Agent install."
+            finally:
+                if self.process and self.process.poll() is None:
+                    self.process.kill()
+                self.process = None
+            if not self.stop_event.wait(delay): delay = min(delay * 2, 30)
+
+    def stop(self):
+        self.stop_event.set()
+        if self.process and self.process.poll() is None: self.process.terminate()
+        if self.thread: self.thread.join(timeout=2)
+
+    def senses(self):
+        unavailable = "Home keeps these private; its rules do not let a page show them."
+        return ([{"id": x, "label": label, "available": True, "why": ""} for x, label in (
+            ("camera", "Camera"), ("hearing", "Hearing and sound direction"), ("handling", "Touch and tilt"),
+            ("power", "Power and health"), ("motion", "Motion and aim"), ("decisions", "Decisions"))] +
+            [{"id": x, "label": label, "available": False, "why": unavailable} for x, label in (
+                ("words", "Words heard and said"), ("identities", "Names, objects and rooms"), ("home", "Why Home answered or not"))] +
+            [{"id": x, "label": label, "available": False, "why": "No brain on this bot reports it yet."} for x, label in (("recall", "Recall"), ("reasoning", "Reasoning"))])
+
+
+def mind_source(server):
+    return MindSource(server)

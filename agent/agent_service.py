@@ -145,6 +145,15 @@ def record_turn(word, text, tracing, path=TURNS_LOG):
 
 def log(msg):
     _append(LOG, f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
+    try:
+        import mind_tap
+        lowered = str(msg).lower()
+        lane = "do" if any(word in lowered for word in ("move", "play", "sleep", "wake")) else "think"
+        kind = "log"
+        # Log strings can contain speech, names, or identifiers. Never forward their text.
+        mind_tap.emit(lane, kind, "MaiPai Agent log activity")
+    except Exception:
+        pass
 
 
 # ---------- looks ----------

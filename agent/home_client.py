@@ -928,6 +928,11 @@ EVIDENCE_FACE_KEEP_S = 1.5         # a face seen this recently still counts, wit
 def trace_turn(path, doa, full, playing):
     """One row of what the head is doing: angles only, never audio or words. Off unless AGENT_TURN_TRACE is set."""
     try:
+        try:
+            import mind_tap
+            mind_tap.emit("sense", "direction", "Sound direction sampled", reason="speech activity" if doa.get("speech_detected") else "ambient")
+        except Exception:
+            pass
         if os.path.exists(path) and os.path.getsize(path) > TRACE_MAX_BYTES:
             os.replace(path, path + ".1")
         try:

@@ -6,6 +6,10 @@ summary: "Lessons from testing the MaiPai Agent on Reachy Mini, including reliab
 ---
 # the agent design lessons
 
+## Mind view is opt-in and observational (2026-12-27)
+
+The dashboard mind view opens a short lived watch window on the robot. The tap writes only while watched, keeps its event buffer and latest frame in `/dev/shm`, and never sends a command to the robot. Camera capture, when wired, must use the agent's existing camera object on its own thread and stop when the camera is released or the agent sleeps. Never include heard or spoken words in an event.
+
 This page records reliability findings from testing the MaiPai Agent on Reachy Mini.
 
 ## Home calls use the ports Home leased to this robot (2026-12-22)

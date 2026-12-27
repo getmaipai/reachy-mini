@@ -79,6 +79,11 @@ def _body_factory(args: argparse.Namespace) -> DashboardBody:
     )
 
 
+def _mind_source(server):
+    from maipai_body.reachy_dashboard.mind_source import mind_source
+    return mind_source(server)
+
+
 def _front_starter():
     """The command that starts Local Mini's front (``MAIPAI_REACHY_FRONT_START``, set by scripts/dashboard-run.sh); None when it is not set."""
     command = os.environ.get("MAIPAI_REACHY_FRONT_START", "").strip()
@@ -284,6 +289,7 @@ _seams.set_dashboard_hooks(
         body_factory=_body_factory,
         get_route=_get_route,
         post_route=_post_route,
+        mind_source=_mind_source,
     )
 )
 

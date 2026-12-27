@@ -216,6 +216,11 @@ def plan_move(now_yaw, now_pitch, yaw, pitch, duration, source):
 def move_log(source, now_yaw, yaw, pitch, seconds, now_pitch=None):
     """One line for home.log: who moved the head, from where to where, and for how long."""
     tilt = f"{pitch:.1f}" if now_pitch is None else f"{now_pitch:.1f} -> {pitch:.1f}"
+    try:
+        import mind_tap
+        mind_tap.emit("do", "head_move", "Head aim updated", reason=str(source)[:100])
+    except Exception:
+        pass
     return f"move: {source} head {now_yaw:.1f} -> {yaw:.1f} deg, pitch {tilt}, {seconds:.1f} s"
 
 
@@ -1099,6 +1104,11 @@ def trace_frame(kind, status, posted_at, held_s):
     """One timing row per picture in the turn trace: when, which kind, how long Home took. Never the picture. Off unless AGENT_TURN_TRACE is set."""
     path = os.environ.get("AGENT_TURN_TRACE")
     if not path:
+        try:
+            import mind_tap
+            mind_tap.emit("sense", "frame_status", "Camera frame sent to Home", reason=str(kind), confidence=1.0 if status and status < 400 else 0.0 if status else None)
+        except Exception:
+            pass
         return
     try:
         row = {"t": round(time.time(), 2), "frame": kind, "status": status,
