@@ -1475,6 +1475,8 @@ def main():
     robot = open_robot(lambda **kwargs: ReachyMini(connection_mode="localhost_only", log_level="ERROR", **kwargs))
     cap_set_target(robot)     # before anything can move: every target from here on passes the speed ceiling
     camera = None
+    mind_camera_stop = threading.Event()
+    mind_camera_thread = None
     wobbler = None
     manager = None
     try:
@@ -1484,6 +1486,21 @@ def main():
         except Exception as exc:
             report("camera", exc)
             camera = None
+        if camera is not None:
+            def mind_camera_feed():
+                try:
+                    import mind_tap
+                    while not mind_camera_stop.is_set():
+                        try:
+                            if mind_tap._watch():
+                                mind_tap.frame(camera.get_frame_jpeg())
+                        except Exception:
+                            pass
+                        mind_camera_stop.wait(0.5)
+                except Exception:
+                    pass
+            mind_camera_thread = threading.Thread(target=mind_camera_feed, daemon=True)
+            mind_camera_thread.start()
         wobbler = HeadWobbler(
             lambda offsets: robot.client.send_command(SetSpeechOffsetsCmd(offsets=list(offsets))),
             sample_rate=16000,
@@ -1976,6 +1993,9 @@ def main():
                     print(f"{time.strftime('%H:%M:%S')} turn: recentering, idle", file=sys.stderr, flush=True)
             stopping.wait(LOOP_S)
     finally:
+        mind_camera_stop.set()
+        if mind_camera_thread is not None:
+            mind_camera_thread.join(timeout=1)
         try:
             if manager is not None:
                 manager.stop(reset_to_neutral=False)     # first, so the go-to-sleep move is not fought
