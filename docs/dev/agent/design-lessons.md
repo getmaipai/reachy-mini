@@ -867,3 +867,4 @@ For a bark Home sends `seek` (an explicit search) and then `glance_sound`. The b
 The dashboard mind view opens a short lived watch window on the robot. The tap writes only while watched, keeps its event buffer and latest frame in `/dev/shm`, and never sends a command to the robot. Camera capture, when wired, must use the agent's existing camera object on its own thread and stop when the camera is released or the agent sleeps. Never include heard or spoken words in an event.
 
 A hook must not be able to change what the robot does: a text format error in one stopped head moves in tests. Text that has to be built is passed as a function, called inside the tap's own error guard and only while watched.
+Mind word and Home vision hooks stay behind `_watch()`; scene summaries are requested only for an open viewer.

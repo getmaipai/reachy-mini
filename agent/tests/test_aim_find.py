@@ -77,6 +77,28 @@ def test_pose_picture_query_and_geometry_hello():
     assert geometry_hello(75.0, 44.0, LIMITS)["geometry"]["yaw_max_deg"] == motion_gate.YAW_LIMIT_DEG
 
 
+def test_mind_seen_is_watch_only_and_reports_summaries_and_boxes(monkeypatch):
+    events = []
+    watched = [False]
+    monkeypatch.setattr(home_body.mind_tap, "_watch", lambda: watched[0])
+    monkeypatch.setattr(home_body.mind_tap, "event", lambda lane, kind, summary, **kw: events.append((lane, kind, summary() if callable(summary) else summary, kw)))
+    monkeypatch.setattr(home_body.mind_tap, "emit", lambda lane, kind, summary, **kw: events.append((lane, kind, summary() if callable(summary) else summary, kw)))
+    payload = json.dumps({"seen": {"names": ["Rin"], "objects": [{"label": "cup", "count": 2, "uncertain": False,
+                              "box": {"x": .1, "y": .2, "w": .3, "h": .4}}], "unknown": 1, "room": "kitchen"}})
+    home_body._mind_seen(payload)
+    assert not events
+    assert home_body._scene_picture_query("purpose=scene") == "purpose=scene"
+    watched[0] = True
+    home_body._mind_seen(payload)
+    assert [row[1] for row in events] == ["names", "objects", "room"]
+    assert events[1][3]["boxes"][0]["label"] == "cup"
+    assert home_body._scene_picture_query("purpose=scene") == "purpose=scene&mind=1"
+    before = len(events)
+    home_body._mind_seen('{"person":true}')
+    home_body._mind_seen("bad json")
+    assert len(events) == before
+
+
 def test_home_client_forwards_aim_and_duplex_hello_contains_geometry(monkeypatch):
     voice = home_client.HomeVoice()
     calls = []

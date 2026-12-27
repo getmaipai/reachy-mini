@@ -73,8 +73,10 @@ class MindSource:
         result = ([{"id": x, "label": label, "available": True, "why": ""} for x, label in (
             ("camera", "Camera"), ("hearing", "Hearing and sound direction"), ("handling", "Touch and tilt"),
             ("power", "Power and health"), ("motion", "Motion and aim"), ("decisions", "Decisions"))] +
-            [{"id": x, "label": label, "available": False, "why": unavailable} for x, label in (
-                ("words", "Words heard and said"), ("identities", "Names, objects and rooms"), ("home", "Why Home answered or not"))] +
+            [{"id": "words", "label": "Words heard and said", "available": True, "why": ""},
+             {"id": "identities", "label": "Names, objects and rooms", "available": True,
+              "why": "Names, objects and rooms appear when Home looks. Home must send them."},
+             {"id": "home", "label": "Why Home answered or not", "available": False, "why": unavailable}] +
             [{"id": x, "label": label, "available": False, "why": "No brain on this bot reports it yet."} for x, label in (("recall", "Recall"), ("reasoning", "Reasoning"))])
         if self.error:
             result.append({"id": "link", "label": "Robot link", "available": False, "why": self.error})

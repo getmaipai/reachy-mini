@@ -23,6 +23,28 @@ def test_the_socket_address_comes_from_the_home_address():
     assert home_client.ws_url("https://home.example.com/") == "wss://home.example.com/api/voice/duplex"
 
 
+def test_transcript_mind_events_are_lazy_and_role_scoped(monkeypatch):
+    import home_client
+    calls = []
+    watched = [False]
+    monkeypatch.setattr(home_client.mind_tap, "_watch", lambda: watched[0])
+    monkeypatch.setattr(home_client.mind_tap, "event", lambda lane, kind, summary: calls.append((lane, kind, summary())))
+    idle = type("Idle", (), {"touch": lambda self: None})()
+    voice = home_client.HomeVoice()
+    handler = voice.reply_handler(None, home_client.Player(), idle)
+    handler.transcript("user", "hello")
+    assert not calls
+    watched[0] = True
+    handler.transcript("user", "hello")
+    handler.transcript("assistant", "hello back")
+    handler.transcript("other", "ignored")
+    assert [(lane, kind, text) for lane, kind, text in calls] == [
+        ("sense", "words_heard", "hello"), ("do", "words_said", "hello back")]
+    long_text = "x" * 350
+    handler.transcript("user", long_text)
+    assert len(calls[-1][2]) == 300
+
+
 def test_the_processed_microphone_channel_is_the_one_sent():
     import home_client
     stereo = np.array([[1, 2], [3, 4], [5, 6]], dtype="<i2").tobytes()

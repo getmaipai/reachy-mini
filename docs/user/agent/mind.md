@@ -23,8 +23,10 @@ Only the computer running the dashboard, or someone with the token, can open the
 - What the body is doing, such as searching for a voice, following a face or recentering.
 - Sound direction, wake, handling, power and health.
 - Moves made and skipped, sounds ignored, and the reason for each.
-- A timeline, newest first.
+- Words heard and said, including anyone the robot hears, children too. Lines Home judged not meant for the robot are not shown.
+- Names, objects and rooms when Home looks and sends them.
+- A timeline, newest first. Everything is live only and never saved.
 
 ## What it cannot show yet
 
-The words heard and said, names, objects, rooms and Home's reasons for answering are kept private by Home's rules. The page lists each as not available, with the reason.
+Home's reasons for answering are kept private by Home's rules. Words, names, objects and rooms appear live when available and are never saved.

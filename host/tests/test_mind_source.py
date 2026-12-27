@@ -30,3 +30,12 @@ def test_mind_source_fake_ssh_publishes_lines_and_frame_and_stops(monkeypatch):
     source.thread.join(1)
     assert lines[0]["summary"] == "idle" and frames == [b"jpeg"]
     assert made and made[0].killed
+
+
+def test_senses_offer_words_and_home_seen_but_not_home_reasons():
+    source = MindSource(SimpleNamespace(extras={}))
+    senses = {item["id"]: item for item in source.senses()}
+    assert senses["words"]["available"] is True
+    assert senses["identities"]["available"] is True
+    assert "when Home looks" in senses["identities"]["why"]
+    assert senses["home"]["available"] is False
