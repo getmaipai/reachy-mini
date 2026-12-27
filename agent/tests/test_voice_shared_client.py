@@ -119,7 +119,7 @@ def test_a_session_says_who_woke_it_counts_as_care_and_ends_on_homes_sleep(monke
     asyncio.run(voice.session(0.0))
     assert ran["hello"]["woke"] == "wake_word"
     assert ran["hello"]["geometry"] == {
-        "hfov_deg": 87.6, "vfov_deg": 58.0, "yaw_min_deg": -170.0, "yaw_max_deg": 170.0,
+        "hfov_deg": 75.0, "vfov_deg": 44.0, "yaw_min_deg": -170.0, "yaw_max_deg": 170.0,
         "pitch_min_deg": -30.0, "pitch_max_deg": 25.0,
     }
     assert ran["tasks"] >= 4 and isinstance(ran["handler"], duplex.DuplexHandler)
