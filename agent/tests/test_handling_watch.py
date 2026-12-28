@@ -1,4 +1,5 @@
 """Fallen or carried: the kit turns the motors off, asks for help after a fall, and puts them back."""
+from types import SimpleNamespace
 import types
 
 import handling_watch
@@ -476,3 +477,12 @@ def test_the_real_detector_sees_a_brisk_lift_while_the_head_turns():
                (0.0, 0.0, 0.1 * i), i * 0.1)
     assert "/api/motors/set_mode/disabled" in posts(events)
     assert len(plays(events)) == 1
+
+
+def test_the_mind_view_hears_about_handling_only_when_it_changes(monkeypatch):
+    seen = []
+    monkeypatch.setattr(handling_watch.mind_tap, "event", lambda lane, kind, summary, **kw: seen.append(summary))
+    acts = handling_watch.HandlingActions(post=lambda *a, **k: None, play=lambda name: None, log=lambda m: None, run=lambda fn: None)
+    for motors_on in (True, True, False, False, True, True):
+        acts.apply(SimpleNamespace(motion="still", posture="upright", motors_on=motors_on), "enabled")
+    assert seen == ["handling clear", "held or tilted", "handling clear"]

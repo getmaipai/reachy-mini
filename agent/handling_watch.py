@@ -176,7 +176,10 @@ class HandlingActions(_shared.HandlingReaction):
 
     def apply(self, report, control_mode):
         """control_mode is the daemon's word ("enabled") from the kit, or True from the shared watch."""
-        mind_tap.event("sense", "handling", "held or tilted" if report else "handling clear", reason="daemon state changed")
+        summary = "handling clear" if getattr(report, "motors_on", False) else "held or tilted"
+        if summary != getattr(self, "_mind_handling", None):    # a report arrives on every reading; the view wants changes
+            self._mind_handling = summary
+            mind_tap.event("sense", "handling", summary, reason="daemon state changed")
         super().apply(report, control_mode is True or control_mode == "enabled")
 
     def _lines(self, pool):
