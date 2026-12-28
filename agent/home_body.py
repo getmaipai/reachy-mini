@@ -1274,8 +1274,10 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
             if late > 0 and stopping.wait(min(late, started + ASK_MAX_WAIT_S - time.monotonic())):
                 break
         import thermal_shed
-        if not thermal_shed.SHED.background_due(time.monotonic(), last_frame_at, urgent=asked or arrived):
-            if stopping.wait(max(0.01, 1.0 / thermal_shed.SHED.vision_hz - (time.monotonic() - (last_frame_at or time.monotonic())))):
+        vision_hz = thermal_shed.SHED.vision_hz
+        if vision_hz < 5.0 and not thermal_shed.SHED.background_due(
+                time.monotonic(), last_frame_at, urgent=asked or arrived):
+            if stopping.wait(max(0.01, 1.0 / vision_hz - (time.monotonic() - (last_frame_at or time.monotonic())))):
                 break
             continue
         if not succeeded and camera is not None and not wait_for_light(camera, stopping):
@@ -1283,7 +1285,8 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
         jpeg = camera.get_frame_jpeg() if camera is not None else None
         if not jpeg:
             continue
-        last_frame_at = time.monotonic()
+        if vision_hz < 5.0:
+            last_frame_at = time.monotonic()
         kind, posted_at = ("ask" if asked else "scene"), time.perf_counter()
         held_s = posted_at - heard_at if asked else None      # speech start to the picture being taken
         try:
