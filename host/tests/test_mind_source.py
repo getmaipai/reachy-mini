@@ -39,3 +39,20 @@ def test_senses_offer_words_and_home_seen_but_not_home_reasons():
     assert senses["identities"]["available"] is True
     assert "when Home looks" in senses["identities"]["why"]
     assert senses["home"]["available"] is False
+
+
+def test_mind_stream_holds_the_ssh_input_open(monkeypatch):
+    # The robot side ends the stream at end of input, and a backgrounded dashboard's own stdin is /dev/null.
+    import maipai_body.reachy_dashboard.mind_source as module
+    seen = []
+
+    def popen(*args, **kwargs):
+        seen.append(kwargs)
+        source.stop_event.set()
+        raise OSError("enough")
+
+    monkeypatch.setattr(module.subprocess, "Popen", popen)
+    source = MindSource(SimpleNamespace(extras={}))
+    source.start(lambda item: None, lambda jpeg: None)
+    source.thread.join(1)
+    assert seen and seen[0]["stdin"] == module.subprocess.PIPE

@@ -35,7 +35,8 @@ class MindSource:
             command = "~/maipai-agent/.venv/bin/python -m maipai_bot_host.mind_stream"
             argv = self._runner_argv(command)
             try:
-                self.process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                # The robot side stops at end of input, so the pipe stays open until the viewer leaves.
+                self.process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
                 delay = 1
                 for line in self.process.stdout:
                     if self.stop_event.is_set(): break
