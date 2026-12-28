@@ -233,3 +233,27 @@ def test_a_conversation_that_never_closed_sets_no_hold(monkeypatch):
     service.watch_conversation(now, open_now=False)         # asleep and idle: nothing closed
     service.watch_conversation(now + 1, open_now=True)
     assert service.soft_hold_until == 0.0
+
+
+def test_the_name_said_just_after_a_dropped_check_is_heard(monkeypatch):
+    """Home declined a burst (a television): the spotter's own 10 s quiet then ignored a real "Reachy" with no log and no count."""
+    service, agent_service = _burst_service(monkeypatch)
+    service._read_listener(_listener("BURST 1.4"))
+    service.take_names(agent_service.time.time(), waiting=True)
+    assert service.home.woke_by == "soft_word"
+    service.soft_dropped()
+    service.home.woke_by = None
+    service.app_running = False
+    service._read_listener(_listener("BURST 1.4"))
+    service.take_names(agent_service.time.time() + 3, waiting=True)
+    assert service.home.woke_by == "soft_word"
+
+
+def test_the_name_said_ten_seconds_after_a_conversation_is_heard(monkeypatch):
+    service, agent_service = _burst_service(monkeypatch)
+    now = agent_service.time.time()
+    service.watch_conversation(now, open_now=True)
+    service.watch_conversation(now + 1, open_now=False)
+    service._read_listener(_listener("BURST 1.4"))
+    service.take_names(now + 11, waiting=True)
+    assert service.home.woke_by == "soft_word"

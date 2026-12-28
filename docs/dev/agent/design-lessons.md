@@ -824,6 +824,7 @@ Owner report: the RIGHT antenna spun when turned by hand to wake the robot. What
 - The idle tick stopped the wake listener while a look's clip was being taken (the look runs on the busy thread, so the tick saw busy and took its stop branch): 6 lost clips in 9 minutes on 2026-12-26. `take_overheard` now sets `taking_overheard` and the tick asks `listener_may_stop()`.
 
 - After a conversation closes, the wake listener restarts at once and the 15 s soft-wake cooldown has usually run out during a long reply, so the reply's tail, a television or the room's echo opened a new quiet check with no new person speaking. `watch_conversation` now holds quiet checks for `AGENT_SOFT_HOLD_S` (30 s) after any close; the real wake word is not held. Unproven until the 2026-12-26 06:49 to 06:55 log can be read.
+- Two silent drops of a real name (robot log, 2026-12-28): the hold after a conversation was 30 s (names ignored up to 61 an hour), now `AGENT_SOFT_HOLD_S` 8 s; and after Home declined a quiet check the spotter's own 10 s quiet ignored the next name with no log or count, so `soft_dropped` clears it (the 2 s drop cooldown still covers echo). If the robot talks unasked again, check this hold first.
 
 ### The robot "keeps talking" on 2026-12-26: cause unproven, next steps (2026-12-26)
 
