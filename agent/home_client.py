@@ -327,6 +327,8 @@ class BodyFeatures:
         self.last_target = None         # (monotonic time, degrees) of the last turn sent
         self._last_lock_target = None   # speaking lock belongs to this body process
         self._heard_target = None       # voice bearing belongs to this conversation
+        self.quiet_wake = False         # a soft-word wake: no head move until Home answers
+        self._said_bearing = None       # where the words of a quiet wake came from
         self.turning_until = 0.0        # readings taken while the head moves are motor noise
         self.prev_target = None         # the turn before last_target, to tell a reversal from a continuation
         self.last_scan = None           # monotonic time of the last scan asked for
@@ -464,6 +466,8 @@ class BodyFeatures:
             self.turn_clock.end(now)
         if value == "speaking":
             heard = getattr(self, "_heard_target", None)
+            if heard is None:
+                heard = getattr(self, "_said_bearing", None)
             locked = getattr(self, "_last_lock_target", None)
             if heard is not None and (locked is None or abs(heard - locked) >= 45.0):
                 self.send_turn(heard, time.monotonic(), lock=True)
@@ -496,6 +500,8 @@ class BodyFeatures:
                 # She was spoken to (Home thinks only about words meant for her, never a TV): look for them if no face is in view.
                 if getattr(self, "last_scan", None) is None or now - self.last_scan >= SCAN_GAP_S:
                     self.last_scan = now
+                    if heard is None:
+                        heard = getattr(self, "_said_bearing", None)
                     self._enqueue(json.dumps({"command": "scan"} if heard is None else {"command": "scan", "yaw": round(heard, 1)}) + "\n")
             self._command(value)
         # The antennas show one thing: the robot is listening to you. Off while Home thinks or speaks; on again when it has
@@ -698,6 +704,10 @@ class BodyFeatures:
         The daemon's first answer after a quiet spell is empty (it starts reading on the first request), so an empty answer is
         asked again for up to WAKE_READ_S; no answer by then means no turn."""
         bearing, self.wake_bearing = self.wake_bearing, None
+        self._said_bearing = None
+        if self.quiet_wake:         # it may be a television: keep the direction and do not move until Home answers
+            self._said_bearing = None if bearing is None else max(-TURN_LIMIT_DEG, min(TURN_LIMIT_DEG, bearing))
+            return
         if bearing is not None:
             print(f"turn: wake bearing {bearing:.1f} deg, heard while the wake word was said", file=sys.stderr, flush=True)
             self.send_turn(max(-TURN_LIMIT_DEG, min(TURN_LIMIT_DEG, bearing)), time.monotonic(), clear=True, lock=True)
@@ -761,6 +771,7 @@ class BodyFeatures:
         self.turn_clock.end()
         self._last_lock_target = None
         self._heard_target = None
+        self._said_bearing = None
         if self.proc and self.proc.poll() is None:
             self._command("quit")
             self._enqueue(None)               # the sentinel goes in after "quit"; _enqueue never blocks, even on a full queue
@@ -1304,6 +1315,7 @@ class HomeVoice:
                 if self.woke in ("wake_word", "antenna", "stare") and getattr(self.body, "listen_pose", None) is not None:
                     # the microphone is open and Home is hearing it: the listening pose
                     self.body.listen_pose(True, f"woke by {self.woke or 'Home'}, Home hears the microphone")
+                self.body.quiet_wake = self.woke == "soft_word"
                 await self.body.face_wake_voice()
                 self.session_running = True
                 try:

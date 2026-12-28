@@ -873,3 +873,8 @@ Mind word and Home vision hooks stay behind `_watch()`; scene summaries are requ
 ## Stay with the person who prompted (2026-12-27)
 
 Home's wake bearing now starts a person lock. If no bearing is available, the first face followed starts it. The shared head owner refuses voice turns, search, idle recentering and ordinary glances while that lock is active; it allows a sudden sound glance and its return. A spoken movement request releases the lock. When Home answers a different direction at least 45 degrees away, the body takes a new lock before turning. The robot is off; these paths are covered by tests but have not been validated on hardware.
+
+## A quiet wake must not guess where to look (owner's test, 2026-12-28)
+- The wake read accepted a held direction with `speech_detected: false`, turned about 9 degrees right with the speaker about 50 degrees left, and locked there. A soft-word wake now does not move at all; the direction of the words (only real speech readings count) is used when Home answers or asks for a search.
+- A search started from wherever the head was and ended facing front. It now looks at the voice first, ends back on the voice when nobody is found, and is dropped as soon as a new voice turn says where to look.
+

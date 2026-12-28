@@ -404,6 +404,7 @@ class Search:
         self.started = None         # when the search in progress began (SWEEP_MAX_S counts from here)
         self.homing = False         # the way back to rest has begun
         self.finished = False       # a whole search ended with no face
+        self.end = 0.0              # where the head comes to rest when nobody is found
         self.said = None            # when the "I can't see you" line was last said
 
     def start(self, yaw, now, voice_yaw=None, explicit=False):
@@ -413,15 +414,22 @@ class Search:
         self.started, self.homing, self.at = now, False, yaw
         self.explicit = bool(explicit)
         heard = voice_yaw if voice_yaw is not None and abs(voice_yaw) >= TURN_MIN_DEG else yaw
+        base = yaw if voice_yaw is None else round(motion_gate.clamp(voice_yaw, 0.0)[0], 1)
         side = -1.0 if heard < -TURN_MIN_DEG else 1.0 if heard > TURN_MIN_DEG else self.rng.choice((-1.0, 1.0))
-        stops = []
+        self.end = 0.0 if voice_yaw is None else base    # nobody found: turn back to the voice, not to the front
+        stops = [] if voice_yaw is None or abs(base - yaw) <= TURN_MIN_DEG else [base]     # look at the voice first
         for low, high in LOOK_STOPS_DEG:
-            stop = round(motion_gate.clamp(yaw + side * self.rng.uniform(low, high), 0.0)[0], 1)
+            stop = round(motion_gate.clamp(base + side * self.rng.uniform(low, high), 0.0)[0], 1)
             if not stops or abs(stop - stops[-1]) > TURN_MIN_DEG:
                 stops.append(stop)
         steps = [(stop, round(SCAN_PITCH_DEG + self.rng.uniform(-4.0, 3.0), 1)) for stop in stops]
-        self.steps = steps + [(back, HOME_PITCH_DEG) for back in steps_toward(stops[-1], 0.0)]     # then back to rest
+        self.steps = steps + [(back, HOME_PITCH_DEG) for back in steps_toward(stops[-1], self.end)]     # then back to rest
         return True
+
+    def drop(self):
+        """A voice said where to look: whatever was left of the search is gone."""
+        self.steps = []
+        self.running = False
 
     def dwell(self):
         """How long to look at this stop: uneven, as a person does."""
@@ -446,7 +454,7 @@ class Search:
             self.steps = []
             self.running = False
         elif now is not None and self.expired(now):
-            self.steps = [(back, HOME_PITCH_DEG) for back in steps_toward(self.at, 0.0)]
+            self.steps = [(back, HOME_PITCH_DEG) for back in steps_toward(self.at, self.end)]
             self.homing = True
             self.last = now
         if self.steps:
@@ -1802,6 +1810,8 @@ def main():
                             head_owner.release_lock()
                             head_owner.lock(yaw)
                         cues.cancel()
+                        scan_wanted = scan_explicit = False
+                        search.drop()
                         hold_was = hold.holding(now)      # a face in view keeps its own pitch
                         hold.clear()                # the head goes where the voice is: nothing is held until a face is found there
                         duration = max(0.6, abs(change) / 90)

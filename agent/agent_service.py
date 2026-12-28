@@ -1346,6 +1346,8 @@ class Companion:
             if why == "wake word":
                 log("wake word came from " + ("no clear direction" if bearing is None else f"{bearing:.0f} degrees (left is positive)"))
             since = self.heard_at if why == "wake word" else None
+            if why == "soft word":
+                bearing = BEARINGS.at_wake(time.monotonic())      # where the words came from, for when Home answers
             self.home.woke_by = WOKE_BY.get(why)
             self.home.overheard, self.pending_overheard = (self.pending_overheard if why in ("look", "soft word") else None), None
             self.home.wake(since) if bearing is None else self.home.wake(since, bearing)   # hearing starts now; it does not wait for the head
