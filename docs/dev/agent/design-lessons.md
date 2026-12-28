@@ -6,6 +6,8 @@ summary: "Lessons from testing the MaiPai Agent on Reachy Mini, including reliab
 ---
 # the agent design lessons
 
+`playback: reply audio ran dry` reports a gap in the reply stream: “waiting for Home” means no audio had arrived, and “this robot was late” means audio was queued but the robot wrote it late.
+
 This page records reliability findings from testing the MaiPai Agent on Reachy Mini.
 
 ## Home calls use the ports Home leased to this robot (2026-12-22)

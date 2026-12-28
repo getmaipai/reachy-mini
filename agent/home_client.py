@@ -1779,6 +1779,12 @@ class HomeVoice:
             except (OSError, ValueError):
                 return
             player.wrote(chunk)
+            take_gap = getattr(player, "take_gap", None)
+            gap = take_gap() if take_gap is not None else None
+            if gap is not None:
+                seconds, kind = gap
+                reason = "waiting for Home" if kind == "waiting" else "this robot was late"
+                emit(f"playback: reply audio ran dry for {seconds:.2f} s ({reason})")
             ahead = player.ahead_s()
             if ahead > LEAD_S:
                 time.sleep(ahead - LEAD_S)
