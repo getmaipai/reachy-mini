@@ -39,9 +39,9 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/expression_model.py` (16): The smile model: only the seam. Its input, its score and `load` are commons `maipai_bot_host.vision.expression
 - `agent/gaze.py` (21): Idle glances on this robot: only the seam. The policy (when a look is due, how far, where a face was) is commo
 - `agent/governed_daemon.py` (686): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
-- `agent/governor.sh` (77): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
+- `agent/governor.sh` (87): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
 - `agent/hand_gestures.py` (23): HUM-95: a wave greets back and an open palm holds the robot still. Off until Home turns on robot.hand_gestures
-- `agent/handling_watch.py` (307): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
+- `agent/handling_watch.py` (308): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `agent/head_control.py` (11): The one owner of the head: commons `maipai_bot_host.presence.head_owner` (capability humane_motion). Re-export
 - `agent/home*` (11 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (18): The shape of this robot's moves: only the seam. Head leads, body follows, eased curves, the dip and the antenn
@@ -52,7 +52,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/media_words.py` (148): HUM-97: while a television plays and the robot is not in a conversation, send Home short clips of what a perso
 - `agent/mic-firmware.sh` (181): no header
 - `agent/migrate.sh` (32): Move a robot installed as ~/maipai-kit to ~/maipai-agent. Runs on the robot; safe to run again.
-- `agent/motion_gate.py` (185): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
+- `agent/motion_gate.py` (214): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
 - `agent/motor_guard.py` (72): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
 - `agent/move-clock.sh` (52): Pollen's play_move reads the clock twice, so a goto's last step (or a clock step) can ask for a time outside t
 - `agent/notify_gesture.py` (34): Home's wordless gesture command (notify_gesture), the robot seam: ask the body for the cue the shared rule pic
@@ -117,7 +117,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
-- `agent/tests/test*` (151 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (152 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header
