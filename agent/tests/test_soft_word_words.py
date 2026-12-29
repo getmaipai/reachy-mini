@@ -71,7 +71,7 @@ def test_a_burst_wakes_quietly_with_its_clip_and_home_decides(monkeypatch):
     monkeypatch.setattr(service, "take_overheard", lambda: clip)
     monkeypatch.setattr(service, "_run", lambda fn, *a: fn(*a))
     service._read_listener(_listener("BURST 1.4"))
-    service.take_names(agent_service.time.time(), waiting=True)
+    service.take_names(agent_service.time.monotonic(), waiting=True)
     assert service.home.woke_by == "soft_word" and service.quiet_ready
     assert service.home.overheard == clip
     assert ("post", "/api/move/play/wake_up") not in events          # no head lift until Home takes it up
@@ -86,7 +86,7 @@ def test_a_burst_does_nothing_until_home_turns_the_soft_word_on(monkeypatch):
     asleep(service)
     monkeypatch.setattr(service, "_run", lambda fn, *a: fn(*a))
     service._read_listener(_listener("BURST 2.0"))
-    service.take_names(agent_service.time.time(), waiting=True)
+    service.take_names(agent_service.time.monotonic(), waiting=True)
     assert getattr(service.home, "woke_by", None) is None
 
 
@@ -170,7 +170,7 @@ def _burst_service(monkeypatch):
 def test_a_closed_conversation_holds_new_quiet_checks_so_the_robots_own_reply_cannot_start_another(monkeypatch):
     """Cooldown ran from the wake start (15 s), so a long reply outlived it: its tail, or the room's echo, woke a new quiet check with no new human speech."""
     service, agent_service = _burst_service(monkeypatch)
-    now = agent_service.time.time()
+    now = agent_service.time.monotonic()
     service.watch_conversation(now, open_now=True)          # a quiet wake that Home answered is open
     service.watch_conversation(now + 20, open_now=False)    # and it closes
     assert service.soft_hold_until == now + 20 + agent_service.SOFT_HOLD_S
@@ -184,7 +184,7 @@ def test_a_closed_conversation_holds_new_quiet_checks_so_the_robots_own_reply_ca
 
 def test_a_dropped_quiet_check_does_not_hold_the_next_name(monkeypatch):
     service, agent_service = _burst_service(monkeypatch)
-    now = agent_service.time.time()
+    now = agent_service.time.monotonic()
     service.soft_check_open = True     # name_heard set this before the quiet Home session opened
     service._wake_home("soft word")
     service.watch_conversation(now, open_now=True)
@@ -199,7 +199,7 @@ def test_a_dropped_quiet_check_does_not_hold_the_next_name(monkeypatch):
 
 def test_a_real_wake_clears_the_quiet_check_marker_and_keeps_the_hold(monkeypatch):
     service, agent_service = _burst_service(monkeypatch)
-    now = agent_service.time.time()
+    now = agent_service.time.monotonic()
     service._wake_home("soft word")
     service._wake_home("wake word")
     service.watch_conversation(now, open_now=True)
@@ -210,16 +210,16 @@ def test_a_real_wake_clears_the_quiet_check_marker_and_keeps_the_hold(monkeypatc
 def test_an_unconfirmed_soft_word_leaves_only_the_short_drop_cooldown(monkeypatch):
     service, agent_service = _burst_service(monkeypatch)
     service._wake_home("soft word")
-    assert service.cooldown > agent_service.time.time() + 14
+    assert service.cooldown > agent_service.time.monotonic() + 14
 
     service.soft_dropped()
-    remaining = service.cooldown - agent_service.time.time()
+    remaining = service.cooldown - agent_service.time.monotonic()
     assert 0 <= remaining <= 2
 
 
 def test_a_confirmed_soft_word_keeps_the_full_cooldown_after_conversation(monkeypatch):
     service, agent_service = _burst_service(monkeypatch)
-    now = agent_service.time.time()
+    now = agent_service.time.monotonic()
     service._wake_home("soft word")
     service.soft_engaged()
     service.watch_conversation(now, open_now=True)
@@ -229,7 +229,7 @@ def test_a_confirmed_soft_word_keeps_the_full_cooldown_after_conversation(monkey
 
 def test_a_conversation_that_never_closed_sets_no_hold(monkeypatch):
     service, agent_service = _burst_service(monkeypatch)
-    now = agent_service.time.time()
+    now = agent_service.time.monotonic()
     service.watch_conversation(now, open_now=False)         # asleep and idle: nothing closed
     service.watch_conversation(now + 1, open_now=True)
     assert service.soft_hold_until == 0.0
@@ -239,19 +239,19 @@ def test_the_name_said_just_after_a_dropped_check_is_heard(monkeypatch):
     """Home declined a burst (a television): the spotter's own 10 s quiet then ignored a real "Reachy" with no log and no count."""
     service, agent_service = _burst_service(monkeypatch)
     service._read_listener(_listener("BURST 1.4"))
-    service.take_names(agent_service.time.time(), waiting=True)
+    service.take_names(agent_service.time.monotonic(), waiting=True)
     assert service.home.woke_by == "soft_word"
     service.soft_dropped()
     service.home.woke_by = None
     service.app_running = False
     service._read_listener(_listener("BURST 1.4"))
-    service.take_names(agent_service.time.time() + 3, waiting=True)
+    service.take_names(agent_service.time.monotonic() + 3, waiting=True)
     assert service.home.woke_by == "soft_word"
 
 
 def test_the_name_said_ten_seconds_after_a_conversation_is_heard(monkeypatch):
     service, agent_service = _burst_service(monkeypatch)
-    now = agent_service.time.time()
+    now = agent_service.time.monotonic()
     service.watch_conversation(now, open_now=True)
     service.watch_conversation(now + 1, open_now=False)
     service._read_listener(_listener("BURST 1.4"))

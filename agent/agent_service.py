@@ -3151,7 +3151,21 @@ def main():
         time.sleep(0.05)
 
 
-def run_until_done(run=None, pause=time.sleep, restart=None):
+def stop_children(run=subprocess.run, kill=os.kill):
+    """Terminate this process's own children before it replaces itself: exec keeps the pid, so a child would go on running beside its successor."""
+    try:
+        found = run(["pgrep", "-P", str(os.getpid())], capture_output=True, text=True, timeout=5).stdout.split()
+    except (OSError, subprocess.SubprocessError) as ex:
+        log(f"could not list the child processes: {ex}. Restart the robot if two copies run.")
+        return
+    for pid in found:
+        try:
+            kill(int(pid), signal.SIGTERM)
+        except (OSError, ValueError):
+            pass                    # already gone
+
+
+def run_until_done(run=None, pause=time.sleep, restart=None, stop=None):
     """Run once; after a crash, replace this process so child processes and watcher threads cannot accumulate."""
     import traceback
     run = run or main
@@ -3160,6 +3174,7 @@ def run_until_done(run=None, pause=time.sleep, restart=None):
     except Exception:
         log("CRASH, restarting in 5 s: " + traceback.format_exc())
         pause(5)
+        (stop or stop_children)()
         if restart is None:
             restart = lambda: os.execv(sys.executable, [sys.executable, *sys.argv])
         restart()

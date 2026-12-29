@@ -427,3 +427,14 @@ def test_a_freeze_long_after_the_start_still_gets_the_full_wake(monkeypatch):
 def test_a_head_that_is_up_and_frozen_is_picked_up_within_seconds():
     """Owner, 2026-12-20: if the head is up, something on it must be animating. Two minutes of frozen was the old wait."""
     assert agent_service.STILL_S <= 10.0
+
+
+def test_a_crash_restart_stops_the_old_children_first():
+    import agent_service
+    order = []
+
+    def boom():
+        raise RuntimeError("x")
+
+    agent_service.run_until_done(boom, pause=lambda s: None, stop=lambda: order.append("stop"), restart=lambda: order.append("restart"))
+    assert order == ["stop", "restart"]

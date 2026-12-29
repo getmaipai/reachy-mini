@@ -13,7 +13,7 @@ class Home:
     def __init__(self):
         self.woke = 0
 
-    def wake(self):
+    def wake(self, since=None, bearing=None):
         self.woke += 1
 
 

@@ -255,4 +255,4 @@ def test_a_dead_listener_does_not_delay_the_reconnect(monkeypatch):
     dead.returncode = 1
     comp.listener = dead
     comp.start_listener()
-    assert comp.retry_at == 5.0 and comp.listener_retry_at > time.time()
+    assert comp.retry_at == 5.0 and comp.listener_retry_at > time.monotonic()
