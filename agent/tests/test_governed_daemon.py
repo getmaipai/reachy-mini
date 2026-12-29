@@ -266,6 +266,7 @@ def test_one_failed_motor_read_does_not_stop_the_motor_loop():
 
 
 def test_stale_read_stops_writes_after_half_a_second():
+    """AH1."""
     backend, clock = make()
     backend._update()
     real = backend.c._real
@@ -286,6 +287,7 @@ def test_stale_read_stops_writes_after_half_a_second():
 
 
 def test_slow_fsync_does_not_hold_a_motor_tick(tmp_path, monkeypatch):
+    """F20."""
     clock = Clock()
 
     class PowerController:

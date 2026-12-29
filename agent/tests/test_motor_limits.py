@@ -662,3 +662,13 @@ def test_a_motor_that_does_not_answer_does_not_stop_the_loop(caplog):
         clock.now += TICK
         backend._update()
     backend.c.enable_torque()                                # and torque still goes on; the software limit is the layer in force
+
+
+def test_a_slow_disk_queues_one_trace_write_not_one_a_tick(monkeypatch):
+    """F20: the trace is marked written when it is queued, so a stuck disk does not pile up jobs."""
+    queued = []
+    monkeypatch.setattr(gd, "_defer_disk", lambda *a: queued.append(a))
+    trace = gd.MoveTrace(path="unused")
+    for i in range(50):
+        trace.tick(1000.0 + i * TICK, ("body_yaw",), {}, {}, (), True)
+    assert len(queued) == 1

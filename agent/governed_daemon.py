@@ -354,7 +354,7 @@ class MoveTrace:
             self._moving_at = now
         elif now - self._moving_at > TRACE_QUIET_S:
             if self._dirty:                  # the motion has ended: write what was kept, once
-                _defer_disk(self._write, now, tuple(joints))
+                self._save(now, joints)
             return
         row = [round(now, 3)]
         for name in joints:
@@ -363,15 +363,19 @@ class MoveTrace:
         self._rows.append(row)
         self._dirty = True
         if now - self._written_at >= TRACE_EVERY_S:
-            _defer_disk(self._write, now, tuple(joints))
+            self._save(now, joints)
 
-    def _write(self, now, joints):
+    def _save(self, now, joints):
+        # Mark it written and copy the rows here, on the motor loop: a slow disk must not queue a write every tick.
         self._written_at, self._dirty = now, False
+        _defer_disk(self._write, tuple(joints), list(self._rows))
+
+    def _write(self, joints, rows):
         try:
             path = self._path or TRACE_FILE
             with open(f"{path}.new", "w") as f:
                 json.dump({"pid": os.getpid(), "joints": list(joints), "row": "time, then command and measured degrees per joint, then the joint "
-                           "indexes the lead clamp acted on", "rows": list(self._rows)}, f, separators=(",", ":"))
+                           "indexes the lead clamp acted on", "rows": rows}, f, separators=(",", ":"))
             os.replace(f"{path}.new", path)
         except Exception:
             pass
