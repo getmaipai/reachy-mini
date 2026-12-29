@@ -27,3 +27,6 @@ agent/tests/test_home_client.py :: task\.cancelled\(\)
 
 # Python's own exception name (asyncio.CancelledError); it cannot be respelled.
 agent/home_channel.py :: asyncio\.CancelledError
+
+# Python's own name for the exception.
+agent/tests/test_home_client.py :: asyncio\.CancelledError

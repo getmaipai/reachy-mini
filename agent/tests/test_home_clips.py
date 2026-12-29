@@ -198,7 +198,7 @@ def test_home_mode_syncs_the_set_with_the_signed_in_session(monkeypatch):
 def test_the_heartbeat_syncs_after_each_check_in():
     import inspect
     import home_client
-    source = inspect.getsource(home_client.main)
+    source = inspect.getsource(home_client.heartbeat)
     assert source.index("voice.check_in") < source.index("voice.sync_clips")
 
 

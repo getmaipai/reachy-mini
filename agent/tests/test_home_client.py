@@ -33,7 +33,7 @@ def test_idle_clock_ignores_home_state_and_unaddressed_transcripts(monkeypatch):
     now[0] = 50.0
     handler.state("listening")
     handler.transcript("user", "talking to someone else")
-    now[0] = 60.0
+    now[0] = 65.0                # the words bought the reply 15 s to start, and nothing more
     assert idle.expired()
 
 
@@ -43,7 +43,7 @@ def test_transcript_mind_events_are_lazy_and_role_scoped(monkeypatch):
     watched = [False]
     monkeypatch.setattr(home_client.mind_tap, "_watch", lambda: watched[0])
     monkeypatch.setattr(home_client.mind_tap, "event", lambda lane, kind, summary: calls.append((lane, kind, summary())))
-    idle = type("Idle", (), {"touch": lambda self: None})()
+    idle = type("Idle", (), {"touch": lambda self: None, "heard": lambda self: None})()
     voice = home_client.HomeVoice()
     handler = voice.reply_handler(None, home_client.Player(), idle)
     handler.transcript("user", "hello")

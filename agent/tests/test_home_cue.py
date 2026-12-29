@@ -67,7 +67,7 @@ def test_stock_wakes_still_start_the_connecting_cue(monkeypatch):
     cue = fresh_cue(monkeypatch)
     assert service.cue_begin() is True
     import time
-    assert cue.connecting(time.time()) is True           # the eyes pulse while the app starts
+    assert cue.connecting(time.monotonic()) is True           # the eyes pulse while the app starts
     cue.stop.set()
     if cue.thread:
         cue.thread.join(3)                               # the getting-ready loop is done before the next test

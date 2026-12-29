@@ -2,7 +2,7 @@
 
 # Bot behavior parity
 
-This table lists 173 bot behaviors; Reachy implements 92 and StackChan 133. Each row names the commons module and capability that define it, then how each bot stands: implemented, partial, not-possible (with the hardware reason) or not-yet. Rows marked `proposed:` still need a commons definition.
+This table lists 182 bot behaviors; Reachy implements 94 and StackChan 136. Each row names the commons module and capability that define it, then how each bot stands: implemented, partial, not-possible (with the hardware reason) or not-yet. Rows marked `proposed:` still need a commons definition.
 
 Built from code reading on 2026-12-24 (origin/main of each repo). A row is implemented only where code is wired; nothing here was seen on a robot unless a row says so. Where the other bot's code could not be proven, the row says not-yet.
 
@@ -54,6 +54,10 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Pulse record to the hub, full on change, keepalive otherwise (`pulse`) | `pulse.py`, `pulse` | implemented | implemented |
 | One plain-words health document per part (`health-document`) | `health.py`, `health_panel` | implemented | implemented |
 | Settings dashboard with behavior, voice and installed pages (`settings-dashboard`) | `dashboard_shell.py`, `-`, seam DashboardShell | implemented | implemented |
+| Antennas sway while idle (`idle-antenna-sway`) | `expression/idle.py`, `motion`, seam IdlePolicy | implemented: agent/tests/test_antennas_steady.py::test_the_idle_sway_is_still_alive_after_it_has_eased_in | not-possible: no antennas |
+| Small head poses while idle (`idle-head-micro-poses`) | `expression/idle.py`, `motion`, seam IdlePolicy | implemented: agent/tests/test_idle_gaze_live.py::test_idle_and_awake_it_looks_to_one_side_and_comes_back runs the real body loop | not-possible: off by owner request 2026-10-20 (stackchan docs/design/firmware-v1-cut.md line 38, patch 037): the head holds still when idle |
+| Battery percentage drives the rungs: degrade, dock, sleep (`battery-percent-rungs`) | `presence/power.py`, `power` | not-possible: no battery gauge or charger API: only the motor supply voltage, which gives plugged in, on battery and low | not-yet: the shared PowerLadder is tested alone (host/tests/test_power_ladder.py) but the StackChan body does not import it |
+| Dashboard shows the battery percentage (`power-panel-percent`) | `power_panel.py`, `power` | not-possible: no battery gauge: the motor supply voltage gives a class, never a percentage | implemented: host/tests/test_stackchan_power_source.py::test_a_battery_read_becomes_the_shared_power_record |
 
 ## B. Defined in commons, not wired into every bot
 
@@ -128,6 +132,9 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Dev: read logs, screen and camera from the robot (`unit-logs-and-capture`) | none, `-` | partial: logs over SSH, no screen capture | implemented |
 | Dev: bench battery, wake, wifi and keyword speed (`bench-measures`) | none, `-` | not-yet | implemented |
 | Dev: simulated robot in the browser (`virtual-unit-playground`) | none, `-` | not-yet | implemented |
+| Dev: read the robot's logs (`unit-logs`) | none, `-` | not-yet: logs are read over SSH with journalctl; no test drives a log read from the dashboard or a tool | implemented: host/tests/test_dev_logs.py::test_route_returns_lines_and_needs_the_lab_switch_and_local_admin |
+| Dev: capture the robot's screen (`unit-screen-capture`) | none, `-` | not-possible: no screen | implemented: host/tests/test_screen_capture.py::test_lab_capture_route_is_gated_admin_only_and_paired |
+| Dev: capture a picture from the robot's camera (`unit-camera-capture`) | none, `-` | not-yet: no capture route or tool that saves one picture; the camera feeds the vision loop only | not-yet: no lab route saves one camera picture; the camera streams frames to the vision bridge only |
 
 ## D. Not defined in commons yet
 
@@ -205,15 +212,17 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Support bundle and crash notes kept until acknowledged (`diagnostics-bundle`) | none, `proposed:diagnostics_bundle`, seam BundleWriter | not-yet | implemented |
 | Seven part checks from one self-test (`self-test`) | none, `proposed:self_test`, seam SelfTest | not-yet | implemented |
 | Robot link is encrypted (TLS, or TLS-PSK on a microcontroller) (`link-encryption`) | none, `proposed:link_encryption`, seam LinkAdapter | partial: TLS with the household certificate when Home is reached over https (agent/home_pair.py); plain http otherwise | implemented |
+| Touch-surface gestures: tap, pet, swipe on a screen or head (`touch-surface-gestures`) | none, `-` | not-possible: no touch surface: the antennas are the only touch input | not-yet: touch rules are proven only as firmware C cores (test_e2e_extra.py, test_dance_touch_stop.py); no test drives the host path for a tap, pet or swipe |
+| A running timer counts down on the robot's screen (`timer-countdown-display`) | none, `-` | not-possible: no screen | not-yet: the countdown ring is firmware (patch F06); host/tests/test_stackchan_timers.py drives the host side with a fake unit, none draws the countdown |
 
 ## Counts
 
 | Status | Reachy | StackChan |
 |---|---|---|
-| implemented | 92 | 133 |
+| implemented | 94 | 136 |
 | partial | 16 | 5 |
-| not-possible | 25 | 16 |
-| not-yet | 40 | 19 |
+| not-possible | 30 | 18 |
+| not-yet | 42 | 23 |
 
 ## E notes: shared definitions needed
 

@@ -89,8 +89,9 @@ def test_set_muted_settles_once_on_the_falling_edge():
     assert outcome.rendered_primitive == "settle"
     assert len(client.sent_commands) > muted_count
     settle_command = client.sent_commands[-1]
-    assert abs(settle_command.antennas.left) < 1e-4
-    assert abs(settle_command.antennas.right) < 1e-4
+    # within a third of a degree: the antenna rate limit leaves this much of the settle
+    assert abs(settle_command.antennas.left) < 5e-3
+    assert abs(settle_command.antennas.right) < 5e-3
     assert settle_command.pose == HeadPose()
 
 

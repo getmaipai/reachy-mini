@@ -164,6 +164,8 @@ def test_the_companion_opens_the_channel_with_the_real_voice_and_signs_in_itself
     companion.handling, companion.app_running, companion.last_talk = None, False, 0
     companion.stop_listener = lambda: None
     monkeypatch.setattr(home_channel, "channel_url", lambda base: f"ws://127.0.0.1:{got['port']}/api/devices/me/events")
+    for name in ("post", "set_volume_now", "enable_wake_motors"):
+        monkeypatch.setattr(agent_service, name, lambda *a, **k: None)     # no daemon here
     channel = companion.start_home_channel()
     try:
         assert wait_for(lambda: any(f.get("type") == "ack" for f in got.get("frames", []))), "no ack: the channel never opened"
