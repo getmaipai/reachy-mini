@@ -211,6 +211,9 @@ class Watch(_shared.HandlingWatch):
 def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lambda: False, home_dir="", live=None,
           speaking=lambda: False, on_state=None, stream_url=None):
     """Start the watch in a daemon thread and return its HandlingActions, or None when it is off or unusable."""
+    # A flag left behind by a crashed run would freeze every move, so both flags are cleared before anything else decides what to do.
+    _set_flag(False)
+    _set_file(FLAG + "-feel", False)
     if os.environ.get("AGENT_HANDLING", "").strip() == "0":
         return None
     try:
@@ -219,8 +222,6 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
         log(f"handling watch is off: {ex}. Run install.sh again, then restart run.sh.")
         return None
 
-    _set_flag(False)
-    _set_file(FLAG + "-feel", False)
     actions = HandlingActions(post=post, play=play, log=log, clips_dir=clips_dir, busy=busy, get=get_json, home_dir=home_dir,
                               live=live, speaking=speaking)
     watch = Watch(HandlingMonitor(), actions, to_body_frame, log, loud=loud)

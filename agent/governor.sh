@@ -5,7 +5,8 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SITE=/venvs/mini_daemon/lib/python3.12/site-packages
+# The daemon venv carries whatever Python it was built with, so the site-packages directory is looked for, not assumed.
+SITE="$(printf '%s\n' /venvs/mini_daemon/lib/python3.*/site-packages | sort | tail -n 1)"
 TARGET="${AGENT_BACKEND:-$SITE/reachy_mini/daemon/backend/robot/backend.py}"
 PYTHON="${AGENT_DAEMON_PYTHON:-/venvs/mini_daemon/bin/python}"
 BACKUP="$TARGET.maipai-orig"
@@ -66,12 +67,21 @@ if ! PYTHONPATH="$HERE" "$PYTHON" -c 'import governed_daemon, maipai_bot_host.mo
   echo "The daemon's Python cannot load the motion governor, so $TARGET was left alone. Run install.sh again." >&2
   exit 1
 fi
-cp -p "$TARGET" "$BACKUP"
-{
-  cat "$BACKUP"
-  printf '\n\n%s\nimport sys as _maipai_sys\n_maipai_sys.path.append("%s")\nimport governed_daemon as _maipai_governed  # noqa: E402\n_maipai_governed.apply(RobotBackend)\n' "$MARK" "$HERE"
-} > "$TARGET.tmp"
-cat "$TARGET.tmp" > "$TARGET"
-rm -f "$TARGET.tmp"
+# A power cut in the middle of a write can leave a truncated backend on disk: the start of Pollen's file, or one that does not parse.
+# Only then is it restored from $BACKUP. Any other unmarked file is Pollen's current one (a daemon update), and becomes the new backup.
+size_of() { wc -c < "$1" | tr -d ' '; }
+if [ -f "$BACKUP" ] && { { [ "$(size_of "$TARGET")" -lt "$(size_of "$BACKUP")" ] && head -c "$(size_of "$TARGET")" "$BACKUP" | cmp -s - "$TARGET"; } \
+     || ! "$PYTHON" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$TARGET" >/dev/null 2>&1; }; then
+  echo "The installed $TARGET is cut short or does not parse: restoring Pollen's file from $BACKUP before patching."
+  cp -p "$BACKUP" "$TARGET"
+else
+  cp -p "$TARGET" "$BACKUP"
+fi
+TMP="$TARGET.tmp"
+cp -p "$TARGET" "$TMP"                  # keeps the target's own mode; the next line replaces the content
+cat "$BACKUP" > "$TMP"
+printf '\n\n%s\nimport sys as _maipai_sys\n_maipai_sys.path.append("%s")\nimport governed_daemon as _maipai_governed  # noqa: E402\n_maipai_governed.apply(RobotBackend)\n' "$MARK" "$HERE" >> "$TMP"
+sync                                     # the data is on the disk before the name moves over it
+mv "$TMP" "$TARGET"
 echo "Applied the motion governor to $TARGET."
 restart_daemon

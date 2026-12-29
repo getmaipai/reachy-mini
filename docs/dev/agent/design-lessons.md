@@ -887,3 +887,7 @@ Home's wake bearing now starts a person lock. If no bearing is available, the fi
 ## The listening tilt stayed up (2026-12-28)
 
 After a wake the owner saw the head stay cocked. The log showed `listening off (nobody spoke)` followed in the same second by `listening on (Home is listening and the robot hears speech)`: room noise flickered the speech flag, each rise raised the pose again, and each raise restarted its 30 second limit. The speech flag now raises the pose at most once per stretch of Home listening. Test: `test_listening_pose.py`. Not yet proven on the robot.
+
+## The motion gate must fail closed when Pollen's daemon changes (2026-12-29)
+
+The gate and `governor.sh` named the daemon's Python 3.12 path. A daemon on a newer Python would have left the governor uninstalled while the gate reported "governed". Both now search `python3.*`, and a daemon venv without the backend file means no move. The patch is written beside the file and moved over it, so a power cut cannot leave half a file. A file cut short is restored from the backup; any other unpatched file is treated as a daemon update and becomes the new backup. Goto moves also refuse non-finite numbers and clamp body yaw. Tests: `agent/tests/test_motion_safety.py`. Not yet proven on a robot.

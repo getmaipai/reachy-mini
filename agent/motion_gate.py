@@ -8,6 +8,7 @@ MoveRefused. Motors off is always allowed (it is the safe direction). Motors on 
 The hard limit on every actuator is not here: it is governed_daemon.py inside Pollen's daemon, which every program's motor write
 passes (governor.sh installs it). This gate times the kit's own moves to fit it, and refuses to move when it is missing.
 """
+import glob
 import json
 import math
 import os
@@ -36,8 +37,9 @@ CEILING_REBASE_DEG = 30.0       # further apart than this, something else moved 
 MAX_DEG_PER_S = CEILING_DEG_PER_S  # planned moves (goto, queued moves) average at most two thirds of this: their soft start peaks at 1.5 times the average
 MAX_ACCEL_DEG_S2 = TURN_DEG_PER_S / (MIN_TURN_S / 2)    # full speed within half the shortest turn: 45 degrees in about 0.95 s
 MOTOR_GAP_S = 10.0              # between two motors-on or wake_up calls, so a bad sensor cannot make the robot flap
-BACKEND = "/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/backend/robot/backend.py"
+VENV = "/venvs/mini_daemon"     # where Pollen's daemon lives; its Python version is not fixed, so the backend is looked for
 GOVERNOR_MARK = "# maipai-agent motion governor"
+BACKEND_SUFFIX = "reachy_mini/daemon/backend/robot/backend.py"
 
 GOTO, WAKE_UP, SLEEP, ENABLE, DISABLE = ("/api/move/goto", "/api/move/play/wake_up", "/api/move/play/goto_sleep",
                                         "/api/motors/set_mode/enabled", "/api/motors/set_mode/disabled")
@@ -52,11 +54,24 @@ BEAT_FILE = os.environ.get("AGENT_GOVERNOR_BEAT", "/tmp/maipai-governor.json")
 BEAT_MAX_AGE_S = 5.0            # the daemon's motor loop writes it every second
 
 
-def governed(path=BACKEND, beat=BEAT_FILE, wall=time.time):
+def find_backend(venv=VENV):
+    """Where Pollen's motor backend is on this computer: AGENT_BACKEND when it is set, else the installed package of whatever Python the
+    daemon venv carries, else the newest one by name."""
+    override = os.environ.get("AGENT_BACKEND", "").strip()
+    if override:
+        return override
+    found = sorted(glob.glob(os.path.join(venv, "lib/python3.*/site-packages", BACKEND_SUFFIX)))
+    return found[-1] if found else os.path.join(venv, "lib/python3.12/site-packages", BACKEND_SUFFIX)
+
+
+BACKEND = find_backend()
+
+
+def governed(path=BACKEND, beat=BEAT_FILE, wall=time.time, venv=VENV):
     """True only when the daemon carries the motion governor AND the governor is running now (a beat no older than BEAT_MAX_AGE_S).
     Fail closed: no beat, a stale one or a daemon without the file means no move is sent. A computer with no daemon has nothing to check."""
     if not os.path.exists(path):
-        return True
+        return not os.path.isdir(venv)      # a venv with no backend file is a broken install: no move until it is patched
     with open(path, encoding="utf-8") as f:
         if GOVERNOR_MARK not in f.read():
             return False
@@ -155,15 +170,29 @@ class Gate:
         elif path == GOTO and body:
             body = dict(body)
             duration = body.get("duration", 1.0)
+            if not math.isfinite(duration):
+                raise MoveRefused(f"{path} refused: duration {duration} is not a finite number. Send a duration in seconds, for example 2.0.")
             if body.get("head_pose") is not None:
                 pose = dict(body["head_pose"])
+                for name in ("roll", "pitch", "yaw"):
+                    if not math.isfinite(pose.get(name, 0.0)):
+                        raise MoveRefused(f"{path} refused: head_pose {name} is {pose.get(name)} instead of a finite angle. Send a number in radians.")
                 cur_yaw, cur_pitch = self.pose()          # degrees; the daemon's goto body is in radians
                 yaw, pitch = clamp(math.degrees(pose.get("yaw", 0.0)), math.degrees(pose.get("pitch", 0.0)))
                 pose["yaw"], pose["pitch"] = math.radians(yaw), math.radians(pitch)
                 body["head_pose"] = pose
                 duration = max(plan_duration(cur_yaw, yaw, duration), plan_duration(cur_pitch, pitch, duration))
             # Where the body and antennas are is not known here, so each is timed as if it starts from the middle.
-            far = list(body.get("antennas") or []) + ([body["body_yaw"]] if body.get("body_yaw") is not None else [])
+            far = list(body.get("antennas") or [])
+            for angle in far:
+                if not math.isfinite(angle):
+                    raise MoveRefused(f"{path} refused: an antenna angle is {angle} instead of a finite number. Send angles in radians.")
+            if body.get("body_yaw") is not None:
+                if not math.isfinite(body["body_yaw"]):
+                    raise MoveRefused(f"{path} refused: body_yaw is {body['body_yaw']} instead of a finite number. Send it in radians.")
+                limit = math.radians(BODY_YAW_LIMIT_DEG)
+                body["body_yaw"] = max(-limit, min(limit, body["body_yaw"]))
+                far.append(body["body_yaw"])
             for angle in far:
                 duration = max(duration, plan_duration(0.0, math.degrees(angle), duration))
             body["duration"] = duration
