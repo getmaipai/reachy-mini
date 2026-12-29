@@ -86,6 +86,7 @@ def test_unreadable_sample_keeps_current_agent_policy(monkeypatch):
 
 
 def test_warm_awake_idle_has_no_breath_or_idle_shift(monkeypatch):
+    """H1."""
     import numpy as np
 
     sampler, shed = install(monkeypatch)

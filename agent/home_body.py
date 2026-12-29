@@ -883,8 +883,8 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             import thermal_shed
             hot_still = thermal_shed.SHED.idle_still
             lift, sway = (0.0, 0.0) if hot_still else self._breath.at(t, tired=tiredness())
-            tired = self._breath.tired if not hot_still else 1.0
-            env *= 1.0 - tired                          # the small shifts die down as it tires
+            tired = self._breath.tired                  # kept when hot: a jump to the tired pose would be a sudden droop
+            env *= 0.0 if hot_still else 1.0 - tired    # the small shifts die down as it tires, and stop when hot
             ramp = max(0.0, min(1.0, t / 3.0))          # antennas glide from where the last move left them to the rest angle
             wave = lambda hz, phase=0.0: math.sin(2 * math.pi * hz * u + phase)
             pose = create_head_pose(

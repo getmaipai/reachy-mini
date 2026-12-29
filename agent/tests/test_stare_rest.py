@@ -123,6 +123,7 @@ def test_look_to_wake_waits_for_home_to_say(monkeypatch):
 
 
 def test_rest_watch_is_thermally_paced_and_hot_rest_sleeps(monkeypatch):
+    """H3."""
     import thermal_shed
 
     class Shed:
