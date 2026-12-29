@@ -145,6 +145,9 @@ class DaemonMotorBus:
         return True
 
 
+MOVE_CHECK_S = 0.2
+
+
 def _distance_rad(commanded: Commanded | None) -> float:
     if commanded is None:
         return 0.0
@@ -160,6 +163,9 @@ def _distance_rad(commanded: Commanded | None) -> float:
 
 class MotorGate:
     """Everything a caller sends to the head goes through here; everything else passes."""
+
+    _moving_at: float | None = None
+    _moving = False
 
     def __init__(
         self,
@@ -331,6 +337,21 @@ class MotorGate:
 
     # -- internals --
 
+    def _daemon_moving(self, now: float) -> bool:
+        """Whether the daemon reports a move running, asked at most every MOVE_CHECK_S so a stream of targets does not wait on it.
+        No answer counts as moving: the target is dropped."""
+        move_running = getattr(self._bus, "move_running", None)
+        if move_running is None:
+            return False
+        if self._moving_at is None or not 0.0 <= now - self._moving_at < MOVE_CHECK_S:
+            try:
+                self._moving = bool(move_running())
+            except Exception:
+                logger.warning("could not ask the daemon whether it is moving", exc_info=True)
+                self._moving = True
+            self._moving_at = now
+        return self._moving
+
     def _go_neutral_first(self) -> None:
         self._inner.goto(
             HeadPose(), AntennaPositions(left=0.0, right=0.0), 0.0, NEUTRAL_GOTO_S, "minjerk"
@@ -355,8 +376,7 @@ class MotorGate:
         if now < self._wake_until:
             self._drop("waking", "inside the quiet window after a wake")
             return False
-        move_running = getattr(self._bus, "move_running", None)
-        if move_running is not None and move_running():
+        if self._daemon_moving(now):
             self._drop("moving", "the daemon still reports a wake or sleep move running")
             return False
         if streaming and now < self._neutral_until:

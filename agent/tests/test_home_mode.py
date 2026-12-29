@@ -438,3 +438,16 @@ def test_a_crash_restart_stops_the_old_children_first():
 
     agent_service.run_until_done(boom, pause=lambda s: None, stop=lambda: order.append("stop"), restart=lambda: order.append("restart"))
     assert order == ["stop", "restart"]
+
+
+def test_heard_words_give_one_grace_and_no_more():
+    import home_client
+    now = [0.0]
+    idle = home_client.IdleClock(30, clock=lambda: now[0])
+    now[0] = 29.0
+    idle.heard()                      # a late question: the reply has time to start
+    now[0] = 40.0
+    assert not idle.expired()
+    idle.heard()                      # ambient words after it do not extend again
+    now[0] = 44.1
+    assert idle.expired()

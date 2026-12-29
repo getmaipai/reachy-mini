@@ -145,3 +145,9 @@ def test_the_idle_tick_cannot_stop_the_listener_while_the_clip_is_taken(monkeypa
     assert service.take_overheard() is not None
     assert allowed_during_wait == [False]
     assert service.listener_may_stop() is True
+
+
+def test_a_wake_waits_for_a_busy_worker_without_being_recounted():
+    text = (__import__("pathlib").Path(__file__).parents[1] / "agent_service.py").read_text()
+    loop = text.split("while not self.wake_q.empty():")[-1].split("# Auto-sleep")[0]
+    assert loop.index("self.wake_q.put(heard)") < loop.rindex("self.stats().wake()")

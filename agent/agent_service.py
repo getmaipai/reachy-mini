@@ -2515,6 +2515,9 @@ class Companion:
                     self.soft_until = 0.0
                     self._run(self.soft_engaged)       # the head lifts; Home already has the microphone and hears her name
                     continue
+                if waiting and not self.app_running and self.busy and self.busy.is_alive():
+                    self.wake_q.put(heard)           # kept for when the worker is free, and counted once, then
+                    break
                 if not (waiting and not self.app_running):
                     self.stats().ignored("wake word", "conversation")        # counted, never silent
                     mind_tap.event("think", "decision", "sound ignored", reason="conversation active")
@@ -2524,9 +2527,7 @@ class Companion:
                     self.shadow().real_wake(time.monotonic())
                     self.heard_at = time.monotonic()
                     self.cooldown = now + 15
-                    if self._run(self._wake_and_chat, "wake word") is False:
-                        self.wake_q.put(heard)       # a busy worker must not consume a real wake
-                        break
+                    self._run(self._wake_and_chat, "wake word")
         # Auto-sleep: chat app running, awake, and no one has spoken for a while.
         if (AUTO_SLEEP_MIN > 0 and self.app_running and not asleep
                 and time.monotonic() - self.last_talk > AUTO_SLEEP_MIN * 60):

@@ -218,3 +218,15 @@ def test_a_fallen_robot_refuses_every_move_and_is_not_re_enabled_by_one():
     clock.advance(1.0)
     gate.set_target(pose=HeadPose(yaw=0.1))
     assert "set_target" in _kinds(client)
+
+
+def test_a_stream_of_targets_asks_the_daemon_about_moves_at_most_five_times_a_second():
+    from maipai_body.bodies.reachy_mini.motors import MotorGate
+
+    now, calls = [0.0], []
+    gate = MotorGate.__new__(MotorGate)
+    gate._bus = type("Bus", (), {"move_running": lambda self: calls.append(1) or False})()
+    for step in range(50):
+        now[0] = step * 0.02
+        assert not gate._daemon_moving(now[0])
+    assert len(calls) == 5

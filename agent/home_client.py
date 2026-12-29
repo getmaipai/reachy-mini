@@ -788,6 +788,9 @@ class Fault(Exception):
     """A session that cannot run; the text says what went wrong and what to do."""
 
 
+REPLY_GRACE_S = 15.0
+
+
 class IdleClock:
     """How long it has been since the last word, so a silent session can end itself."""
 
@@ -796,8 +799,18 @@ class IdleClock:
         self.clock = clock
         self.last = clock()
 
+    graced = False
+
     def touch(self):
         self.last = self.clock()
+        self.graced = False
+
+    def heard(self):
+        """Words were heard. They give the reply REPLY_GRACE_S to start, once per silence, so a late question is answered and a
+        television cannot hold the session open."""
+        if not self.graced:
+            self.graced = True
+            self.last = max(self.last, self.clock() - self.seconds + REPLY_GRACE_S)
 
     def expired(self, speaking=False):
         """True once seconds have passed since the last word. 0 or less never expires."""
@@ -1606,7 +1619,9 @@ class HomeVoice:
                 if role in ("user", "assistant") and mind_tap._watch():
                     mind_tap.event("sense" if role == "user" else "do", "words_heard" if role == "user" else "words_said", lambda: str(text)[:300])
                 if role == "assistant":
-                    idle.touch()             # an actual reply extends the session; ambient transcripts do not
+                    idle.touch()             # an actual reply extends the session
+                elif role == "user":
+                    idle.heard()             # words only buy the reply time to start
 
             def other(self, kind, payload):
                 if kind == "trace":
