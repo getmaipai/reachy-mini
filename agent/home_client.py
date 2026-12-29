@@ -1600,13 +1600,13 @@ class HomeVoice:
                     voice.reply_open = False
                 emit(f"STATE {value}")
                 voice.body.state(value)
-                idle.touch()
 
             def transcript(self, role, text):
                 emit(f"{'USER' if role == 'user' else 'ASSISTANT'} {text}")
                 if role in ("user", "assistant") and mind_tap._watch():
                     mind_tap.event("sense" if role == "user" else "do", "words_heard" if role == "user" else "words_said", lambda: str(text)[:300])
-                idle.touch()
+                if role == "assistant":
+                    idle.touch()             # an actual reply extends the session; ambient transcripts do not
 
             def other(self, kind, payload):
                 if kind == "trace":

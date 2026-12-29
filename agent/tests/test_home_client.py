@@ -23,6 +23,20 @@ def test_the_socket_address_comes_from_the_home_address():
     assert home_client.ws_url("https://home.example.com/") == "wss://home.example.com/api/voice/duplex"
 
 
+def test_idle_clock_ignores_home_state_and_unaddressed_transcripts(monkeypatch):
+    import home_client
+
+    now = [0.0]
+    idle = home_client.IdleClock(60, clock=lambda: now[0])
+    voice = home_client.HomeVoice()
+    handler = voice.reply_handler(None, home_client.Player(), idle)
+    now[0] = 50.0
+    handler.state("listening")
+    handler.transcript("user", "talking to someone else")
+    now[0] = 60.0
+    assert idle.expired()
+
+
 def test_transcript_mind_events_are_lazy_and_role_scoped(monkeypatch):
     import home_client
     calls = []
