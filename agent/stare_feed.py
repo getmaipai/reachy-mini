@@ -213,9 +213,11 @@ class StareFeed:
 
     def every(self, now):
         """How far apart the pictures are now: close together while someone has just turned to the robot, so the hold is timed well."""
+        import thermal_shed
+        interval = 1.0 / thermal_shed.SHED.vision_hz
         if any(p["since"] is not None and now - p["since"] <= LOOK_FAST_S for p in self.people):
-            return LOOK_EVERY_S
-        return EVERY_S
+            return LOOK_EVERY_S if thermal_shed.SHED.vision_hz >= 5.0 else max(LOOK_EVERY_S, interval)
+        return max(EVERY_S, interval)
 
     def step(self, on, sensitivity="medium"):
         """One tick: at most one picture out and its answer in."""

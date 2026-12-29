@@ -893,3 +893,7 @@ After a wake the owner saw the head stay cocked. The log showed `listening off (
 The gate and `governor.sh` named the daemon's Python 3.12 path. A daemon on a newer Python would have left the governor uninstalled while the gate reported "governed". Both now search `python3.*`, and a daemon venv without the backend file means no move. The patch is written beside the file and moved over it, so a power cut cannot leave half a file. A file cut short is restored from the backup; any other unpatched file is treated as a daemon update and becomes the new backup. Goto moves also refuse non-finite numbers and clamp body yaw. Tests: `agent/tests/test_motion_safety.py`. Not yet proven on a robot.
 
 Every mover checks the governor, not only the goto gate: the conversation loop (`cap_set_target`, answer kept one second) and the look-around (`goto_from_here`). If lying down fails, the motors are switched off so they do not sit powered. Tests: `agent/tests/test_safety_movers.py`. Not yet proven on a robot.
+
+## Warm idle and look-to-wake rest shed more load (2026-12-29)
+
+When awake idle is quiet, thermal shedding now halves the auto-sleep quiet window from 75 C, and the 78 C idle-still rung holds the breathing and idle pose steady. While resting with look-to-wake, camera reads follow the shared thermal vision rate (2 Hz from 70 C); at 78 C the robot ends rest and sleeps instead of keeping the camera open. At normal temperature the held-look confirmation keeps its faster read cadence. Offline tests cover these policies; they have not been proven on the robot.

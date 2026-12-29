@@ -120,3 +120,38 @@ def test_look_to_wake_waits_for_home_to_say(monkeypatch):
     monkeypatch.setenv("AGENT_WAKE_STARE", "0")
     agent_service.Companion.stare_settings(fake, {"robot.wake.stare": True})
     assert home_client.BodyFeatures.stare[0] is False
+
+
+def test_rest_watch_is_thermally_paced_and_hot_rest_sleeps(monkeypatch):
+    import thermal_shed
+
+    class Shed:
+        vision_hz = 2.0
+        idle_still = False
+
+    shed = Shed()
+    from maipai_bot_host.presence.thermal import ThermalMonitor
+    sampler = type("Sampler", (), {"read": lambda self: (71.0, False)})()
+    monkeypatch.setattr(thermal_shed, "SHED", thermal_shed.ThermalShed(sampler, monitor=ThermalMonitor(sampler, interval_s=0.0)))
+    import stare_feed
+    feed = stare_feed.StareFeed(lambda: None, lambda: None, lambda: None, lambda: True)
+    assert feed.every(0.0) >= 0.5
+    monkeypatch.setattr(thermal_shed, "SHED", shed)
+
+    service, events = rig(monkeypatch)
+    service._quiet("no one talked", 0.3)
+    shed.idle_still = True
+    service.rest_tick(service.resting + 1, asleep=False)
+    assert lowered(events)
+    assert ("unwatch", None) in events
+
+
+def test_hot_awake_quiet_time_shortens_before_sleep(monkeypatch):
+    import thermal_shed
+
+    class Shed:
+        gestures_suspended = True
+        idle_still = False
+
+    monkeypatch.setattr(thermal_shed, "SHED", Shed())
+    assert agent_service.quiet_sleep_minutes() == agent_service.AUTO_SLEEP_MIN / 2

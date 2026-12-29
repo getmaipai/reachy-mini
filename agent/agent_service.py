@@ -1143,6 +1143,12 @@ def carry_line_must_wait(comp, spk=None):
     return bool((spk.holder_prio() or 0) >= speaker.SAFETY or (getattr(comp, "home", None) is None and comp.app_running))
 
 
+def quiet_sleep_minutes():
+    """Warm awake idle gets a shorter quiet window so it can cool in sleep."""
+    import thermal_shed
+    return AUTO_SLEEP_MIN / 2 if thermal_shed.SHED.gestures_suspended else AUTO_SLEEP_MIN
+
+
 class Companion:
     """Boot to chat, auto-sleep after quiet, and wake on "Hey Reachy"."""
 
@@ -1547,11 +1553,11 @@ class Companion:
         if asleep or self.home.active:
             return self._end_rest()
         on = home_client.BodyFeatures.stare[0] and not home_client.BodyFeatures.camera_off
-        if not on or self.handled or GUARD.faulted or now - self.resting > STARE_REST_MIN * 60:
+        import thermal_shed
+        if not on or self.handled or GUARD.faulted or thermal_shed.SHED.idle_still or now - self.resting > STARE_REST_MIN * 60:
             return self._sleep_home("done resting")
         self.start_watcher()
-        import thermal_shed
-        if not thermal_shed.SHED.idle_still and now >= self.rest_sway_at:
+        if now >= self.rest_sway_at:
             self.rest_sway_at = now + REST_SWAY_S
             self._sway()
 
@@ -2529,8 +2535,9 @@ class Companion:
                     self.cooldown = now + 15
                     self._run(self._wake_and_chat, "wake word")
         # Auto-sleep: chat app running, awake, and no one has spoken for a while.
-        if (AUTO_SLEEP_MIN > 0 and self.app_running and not asleep
-                and time.monotonic() - self.last_talk > AUTO_SLEEP_MIN * 60):
+        sleep_min = quiet_sleep_minutes()
+        if (sleep_min > 0 and self.app_running and not asleep
+                and time.monotonic() - self.last_talk > sleep_min * 60):
             self.last_talk = time.monotonic()
             if SURVEY and self.home is not None and self.handling is not None and not self.handled and not GUARD.faulted \
                     and self.survey.idle_due(time.monotonic()):

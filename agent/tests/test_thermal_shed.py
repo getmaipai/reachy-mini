@@ -84,3 +84,20 @@ def test_unreadable_sample_keeps_current_agent_policy(monkeypatch):
     assert shed.idle_still is True
     assert shed.gestures_suspended is True
 
+
+def test_warm_awake_idle_has_no_breath_or_idle_shift(monkeypatch):
+    import numpy as np
+
+    sampler, shed = install(monkeypatch)
+    sampler.temp = 79.0
+
+    class Move:
+        def __init__(self, **kwargs):
+            pass
+
+    home_body.note_presence()
+    idle = home_body.idle_at(Move, lambda *a, **k: a, 0.0, 0.0)()
+    first = idle.evaluate(0.0)
+    later = idle.evaluate(1.0)
+    assert np.allclose(first[0], later[0])
+    assert np.allclose(first[1], later[1])

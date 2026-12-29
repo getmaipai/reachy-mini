@@ -7,6 +7,15 @@ import sys
 
 import stare_feed
 
+import thermal_shed
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def nominal_thermal_rate(monkeypatch):
+    monkeypatch.setattr(thermal_shed, "SHED", type("Nominal", (), {"vision_hz": 5.0})())
+
+
 AT_ME = {"yaw": 2.0, "pitch": -6.0, "size": 0.2, "eyes": True}
 
 
