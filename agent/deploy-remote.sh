@@ -99,6 +99,7 @@ do_rollback() {
   fi
   rm -rf "${PREV:?}"
   restart_kit || die "the kit did not start after the rollback. Check ~/maipai-agent/agent.log on the robot."
+  hooks apply "$KIT" || die "the previous kit was restored, but a system hook failed to reapply. Check the hook and run scripts/agent-deploy.sh --rollback again."
   say "rolled back to $(grep -o 'commit=[^ ]*' "$KIT/DEPLOYED" 2>/dev/null || echo 'no earlier stamp')"
 }
 
@@ -136,7 +137,11 @@ do_deploy() {
   while read -r sum path; do
     [ -n "$sum" ] || continue
     mkdir -p "$(dirname "$KIT/$path")"
-    cp -p "$STAGE/files/$path" "$KIT/$path.new" && mv "$KIT/$path.new" "$KIT/$path"
+    if ! cp -p "$STAGE/files/$path" "$KIT/$path.new" || ! mv "$KIT/$path.new" "$KIT/$path"; then
+      say "copy failed for $path; rolling back"
+      do_rollback
+      die "could not install $path; the previous kit is back. Check disk space and file permissions, then deploy again."
+    fi
     case "$path" in *.sh) chmod +x "$KIT/$path" ;; esac
   done < "$STAGE/MANIFEST"
   cp "$STAGE/MANIFEST" "$KIT/MANIFEST"

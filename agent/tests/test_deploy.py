@@ -88,6 +88,23 @@ def test_failing_apply_hook_rolls_back(tmp_path):
     assert "marker one" in (home / "maipai-agent" / "agent.env.example").read_text()
 
 
+def test_failed_copy_rolls_back_and_does_not_write_a_new_stamp(tmp_path):
+    home = tmp_path / "home"; home.mkdir()
+    assert deploy(home, make_src(tmp_path, "one")).returncode == 0
+    kit = home / "maipai-agent"
+    old_stamp = (kit / "DEPLOYED").read_text()
+    src = make_src(tmp_path, "two")
+    # Force the robot-side copy to fail for this destination while allowing setup and rollback.
+    fakebin = home.parent / "copybin"; fakebin.mkdir()
+    cp = fakebin / "cp"
+    cp.write_text('#!/bin/bash\ncase "$*" in *agent_service.py.new*) exit 1 ;; esac\nexec /bin/cp "$@"\n')
+    cp.chmod(0o755)
+    r = deploy(home, src, PATH=f"{fakebin}:{os.environ['PATH']}")
+    assert r.returncode != 0
+    assert "marker one" in (kit / "agent.env.example").read_text()
+    assert (kit / "DEPLOYED").read_text() == old_stamp
+
+
 def test_rollback_only_undoes_numbered_hooks_not_other_files_in_system(tmp_path):
     home = tmp_path / "home"; home.mkdir()
     assert deploy(home, make_src(tmp_path, "one")).returncode == 0
