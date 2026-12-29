@@ -21,9 +21,9 @@ def test_she_looks_a_little_toward_the_voice_then_wider_then_behind_and_comes_ba
         search = home_body.Search(rng=random.Random(seed))
         assert search.begin(0.0, 100.0, None, "x", voice_yaw=-10.0)
         yaws = walk(search)
-        assert -32 <= yaws[0] <= -16                              # a small look, on the voice's side
-        assert yaws[1] < yaws[0] and min(yaws) <= -145            # then wider, then behind that shoulder
-        assert yaws[-1] == 0.0
+        assert yaws[0] == -10.0                                   # the voice itself first
+        assert -42 <= yaws[1] <= -26 and min(yaws) <= -145        # then a little wider, then behind that shoulder
+        assert yaws[-1] == -10.0                                  # nobody found: back to the voice (owner, 2026-12-28)
         assert max(abs(y) for y in yaws) <= motion_gate.YAW_LIMIT_DEG
         assert all(abs(b - a) <= home_body.FREE_MOVE_MAX_DEG for a, b in zip([0.0] + yaws, yaws))
     assert home_body.LOOK_DEG_PER_S * 1.5 <= motion_gate.CEILING_DEG_PER_S
@@ -46,7 +46,7 @@ def test_out_of_time_she_goes_back_to_rest_in_small_moves():
     home = []
     while (step := search.next(None, 111.0)) is not None:
         home.append(step[0])
-    assert home[-1] == 0.0 and all(abs(b - a) <= home_body.FREE_MOVE_MAX_DEG for a, b in zip([last] + home, home))
+    assert home[-1] == 30.0 and all(abs(b - a) <= home_body.FREE_MOVE_MAX_DEG for a, b in zip([last] + home, home))
 
 
 def test_once_in_thirty_seconds_and_not_with_a_face_just_in_view():

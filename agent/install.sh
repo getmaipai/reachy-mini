@@ -16,8 +16,8 @@ KEY="${AGENT_SSH_KEY:-${KIT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}}"   # the usual 
 # Pinned sources. Update the hashes when you move a pin.
 EYES_REPO="https://github.com/brainwavecollective/reachy-eyes.git"
 EYES_COMMIT="79fc35ead731f5bb620020dd1dfec8b16b5afe4b"
-# Shared robot code (fall and lift detection): the commit of commons tag bot-host-v0.117.1.
-BOT_HOST_COMMIT="bb67d88c171549e4421ae1a5b4f77a3aa9feeedd"   # tag bot-host-v0.117.1
+# Shared robot code (fall and lift detection): the commit of commons tag bot-host-v0.117.2.
+BOT_HOST_COMMIT="b1797050c254b3d109ba2799307bfbd672b05cbf"   # tag bot-host-v0.117.2
 MODEL_REPO="https://huggingface.co/YannisTevissen/hey-reachy-wakeword/resolve/886d87b870e71da83fcb5894c00a0bcc5cef3b4d"
 MODELS="melspectrogram.onnx:ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f
 embedding_model.onnx:70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f

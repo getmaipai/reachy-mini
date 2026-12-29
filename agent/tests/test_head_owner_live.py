@@ -11,6 +11,7 @@ from maipai_bot_host.presence import idle_gaze as gaze  # the policy is shared; 
 import head_control
 import home_body
 import home_gestures
+import home_hold
 import home_survey
 import motion_gate
 from test_home_cue_wiring import start, wait_for
@@ -83,6 +84,26 @@ def test_a_glance_is_refused_while_a_face_is_held_but_a_cue_from_home_is_not():
     assert owner.refusal("survey", 100.5, 30.0) == "holding a face"
     assert owner.refusal("cue", 100.5, 30.0) is None
     assert owner.refusal("face lock", 100.5, 30.0) is None
+
+
+def test_person_lock_refuses_a_far_clear_voice_and_idle_recenter_after_quiet():
+    hold = home_hold.FaceHold()
+    owner = head_control.HeadController(hold, lambda *a, **k: (0.0, 0.0), (0.0, 0.0))
+    owner.lock(0.0)
+    owner.saw_face()
+    assert owner.refusal("voice clear", 25.0, 60.0) == "locked on a person"
+    assert owner.refusal("recenter", 25.0, 0.0) == "locked on a person"
+
+
+def test_a_refused_look_about_cue_does_not_clear_the_face_hold(monkeypatch):
+    hold = home_hold.FaceHold()
+    hold.see((0.0, 0.0), 100.0)
+    owner = head_control.HeadController(hold, lambda *a, **k: (0.0, 0.0), (0.0, 0.0))
+    owner.lock(0.0)
+    cues = home_gestures.CueRunner()
+    assert cues.start("about", 30.0, (0.0, 0.0), 100.0) is None
+    assert home_body.run_due_cues(cues, owner, None, None, 100.0) is None
+    assert hold.holding(100.0)
 
 
 def test_the_look_around_survey_moves_only_through_an_owner(monkeypatch):

@@ -84,7 +84,7 @@ SOFT_WORD_RUNS = SOFT_WORD_MODE in ("shadow", "on")   # the listener runs the na
 SOFT_WORD_ON = SOFT_WORD_MODE in ("on", "words")      # only then does the name wake the robot and Home hear the wake_soft_word capability
 WORDS_MIN_S = setting("AGENT_SOFT_WORDS_MIN_S", 0.9)      # words route: a burst this long or longer is a wake candidate; a burst counts 0.4 s of hang, so 0.5 s is a single click
 WORDS_MIN_CLIP_S = 0.4                                      # words route: the kept clip must hold this much sound, or there is nothing for Home to read
-SOFT_HOLD_S = setting("AGENT_SOFT_HOLD_S", 30.0)   # after a conversation closes, no quiet check for this long unless the wake word is said (the reply's tail or room echo is not new speech)
+SOFT_HOLD_S = setting("AGENT_SOFT_HOLD_S", 8.0)    # after a conversation closes, no quiet check for this long unless the wake word is said (the reply's tail or room echo is not new speech)
 SOFT_WINDOW_S = 8.0       # a quiet wake waits this long for Home (it drops after 6 s of silence); the wake listener stays on meanwhile
 WORDS_PER_HOUR = setting("AGENT_SOFT_WORDS_PER_HOUR", 120)  # words route: most quiet wakes in an hour, so a television costs the hub a bounded number of transcriptions
 import offline_alerts
@@ -1346,6 +1346,8 @@ class Companion:
             if why == "wake word":
                 log("wake word came from " + ("no clear direction" if bearing is None else f"{bearing:.0f} degrees (left is positive)"))
             since = self.heard_at if why == "wake word" else None
+            if why == "soft word":
+                bearing = BEARINGS.at_wake(time.monotonic())      # where the words came from, for when Home answers
             self.home.woke_by = WOKE_BY.get(why)
             self.home.overheard, self.pending_overheard = (self.pending_overheard if why in ("look", "soft word") else None), None
             self.home.wake(since) if bearing is None else self.home.wake(since, bearing)   # hearing starts now; it does not wait for the head
@@ -1666,6 +1668,7 @@ class Companion:
         self.home.sleep()
         self.app_running = False
         self.cooldown = time.time() + 2
+        self._soft().quiet_until = 0.0      # the spotter's own 10 s quiet would ignore the next "Reachy" silently; the 2 s above covers echo
 
     def take_overheard(self, wait_s=1.5):
         """What the person said just before the look, from the wake listener's memory: (meta, pcm) or None. Never raises."""

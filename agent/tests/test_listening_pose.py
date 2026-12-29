@@ -115,3 +115,27 @@ def test_speech_keeps_the_pose_up_to_the_limit_and_never_starts_it(monkeypatch):
     now[0] += 1.2
     home_body.keep_listening_pose()
     assert not home_body.listening_pose()
+
+
+def test_flickering_room_noise_raises_the_pose_only_once_while_home_listens():
+    """Owner, 2026-12-28: the head stayed cocked. A TV flickers the speech flag, and each flicker raised the pose again."""
+    body = home_client.BodyFeatures(enabled=True)
+    body.proc = type("Alive", (), {"poll": lambda self: None})()
+    sent = []
+    body._enqueue = sent.append
+    body.note_direction = lambda *a, **k: None
+    body.turn_early = lambda *a: None
+
+    def flicker(start):
+        for i in range(10):
+            body.on_poll(start + i, {"speech_detected": i % 2 == 0, "angle": 1.5}, {"head_pose": {"yaw": 0.0}}, False, False)
+
+    body.state("listening", now=10.0)
+    sent.clear()
+    flicker(11.0)
+    assert sum("listen_on" in line for line in sent) == 1
+    body.state("thinking", now=30.0)                      # the next listening stretch may be raised again
+    body.state("listening", now=31.0)
+    sent.clear()
+    flicker(32.0)
+    assert sum("listen_on" in line for line in sent) == 1

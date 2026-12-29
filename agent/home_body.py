@@ -404,6 +404,7 @@ class Search:
         self.started = None         # when the search in progress began (SWEEP_MAX_S counts from here)
         self.homing = False         # the way back to rest has begun
         self.finished = False       # a whole search ended with no face
+        self.end = 0.0              # where the head comes to rest when nobody is found
         self.said = None            # when the "I can't see you" line was last said
 
     def start(self, yaw, now, voice_yaw=None, explicit=False):
@@ -413,15 +414,22 @@ class Search:
         self.started, self.homing, self.at = now, False, yaw
         self.explicit = bool(explicit)
         heard = voice_yaw if voice_yaw is not None and abs(voice_yaw) >= TURN_MIN_DEG else yaw
+        base = yaw if voice_yaw is None else round(motion_gate.clamp(voice_yaw, 0.0)[0], 1)
         side = -1.0 if heard < -TURN_MIN_DEG else 1.0 if heard > TURN_MIN_DEG else self.rng.choice((-1.0, 1.0))
-        stops = []
+        self.end = 0.0 if voice_yaw is None else base    # nobody found: turn back to the voice, not to the front
+        stops = [] if voice_yaw is None or abs(base - yaw) <= TURN_MIN_DEG else [base]     # look at the voice first
         for low, high in LOOK_STOPS_DEG:
-            stop = round(motion_gate.clamp(yaw + side * self.rng.uniform(low, high), 0.0)[0], 1)
+            stop = round(motion_gate.clamp(base + side * self.rng.uniform(low, high), 0.0)[0], 1)
             if not stops or abs(stop - stops[-1]) > TURN_MIN_DEG:
                 stops.append(stop)
         steps = [(stop, round(SCAN_PITCH_DEG + self.rng.uniform(-4.0, 3.0), 1)) for stop in stops]
-        self.steps = steps + [(back, HOME_PITCH_DEG) for back in steps_toward(stops[-1], 0.0)]     # then back to rest
+        self.steps = steps + [(back, HOME_PITCH_DEG) for back in steps_toward(stops[-1], self.end)]     # then back to rest
         return True
+
+    def drop(self):
+        """A voice said where to look: whatever was left of the search is gone."""
+        self.steps = []
+        self.running = False
 
     def dwell(self):
         """How long to look at this stop: uneven, as a person does."""
@@ -446,7 +454,7 @@ class Search:
             self.steps = []
             self.running = False
         elif now is not None and self.expired(now):
-            self.steps = [(back, HOME_PITCH_DEG) for back in steps_toward(self.at, 0.0)]
+            self.steps = [(back, HOME_PITCH_DEG) for back in steps_toward(self.at, self.end)]
             self.homing = True
             self.last = now
         if self.steps:
@@ -1404,15 +1412,20 @@ def run_due_cues(cues, head_owner, robot, manager, now):
     kind = cues.kind
     steps = cues.due(now)
     aim = None
+    ran = False
     for index, step in enumerate(steps):
         outward = kind in home_gestures.GLANCES + ("startle",) and step[0] == "head" and index == 0
         source = ({"sound": "cue", "startle": "sound"}.get(kind, "glance")) if outward else "cue"
         mind_tap.event("do", "head_move", lambda: "cue step " + " ".join(str(v) for v in step) + f"; source {source}")
+        refusal = getattr(head_owner, "refusal", lambda *_args: None)
+        if refusal(source, now, step[1] - head_owner.aim[0]) is not None:
+            continue
+        aim = head_owner.run(source, lambda step=step: home_gestures.perform(step, robot, manager), now=now, change_deg=step[1] - head_owner.aim[0])
+        ran = True
         if index == 0 and not getattr(cues, "announced", True):
             cues.announced = True
             print(f"{time.strftime('%H:%M:%S')} cue: {kind}" + (f" ({cues.why})" if getattr(cues, "why", None) else "") + " ran", file=sys.stderr, flush=True)
-        aim = head_owner.run(source, lambda step=step: home_gestures.perform(step, robot, manager), now=now, change_deg=step[1] - head_owner.aim[0])
-    return aim
+    return aim if ran else None
 
 
 TIME_SCALE = float(os.environ.get("AGENT_TIME_SCALE", "1") or 1)    # tests only: the idle look-about schedule runs this many times faster
@@ -1479,7 +1492,7 @@ def main():
                         yaw = float(item["yaw"])
                     except (KeyError, TypeError, ValueError):
                         continue
-                    commands.put(("turn_to", yaw, bool(item.get("clear"))))
+                    commands.put(("turn_to", yaw, bool(item.get("clear")), bool(item.get("lock"))))
                 elif item.get("command") in MOVE_COMMANDS:
                     commands.put((item["command"], item))
                 elif item.get("command") == "gaze_interest":
@@ -1701,6 +1714,7 @@ def main():
                 if name in MOVE_COMMANDS:
                     now = time.monotonic()
                     item = command[1]
+                    head_owner.release_lock()
                     cues.cancel()
                     search.steps = []
                     scan = None                  # a spoken move replaces anything the robot was doing on its own
@@ -1770,6 +1784,7 @@ def main():
                     now = time.monotonic()
                     yaw = command[1]
                     clear = len(command) > 2 and bool(command[2])      # Home's client heard a clear other speaker
+                    lock = len(command) > 3 and bool(command[3])
                     scan = None               # a voice says where to look better than looking around does
                     if last_command != "speak":
                         heard_yaw = yaw
@@ -1801,7 +1816,12 @@ def main():
                               file=sys.stderr, flush=True)
                     else:
                         last_turn_at = now
+                        if lock:
+                            head_owner.release_lock()
+                            head_owner.lock(yaw)
                         cues.cancel()
+                        scan_wanted = scan_explicit = False
+                        search.drop()
                         hold_was = hold.holding(now)      # a face in view keeps its own pitch
                         hold.clear()                # the head goes where the voice is: nothing is held until a face is found there
                         duration = max(0.6, abs(change) / 90)
@@ -1876,8 +1896,9 @@ def main():
                 moved = run_due_cues(cues, head_owner, robot, manager, time.monotonic())
                 if moved is not None:
                     aim = moved
-                    hold.clear()                    # Home sent this cue: it never waits on the hold
-                    face_steer = FaceSteer(chasing=True)      # after the cue, settle on the face once
+                    if cues.announced:
+                        hold.clear()
+                        face_steer = FaceSteer(chasing=True)      # after the cue, settle on the face once
                 busy_until = max(busy_until, cues.busy_until)  # no face steering while a cue is under way
                 import handling_watch
                 import thermal_shed
@@ -2027,7 +2048,11 @@ def main():
                     duration = max(0.35, abs(step[0]) / 60)
                     mind_tap.activity("following face", "head owner follows a face")
                     mind_tap.event("think", "decision", "face lock-on", reason="face detected")
+                    if not head_owner.locked:
+                        head_owner.lock(goal[0])
                     aim = head_owner.move(robot, manager, goal[0], goal[1], duration, source="face lock")      # a face lock follows the person
+                    if head_owner.locked:
+                        head_owner.saw_face()
                     busy_until = now + (move_seconds() + MOVE_SETTLE_S if move_seconds() else 0.0)   # a glide never stops to settle
                 if step is not None and move_seconds():
                     face_steer.moved()          # a queued move: pictures from before it say nothing. A glide needs no second look

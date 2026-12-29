@@ -150,6 +150,61 @@ def test_played_position_rounds_up_fractional_total():
     assert math.ceil(player.position_ms()) == 1
 
 
+@pytest.mark.parametrize("gap,expected", [
+    ((0.42, "waiting"), "playback: reply audio ran dry for 0.42 s (waiting for Home)"),
+    ((0.12, "late"), "playback: reply audio ran dry for 0.12 s (this robot was late)"),
+])
+def test_play_logs_reply_audio_gaps(monkeypatch, capsys, gap, expected):
+    import home_client
+
+    class Player:
+        def __init__(self):
+            self.chunks = [np.zeros(home_client.FRAMES, dtype="<i2"), None]
+        def take(self):
+            return self.chunks.pop(0)
+        def take_gap(self):
+            return gap if len(self.chunks) == 1 else None
+        def ahead_s(self):
+            return 0
+        def wrote(self, _chunk):
+            pass
+
+    class Playback:
+        stdin = type("Stdin", (), {"write": lambda *_: None, "flush": lambda *_: None})()
+
+    class Body:
+        def audio(self, *_):
+            pass
+
+    class Stop:
+        calls = 0
+        def is_set(self):
+            self.calls += 1
+            return self.calls > 2
+
+    monkeypatch.setattr(home_client, "emit", lambda line: print(line, file=sys.stderr))
+    home_client.HomeVoice._play(Player(), Playback(), Stop(), Body())
+    assert expected in capsys.readouterr().err
+
+
+def test_play_works_with_older_player_without_take_gap(monkeypatch):
+    import home_client
+
+    class Player:
+        def take(self):
+            return None
+        def ahead_s(self):
+            return 0
+
+    class Stop:
+        calls = 0
+        def is_set(self):
+            self.calls += 1
+            return self.calls > 1
+
+    home_client.HomeVoice._play(Player(), None, Stop(), object())
+
+
 # --- a whole session against a stand-in for Home ---
 
 class Redeem(http.server.BaseHTTPRequestHandler):

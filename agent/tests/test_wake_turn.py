@@ -31,8 +31,8 @@ class Body(home_client.BodyFeatures):
         super().__init__(enabled=True)
         self.turns = []
 
-    def send_turn(self, target, now, clear=False):
-        self.turns.append(target)
+    def send_turn(self, target, now, clear=False, lock=False):
+        self.turns.append((target, lock))
 
 
 def test_a_slow_daemon_still_gives_the_wake_turn(monkeypatch):
@@ -44,4 +44,4 @@ def test_a_slow_daemon_still_gives_the_wake_turn(monkeypatch):
     body = Body()
     asyncio.run(body.face_wake_voice())
     server.shutdown()
-    assert len(body.turns) == 1 and body.turns[0] < -30      # the voice was to the robot's right
+    assert len(body.turns) == 1 and body.turns[0][0] < -30 and body.turns[0][1] is True

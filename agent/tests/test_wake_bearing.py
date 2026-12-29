@@ -50,8 +50,8 @@ class Body(home_client.BodyFeatures):
         super().__init__(enabled=True)
         self.turns = []
 
-    def send_turn(self, target, now, clear=False):
-        self.turns.append((target, clear))
+    def send_turn(self, target, now, clear=False, lock=False):
+        self.turns.append((target, clear, lock))
 
 
 def test_a_bearing_handed_over_with_the_wake_turns_the_head_without_asking_the_daemon(monkeypatch):
@@ -59,7 +59,7 @@ def test_a_bearing_handed_over_with_the_wake_turns_the_head_without_asking_the_d
     body = Body()
     body.wake_bearing = -70.0
     asyncio.run(body.face_wake_voice())
-    assert body.turns == [(-70.0, True)]
+    assert body.turns == [(-70.0, True, True)]
     assert body.wake_bearing is None            # used once
 
 
