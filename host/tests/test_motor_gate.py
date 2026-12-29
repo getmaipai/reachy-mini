@@ -145,6 +145,23 @@ def test_other_calls_pass_straight_through():
     assert gate.profile is client.profile
 
 
+def test_tracking_and_gravity_compensation_are_blocked_while_asleep_or_limp():
+    gate, client, bus, clock = _gate()
+    tracking = []
+    gravity = []
+    client.enable_tracking = lambda weight=1.0: tracking.append(weight)
+    client.enable_gravity_compensation = lambda: gravity.append(True)
+    gate.goto_sleep()
+    gate.enable_tracking()
+    gate.enable_gravity_compensation()
+    gate.enable()
+    gate.disable()
+    gate.enable_tracking()
+    gate.enable_gravity_compensation()
+    assert tracking == []
+    assert gravity == []
+
+
 def test_safe_exit_enables_and_rests_over_a_distance_scaled_duration():
     gate, client, bus, clock = _gate()
     gate.goto(pose=HeadPose(yaw=0.1))

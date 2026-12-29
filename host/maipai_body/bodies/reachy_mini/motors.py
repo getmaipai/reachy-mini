@@ -287,6 +287,23 @@ class MotorGate:
         self._inner.disable()
         self.invalidate_checks()
 
+    def enable_tracking(self, weight: float = 1.0) -> None:
+        if self._limp or self._asleep:
+            self._drop("unavailable", "tracking cannot start while the robot is asleep or limp")
+            return
+        self._inner.enable_tracking(weight)
+
+    def enable_gravity_compensation(self) -> None:
+        if self._limp or self._asleep:
+            self._drop(
+                "unavailable", "gravity compensation cannot start while the robot is asleep or limp"
+            )
+            return
+        self._inner.enable_gravity_compensation()
+
+    def disable_gravity_compensation(self) -> None:
+        self._inner.disable_gravity_compensation()
+
     # -- exit --
 
     def safe_exit(self) -> str | None:
