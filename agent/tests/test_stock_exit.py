@@ -8,14 +8,14 @@ def test_a_normal_return_ends_the_service_loop():
     assert calls == [1]
 
 
-def test_a_crash_restarts_after_a_pause(monkeypatch):
+def test_a_crash_restarts_the_process_instead_of_restarting_main(monkeypatch):
     monkeypatch.setattr(agent_service, "log", lambda msg: None)
     calls = []
 
     def run():
         calls.append("run")
-        if len(calls) == 1:
-            raise RuntimeError("boom")
+        raise RuntimeError("boom")
 
-    agent_service.run_until_done(run=run, pause=lambda s: calls.append(s))
-    assert calls == ["run", 5, "run"]
+    agent_service.run_until_done(run=run, pause=lambda s: calls.append(s),
+                                 restart=lambda: calls.append("exec"))
+    assert calls == ["run", 5, "exec"]

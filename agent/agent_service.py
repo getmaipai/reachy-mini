@@ -3152,18 +3152,18 @@ def main():
         time.sleep(0.05)
 
 
-def run_until_done(run=None, pause=time.sleep):
-    """Run the service, restarting it 5 s after a crash. A normal return ends the loop: main() returns only when Stock is selected,
-    and calling it again at once was a busy loop (2026-12-26: 100% of a core and 20,000 log lines a second after a deploy in Stock)."""
+def run_until_done(run=None, pause=time.sleep, restart=None):
+    """Run once; after a crash, replace this process so child processes and watcher threads cannot accumulate."""
     import traceback
     run = run or main
-    while True:
-        try:
-            run()
-            return
-        except Exception:
-            log("CRASH, restarting in 5 s: " + traceback.format_exc())
-            pause(5)
+    try:
+        run()
+    except Exception:
+        log("CRASH, restarting in 5 s: " + traceback.format_exc())
+        pause(5)
+        if restart is None:
+            restart = lambda: os.execv(sys.executable, [sys.executable, *sys.argv])
+        restart()
 
 
 if __name__ == "__main__":
