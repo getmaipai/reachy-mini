@@ -117,13 +117,35 @@ def test_apply_is_a_no_op_when_the_installed_helper_is_identical(tmp_path):
 
 
 def test_helper_v2_tailscale_dry_run(tmp_path):
-    assert helper("version").stdout.strip() == "4"
+    assert helper("version").stdout.strip() == "5"
     r = helper("tailscale-install")
     assert r.returncode == 0, r.stderr
     assert "apt-get install -y tailscale" in r.stdout
     assert "MemoryMax=64M" in r.stdout
     assert "GOMEMLIMIT=40MiB" in (SYSTEM / "maipai-system").read_text()
     assert "pkgs.tailscale.com/stable/debian/trixie" in r.stdout
+
+
+def test_guest_install_does_not_copy_a_dispatcher_from_the_writable_kit():
+    text = (SYSTEM / "maipai-system").read_text()
+    assert "maipai-guest-dispatch" not in text
+    assert "NetworkManager/dispatcher.d/90-maipai-guest" in text
+
+
+def test_nft_load_refuses_flush_ruleset_and_non_maipai_tables(tmp_path):
+    kit = tmp_path / "kit"; kit.mkdir()
+    rules = kit / "maipai-input.rules"
+    rules.write_text("flush ruleset\ntable inet maipai_input { }\n")
+    bindir = tmp_path / "bin"; bindir.mkdir()
+    nft = bindir / "nft"
+    nft.write_text('#!/bin/bash\necho "$*" >> "$NFT_LOG"\nexit 0\n'); nft.chmod(0o755)
+    env = dict(os.environ, MAIPAI_SYSTEM_DRY="", MAIPAI_SYSTEM_KITDIR=str(kit), NFT_LOG=str(tmp_path / "nft.log"), PATH=f"{bindir}:{os.environ['PATH']}")
+    r = subprocess.run(["bash", str(SYSTEM / "maipai-system"), "nft-load", str(rules)], capture_output=True, text=True, env=env)
+    assert r.returncode == 2 and "flush ruleset" in r.stderr
+    rules.write_text("table inet unrelated { }\n")
+    r = subprocess.run(["bash", str(SYSTEM / "maipai-system"), "nft-load", str(rules)], capture_output=True, text=True, env=env)
+    assert r.returncode == 2 and "only loads MaiPai tables" in r.stderr
+    assert not (tmp_path / "nft.log").exists()
 
 
 def test_helper_v2_tailscale_up_reads_only_a_kit_key_file_and_never_prints_it(tmp_path):
@@ -184,7 +206,7 @@ def test_a_newer_kit_helper_waits_for_the_owner_and_does_not_fail_the_deploy(tmp
     r, calls = _apply_with_password_sudo(tmp_path, "#!/bin/bash\nVERSION=3\n")
     assert r.returncode == 0, r.stderr                      # a failing hook would roll the whole deploy back
     out = r.stdout + r.stderr
-    assert "waiting for the owner" in out and "Version 3 stays" in out and "version 4" in out
+    assert "waiting for the owner" in out and "Version 3 stays" in out and "version 5" in out
     assert "password" in out and "reachy-helper" not in out
     assert not any("visudo" in c for c in calls)            # nothing past the refused install ran
 

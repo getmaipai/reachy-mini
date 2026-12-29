@@ -23,8 +23,9 @@
 #   restore-grant   put back the broad password-free grant from /root/pollen-nopasswd.removed (exists only in helper version 1)
 # MAIPAI_SYSTEM_DRY=1 prints the commands instead of running them (offline tests).
 # Placement: Reachy-only root helper. Upstream: none. Every new version needs the owner's approval.
-VERSION=4
+VERSION=5
 KITDIR=/home/pollen/maipai-kit
+[ "$(id -u)" != 0 ] && KITDIR="${MAIPAI_SYSTEM_KITDIR:-$KITDIR}"
 run() { if [ -n "${MAIPAI_SYSTEM_DRY:-}" ]; then echo "would run: $*"; else "$@"; fi; }
 die() { echo "maipai-system: $*" >&2; exit 2; }
 UNITS="pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service"
@@ -37,6 +38,14 @@ case "${1:-}" in
     case "$f" in "$KITDIR"/*) ;; *) die "nft-load only reads files in $KITDIR, not $f" ;; esac
     case "${f#"$KITDIR"/}" in */*|..*) die "nft-load only reads a file directly in $KITDIR" ;; esac
     { [ -f "$f" ] && [ ! -L "$f" ]; } || die "$f is not a regular file"
+    grep -Eiq '(^|[[:space:]])(flush[[:space:]]+ruleset|include[[:space:]])' "$f" && die "nft-load refuses flush ruleset or include directives; remove them and use generated MaiPai table rules"
+    tables="$(sed -nE 's/^[[:space:]]*table[[:space:]]+inet[[:space:]]+([A-Za-z0-9_]+).*/\1/p' "$f")"
+    [ -n "$tables" ] || die "nft-load found no MaiPai inet table; use generated MaiPai table rules"
+    while IFS= read -r table; do
+      case "$table" in maipai_input|maipai_egress|maipai_guest) ;; *) die "nft-load only loads MaiPai tables; found $table" ;; esac
+    done <<EOF
+$tables
+EOF
     run nft -c -f "$f" || die "nft rejected $f; nothing was changed"
     run nft -f "$f"
     ;;
@@ -104,15 +113,62 @@ case "${1:-}" in
     ;;
   tailscale-down) run tailscale logout ;;
   guest-install)
-    # the guest lockdown: copy three kit files to root-owned places so the NetworkManager dispatcher (which runs as root) cannot be changed by the pollen user
-    for n in maipai-guest.nft maipai-guest-dispatch maipai-guest-trusted; do
-      { [ -f "$KITDIR/$n" ] && [ ! -L "$KITDIR/$n" ]; } || { [ -n "${MAIPAI_SYSTEM_DRY:-}" ] || die "$KITDIR/$n is not a regular file"; }
-    done
-    run nft -c -f "$KITDIR/maipai-guest.nft" || die "nft rejected the guest rules; nothing was changed"
+    # Root-owned dispatcher and rules come from this versioned helper, never from the writable kit.
+    trusted="$KITDIR/maipai-guest-trusted"
+    { [ -f "$trusted" ] && [ ! -L "$trusted" ]; } || { [ -n "${MAIPAI_SYSTEM_DRY:-}" ] || die "$trusted is not a regular file; deploy again to restore the trusted-network list"; }
+    if [ -z "${MAIPAI_SYSTEM_DRY:-}" ]; then
+      rules="$(mktemp)"; dispatch="$(mktemp)"
+      cat > "$rules" <<'RULES'
+table inet maipai_guest
+delete table inet maipai_guest
+table inet maipai_guest {
+  chain input { type filter hook input priority -20; policy drop;
+    iifname "lo" accept
+    ct state established,related accept
+    iifname "tailscale0" tcp dport { 22, 62900-62999 } accept
+    iifname != "tailscale0" udp sport 67 udp dport 68 accept comment "DHCP reply"
+    iifname != "tailscale0" icmpv6 type { nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+    counter drop
+  }
+  chain forward { type filter hook forward priority -20; policy drop; }
+  chain output { type filter hook output priority -20; policy drop;
+    oifname "lo" accept
+    oifname "tailscale0" accept
+    ct state established,related accept
+    socket cgroupv2 level 2 "system.slice/tailscaled.service" accept
+    udp dport 53 accept comment "DNS"
+    tcp dport 53 accept comment "DNS"
+    udp sport 68 udp dport 67 accept comment "DHCP"
+    udp dport 123 accept comment "NTP, so the clock is right for the tunnel"
+    icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept
+    counter drop
+  }
+}
+RULES
+      cat > "$dispatch" <<'DISPATCH'
+#!/bin/bash
+DIR=/etc/maipai-guest
+IFACE="${1:-}"; EVENT="${2:-}"
+case "$EVENT" in up|dhcp4-change|dhcp6-change|reapply) ;; *) exit 0 ;; esac
+case "$IFACE" in wl*|wlan*) ;; *) exit 0 ;; esac
+[ -s "$DIR/trusted" ] && [ -f "$DIR/guest.nft" ] || exit 0
+if grep -Fxq -- "${CONNECTION_ID:-}" "$DIR/trusted" && [ -n "${CONNECTION_ID:-}" ]; then
+  printf 'table inet maipai_guest\ndelete table inet maipai_guest\n' | nft -f -
+else
+  nft -f "$DIR/guest.nft" || { logger -t maipai-guest "guest rules failed to load; the robot is NOT locked down"; exit 1; }
+fi
+DISPATCH
+      nft -c -f "$rules" || { rm -f "$rules" "$dispatch"; die "nft rejected the embedded guest rules; nothing was changed"; }
+    fi
     run install -d -m 0755 -o root -g root /etc/maipai-guest
-    run install -m 0644 -o root -g root "$KITDIR/maipai-guest.nft" /etc/maipai-guest/guest.nft
-    run install -m 0644 -o root -g root "$KITDIR/maipai-guest-trusted" /etc/maipai-guest/trusted
-    run install -m 0755 -o root -g root "$KITDIR/maipai-guest-dispatch" /etc/NetworkManager/dispatcher.d/90-maipai-guest
+    if [ -n "${MAIPAI_SYSTEM_DRY:-}" ]; then
+      echo "would install embedded guest rules and dispatcher as root-owned files, including /etc/NetworkManager/dispatcher.d/90-maipai-guest; copy $trusted to /etc/maipai-guest/trusted"
+    else
+      install -m 0644 -o root -g root "$rules" /etc/maipai-guest/guest.nft
+      install -m 0644 -o root -g root "$trusted" /etc/maipai-guest/trusted
+      install -m 0755 -o root -g root "$dispatch" /etc/NetworkManager/dispatcher.d/90-maipai-guest
+      rm -f "$rules" "$dispatch"
+    fi
     ;;
   guest-remove)
     run rm -f /etc/NetworkManager/dispatcher.d/90-maipai-guest /etc/maipai-guest/guest.nft /etc/maipai-guest/trusted
@@ -152,7 +208,7 @@ case "${1:-}" in
     ;;
   reboot) run systemctl reboot ;;
   detach-grant)
-    [ "$VERSION" = 1 ] || die "this helper version cannot detach the grant"
+    [ "$VERSION" -ge 5 ] || die "this helper version cannot detach the grant"
     [ -f /etc/sudoers.d/pollen-nopasswd ] || die "the broad grant is already gone"
     [ -f /etc/sudoers.d/maipai ] || die "the helper's own sudoers file is missing, so removing the broad grant would lock out remote management"
     run install -m 0400 -o root -g root /etc/sudoers.d/pollen-nopasswd /root/pollen-nopasswd.removed
@@ -164,7 +220,7 @@ case "${1:-}" in
     run mv /etc/sudoers.d/pollen-nopasswd.aside /etc/sudoers.d/pollen-nopasswd
     ;;
   restore-grant)
-    [ "$VERSION" = 1 ] || die "this helper version cannot restore the grant"
+    [ "$VERSION" -ge 5 ] || die "this helper version cannot restore the grant"
     [ -f /root/pollen-nopasswd.removed ] || die "there is no saved grant to restore"
     run install -m 0440 -o root -g root /root/pollen-nopasswd.removed /etc/sudoers.d/pollen-nopasswd
     ;;
