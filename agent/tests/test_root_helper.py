@@ -128,7 +128,7 @@ def test_helper_v2_tailscale_dry_run(tmp_path):
 
 def test_guest_install_does_not_copy_a_dispatcher_from_the_writable_kit():
     text = (SYSTEM / "maipai-system").read_text()
-    assert "maipai-guest-dispatch" not in text
+    assert "$KITDIR/maipai-guest-dispatch" not in text
     assert "NetworkManager/dispatcher.d/90-maipai-guest" in text
 
 
@@ -214,3 +214,39 @@ def test_a_newer_kit_helper_waits_for_the_owner_and_does_not_fail_the_deploy(tmp
 def test_no_installed_helper_and_no_root_still_fails_the_hook(tmp_path):
     r, _ = _apply_with_password_sudo(tmp_path, None)
     assert r.returncode == 1
+
+
+def _nft_load(tmp_path, text):
+    import os, subprocess
+    kit = tmp_path / "kit"
+    kit.mkdir(exist_ok=True)
+    rules = kit / "maipai-input.rules"
+    rules.write_text(text)
+    env = {**os.environ, "MAIPAI_SYSTEM_DRY": "1", "MAIPAI_SYSTEM_KITDIR": str(kit)}
+    return subprocess.run(["bash", str(SYSTEM / "maipai-system"), "nft-load", str(rules)], capture_output=True, text=True, env=env)
+
+
+def test_nft_load_refuses_any_statement_outside_the_maipai_tables(tmp_path):
+    good = "table inet maipai_input { }\n"
+    for extra in ("table ip filter { }", "flush chain inet fw4 input", "add rule ip filter INPUT accept",
+                  "delete table ip filter", "table inet maipai_input { } ; flush ruleset"):
+        assert _nft_load(tmp_path, good + extra + "\n").returncode == 2, extra
+
+
+def test_nft_load_takes_the_kits_own_rule_files(tmp_path):
+    for name in ("maipai-input.nft", "maipai-egress.nft", "maipai-guest.nft"):
+        result = _nft_load(tmp_path, (SYSTEM / name).read_text())
+        assert result.returncode == 0, f"{name}: {result.stderr}"
+    assert _nft_load(tmp_path, "table inet maipai_egress\ndelete table inet maipai_egress\n").returncode == 0
+
+
+def test_the_helper_carries_exact_copies_of_the_guest_files():
+    helper_text = (SYSTEM / "maipai-system").read_text()
+    assert "<<'RULES'\n" + (SYSTEM / "maipai-guest.nft").read_text() + "RULES\n" in helper_text
+    assert "<<'DISPATCH'\n" + (SYSTEM / "maipai-guest-dispatch").read_text() + "DISPATCH\n" in helper_text
+
+
+def test_the_broad_grant_cannot_be_restored_by_a_later_helper():
+    helper_text = (SYSTEM / "maipai-system").read_text()
+    restore = helper_text.split("  restore-grant)")[1].split(";;")[0]
+    assert '[ "$VERSION" = 1 ]' in restore

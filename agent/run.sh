@@ -13,4 +13,6 @@ export ORT_DISABLE_TELEMETRY=1
 set -a
 [ -f "$KIT/agent.env" ] && . "$KIT/agent.env"
 set +a
+# The motion governor goes in first: a daemon update removes it, and the kit moves nothing without it.
+bash "$KIT/governor.sh" apply >> "$KIT/agent.log" 2>&1 || true
 exec flock -w 30 /tmp/maipai-agent.lock "$KIT/.venv/bin/python" "$KIT/agent_service.py" >> "$KIT/agent.log" 2>&1

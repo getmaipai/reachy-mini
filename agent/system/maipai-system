@@ -38,14 +38,20 @@ case "${1:-}" in
     case "$f" in "$KITDIR"/*) ;; *) die "nft-load only reads files in $KITDIR, not $f" ;; esac
     case "${f#"$KITDIR"/}" in */*|..*) die "nft-load only reads a file directly in $KITDIR" ;; esac
     { [ -f "$f" ] && [ ! -L "$f" ]; } || die "$f is not a regular file"
-    grep -Eiq '(^|[[:space:]])(flush[[:space:]]+ruleset|include[[:space:]])' "$f" && die "nft-load refuses flush ruleset or include directives; remove them and use generated MaiPai table rules"
-    tables="$(sed -nE 's/^[[:space:]]*table[[:space:]]+inet[[:space:]]+([A-Za-z0-9_]+).*/\1/p' "$f")"
-    [ -n "$tables" ] || die "nft-load found no MaiPai inet table; use generated MaiPai table rules"
-    while IFS= read -r table; do
-      case "$table" in maipai_input|maipai_egress|maipai_guest) ;; *) die "nft-load only loads MaiPai tables; found $table" ;; esac
-    done <<EOF
-$tables
-EOF
+    # Every statement outside a table's braces must name one of the three MaiPai tables; comments and quoted text are dropped first.
+    bad="$(awk '
+      { gsub(/"[^"]*"/, ""); sub(/#.*/, ""); line = $0 " ;"
+        for (i = 1; i <= length(line); i++) {
+          c = substr(line, i, 1)
+          if (depth == 0 && (c == "{" || c == ";")) { check(); stmt = "" }
+          else if (depth == 0) stmt = stmt c
+          if (c == "{") depth++; else if (c == "}") { depth--; if (depth < 0) { print "an extra }"; exit } }
+        } }
+      function check(   t) { t = stmt; gsub(/[ \t]+/, " ", t); sub(/^ /, "", t); sub(/ $/, "", t)
+        if (t != "" && t !~ /^(delete )?table inet maipai_(input|egress|guest)$/) print t }
+      END { if (depth != 0) print "unbalanced braces" }' "$f")"
+    grep -Eiq '(^|[[:space:];])include[[:space:]]' "$f" && die "nft-load refuses include directives; put the rules in the file itself"
+    [ -z "$bad" ] || die "nft-load only loads MaiPai tables (maipai_input, maipai_egress, maipai_guest); refused: $(printf '%s' "$bad" | head -n 1)"
     run nft -c -f "$f" || die "nft rejected $f; nothing was changed"
     run nft -f "$f"
     ;;
@@ -119,10 +125,15 @@ EOF
     if [ -z "${MAIPAI_SYSTEM_DRY:-}" ]; then
       rules="$(mktemp)"; dispatch="$(mktemp)"
       cat > "$rules" <<'RULES'
+# MaiPai Reachy guest-network lockdown. Loaded by maipai-guest-dispatch when the robot joins a Wi-Fi that is not on the trusted list.
+# Default drop in and out. Only tailscaled (WireGuard, DERP, the control server), DNS, DHCP, NTP and IPv6 neighbor discovery leave the robot;
+# only the tailnet interface can start a connection to it (SSH and the hub's leased ports 62900-62999). Nothing listens to the guest LAN.
+# Runs before the maipai_input and maipai_egress tables (priority -20). The first two lines make loading replace any older copy.
 table inet maipai_guest
 delete table inet maipai_guest
 table inet maipai_guest {
-  chain input { type filter hook input priority -20; policy drop;
+  chain input {
+    type filter hook input priority -20; policy drop;
     iifname "lo" accept
     ct state established,related accept
     iifname "tailscale0" tcp dport { 22, 62900-62999 } accept
@@ -130,8 +141,11 @@ table inet maipai_guest {
     iifname != "tailscale0" icmpv6 type { nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
     counter drop
   }
-  chain forward { type filter hook forward priority -20; policy drop; }
-  chain output { type filter hook output priority -20; policy drop;
+  chain forward {
+    type filter hook forward priority -20; policy drop;
+  }
+  chain output {
+    type filter hook output priority -20; policy drop;
     oifname "lo" accept
     oifname "tailscale0" accept
     ct state established,related accept
@@ -147,15 +161,23 @@ table inet maipai_guest {
 RULES
       cat > "$dispatch" <<'DISPATCH'
 #!/bin/bash
-DIR=/etc/maipai-guest
+# Intent: switch the robot between trusted-network rules and the locked guest rules each time Wi-Fi connects.
+# Usage: installed as /etc/NetworkManager/dispatcher.d/90-maipai-guest (root-owned) by `maipai-system guest-install`; NetworkManager runs it as `IFACE EVENT` with CONNECTION_ID set.
+# A Wi-Fi connection named in /etc/maipai-guest/trusted (one name per line) removes the guest table; any other Wi-Fi connection loads it.
+# No trusted file means the feature is not set up, so nothing changes (it never locks an unconfigured robot). A disconnect changes nothing: the guest rules stay until a trusted network connects.
+# Tests point MAIPAI_GUEST_DIR and MAIPAI_NFT elsewhere. Placement: Reachy-only body hook. Upstream: none.
+DIR="${MAIPAI_GUEST_DIR:-/etc/maipai-guest}"
+NFT="${MAIPAI_NFT:-nft}"
 IFACE="${1:-}"; EVENT="${2:-}"
 case "$EVENT" in up|dhcp4-change|dhcp6-change|reapply) ;; *) exit 0 ;; esac
-case "$IFACE" in wl*|wlan*) ;; *) exit 0 ;; esac
+case "$IFACE" in wl*|wlan*) ;; *) exit 0 ;; esac   # only Wi-Fi decides; the tailnet, loopback and a cable do not
 [ -s "$DIR/trusted" ] && [ -f "$DIR/guest.nft" ] || exit 0
+note() { logger -t maipai-guest "$*" 2>/dev/null || echo "maipai-guest: $*" >&2; }
 if grep -Fxq -- "${CONNECTION_ID:-}" "$DIR/trusted" && [ -n "${CONNECTION_ID:-}" ]; then
-  printf 'table inet maipai_guest\ndelete table inet maipai_guest\n' | nft -f -
+  printf 'table inet maipai_guest\ndelete table inet maipai_guest\n' | "$NFT" -f - && note "trusted network '$CONNECTION_ID': guest rules off"
 else
-  nft -f "$DIR/guest.nft" || { logger -t maipai-guest "guest rules failed to load; the robot is NOT locked down"; exit 1; }
+  if "$NFT" -f "$DIR/guest.nft"; then note "guest network '${CONNECTION_ID:-unknown}': guest rules on"
+  else note "guest rules failed to load on '${CONNECTION_ID:-unknown}'; the robot is NOT locked down"; exit 1; fi
 fi
 DISPATCH
       nft -c -f "$rules" || { rm -f "$rules" "$dispatch"; die "nft rejected the embedded guest rules; nothing was changed"; }
@@ -220,7 +242,7 @@ DISPATCH
     run mv /etc/sudoers.d/pollen-nopasswd.aside /etc/sudoers.d/pollen-nopasswd
     ;;
   restore-grant)
-    [ "$VERSION" -ge 5 ] || die "this helper version cannot restore the grant"
+    [ "$VERSION" = 1 ] || die "this helper version cannot restore the grant"
     [ -f /root/pollen-nopasswd.removed ] || die "there is no saved grant to restore"
     run install -m 0440 -o root -g root /root/pollen-nopasswd.removed /etc/sudoers.d/pollen-nopasswd
     ;;
