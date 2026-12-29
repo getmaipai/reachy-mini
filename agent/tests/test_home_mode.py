@@ -174,6 +174,25 @@ def test_the_installer_sends_the_home_client_and_keeps_stock_the_default():
     assert "websockets==" in (ROOT / "requirements.lock").read_text()
 
 
+def test_offer_uses_the_regular_home_wake_and_monotonic_clock(monkeypatch):
+    events = []
+    service = companion(monkeypatch, events)
+    service.local = None
+    service.home.active = False
+    monkeypatch.setattr(agent_service.time, "time", lambda: 1.0)
+    monkeypatch.setattr(agent_service.time, "monotonic", lambda: 900.0)
+    wakes = []
+    def wake(why):
+        wakes.append(why)
+        service.home.wake()
+        service.last_talk = agent_service.time.monotonic()
+    monkeypatch.setattr(service, "_wake_home", wake)
+    service.home_command("offer", {})
+    assert wakes == ["offer"]
+    assert service.home.said == ["wake"]
+    assert service.last_talk == 900.0
+
+
 def test_a_robot_put_to_sleep_by_something_else_ends_the_home_session(monkeypatch):
     """A sleep from the dashboard or the API leaves the session open; the wake word would never listen again."""
     events = []

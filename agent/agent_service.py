@@ -1982,10 +1982,7 @@ class Companion:
             log(f"Home {kind}: a conversation is already open")
             return
         log(f"Home {kind}: waking a conversation")
-        self.stop_listener()
-        self.home.wake()
-        self.app_running = True
-        self.last_talk = time.time()
+        self._wake_home("offer")
 
     def announce(self, text, urgent):
         """Say a line Home sent, in Home's voice for this robot, and answer with what happened. A sleeping body wakes first."""
