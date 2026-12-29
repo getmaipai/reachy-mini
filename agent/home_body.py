@@ -130,6 +130,21 @@ class Reading(tuple):
     ts = None
 
 
+def face_poll_s():
+    """How long between face reads: FACE_POLL_S, or one per finder reading (10 a second) once the computer is warm."""
+    import thermal_shed
+    return 0.1 if thermal_shed.SHED.vision_hz < 5.0 else FACE_POLL_S
+
+
+def warm_block(name, blocked):
+    """`blocked`, or "too warm" for a gesture while the thermal ladder has gestures off (75 C)."""
+    if blocked is None and name in GESTURE_CUES:
+        import thermal_shed
+        if thermal_shed.SHED.gestures_suspended:
+            return "too warm"
+    return blocked
+
+
 def face_target(opener=urllib.request.urlopen):
     """(x, y) of the face the daemon sees, each -1 to 1 across the picture, or None."""
     try:
@@ -1853,6 +1868,7 @@ def main():
                         blocked = "looking around"
                     elif search.steps or searching.is_set():
                         blocked = "searching"
+                    blocked = warm_block(command[1], blocked)
                     if command[1] == "startle":
                         reason = cues.startle(aim, time.monotonic(), blocked)
                     elif command[1] == "nod":
@@ -1962,7 +1978,7 @@ def main():
                     scan = None
                     searching.clear()
             if manager is not None and scan is None and not spoken.holding(now) and not spoken.busy() and (now >= busy_until or search.expired(now)) and now >= next_face_at:
-                next_face_at = now + FACE_POLL_S
+                next_face_at = now + face_poll_s()
                 face = live_face()
                 if not smile_on.is_set():
                     smile_reflex = None       # off unloads the model
