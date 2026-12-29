@@ -11,6 +11,7 @@ import collections
 import json
 import logging
 import os
+import queue
 import struct
 import math
 import threading
@@ -58,6 +59,38 @@ NEEDED = ("_update", "enable_motors", "disable_motors", "set_motor_torque_ids", 
           "set_antennas_operation_mode", "goto_target")
 
 log = logging.getLogger("maipai.governor")
+
+_disk_jobs = queue.Queue()
+_disk_worker_started = False
+_disk_worker_lock = threading.Lock()
+
+
+def _disk_worker():
+    while True:
+        function, args = _disk_jobs.get()
+        try:
+            function(*args)
+        except Exception as ex:
+            log.warning("governor: background status write failed: %s", ex)
+        finally:
+            _disk_jobs.task_done()
+
+
+def _defer_disk(function, *args):
+    """Keep status-file serialization and disk flushes out of the motor loop."""
+    global _disk_worker_started
+    if not _disk_worker_started:
+        with _disk_worker_lock:
+            if not _disk_worker_started:
+                threading.Thread(target=_disk_worker, name="governor-disk", daemon=True).start()
+                _disk_worker_started = True
+    _disk_jobs.put_nowait((function, args))
+
+
+def _write_caps(path, motors):
+    with open(f"{path}.new", "w") as f:
+        json.dump({"pid": os.getpid(), "at": time.time(), "motors": motors}, f, sort_keys=True)
+    os.replace(f"{path}.new", path)
 
 # Power. The robot has no battery gauge. Every motor reports the voltage it is fed (register 144, tenths of a volt), which is read here
 # every POWER_EVERY_S whatever the robot is doing and left in POWER_FILE for the agent. Measured 2026-12-20, asleep: plugged in 7.3 V,
@@ -127,10 +160,10 @@ class PowerWatch:
                 log.warning("could not read the motor voltage: %s", ex)
             return
         before, self.state = self.state, self._classify(volts)
-        self._save(volts)
+        _defer_disk(self._save, volts)
         if now - self._row_at >= POWER_LOG_S:
             self._row_at = now
-            self._keep(volts, low, high)
+            _defer_disk(self._keep, volts, low, high)
         if self.state != before or now - self._logged_at >= POWER_LOG_S:
             self._logged_at = now
             log.info("power: %.1f V, %s", volts, {"plugged": "plugged in", "battery": "on battery", "low": "low battery"}[self.state])
@@ -287,13 +320,7 @@ class MotorProfile:
         if self._state.get(joint) == state:
             return
         self._state[joint] = state
-        try:
-            path = self._caps_path or CAPS_FILE
-            with open(f"{path}.new", "w") as f:
-                json.dump({"pid": os.getpid(), "at": time.time(), "motors": self._state}, f, sort_keys=True)
-            os.replace(f"{path}.new", path)
-        except Exception:
-            pass
+        _defer_disk(_write_caps, self._caps_path or CAPS_FILE, dict(self._state))
 
     def _warn_unconfirmed(self, now, ids):
         """A motor whose speed cap has not once been read back as written is named every UNCONFIRMED_EVERY_S, so one silent motor cannot hide."""
@@ -327,7 +354,7 @@ class MoveTrace:
             self._moving_at = now
         elif now - self._moving_at > TRACE_QUIET_S:
             if self._dirty:                  # the motion has ended: write what was kept, once
-                self._write(now, joints)
+                _defer_disk(self._write, now, tuple(joints))
             return
         row = [round(now, 3)]
         for name in joints:
@@ -336,7 +363,7 @@ class MoveTrace:
         self._rows.append(row)
         self._dirty = True
         if now - self._written_at >= TRACE_EVERY_S:
-            self._write(now, joints)
+            _defer_disk(self._write, now, tuple(joints))
 
     def _write(self, now, joints):
         self._written_at, self._dirty = now, False
@@ -363,6 +390,9 @@ class Beat:
             return
         self._due = now + BEAT_EVERY_S
         path = self._path or BEAT_FILE
+        _defer_disk(self._write, path)
+
+    def _write(self, path):
         try:
             with open(f"{path}.new", "w") as f:
                 json.dump({"at": self._wall(), "pid": os.getpid()}, f)
@@ -534,6 +564,9 @@ class GovernedController:
             if self._read_failed_at is None:
                 self._read_failed_at = self._clock()
             self._complain(f"a motor read failed ({ex}); carrying on from the last one")
+            if self._clock() - self._read_failed_at >= STALE_S:
+                self._pending = {}
+                return None
             return self._measured_last
         self._read_failed_at = None
         values = [at.body_yaw, *at.stewart, *at.antennas]
@@ -554,7 +587,7 @@ class GovernedController:
         self._governed_now += MAX_STEP_S if self._flushed_at is None else min(MAX_STEP_S, max(0.0, now - self._flushed_at))
         self._flushed_at = now
         measured = self._measured()
-        if measured is None:                    # never read yet: nothing to start from, so nothing is sent this tick
+        if measured is None:                    # never read yet or stale: nothing to send this tick
             self._pending = pending
             return
         out = self._governor.step(pending, measured)

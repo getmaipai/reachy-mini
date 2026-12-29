@@ -4,6 +4,7 @@ import importlib.util
 import math
 import random
 import sys
+import time
 from types import SimpleNamespace
 
 import numpy as np
@@ -262,6 +263,44 @@ def test_one_failed_motor_read_does_not_stop_the_motor_loop():
     clock.now += 0.02
     backend._update()
     assert real.antennas != before              # and it goes on moving afterwards
+
+
+def test_stale_read_stops_writes_after_half_a_second():
+    backend, clock = make()
+    backend._update()
+    real = backend.c._real
+    read = real.get_last_position
+    backend.want_antennas = [1.0, -1.0]
+
+    def failed():
+        raise RuntimeError("read failed")
+
+    real.get_last_position = failed
+    for _ in range(24):
+        clock.now += 0.02
+        backend._update()
+    writes = (list(real.antennas), list(real.stewart), real.body)
+    clock.now += 0.02
+    backend._update()
+    assert (real.antennas, real.stewart, real.body) == writes
+
+
+def test_slow_fsync_does_not_hold_a_motor_tick(tmp_path, monkeypatch):
+    clock = Clock()
+
+    class PowerController:
+        def get_motor_name_id(self):
+            return {"a": 1, "b": 2, "c": 3}
+
+        def async_read_raw_bytes(self, motor_id, address, count):
+            return (73).to_bytes(2, "little", signed=True)
+
+    watch = gd.PowerWatch(PowerController(), clock, path=str(tmp_path / "power.json"),
+                          history=str(tmp_path / "history.csv"), uptime=lambda: 1.0)
+    monkeypatch.setattr(gd.os, "fsync", lambda fd: time.sleep(0.2))
+    started = time.monotonic()
+    watch.tick()
+    assert time.monotonic() - started < 0.025
 
 
 def test_a_target_that_is_not_a_number_is_dropped_not_fatal():

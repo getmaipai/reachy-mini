@@ -11,6 +11,12 @@ import pytest
 import governed_daemon as gd
 
 
+@pytest.fixture(autouse=True)
+def wait_for_status_writes():
+    yield
+    gd._disk_jobs.join()
+
+
 class Clock:
     def __init__(self):
         self.now = 100.0
@@ -43,6 +49,7 @@ def watch(tmp_path, tenths):
 
 
 def saved(tmp_path):
+    gd._disk_jobs.join()
     return json.loads((tmp_path / "power.json").read_text())
 
 
@@ -143,6 +150,7 @@ def test_a_history_row_is_kept_every_minute_for_a_discharge_curve(tmp_path):
     for _ in range(14):                                   # 140 s of ten second ticks
         power.tick()
         clock.now += gd.POWER_EVERY_S
+    gd._disk_jobs.join()
     rows = (tmp_path / "power.csv").read_text().splitlines()
     assert rows[0] == "wall_epoch,uptime_s,volts,volts_min,volts_max,state"
     assert 3 <= len(rows) <= 4                            # a header and a row each POWER_LOG_S, none per sample
@@ -153,6 +161,7 @@ def test_a_history_that_cannot_be_written_never_stops_the_watch(tmp_path):
     power = gd.PowerWatch(Motors(73), clock=Clock(), wall=lambda: 1.0, path=str(tmp_path / "power.json"),
                           history=str(tmp_path / "no" / "such" / "power.csv"))
     power.tick()
+    gd._disk_jobs.join()
     assert json.loads((tmp_path / "power.json").read_text())["state"] == "plugged"
 
 

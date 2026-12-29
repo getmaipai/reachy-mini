@@ -23,6 +23,12 @@ TICK = 0.02
 JOINTS = ("body_yaw", "stewart_1", "stewart_2", "stewart_3", "stewart_4", "stewart_5", "stewart_6", "right_antenna", "left_antenna")
 
 
+@pytest.fixture(autouse=True)
+def wait_for_status_writes():
+    yield
+    gd._disk_jobs.join()
+
+
 class Clock:
     def __init__(self):
         self.now = 50.0
@@ -379,6 +385,7 @@ def test_the_daemon_writes_a_beat_the_gate_can_read(tmp_path):
     for _ in range(5):
         clock.now += TICK
         backend._update()
+    gd._disk_jobs.join()
     beat = json.load(open(gd.BEAT_FILE))
     assert abs(beat["at"] - time.time()) < 5 and beat["pid"] == os.getpid()
 
@@ -513,6 +520,7 @@ def test_a_move_is_traced_per_tick_to_a_capped_file_and_a_still_robot_writes_not
     backend.want_antennas = [math.radians(100), math.radians(-100)]
     run(backend, clock, 3.0)
     run(backend, clock, 2.5)                                 # the move ends and a second of quiet passes: written once more
+    gd._disk_jobs.join()
     data = json.loads(trace.read_text())
     assert data["pid"] == os.getpid() and data["joints"][-2:] == ["right_antenna", "left_antenna"]
     assert 100 < len(data["rows"]) <= gd.TRACE_ROWS
@@ -529,6 +537,7 @@ def test_a_hold_is_marked_in_the_trace(tmp_path):
     bus(backend).pos["right_antenna"] = 60.0
     backend.want_antennas = [0.0, 0.0]
     run(backend, clock, 6.0)                                 # past the first periodic write
+    gd._disk_jobs.join()
     data = json.loads((tmp_path / "trace.json").read_text())
     right = data["joints"].index("right_antenna")
     assert any(right in r[-1] for r in data["rows"])
@@ -618,6 +627,7 @@ def test_the_caps_file_says_each_motors_state_without_the_journal(tmp_path, monk
 
     raw.async_read_raw_bytes = read
     _ticks(backend, clock, 12)
+    gd._disk_jobs.join()
     state = json.loads((tmp_path / "caps.json").read_text())
     assert state["pid"] == os.getpid()
     assert state["motors"]["left_antenna"] == "failed"
