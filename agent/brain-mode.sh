@@ -117,7 +117,7 @@ else
     grep -Eq '^AGENT_HOME_URL="?[a-z]' "$KIT/agent.env" 2>/dev/null || echo "brain-mode: AGENT_HOME_URL is not set in $KIT/agent.env, so the robot cannot reach Home yet. Add AGENT_HOME_URL=http://<Home address>:8787, then run brain-mode.sh home again" >&2
     [ -s "$HOME/.config/maipai/reachy-duplex-token" ] || echo "brain-mode: this robot is not paired with Home yet. Run $KIT/.venv/bin/python $KIT/home_pair.py and approve the code in Home" >&2
   fi
-  { crontab -l 2>/dev/null | grep -v 'maipai-agent' || true; echo "@reboot $KIT/run.sh"; echo "*/5 * * * * $KIT/run.sh"; echo "@reboot $KIT/default-volume.sh >> $KIT/volume.log 2>&1"; } | crontab -
+  { crontab -l 2>/dev/null | grep -Ev 'maipai-agent/(run|default-volume)\.sh' || true; echo "@reboot $KIT/run.sh"; echo "*/5 * * * * $KIT/run.sh"; echo "@reboot $KIT/default-volume.sh >> $KIT/volume.log 2>&1"; } | crontab -
   [ ! -x "$KIT/silent-start.sh" ] || bash "$KIT/silent-start.sh"
   for hook in "$KIT"/system/[0-9][0-9]-*.sh; do [ ! -f "$hook" ] || KIT="$KIT" bash "$hook" apply; done
   if [ "${AGENT_MODE_TEST:-}" != 1 ]; then

@@ -80,6 +80,17 @@ def test_stock_ignores_unsaved_agent_state_without_originals(tmp_path):
     assert "62" in calls
 
 
+def test_stock_keeps_the_separate_governor_schedule(tmp_path):
+    kit = tmp_path / "maipai-agent"
+    kit.mkdir(parents=True)
+    (kit / "agent.env").write_text("AGENT_BRAIN_MODE=agent\n")
+    governor = "*/5 * * * * /home/pollen/maipai-agent/governor.sh apply\n"
+    (tmp_path / "active-crontab").write_text(governor + "@reboot /home/pollen/maipai-agent/run.sh\n")
+    result = run(tmp_path, "stock", None)
+    assert result.returncode == 0, result.stderr
+    assert governor.strip() in (tmp_path / "active-crontab").read_text().splitlines()
+
+
 def test_stock_drops_polluted_crontab_original(tmp_path):
     kit = tmp_path / "maipai-agent"
     conf = tmp_path / ".config/reachy_mini/conversation_app"

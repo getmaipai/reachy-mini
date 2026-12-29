@@ -126,6 +126,8 @@ pkill -f "maipai-agent/home_client.py" 2>/dev/null || true
   echo "@reboot $KIT/run.sh"
   echo "*/5 * * * * $KIT/run.sh"
   echo "@reboot $KIT/default-volume.sh >> $KIT/volume.log 2>&1"
+  echo "@reboot $KIT/governor.sh apply >> $KIT/agent.log 2>&1"
+  echo "*/5 * * * * $KIT/governor.sh apply >> $KIT/agent.log 2>&1"
 ) | crontab -
 if grep -Eq '^AGENT_BRAIN_MODE="?home' "$KIT/agent.env"; then
   bash "$KIT/brain-mode.sh" home

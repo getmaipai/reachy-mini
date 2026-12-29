@@ -38,9 +38,11 @@ def test_a_daemon_that_cannot_import_the_governor_is_left_alone(tmp_path):
 
 
 def test_the_kit_installs_it_on_every_boot_and_keeps_it_in_every_mode():
-    assert "governor.sh" in (SPARK / "run.sh").read_text()
+    assert "governor.sh" not in (SPARK / "run.sh").read_text()
     install = (SPARK / "install.sh").read_text()
     assert "governed_daemon.py" in install and "governor.sh" in install
+    assert 'echo "@reboot $KIT/governor.sh apply' in install
+    assert 'echo "*/5 * * * * $KIT/governor.sh apply' in install
     assert "governor.sh" not in (SPARK / "brain-mode.sh").read_text()
     drift = (SPARK.parent / "scripts" / "robot-drift.sh").read_text()
     assert "governor.sh" in drift and "governed_daemon.py" in drift
