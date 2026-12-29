@@ -338,6 +338,10 @@ class MotorGate:
         if now < self._wake_until:
             self._drop("waking", "inside the quiet window after a wake")
             return False
+        move_running = getattr(self._bus, "move_running", None)
+        if move_running is not None and move_running():
+            self._drop("moving", "the daemon still reports a wake or sleep move running")
+            return False
         if streaming and now < self._neutral_until:
             self._drop("neutral_first", "the move to neutral is still running")
             return False

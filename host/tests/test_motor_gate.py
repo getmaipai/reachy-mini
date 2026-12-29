@@ -48,6 +48,16 @@ def test_targets_during_the_wake_move_are_dropped_and_counted():
     assert _kinds(client) == ["set_target"]
 
 
+def test_targets_are_dropped_while_the_daemon_still_reports_a_move_running():
+    gate, client, bus, clock = _gate()
+    bus.move_running = lambda: True
+    gate.wake_up()
+    clock.advance(WAKE_QUIET_S + 0.1)
+    gate.set_target(pose=HeadPose(yaw=0.1))
+    assert _kinds(client) == []
+    assert gate.drop_reasons["moving"] == 1
+
+
 def test_a_sleep_drops_every_target_until_the_next_wake():
     gate, client, bus, clock = _gate()
     gate.goto_sleep()
