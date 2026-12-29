@@ -1268,9 +1268,10 @@ class Companion:
 
     def _run(self, fn, *args):
         if self.busy and self.busy.is_alive():
-            return
+            return False
         self.busy = threading.Thread(target=fn, args=args, daemon=True)
         self.busy.start()
+        return True
 
     def _wake_and_chat(self, why):
         """Start the chat app; it plays Pollen's own wake-up move from the sleep pose."""
@@ -2524,7 +2525,9 @@ class Companion:
                     self.shadow().real_wake(time.monotonic())
                     self.heard_at = time.monotonic()
                     self.cooldown = now + 15
-                    self._run(self._wake_and_chat, "wake word")
+                    if self._run(self._wake_and_chat, "wake word") is False:
+                        self.wake_q.put(heard)       # a busy worker must not consume a real wake
+                        break
         # Auto-sleep: chat app running, awake, and no one has spoken for a while.
         if (AUTO_SLEEP_MIN > 0 and self.app_running and not asleep
                 and time.monotonic() - self.last_talk > AUTO_SLEEP_MIN * 60):

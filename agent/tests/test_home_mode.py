@@ -202,6 +202,30 @@ def test_a_session_that_ends_by_itself_waits_for_the_head_lift_before_sleeping(m
     assert ("post", "/api/move/play/goto_sleep") in events
 
 
+def test_wake_stays_queued_while_the_worker_slot_is_busy(monkeypatch):
+    import threading
+
+    events = []
+    service = companion(monkeypatch, events)
+    service.home.active = False
+    service.app_running = False
+    service.next_app_poll = 1e12
+    service.booted = False
+    service.listener = None
+    service.wake_q = agent_service.queue.Queue()
+    service.wake_q.put("WAKE 0.9")
+    gate = threading.Event()
+    busy = threading.Thread(target=gate.wait, daemon=True)
+    busy.start()
+    service.busy = busy
+    service.tick(100.0, False, True, False)
+    try:
+        assert service.wake_q.qsize() == 1
+    finally:
+        gate.set()
+        busy.join(1)
+
+
 def test_an_awake_robot_with_no_home_session_still_listens(monkeypatch):
     """After the service restarts, the robot can be sitting up with nothing talking to it. It must hear the wake word."""
     events = []
