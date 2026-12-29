@@ -643,8 +643,8 @@ _RATE_LIMITS = {
     "head_yaw": 1.0,
     "head_pitch": 0.7,
     "head_roll": 0.2,
-    "antenna_left": 2.0,
-    "antenna_right": 2.0,
+    "antenna_left": math.radians(60.0),
+    "antenna_right": math.radians(60.0),
     "body_yaw": 0.5,
 }
 _ACCEL_LIMITS = {

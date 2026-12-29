@@ -37,7 +37,6 @@ def test_profile_is_the_sole_source_of_limits():
     """A numeric limit the profile declares appears nowhere else in the package."""
     literals = _declared_limit_literals()
     assert literals, "expected profile.py to declare at least one AxisLimit"
-
     offending: list[str] = []
     for path in BODY_ROOT.rglob("*.py"):
         if "reachy_mini" not in path.parts:
@@ -49,9 +48,14 @@ def test_profile_is_the_sole_source_of_limits():
             pattern = re.compile(rf"(?<![\d.]){re.escape(literal)}(?![\d.])")
             if pattern.search(text):
                 offending.append(f"{path}: {literal}")
-
     assert not offending, f"a profile limit leaked outside profile.py: {offending}"
 
+
+def test_host_antenna_rates_do_not_exceed_agent_limit():
+    from maipai_body.expression.motion_worker import _RATE_LIMITS
+
+    assert _RATE_LIMITS["antenna_left"] <= 60.0 * 3.141592653589793 / 180.0
+    assert _RATE_LIMITS["antenna_right"] <= 60.0 * 3.141592653589793 / 180.0
 
 def test_capabilities_match_the_vocabulary_ids():
     """The profile declares only ids in the pinned shared vocabulary."""
