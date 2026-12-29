@@ -1635,6 +1635,7 @@ class Companion:
         return True
 
     soft_until = 0.0
+    soft_lifted_at = -math.inf
 
     taking_overheard = False   # True while take_overheard waits for the wake listener to hand over its clip
 
@@ -1652,11 +1653,18 @@ class Companion:
         self.soft_until = 0.0
         with self._quiet_check_lock():
             self.soft_check_open = False
-        if self.handled or GUARD.faulted:
+        now = time.monotonic()
+        if now - getattr(self, "soft_lifted_at", -math.inf) < LIFT_S:
             return
         try:
-            post("/api/motors/set_mode/enabled")
-            post("/api/move/play/wake_up")
+            def send():
+                if not self.app_running or self.handled or GUARD.faulted:
+                    return
+                post("/api/motors/set_mode/enabled")
+                post("/api/move/play/wake_up")
+                self.soft_lifted_at = time.monotonic()
+
+            motion_gate.enable_when_allowed(send, _later, say=log)
         except Exception as ex:
             log(f"could not lift the head after the soft wake: {ex}. It still hears and answers.")
 
