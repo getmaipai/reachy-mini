@@ -37,10 +37,6 @@ def _body_factory(args: argparse.Namespace) -> DashboardBody:
     """The Reachy Mini profile with the recorded replay (``--fake``) or the daemon client, and its settings backend."""
     from maipai_body.bodies.reachy_mini.profile import REACHY_MINI_PROFILE as profile
 
-    # Dashboard requests are exposed on all interfaces by default; settings handlers
-    # still authorize using the peer address in the shared server.
-    args.host = "0.0.0.0"
-
     if args.fake:
         from maipai_body.bodies.reachy_mini.fake import FakeReachyMiniClient
 

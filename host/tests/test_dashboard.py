@@ -134,7 +134,7 @@ def test_dashboard_settings_backend_has_health_and_shared_feature_wiring(monkeyp
     monkeypatch.setattr("maipai_body.robot_config.load_config", lambda: config)
     args = Namespace(fake=True, daemon_host="localhost", daemon_port=8000, host="127.0.0.1", port=8650)
     body = dashboard._body_factory(args)
-    assert args.host == "0.0.0.0"
+    assert args.host == "127.0.0.1"
     backend = body.settings
     assert callable(getattr(backend, "health", None))
     assert callable(getattr(backend, "phone_link", None))
