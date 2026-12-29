@@ -105,10 +105,12 @@ def travel_seconds(head_from, head_to, body_from, body_to, pitch_from=0.0, pitch
                plan_duration(pitch_from, pitch_to, floor))
 
 
-def goto_from_here(robot, create_head_pose, yaw, pitch, sleep=time.sleep, head_alone_deg=0.0):
+def goto_from_here(robot, create_head_pose, yaw, pitch, sleep=time.sleep, head_alone_deg=0.0, governed=None):
     """One slow goto of head and body to yaw and pitch (degrees), timed from where the robot really is. Returns where it went.
 
     For the programs that move the robot themselves (the look-around, the recorded sweep), never while a conversation is awake."""
+    if not (governed or globals()["governed"])():
+        raise MoveRefused(f"the look-around was refused: the motion governor is not running in the daemon (no fresh beat in {BEAT_FILE}). Run install.sh again.")
     yaw, pitch = clamp(yaw, pitch)
     now_yaw, now_pitch = pose_yaw_pitch(robot.get_current_head_pose())
     now_body = math.degrees(robot.get_current_joint_positions()[0][0])

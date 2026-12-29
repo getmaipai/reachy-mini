@@ -1776,6 +1776,10 @@ class Companion:
             sleep_sound.go_to_sleep(post, VOLUME, SLEEP_SOUND_VOLUME)     # Pollen's sleep sound is in the daemon: softer through the volume
         except Exception as ex:
             log(f"could not lower the head: {ex}")
+            try:
+                post(motion_gate.DISABLE)    # not lying down: at least do not hold the motors on (they heat)
+            except Exception as ex2:
+                log(f"could not switch the motors off either: {ex2}. Restart reachy-mini-daemon.")
 
     def reconnecting(self):
         return self.reconnect_until is not None

@@ -577,7 +577,7 @@ def facing(pose):
             math.degrees(math.asin(max(-1.0, min(1.0, -pose[2][0])))))
 
 
-def cap_set_target(robot, clock=time.monotonic, stopped=None):
+def cap_set_target(robot, clock=time.monotonic, stopped=None, governed=None):
     """Hold every target of this helper while a hand is on the robot. It is the one call the movement manager sends through.
 
     Speed is not limited here any more (2026-12-19). The one speed limit is the governor inside the daemon
@@ -590,13 +590,23 @@ def cap_set_target(robot, clock=time.monotonic, stopped=None):
     if stopped is None:
         import handling_watch
         stopped = handling_watch.blocked
+    if governed is None:
+        import motion_gate
+        governed = motion_gate.governed
+    beat = [float("-inf"), False]        # when the governor was last asked, and what it said (asked at most once a second)
+
+    def held_back():
+        if clock() - beat[0] >= 1.0:
+            beat[0], beat[1] = clock(), governed()
+        return stopped() or not beat[1]
+
     send = getattr(robot, "set_target", None)
     if send is None:
         return None                     # nothing here sends targets (a stand-in robot in a test)
     held = {}
 
     def set_target(head=None, antennas=None, body_yaw=None):
-        if stopped():
+        if held_back():
             if not held:
                 return None             # nothing sent yet: send nothing rather than a move
             return send(head=None if head is None else held.get("head"), antennas=None if antennas is None else held.get("antennas"),
