@@ -221,6 +221,38 @@ def test_a_session_that_ends_by_itself_waits_for_the_head_lift_before_sleeping(m
     assert ("post", "/api/move/play/goto_sleep") in events
 
 
+def test_two_concurrent_run_requests_start_only_one_worker(monkeypatch):
+    import threading
+
+    events = []
+    service = companion(monkeypatch, events)
+    barrier = threading.Barrier(3)
+    starts = []
+    class Worker:
+        def __init__(self, target, args, daemon):
+            self.target = target
+            self.args = args
+            self.alive = False
+        def start(self):
+            self.alive = True
+            starts.append((self.target, self.args))
+        def is_alive(self):
+            return self.alive
+
+    real_thread = threading.Thread
+    monkeypatch.setattr(agent_service.threading, "Thread", Worker)
+    def invoke():
+        barrier.wait(timeout=2)
+        service._run(lambda: None)
+    callers = [real_thread(target=invoke) for _ in range(2)]
+    for caller in callers:
+        caller.start()
+    barrier.wait(timeout=2)
+    for caller in callers:
+        caller.join(3)
+    assert len(starts) == 1
+
+
 def test_wake_stays_queued_while_the_worker_slot_is_busy(monkeypatch):
     import threading
 

@@ -1192,6 +1192,7 @@ class Companion:
     head = head_control.HeadController(head_control.NeverHolding, None, (0.0, 0.0))    # the head's one owner, asked for the sway
     looking = False                   # True while a look-around runs: the wake listener keeps listening then
     soft_check_open = False
+    _worker_lock = threading.Lock()
 
     def __init__(self):
         self.app = startup_app()
@@ -1267,11 +1268,12 @@ class Companion:
         return True
 
     def _run(self, fn, *args):
-        if self.busy and self.busy.is_alive():
-            return False
-        self.busy = threading.Thread(target=fn, args=args, daemon=True)
-        self.busy.start()
-        return True
+        with self._worker_lock:
+            if self.busy and self.busy.is_alive():
+                return False
+            self.busy = threading.Thread(target=fn, args=args, daemon=True)
+            self.busy.start()
+            return True
 
     def _wake_and_chat(self, why):
         """Start the chat app; it plays Pollen's own wake-up move from the sleep pose."""
