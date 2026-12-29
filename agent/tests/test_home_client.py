@@ -554,3 +554,39 @@ def test_the_agent_names_who_woke_it_and_no_one_else():
         assert said[-1] == line
     voice.wake()                                    # an offer's wake, after a person's: nothing carries over
     assert said[-1] == "wake"
+
+
+def test_heartbeat_retries_after_an_unexpected_checkin_error(monkeypatch):
+    import asyncio
+    import home_client
+
+    class Voice:
+        base = "https://home.example.com"
+        def __init__(self):
+            self.checks = 0
+        def check_in(self):
+            self.checks += 1
+            if self.checks == 1:
+                raise ValueError("bad response")
+        def sync_clips(self):
+            return "same"
+
+    voice = Voice()
+    sleeps = [0]
+    async def stop_after_second_check(seconds):
+        sleeps[0] += 1
+        if sleeps[0] >= 2:
+            raise asyncio.CancelledError
+    monkeypatch.setattr(home_client.asyncio, "sleep", stop_after_second_check)
+    monkeypatch.setattr(home_client, "CHECK_IN_S", 0)
+    task = asyncio.run(_run_heartbeat_for_test(home_client, voice))
+    assert voice.checks >= 2
+
+
+async def _run_heartbeat_for_test(home_client, voice):
+    heartbeat = getattr(home_client, "heartbeat", None)
+    assert heartbeat is not None, "heartbeat loop should be independently testable"
+    try:
+        await heartbeat(voice, asyncio.get_running_loop())
+    except asyncio.CancelledError:
+        return None

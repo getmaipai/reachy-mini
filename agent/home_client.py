@@ -1818,6 +1818,34 @@ def apply_features(body, data):
             getattr(body, "set_" + name)(data[name])
 
 
+async def heartbeat(voice, loop):
+    said = ""
+    clips_said = ""
+    away = False
+    while True:
+        try:
+            await loop.run_in_executor(None, voice.check_in)
+            said = ""
+            if away:
+                away = False
+                mind_tap.mode("idle", "Home link restored")
+                emit("HOME back")
+            result = await loop.run_in_executor(None, voice.sync_clips)
+            if result == "updated" or (result != clips_said and result not in ("same", "none")):
+                print(f"recorded lines from Home: {result}", file=sys.stderr, flush=True)
+            clips_said = result
+        except Exception as fault:
+            message = str(fault) or type(fault).__name__
+            if message != said:      # once per fault, not once a minute
+                said = message
+                print(f"check-in failed: {message}; the heartbeat will retry", file=sys.stderr, flush=True)
+            if not away and home_pair.unreachable(message):
+                away = True
+                mind_tap.mode("reconnecting", "Home link lost")
+                emit("HOME away")
+        await asyncio.sleep(AWAY_CHECK_IN_S if away else CHECK_IN_S)
+
+
 async def main():
     loop = asyncio.get_running_loop()
     commands = asyncio.Queue()
@@ -1844,33 +1872,8 @@ async def main():
             except Fault as fault:
                 print(f"sign-in will be retried at the next wake: {fault}", file=sys.stderr, flush=True)
         loop.run_in_executor(None, warm)
-    async def heartbeat():
-        said = ""
-        clips_said = ""
-        away = False
-        while True:
-            try:
-                await loop.run_in_executor(None, voice.check_in)
-                said = ""
-                if away:
-                    away = False
-                    mind_tap.mode("idle", "Home link restored")
-                    emit("HOME back")
-                result = await loop.run_in_executor(None, voice.sync_clips)
-                if result == "updated" or (result != clips_said and result not in ("same", "none")):
-                    print(f"recorded lines from Home: {result}", file=sys.stderr, flush=True)
-                clips_said = result
-            except Fault as fault:
-                if str(fault) != said:      # once per fault, not once a minute
-                    said = str(fault)
-                    print(f"check-in failed: {fault}", file=sys.stderr, flush=True)
-                if not away and home_pair.unreachable(str(fault)):
-                    away = True
-                    mind_tap.mode("reconnecting", "Home link lost")
-                    emit("HOME away")
-            await asyncio.sleep(AWAY_CHECK_IN_S if away else CHECK_IN_S)
+    beat = asyncio.create_task(heartbeat(voice, loop)) if paired and voice.base else None  # noqa: F841 - kept so it is not collected
 
-    beat = asyncio.create_task(heartbeat()) if paired and voice.base else None  # noqa: F841 - kept so it is not collected
     lines = set()          # live line requests in flight, kept so they are not collected mid-flight
 
     async def answer_line(seq, event):
