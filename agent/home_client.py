@@ -350,7 +350,7 @@ class BodyFeatures:
         if self.home_listening and daemon and not self.listening_speech_pose:
             self.listen_pose(True, "Home is listening and the robot hears speech")
             self.listening_speech_pose = True
-        elif not self.home_listening or not daemon:
+        elif not self.home_listening:       # once per listening stretch: a flickering flag (a TV) must not hold the tilt up
             self.listening_speech_pose = False
         hearing = (daemon or mic_active) and not own_voice and now >= self.turning_until     # motors are not a voice
         self.heard_polls = self.heard_polls + 1 if hearing else 0

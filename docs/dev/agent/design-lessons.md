@@ -880,3 +880,6 @@ Home's wake bearing now starts a person lock. If no bearing is available, the fi
 - The wake read accepted a held direction with `speech_detected: false`, turned about 9 degrees right with the speaker about 50 degrees left, and locked there. A soft-word wake now does not move at all; the direction of the words (only real speech readings count) is used when Home answers or asks for a search.
 - A search started from wherever the head was and ended facing front. It now looks at the voice first, ends back on the voice when nobody is found, and is dropped as soon as a new voice turn says where to look.
 
+## The listening tilt stayed up (2026-12-28)
+
+After a wake the owner saw the head stay cocked. The log showed `listening off (nobody spoke)` followed in the same second by `listening on (Home is listening and the robot hears speech)`: room noise flickered the speech flag, each rise raised the pose again, and each raise restarted its 30 second limit. The speech flag now raises the pose at most once per stretch of Home listening. Test: `test_listening_pose.py`. Not yet proven on the robot.
