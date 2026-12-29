@@ -2412,7 +2412,8 @@ class Companion:
             self.stillness = Stillness()
             return
         busy = self.busy and self.busy.is_alive()
-        if self.handled or asleep or busy or self.resting is not None or self.reconnecting() or state.get("control_mode") == "disabled" or now < self.cooldown:
+        import thermal_shed                  # when very hot the idle holds still on purpose (H1); auto-sleep lays it down
+        if thermal_shed.SHED.idle_still or self.handled or asleep or busy or self.resting is not None or self.reconnecting() or state.get("control_mode") == "disabled" or now < self.cooldown:
             self.stillness = Stillness()      # lying down, being handled or just woken is not frozen
             return
         still = self.stillness.update(now, state)

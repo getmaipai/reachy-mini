@@ -451,3 +451,13 @@ def test_heard_words_give_one_grace_and_no_more():
     idle.heard()                      # ambient words after it do not extend again
     now[0] = 44.1
     assert idle.expired()
+
+
+def test_a_hot_robot_holding_still_is_not_revived(monkeypatch):
+    """H1: the still idle of a very hot robot is on purpose."""
+    import thermal_shed
+    events = []
+    service = watched(monkeypatch, events, False)
+    monkeypatch.setattr(thermal_shed, "SHED", type("Hot", (), {"idle_still": True})())
+    run_for(service, int(agent_service.STILL_S * 3))
+    assert events == []
