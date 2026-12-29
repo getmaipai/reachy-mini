@@ -83,6 +83,11 @@ def open_mic(device, wait_s, retry_s, parent):
 
 SHORT_GAP_S = 5.0      # at most one SHORT line per this many seconds
 
+def wake_due(now, last, gap=3.0):
+    """Whether a wake is outside its debounce window, using monotonic seconds."""
+    return now - last > gap
+
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -179,12 +184,12 @@ def main():
                 stats_at = time.monotonic()      # measurement: this process's CPU seconds so far, with or without the name head
                 print(time.strftime("%H:%M:%S"), f"STATS cpu_s={time.process_time():.1f} blocks={blocks} name_head={name is not None}",
                       file=sys.stderr, flush=True)
-            if 0.2 <= score < args.threshold and time.time() - near > 10:
-                near = time.time()   # a near miss: logged (at most every 10 s) so the threshold can be tuned
+            if 0.2 <= score < args.threshold and wake_due(time.monotonic(), near, 10):
+                near = time.monotonic()   # a near miss: logged (at most every 10 s) so the threshold can be tuned
                 print(time.strftime("%H:%M:%S"), f"near miss {score:.2f}", file=sys.stderr, flush=True)
                 print(f"NEAR {score:.2f}", flush=True)         # the service counts it for the hourly wake stats
-            if score >= args.threshold and time.time() - last > 3:
-                last = time.time()
+            if score >= args.threshold and wake_due(time.monotonic(), last):
+                last = time.monotonic()
                 print(f"WAKE {score:.2f}", flush=True)
                 det.reset()
     finally:

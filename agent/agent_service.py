@@ -289,7 +289,7 @@ class Eyes:
         e._device._serial.write_timeout = 1.0
         self.e = e
         self.sent = {}
-        self.last_ok = time.time()
+        self.last_ok = time.monotonic()
         self.misses = 0
         log("eyes connected")
         return True
@@ -321,7 +321,7 @@ class Eyes:
 
     def check(self, context):
         """Health check every 5 s; reconnect every 30 s while frozen or missing."""
-        now = time.time()
+        now = time.monotonic()
         if self.e is None:
             # Connecting to a frozen board can block for 30 s (Linux waits to
             # drain the port on close), so it runs off the main loop.
@@ -906,8 +906,8 @@ class Cue:
         return 0.06 + 0.14 * (0.5 + 0.5 * math.sin(2 * math.pi * now / 2.5))
 
     def begin(self):
-        if not self.connecting(time.time()):
-            self.until = time.time() + 45
+        if not self.connecting(time.monotonic()):
+            self.until = time.monotonic() + 45
         if not SOFT_WAKE or (self.thread and self.thread.is_alive()):
             return
         self.stop.clear()
@@ -915,8 +915,8 @@ class Cue:
         self.thread.start()
 
     def _loop(self):
-        end = time.time() + 45
-        while not self.stop.is_set() and time.time() < end:
+        end = time.monotonic() + 45
+        while not self.stop.is_set() and time.monotonic() < end:
             play("getting-ready.wav")
             self.stop.wait(2.5)
 
@@ -1156,7 +1156,7 @@ class Companion:
     antenna_at = 0.0                  # monotonic time of the last antenna touch, for the appstart follow-up
     reconnect_until = None            # monotonic deadline while a dropped Home connection is retried
     retry_at = 0.0                    # next reconnect attempt (monotonic)
-    listener_retry_at = 0.0           # no listener restart before this wall-clock time
+    listener_retry_at = 0.0           # no listener restart before this monotonic deadline
     listener_began = 0.0              # monotonic time the running listener started
     listener_fails = 0                # listeners in a row that died within a minute of starting
     wstats = None                     # wake_stats.WakeStats: the hourly counters (built on first use)
@@ -1298,7 +1298,7 @@ class Companion:
             log("head lift started")
         except Exception as ex:
             log(f"could not start the head lift: {ex}. The chat app does it when it starts.")
-        self.cooldown = time.time() + 60
+        self.cooldown = time.monotonic() + 60
         self.cue_begin()
         if self._app_state() not in ("running", "starting"):
             set_volume_now()   # before the app starts, so its first sound is at our volume
@@ -1359,7 +1359,7 @@ class Companion:
                 post("/api/move/play/wake_up")
         except Exception as ex:
             log(f"could not start the head lift: {ex}. The robot still hears you.")
-        self.cooldown = time.time() + 15
+        self.cooldown = time.monotonic() + 15
         self.last_talk = time.monotonic()
         set_volume_now()
         if offline:
@@ -1440,7 +1440,7 @@ class Companion:
                 post("/api/move/play/goto_sleep")
             except Exception as ex:
                 log(f"could not lower the head after the look-around: {ex}. It lies down at the next auto-sleep.")
-        self.cooldown = time.time()          # no gap: the listener keeps listening right after a look-around
+        self.cooldown = time.monotonic()          # no gap: the listener keeps listening right after a look-around
 
     def _heard_name(self):
         """Asked while the look-around runs: restart a listener that died (listener_retry_at applies); True when a WAKE line waits."""
@@ -1622,7 +1622,7 @@ class Companion:
             mind_tap.event("think", "decision", "soft wake dropped", reason="no speech to send")      # a click or a cough: nothing for Home to read, so nobody is woken
             return False
         if words:
-            self.words_used(time.time())
+            self.words_used(time.monotonic())
             log("quiet check: heard speech while asleep, sending the last seconds to MaiPai Home, which decides whether its name was said to the robot")
         else:
             log(f"heard its name ({score:.2f}): waking quietly, Home decides whether it was meant for it")
@@ -1631,7 +1631,7 @@ class Companion:
             self.soft_check_open = True
         if wake.clip is not None:
             self.pending_overheard = ({"ok": True, "started_ms_ago": wake.clip.started_ms_ago, "ended_ms_ago": wake.clip.ended_ms_ago}, wake.clip.pcm)
-        self.cooldown = time.time() + 15
+        self.cooldown = time.monotonic() + 15
         self._wake_and_chat("soft word")
         return True
 
@@ -1676,7 +1676,7 @@ class Companion:
         log("the words were not for the robot: back to sleep, quietly")
         self.home.sleep()
         self.app_running = False
-        self.cooldown = time.time() + 2
+        self.cooldown = time.monotonic() + 2
         self._soft().quiet_until = 0.0      # the spotter's own 10 s quiet would ignore the next "Reachy" silently; the 2 s above covers echo
 
     def take_overheard(self, wait_s=1.5):
@@ -2028,7 +2028,7 @@ class Companion:
 
     def daemon_version(self):
         """Pollen's daemon version for the state report, read again every ten minutes; None when the daemon does not answer."""
-        now = time.time()
+        now = time.monotonic()
         if now - getattr(self, "_daemon_version_at", 0) > 600:
             self._daemon_version_at = now
             try:
@@ -2184,7 +2184,7 @@ class Companion:
             return False
 
     def return_mic(self):
-        if not self.mic_borrowed or time.time() < self.return_at:
+        if not self.mic_borrowed or time.monotonic() < self.return_at:
             return
         if self.home is not None and self.home.active:
             return                    # the Home client reads the sound card itself; the daemon gets it back with the chat app
@@ -2193,7 +2193,7 @@ class Companion:
             self.mic_borrowed = False
             log("gave the microphone back to the robot")
         except Exception as ex:
-            self.return_at = time.time() + 15
+            self.return_at = time.monotonic() + 15
             log(f"could not give the microphone back: {ex}. Retrying in 15 s.")
 
     def antenna(self):
@@ -2214,12 +2214,12 @@ class Companion:
     def start_listener(self, borrow=True):
         if self.listener and self.listener.poll() is None:
             return
-        if time.time() < self.listener_retry_at:
+        if time.monotonic() < self.listener_retry_at:
             return
         if self.listener:             # it exited by itself: say why, then wait a short while that grows to 30 s
             self.listener_fails = self.listener_fails + 1 if time.monotonic() - self.listener_began < 60 else 1
             delay = min(30, 3 * 2 ** (self.listener_fails - 1))
-            self.listener_retry_at = time.time() + delay
+            self.listener_retry_at = time.monotonic() + delay
             self.listener = None
             log(f"the wake word listener stopped by itself ({listener_death_reason()}); retrying in {delay} s")
             return
@@ -2851,12 +2851,12 @@ def main():
 
     overlay = None          # dict(look, until, ops, t0, fam)
     convo = None            # ("listen"|"think"|"speak", until)
-    next_blink = time.time() + random.uniform(1, 12)
+    next_blink = time.monotonic() + random.uniform(1, 12)
     party_step = 0.0
     ramp = None             # (start_i, end_i, t0, dur, look)
 
     while True:
-        now = time.time()
+        now = time.monotonic()
         AGENT_STATE["asleep"] = asleep
         while AGENT_OBJ is not None and not AGENT_LOOKS.empty():   # a look the brain computer asked for through the body agent
             fam = AGENT_LOOKS.get()
