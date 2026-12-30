@@ -69,8 +69,8 @@ else
   fi
 fi
 actual=$(curl -fsS -m2 "$API/api/volume/current" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("volume", "unknown"))' 2>/dev/null || echo unknown)
-expected=$(sed -n 's/^AGENT_VOLUME=//p' "$KIT/agent.env" 2>/dev/null | tail -n1)
-expected=${expected:-85}
+expected=$(sed -n 's/^AGENT_VOLUME=//p' "$KIT/agent.env" 2>/dev/null | tail -n1 | tr -d '"')
+expected=${expected:-100}
 if [ "$actual" = "$expected" ]; then pass volume "speaker is at $actual (AGENT_VOLUME)"
 else fail volume "speaker is at $actual, expected $expected; run ~/maipai-agent/default-volume.sh or set AGENT_VOLUME in agent.env"; fi
 if lsusb 2>/dev/null | grep -qi '2e8a:10fc'; then pass 'eyes on USB' 'Reachy Eyes USB board is present'

@@ -230,3 +230,55 @@ def test_a_run_sh_that_never_starts_the_kit_fails_after_the_bound_and_names_what
     rc, err, took = _restart_kit(tmp_path, "#!/bin/bash\nsleep 120\n", wait=3)
     assert rc != 0 and 2 <= took < 90           # bounded well short of the 120 s run.sh, with room for a busy machine
     assert "within 3 s" in err and "restarts the daemon" in err
+
+
+def _robot_home(tmp_path, name, env_text):
+    """A scratch home with the kit installed: agent.env as given, plus the fake commands check.sh calls."""
+    home = tmp_path / ("home-" + name)
+    kit = home / "maipai-agent"
+    kit.mkdir(parents=True)
+    shutil.copy(ROOT / "agent" / "check.sh", kit / "check.sh")
+    shutil.copy(ROOT / "agent" / "default-volume.sh", kit / "default-volume.sh")
+    (kit / "agent.env").write_text(env_text)
+    (home / ".asoundrc").write_text("pcm.reachymini_audio_src { type hw }\nchannels 2\n")
+    fakebin = tmp_path / ("fakebin-" + name)
+    fakebin.mkdir()
+    for name in ("curl", "pgrep", "lsusb"):
+        (fakebin / name).write_text('#!/bin/bash\nexit 0\n')
+        (fakebin / name).chmod(0o755)
+    return home, kit, fakebin
+
+
+def _run_check_sh(home, kit, fakebin, volume):
+    """Run the real check.sh against a daemon that reports `volume`. Returns its volume verdict lines."""
+    (fakebin / "curl").write_text(
+        '#!/bin/bash\nurl=""\nfor a in "$@"; do case "$a" in http*) url="$a" ;; esac; done\n'
+        'case "$url" in\n'
+        '  */api/state/full) echo \'{"head_pose": {"pitch": 0.0, "z": 0.0}}\' ;;\n'
+        '  */api/apps/current-app-status) echo \'{"state": "idle"}\' ;;\n'
+        '  */api/volume/current) echo \'{"volume": %s}\' ;;\n'
+        'esac\n' % volume)
+    (fakebin / "pgrep").write_text('#!/bin/bash\nexit 0\n')
+    (fakebin / "lsusb").write_text('#!/bin/bash\necho "Bus 001 Device 002: ID 2e8a:10fc"\n')
+    r = subprocess.run(["bash", str(kit / "check.sh")], capture_output=True, text=True,
+                       env=dict(os.environ, HOME=str(home), PATH=f"{fakebin}:{os.environ['PATH']}"))
+    return [line for line in r.stdout.splitlines() if line.startswith(("PASS volume", "FAIL volume"))]
+
+
+def test_plan_ah3_check_sh_volume_default_and_quotes(tmp_path):
+    home, kit, fakebin = _robot_home(tmp_path, "unset", "AGENT_BRAIN_MODE=agent\n")
+    assert _run_check_sh(home, kit, fakebin, 100) == ["PASS volume: speaker is at 100 (AGENT_VOLUME)"]
+    assert _run_check_sh(home, kit, fakebin, 62) == [
+        "FAIL volume: speaker is at 62, expected 100; run ~/maipai-agent/default-volume.sh or set AGENT_VOLUME in agent.env"]
+
+    home, kit, fakebin = _robot_home(tmp_path, "quoted", 'AGENT_BRAIN_MODE=agent\nAGENT_VOLUME="70"\n')
+    assert _run_check_sh(home, kit, fakebin, 70) == ["PASS volume: speaker is at 70 (AGENT_VOLUME)"]
+
+    # default-volume.sh sends the same level the check expects when agent.env says nothing.
+    home, kit, fakebin = _robot_home(tmp_path, "post", "AGENT_BRAIN_MODE=agent\n")
+    (fakebin / "curl").write_text(
+        '#!/bin/bash\nurl=""; body=""\nfor a in "$@"; do case "$a" in http*) url="$a" ;; *) body="$a" ;; esac; done\n'
+        'case "$url" in */api/volume/set) echo "$body" ;; *) echo \'{"volume": 100}\' ;; esac\n')
+    r = subprocess.run(["bash", str(kit / "default-volume.sh")], capture_output=True, text=True,
+                       env=dict(os.environ, HOME=str(home), PATH=f"{fakebin}:{os.environ['PATH']}"))
+    assert '{"volume": 100}' in r.stdout, r.stdout + r.stderr
