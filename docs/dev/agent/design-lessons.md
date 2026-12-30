@@ -754,7 +754,8 @@ Pollen runs the head motors P only, so position error is their only torque. The 
 - **Better:** after a short grab (under a second) a head joint catches up at most 5 degrees, not 10 to 13.5 (about 28 can show for the first 150 ms of a fresh grab, while the moving-motor allowance ends) The owner accepted that figure on 2026-12-30.
 - **Worse:** if a head joint is blocked for several seconds and the robot is not sensed as held, letting go can move it up to 25 degrees at once. Nothing is learned while the robot is sensed as held. The motor's own profile caps do not bound this; only the allowed error does.
 - **Not done:** the design also asked for the whole head to slow with a blocked joint. It was dropped: in tests one loaded joint then held back all the others.
-- **Not proven on the robot.** Check after the next deploy: "held or pushed" lines, head pitch, and a grab of half a second and of ten seconds.
+- **On the robot (2026-12-30, `bffaa90e`):** the owner grabbed the head and said "It felt fine". "held or pushed" lines fell from 91 to 11 in 5 minutes. With the agent stopped, the left antenna held steady at 9.5 to 11 degrees and still swung 0.35 degrees each way at 14, as it did without the limiter. No new tracebacks.
+- **Still unproven:** the antenna with the agent running, head pitch compared with stock, and grabs timed at half a second and ten seconds.
 
 ### A second limit inside the motor (2026-12-25, tested off the robot only)
 
