@@ -748,6 +748,14 @@ All of them end in Pollen's `RobotBackend`, whose controller is the one `Governe
 - **Direct serial to the motors:** none. The daemon owns the port; `write_raw_packet` is refused inside it (`ALLOWED`). `serial` in `agent_service.py` is the eyes board.
 - **When the governor is down:** a crash in the motor loop stops the loop, so no motor write is made (the 2026-12-22 `conditions` crash); a daemon whose file lacks the patch, or a venv with an old bot-host, fails at import and does not start; the agent's gate sends nothing without a beat under 5 s old. Torque off is the one thing still allowed.
 
+### A limiter that does not starve a loaded motor (2026-12-30, owner's decision; safety change)
+
+Pollen runs the head motors P only, so position error is their only torque. The 10 degree lead capped that torque at about a third, and two loaded head motors stopped far short of their targets. Now the head and body may run 5 degrees ahead, and a joint that stands there for a second earns more at 5 degrees a second, up to 20 more (`bot-host` 0.120.0, `hold_max`). The antennas are unchanged.
+- **Better:** after a short grab (under a second) a head joint catches up at most 5 degrees, not 10 to 13.5 (about 28 can show for the first 150 ms of a fresh grab, while the moving-motor allowance ends).
+- **Worse:** if a head joint is blocked for several seconds and the robot is not sensed as held, letting go can move it up to 25 degrees at once. Nothing is learned while the robot is sensed as held. The motor's own profile caps do not bound this; only the allowed error does.
+- **Not done:** the design also asked for the whole head to slow with a blocked joint. It was dropped: in tests one loaded joint then held back all the others.
+- **Not proven on the robot.** Check after the next deploy: "held or pushed" lines, head pitch, and a grab of half a second and of ten seconds.
+
 ### A second limit inside the motor (2026-12-25, tested off the robot only)
 
 The software governor lives in the daemon's Python loop. A path that skips it (the daemon before the wrapper applies, an app that reaches the controller, a motor that powers up with its own defaults) still has the motor's full speed. Under it now sits the motor's own cap: the XL330's **Profile Velocity** (RAM address 112) and **Profile Acceleration** (108), four bytes each, which bound how fast a motor moves toward any goal in the position mode Pollen sets (mode 3 in `hardware_config.yaml`; 0 means no cap).

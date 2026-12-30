@@ -23,10 +23,13 @@ class JointLimit:
     accel: float        # degrees a second squared
     lead: float         # degrees the command may run ahead of the measured position when it is still, a hand being the cause
     lag: float = 0.1    # seconds a healthy motor trails its moving command; the allowed lead grows by speed times this (not a hand)
+    hold_max: float = 0.0    # degrees the lead may grow while a joint stands at it, for a motor carrying a load (it runs P only)
+    hold_rate: float = 0.0   # degrees a second it grows
 
 
-HEAD = JointLimit(speed=120.0, accel=700.0, lead=10.0)
-BODY = JointLimit(speed=120.0, accel=700.0, lead=10.0)
+# 5 degrees is all a short grab leaves to catch up; a loaded motor earns up to 20 more over a few seconds (owner's decision 2026-12-29).
+HEAD = JointLimit(speed=120.0, accel=700.0, lead=5.0, hold_max=20.0, hold_rate=5.0)
+BODY = JointLimit(speed=120.0, accel=700.0, lead=5.0, hold_max=20.0, hold_rate=5.0)
 ANTENNA = JointLimit(speed=60.0, accel=240.0, lead=4.0)
 
 LIMITS = {

@@ -118,6 +118,8 @@ class Bus:
             elif self.torque[name]:
                 top = min(MOTOR_TOP_DEG_S, self._profile_deg_s(name) or MOTOR_TOP_DEG_S)
                 want = self.goal[name] - self.pos[name]
+                need = getattr(self, "need", {}).get(name, 0.0)      # a loaded position-only servo moves only by the error beyond its load
+                want = math.copysign(max(0.0, abs(want) - need), want)
                 want = want * min(1.0, dt / self.lag) if self.lag else want
                 step = max(-top * dt, min(top * dt, want))
                 self.pos[name] += step
@@ -693,3 +695,13 @@ def test_a_slow_disk_queues_one_trace_write_not_one_a_tick(monkeypatch):
     for i in range(50):
         trace.tick(1000.0 + i * TICK, ("body_yaw",), {}, {}, (), True)
     assert len(queued) == 1
+
+
+def test_a_head_motor_carrying_a_load_gets_as_far_through_the_governor_as_it_does_on_the_stock_path():
+    """2026-12-29: a 10 degree lead capped head torque, so a loaded motor stopped far short of where it would get with no limiter."""
+    backend, clock = awake()
+    b = bus(backend)
+    b.need = {"stewart_4": 20.0}
+    backend.want = [0.0] + [math.radians(40.0)] * 6
+    run(backend, clock, 8.0)
+    assert b.pos["stewart_4"] >= 19.0                        # with no limiter it ends at 20
