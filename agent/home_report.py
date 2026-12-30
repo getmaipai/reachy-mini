@@ -20,7 +20,7 @@ from maipai_bot_host.system_reading import System  # noqa: F401  (agent_service 
 
 EVERY_S = 10.0              # Home calls health unknown after 45 s and restarts the battery hold after 60 s
 STALE_S = 60.0              # an older power reading says nothing
-WARN_VOLTS, URGENT_VOLTS = 6.1, 6.0
+WARN_VOLTS, URGENT_VOLTS = 6.3, 6.0      # warn sits at the governor's own low mark (governed_daemon.LOW_V), so Home warns as the pack goes low
 CPU_WARN_C, CPU_FAILED_C = 75.0, 85.0       # starting values: the processor slows itself near 80
 # (volts, minutes left) from one discharge run; above the last point the time is "at least"
 CURVE = ((6.0, 7), (6.1, 12), (6.2, 30), (6.3, 50), (6.4, 60))

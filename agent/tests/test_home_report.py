@@ -10,7 +10,7 @@ def reading(volts, state="battery", at=NOW - 5):
 
 def test_power_on_battery_has_a_guessed_time_left_and_no_percentage():
     p = home_report.power_record(reading(6.2), NOW)
-    assert p["state"] == "battery" and p["volts"] == 6.2 and p["warn_volts"] == 6.1 and p["urgent_volts"] == 6.0
+    assert p["state"] == "battery" and p["volts"] == 6.2 and p["warn_volts"] == 6.3 and p["urgent_volts"] == 6.0
     assert p["minutes_left"] == 30 and p["estimated"] is True and "battery_level" not in p
 
 
@@ -18,6 +18,13 @@ def test_time_left_follows_the_one_discharge_run():
     left = {v: home_report.power_record(reading(v), NOW)["minutes_left"] for v in (6.6, 6.4, 6.3, 6.25, 6.2, 6.1, 6.0, 5.8)}
     assert left == {6.6: 60, 6.4: 60, 6.3: 50, 6.25: 40, 6.2: 30, 6.1: 12, 6.0: 7, 5.8: 7}
     assert home_report.power_record(reading(6.5), NOW)["minutes_left_is_floor"] is True
+
+
+def test_plan_ah6_warn_volts_not_below_governor_low():
+    """The Home warning has to fire before the governor halves the speed, so warn volts sit at or above the governor's low mark."""
+    import governed_daemon as gd
+    assert home_report.WARN_VOLTS >= gd.LOW_V
+    assert home_report.power_record(reading(gd.LOW_V), NOW)["warn_volts"] == home_report.WARN_VOLTS
 
 
 def test_a_stale_missing_or_broken_reading_has_no_power():
