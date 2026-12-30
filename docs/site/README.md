@@ -27,7 +27,7 @@ You know it worked when `out/index.html` exists and the build prints no star-che
 
 `bun run sync` copies pages from the repo's `docs/` folder. A file is a page only when its front matter has `type:` and `audience:`. A file with no front matter (a log, plan or bench note) is never published. A file with only one of the two fails the sync.
 
-Before it copies anything the sync runs the docs gate from the org standards core, `std-v0.4.1`: the gate on this repo, the gate on each repo that owns a shared source folder, then the publish check on every file copied. A new violation stops the build and prints the page and the rule.
+Before it copies anything the sync runs the docs gate from the org standards core, `std-v0.4.1`, in the `getmaipai/.github` repo: the gate on this repo, the gate on each repo that owns a shared source folder, then the publish check on every file copied. A new violation stops the build and prints the page and the rule.
 
 - The core is found through `MAIPAI_STANDARDS_DIR` (default: the `.github` checkout next to this repo). Without it the sync warns and continues for a local preview; add `--require-gate` (`bun scripts/sync-docs.ts --require-gate`) before publishing.
 - A repo that already has old pages writes its baseline once: `bun "$STANDARDS_DIR/standards/bin/docs-gate.ts" . --write-baseline`, where `STANDARDS_DIR` comes from `bash ../.github/standards/bin/ensure-tag.sh std-v0.4.1`. Commit `docs/.docs-gate-baseline.json`. A new site has none.

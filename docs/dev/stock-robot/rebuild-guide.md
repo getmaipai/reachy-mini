@@ -116,4 +116,4 @@ The interim kit in `agent/` is the stopgap until these are done. It adds boot-to
 
 ## Safety work the stock robot does not do
 
-The stock prompts have one safety sentence and no child protections. MaiPai's safety rules (`docs/SAFETY.md` in the org standards) must be applied on the brain side, since the robot trusts whatever the service says.
+The stock prompts have one safety sentence and no child protections. MaiPai's safety rules (`docs/SAFETY.md` in the org standards, kept in the `getmaipai/.github` repo) must be applied on the brain side, since the robot trusts whatever the service says.

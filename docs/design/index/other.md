@@ -12,7 +12,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `README.md` (75): What it does that the stock robot does not
 - `SECURITY.md` (19): Security
 - `SUPPORT.md` (20): Support
-- `THIRD-PARTY.md` (60): Third-party notices
+- `THIRD-PARTY.md` (58): Third-party notices
 - `VERIFY.md` (23): Check this project yourself
 - `pyproject.toml` (12): The environment the MaiPai Agent's offline tests run in, so `uv run` from the repo root finds the shared host 
 - `.claude/skills/reachy-robot/SKILL.md` (30): Work on the robot (MaiPai Agent)

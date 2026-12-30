@@ -12,7 +12,7 @@ Network and outbound calls:
 - host/pyproject.toml (the dependencies, and the pinned maipai-bot-host tag)
 
 Update path:
-- the code that checks an update before it installs (name the files here)
+- `maipai_bot_host/host_update.py` in getmaipai/commons (the pinned version), tested here by host/tests/test_host_update_channel.py
 
 Host sign-in:
 - the settings server and its local-only guard (who counts as local, the token, the Host check, the lockout)

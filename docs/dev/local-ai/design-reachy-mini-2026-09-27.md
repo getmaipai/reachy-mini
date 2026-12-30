@@ -5,8 +5,7 @@ Hugging Face; lead time up to 90 days) and asked for it to be an
 officially supported body, with a design for how the platform uses it,
 a decision on which repo its code lives in, and a read of Pollen's app
 ecosystem for what MaiPai should learn from it or use. This record
-answers all three. It amends the robot design record
-([`../dev.md`](../dev.md)) and builds on the research note of the same
+answers all three. It builds on the research note of the same
 morning
 ([`research-minicpm5-reachy-mini-2026-09-27.md`](research-minicpm5-reachy-mini-2026-09-27.md)),
 which said what the robot is; this says what we do with it. Facts come
@@ -234,8 +233,8 @@ family member, not just "a face is present"), confirmed again live in
 conversation the same day, on both this body and the hub - a real
 product decision, recorded here per the org's "every feature is
 reviewed and rebuilt, a one-line verdict recorded before it is built"
-rule. The feasibility and the concrete shape are in
-[`docs/dev/face-voice-recognition-design-2026-09-28.md`](face-voice-recognition-design-2026-09-28.md);
+rule. The feasibility and the concrete shape are recorded in the
+face and voice recognition design note (`face-voice-recognition-design-2026-09-28.md`);
 this note is the design record's own verdict, not a restatement. The
 row's original argument ("the CM4 has no room for it beside speech")
 was a hardware-budget concern, not a privacy-policy ban, and it still
@@ -251,8 +250,7 @@ against the household's own reference embeddings (synced down from
 the hub), so only the match *result* (`{person, basis, level}`, the
 existing `SpeakerEvidence` shape) crosses the network for that -
 never a fresh embedding. (Precision added 2026-09-28, with the model
-decision in
-[`design-face-recognition-models-2026-09-28.md`](design-face-recognition-models-2026-09-28.md):
+decision in the face recognition models note (`design-face-recognition-models-2026-09-28.md`):
 "audio never leaves" holds before the wake word only. After it, this
 body already streams the utterance to the hub's STT session by the
 owner's own G3+G6 ask, so the voice print is computed on the hub from

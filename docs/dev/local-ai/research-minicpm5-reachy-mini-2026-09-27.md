@@ -1,7 +1,6 @@
 # Research note: MiniCPM5-1B and Reachy Mini Wireless (2026-09-27)
 
-A quick read of two outside parts against the robot design in
-[`../dev.md`](../dev.md) and the Stack's role pins
+A quick read of two outside parts against the robot design (the `dev.md` design record) and the Stack's role pins
 (`stack/docs/components.md`). Neither is a decision. Each ends with
 where it would fit, what blocks it, and the one cheap check that
 settles it. Facts come from the vendors' own pages on the date above;
