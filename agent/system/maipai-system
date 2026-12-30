@@ -97,8 +97,8 @@ case "${1:-}" in
   tailscale-install)
     REPO=https://pkgs.tailscale.com/stable/debian/trixie
     KEYRING=/usr/share/keyrings/tailscale-archive-keyring.gpg
-    run curl -fsSL "$REPO.noarmor.gpg" -o "$KEYRING"
-    run curl -fsSL "$REPO.tailscale-keyring.list" -o /etc/apt/sources.list.d/tailscale.list
+    run curl -fsSL --connect-timeout 10 --max-time 120 "$REPO.noarmor.gpg" -o "$KEYRING"
+    run curl -fsSL --connect-timeout 10 --max-time 120 "$REPO.tailscale-keyring.list" -o /etc/apt/sources.list.d/tailscale.list
     run apt-get update
     run apt-get install -y tailscale
     run mkdir -p /etc/systemd/system/tailscaled.service.d

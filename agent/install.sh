@@ -76,7 +76,7 @@ echo "$MODELS" | while IFS=: read -r name sum; do
   if [ -f "models/$name" ] && echo "$sum  models/$name" | sha256sum -c --quiet 2>/dev/null; then
     continue
   fi
-  curl -sfL -o "models/$name.part" "$MODEL_REPO/$name" || { echo "Could not download $name. Check the robot's internet connection, then run install.sh again."; exit 1; }
+  curl -sfL --connect-timeout 10 --max-time 300 -o "models/$name.part" "$MODEL_REPO/$name" || { echo "Could not download $name. Check the robot's internet connection, then run install.sh again."; exit 1; }
   if ! echo "$sum  models/$name.part" | sha256sum -c --quiet; then
     rm -f "models/$name.part"
     echo "$name did not match its pinned checksum, so it was not installed. Report this as a kit bug."
@@ -87,7 +87,7 @@ done
 
 # HUM-72: the smile model (EmotiEffLib enet_b0_8, Apache-2.0), read only on the robot. Same pin-and-check as above.
 if ! echo "$EXPRESSION_SUM  models/expression.onnx" | sha256sum -c --quiet 2>/dev/null; then
-  curl -sfL -o models/expression.onnx.part "$EXPRESSION_URL" || { echo "Could not download the smile model. Check the robot's internet connection, then run install.sh again."; exit 1; }
+  curl -sfL --connect-timeout 10 --max-time 300 -o models/expression.onnx.part "$EXPRESSION_URL" || { echo "Could not download the smile model. Check the robot's internet connection, then run install.sh again."; exit 1; }
   if ! echo "$EXPRESSION_SUM  models/expression.onnx.part" | sha256sum -c --quiet; then
     rm -f models/expression.onnx.part
     echo "The smile model did not match its pinned checksum, so it was not installed. Report this as a kit bug."
@@ -99,7 +99,7 @@ fi
 # The name head, only when a pinned source is set above. Same pin-and-check as the smile model.
 if [ -n "$NAME_MODEL_URL" ]; then
   if ! echo "$NAME_MODEL_SUM  models/reachy_name.onnx" | sha256sum -c --quiet 2>/dev/null; then
-    curl -sfL -o models/reachy_name.onnx.part "$NAME_MODEL_URL" || { echo "Could not fetch the name model. Check the robot's internet connection, then run install.sh again."; exit 1; }
+    curl -sfL --connect-timeout 10 --max-time 300 -o models/reachy_name.onnx.part "$NAME_MODEL_URL" || { echo "Could not fetch the name model. Check the robot's internet connection, then run install.sh again."; exit 1; }
     if ! echo "$NAME_MODEL_SUM  models/reachy_name.onnx.part" | sha256sum -c --quiet; then
       rm -f models/reachy_name.onnx.part
       echo "The name model did not match its pinned checksum, so it was not installed. Report this as a kit bug."

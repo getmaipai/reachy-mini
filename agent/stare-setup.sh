@@ -19,7 +19,7 @@ fi
   || { echo "Installing mediapipe 0.10.18 failed. Check the robot's internet connection, then run bash stare-setup.sh again. Do not use 1.5.0: it needs AES and crashes on this processor."; exit 1; }
 
 if [ ! -f "$STARE/face_landmarker.task" ]; then
-  curl -sfL -o "$STARE/face_landmarker.task.part" "$MODEL_URL" \
+  curl -sfL --connect-timeout 10 --max-time 300 -o "$STARE/face_landmarker.task.part" "$MODEL_URL" \
     || { rm -f "$STARE/face_landmarker.task.part"; echo "Could not download the face landmarker model. Check the robot's internet connection, then run bash stare-setup.sh again."; exit 1; }
   mv "$STARE/face_landmarker.task.part" "$STARE/face_landmarker.task"
 fi
