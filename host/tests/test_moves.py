@@ -30,7 +30,7 @@ from maipai_body.moves.library import (
     ensure_move,
     load_pins,
 )
-from maipai_body.moves.player import MovePlayer, MoveRefused
+from maipai_body.moves.player import MAX_STEP_PER_TICK_S, MovePlayer, MoveRefused
 from maipai_body.moves.recorded_move import InvalidMove, RecordedMove, matrix_to_pose
 from maipai_body.moves.service import MovesService, parse_move_request
 
@@ -385,3 +385,65 @@ def test_backwards_time_and_a_move_with_no_duration_stay_refused(times):
     data["time"] = times
     with pytest.raises(InvalidMove):
         RecordedMove.from_json("bad", data)
+
+
+# -- HB2: per-tick rate limits, mute and arbitration --
+
+
+def _jump_move_json() -> dict:
+    """A slow start then a fast swing: yaw stays put, then jumps 60 degrees in one span."""
+    data = _move_json(samples=5, dt=0.1, yaw_deg=0.0)
+    for i, sample in enumerate(data["set_target_data"]):
+        frac = 1.0 if i >= 2 else 0.0
+        sample["head"] = _matrix(HeadPose(yaw=math.radians(60.0) * frac))
+    return data
+
+
+def test_plan_hb2_step_between_timestamps_is_slew_limited():
+    client = FakeReachyMiniClient()
+    clock = _Clock()
+    player = MovePlayer(client, REACHY_MINI_PROFILE, sleep=clock.sleep, monotonic=clock.monotonic)
+    player.play(RecordedMove.from_json("swing", _jump_move_json()), _OPEN)
+    targets = [c for c in client.sent_commands if c.kind == "set_target"]
+    assert len(targets) >= 3
+    steps = [abs(b.pose.yaw - a.pose.yaw) for a, b in zip(targets, targets[1:], strict=False)]
+    # One tick at 50 Hz never moves the head further than the slew limit allows.
+    assert max(steps) <= MAX_STEP_PER_TICK_S + 1e-9
+    assert targets[-1].pose.yaw == pytest.approx(math.radians(60.0), abs=1e-6)
+
+
+def test_plan_hb2_a_higher_priority_owner_stops_playback_mid_move():
+    client = FakeReachyMiniClient()
+    clock = _Clock()
+    arbitration = ArbitrationState(expression_active=True)
+
+    def sleep_then_take_over(seconds: float) -> None:
+        clock.sleep(seconds)
+        arbitration.tracking_active = True
+
+    player = MovePlayer(
+        client, REACHY_MINI_PROFILE, sleep=sleep_then_take_over, monotonic=clock.monotonic
+    )
+    player.play(RecordedMove.from_json("m", _move_json(samples=50)), arbitration)
+    kinds = [c.kind for c in client.sent_commands]
+    assert kinds.count("set_target") < 50  # playback ended early, not at the recording's end
+    assert kinds[-1] == "hold"
+
+
+def test_plan_hb2_a_body_muted_mid_move_stops_playback_with_a_hold():
+    client = FakeReachyMiniClient()
+    clock = _Clock()
+    muted = False
+
+    def sleep_then_mute(seconds: float) -> None:
+        clock.sleep(seconds)
+        nonlocal muted
+        muted = True
+
+    player = MovePlayer(
+        client, REACHY_MINI_PROFILE, sleep=sleep_then_mute, monotonic=clock.monotonic
+    )
+    player.play(RecordedMove.from_json("m", _move_json(samples=50)), _OPEN, muted=lambda: muted)
+    kinds = [c.kind for c in client.sent_commands]
+    assert kinds.count("set_target") < 50
+    assert kinds[-1] == "hold"
