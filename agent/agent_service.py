@@ -2315,7 +2315,14 @@ class Companion:
             return None
 
     def borrow_mic(self):
-        """Pollen's direct-access mode: the daemon lets go of the microphone."""
+        """Pollen's direct-access mode: the daemon lets go of the microphone.
+
+        The camera goes with it, so the daemon's face tracker is stopped first: it reads that camera and spins a whole
+        core on the closed feed. The body helper starts it again when it opens."""
+        try:
+            post("/api/media/tracking/disable")
+        except Exception as ex:
+            log(f"could not stop the face tracker: {ex}. If the robot runs warm asleep, restart it.")
         try:
             post("/api/media/release")
             time.sleep(1.5)            # the daemon needs a moment to close the device

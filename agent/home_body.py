@@ -2231,6 +2231,10 @@ def main():
                 if wobbler is not None:
                     wobbler.close()
                 robot.client.send_command(SetWobblingCmd(enabled=False))
+                try:
+                    robot.stop_head_tracking()  # this helper started the finder; left on, it outlives the camera
+                except Exception as exc:
+                    report("face finder stop", exc)
             finally:
                 if camera is not None:
                     camera.close()

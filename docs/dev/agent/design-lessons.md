@@ -937,3 +937,11 @@ When awake idle is quiet, thermal shedding now halves the auto-sleep quiet windo
 - **Alarm:** its sounds play on their own thread (`safety_alarm.PlayQueue`), so "stop", "cleared" and the main loop never wait for a sound.
 - **Announce, still open:** the shared channel acknowledges a command when its handler returns, so an announce still holds the channel thread. The agent sends heartbeats meanwhile, but the next command (an alarm too) waits. Fixing that needs a later acknowledgement in commons `bot-host`.
 - Tests: `agent/tests/test_plan_reliability.py`. Not yet proven on a robot.
+
+## A face tracker over a released camera spins a core (2026-12-30)
+
+- **Seen:** asleep, the daemon used 105% of a core, 79% of it in one nice-19 thread (the tracker's).
+- **Cause:** the body helper started the tracker and nothing stopped it; releasing media does not stop it, and it loops on the ended feed.
+- **Fix:** `home_body.py` stops it on exit, and `borrow_mic` stops it before every release (covers a killed helper). Not yet measured on a robot.
+- **Upstream:** Pollen's `release_media` should pause the tracker, and its loop should treat end of stream as a lost feed.
+
