@@ -33,13 +33,14 @@ os.environ["ORT_DISABLE_TELEMETRY"] = "1"   # onnxruntime phones home to Microso
 import functools
 import serial
 import reachy_eyes
+import daemon_link
 
 # A frozen eye board blocks writes forever: give every port a write timeout.
 serial.Serial = functools.partial(serial.Serial, write_timeout=1.0)
 
 KIT = os.path.expanduser("~/maipai-agent")
 LOG = os.path.join(KIT, "agent.log")
-API = os.environ.get("AGENT_API", "").strip() or "http://127.0.0.1:8000"   # the daemon address; a test points it at a stand-in
+API = daemon_link.url()      # the daemon address
 
 
 def setting(name, default):
@@ -94,7 +95,6 @@ import home_channel
 import home_clips
 import media_words
 import home_pair
-import daemon_link
 import motion_gate
 import sound_out
 import startup_lockout
@@ -468,7 +468,7 @@ def run_home_survey(stop=None):
 
     stop() is asked about every 0.2 s while the child runs; when it says True the child is terminated and the result
     reports why. The pipes are read in the same loop, so a full buffer never blocks the child."""
-    python = os.environ.get("AGENT_REACHY_PYTHON", "").strip() or "/venvs/apps_venv/bin/python"
+    python = daemon_link.apps_python()
     here = os.path.dirname(os.path.abspath(__file__))
     try:
         proc = subprocess.Popen([python, "-u", os.path.join(here, "home_survey.py")], stdout=subprocess.PIPE,
@@ -608,11 +608,10 @@ def set_volume_later(delay=20):
 
 # ---------- wake cues ----------
 SOUNDS = os.path.join(KIT, "sounds")
-APPS_PYTHON = "/venvs/apps_venv/bin/python"
 SOFT_WAKE = setting("AGENT_SOFT_WAKE", 1)        # 1 plays soft cue sounds while the robot gets ready
 WAKE_ASSETS = [
-    "/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/wake_up.wav",
-    "/venvs/apps_venv/lib/python3.12/site-packages/reachy_mini/assets/wake_up.wav",
+    daemon_link.DAEMON_VENV + "/lib/python3.12/site-packages/reachy_mini/assets/wake_up.wav",
+    daemon_link.APPS_VENV + "/lib/python3.12/site-packages/reachy_mini/assets/wake_up.wav",
 ]
 
 
@@ -1765,7 +1764,7 @@ class Companion:
         import home_client
 
         here = os.path.dirname(os.path.abspath(__file__))
-        python = os.environ.get("AGENT_REACHY_PYTHON", "/venvs/apps_venv/bin/python")
+        python = daemon_link.apps_python()
         try:
             self.watcher = subprocess.Popen(
                 [python, "-u", os.path.join(here, "stare_watch.py"), home_client.BodyFeatures.stare[1]],
@@ -2633,7 +2632,7 @@ def motors_off(ids):
             code = ("from reachy_mini import ReachyMini\n"
                     "with ReachyMini(connection_mode='localhost_only', media_backend='no_media', log_level='ERROR') as r:\n"
                     f"    r.disable_motors(ids={ids!r})\n")
-            subprocess.Popen([APPS_PYTHON, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen([daemon_link.apps_python(), "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         log(f"motor fault: stopped moving {', '.join(ids) if ids else 'every motor'}")
     except Exception as ex:
         log(f"motor fault: could not turn the motor off: {ex}. Turn the robot off.")
@@ -2835,7 +2834,7 @@ SUPPORTED_APP = POLLEN["app_version"]
 def app_version():
     """The installed conversation app version, read from its dist-info folder name, or None."""
     import glob
-    for d in glob.glob("/venvs/apps_venv/lib/python3.*/site-packages/reachy_mini_conversation_app-*.dist-info"):
+    for d in glob.glob(daemon_link.APPS_VENV + "/lib/python3.*/site-packages/reachy_mini_conversation_app-*.dist-info"):
         return os.path.basename(d)[len("reachy_mini_conversation_app-"):-len(".dist-info")]
     return None
 

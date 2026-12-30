@@ -265,7 +265,7 @@ class BodyFeatures:
         if not self.enabled or (self.proc and self.proc.poll() is None):
             return
         here = os.path.dirname(os.path.abspath(__file__))
-        python = os.environ.get("AGENT_REACHY_PYTHON", "/venvs/apps_venv/bin/python")
+        python = daemon_link.apps_python()
         read_fd, write_fd = os.pipe()
         try:
             self.proc = subprocess.Popen(
@@ -825,7 +825,7 @@ AWAY_CHECK_IN_S = 10        # while Home is gone, so it is noticed soon after it
 PING_S = 10.0               # a half-open link (no answer to a ping for this long) closes the session, within about 20 s
 PLAYOUT_DRAIN_S = 0.12
 DOA_POLL_S = 0.2
-DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"   # a test points it at a stand-in daemon
+DAEMON_API = daemon_link.url()
 WAKE_READ_S = 1.0                # how long the one wake-time direction read may take
 WAKE_READ_TRIES = 2
 WAKE_RETRY_S = 0.1               # an empty direction answer is asked again this soon

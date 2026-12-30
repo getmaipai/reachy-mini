@@ -1,4 +1,4 @@
-"""The link to Pollen's daemon on this robot: the reads keep one connection open.
+"""The link to Pollen's daemon on this robot: where it answers, where its Pythons are, and reads that keep one connection open.
 
 The agent asks the daemon where the head, antennas and voice are up to every 0.2 s; a new connection for each of those costs
 processor time, and so heat. Standard library only, so every kit process can import it.
@@ -6,9 +6,24 @@ processor time, and so heat. Standard library only, so every kit process can imp
 import http.client
 import io
 import json
+import os
 import threading
 import urllib.error
 import urllib.parse
+
+DAEMON_VENV = "/venvs/mini_daemon"      # Pollen's daemon
+APPS_VENV = "/venvs/apps_venv"          # Pollen's apps: the one with the camera library
+
+
+def url():
+    """The daemon's address. AGENT_API points a test at a stand-in."""
+    return os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"
+
+
+def apps_python():
+    """The apps' Python. AGENT_REACHY_PYTHON overrides it."""
+    return os.environ.get("AGENT_REACHY_PYTHON", "").strip() or APPS_VENV + "/bin/python"
+
 
 KEEP = 4                     # idle connections kept per daemon address; two reads at once need two
 _IDLE = {}                   # (host, port) -> open connections nobody is using

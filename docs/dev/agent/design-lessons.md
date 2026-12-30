@@ -924,3 +924,9 @@ When awake idle is quiet, thermal shedding now halves the auto-sleep quiet windo
 - **Fix:** ask for `mind=1` and look up only when a sure person box starts within 2% of the top edge (`head_above`). No boxes, no look up. No new wire field.
 - **Safety net, not the fix:** the 4 s return to level stays.
 - **Not measured on the robot:** how often a real person close by is boxed at the top edge, and the 5 to 9 degrees between measured and commanded pitch.
+
+## The daemon link and Pollen's assumptions have one home (2026-12-30)
+
+- **Where the daemon is:** `daemon_link.py` holds its address (`AGENT_API`), its Pythons and a kept-open read. The look-around had its own copy of the address and ignored `AGENT_API`.
+- **What we assume about Pollen:** app version, move lengths and journal patterns are in `agent/data/pollen.json`. Prove a new Pollen version on a robot, then change that file.
+- **Child processes:** wait on every one, close the agent's copy of its log handle, and never read from one without a time limit. One bad camera frame ended look to wake until a restart.

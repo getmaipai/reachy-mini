@@ -15,6 +15,7 @@ import threading
 import urllib.error
 import urllib.request
 
+import daemon_link
 import home_pair
 import home_ports
 import home_gestures
@@ -39,7 +40,7 @@ def open_robot(factory):
         return factory(media_backend="no_media")
 
 
-DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.0.0.1:8000"   # a test points it at a stand-in daemon
+DAEMON_API = daemon_link.url()
 LOOP_S = 0.02                     # the motion loop wakes this often and drains everything waiting
 COMMANDS = ("hearing", "listen_on", "listen_off", "listening", "thinking", "speak", "stop", "quit", "look_up", "scan", "ponder")
 MOVE_COMMANDS = ("turn_by", "look_by", "face_front", "hold_still", "aim")      # Home's spoken commands, passed with their numbers

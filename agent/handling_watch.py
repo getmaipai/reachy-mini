@@ -13,6 +13,8 @@ import random
 import threading
 import time
 
+import daemon_link
+
 # FirstSign and its thresholds are shared by every bot: maipai_bot_host.presence.first_sign.
 from maipai_bot_host.presence.first_sign import (  # noqa: E402, F401  (the watch and its tests read these here)
     GRAVITY_M_S2,
@@ -232,7 +234,7 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
     failed = False
     streaming, said_closed = False, [False]
     if stream_url is None and os.environ.get("AGENT_STATE_STREAM", "").strip() != "0":
-        stream_url = os.environ.get("AGENT_API", "http://127.0.0.1:8000").replace("http", "ws", 1) + STREAM_PATH
+        stream_url = daemon_link.url().replace("http", "ws", 1) + STREAM_PATH
 
     def use(state, took):
         """One reading, from the stream or from a request: the same steps either way."""

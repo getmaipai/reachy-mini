@@ -441,7 +441,7 @@ def test_body_helper_is_installed_and_uses_daemon_python():
     body = (AGENT_DIR / "home_body.py").read_text()
     client = (AGENT_DIR / "home_client.py").read_text()
     assert "home_body.py" in install
-    assert "AGENT_REACHY_PYTHON" in client
+    assert "daemon_link.apps_python()" in client          # the AGENT_REACHY_PYTHON override (test_plan_c1)
     assert "start_head_tracking" in body and "SetWobblingCmd(enabled=True)" in body
     assert "set_target_antenna_joint_positions" in body
     assert "/api/devices/me/vision?purpose=scene" in body

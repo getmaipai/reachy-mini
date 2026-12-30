@@ -14,7 +14,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/decisions/how-it-works.md` (23): The body half
 - `docs/decisions/index.md` (22): Records
 - `docs/design/behavior*` (2 files, .md, .txt): count: 0 (first: `behavior-debt.txt`)
-- `docs/design/body-seams.txt` (12): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
+- `docs/design/body-seams.txt` (13): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
 - `docs/design/boundary*` (2 files, .txt): no header (first: `boundary-debt.txt`)
 - `docs/design/dashboard-review-2026-12-16.md` (20): Dashboard review, 2026-12-16
 - `docs/design/decisions.md` (40): Design decisions
@@ -59,7 +59,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/prior-art/07-security-and-reverse-engineering.md` (194): Projects reviewed
 - `docs/design/results/robot-detect-bench.json` (9): no header
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
-- `docs/dev/agent/design-lessons.md` (926): the agent design lessons
+- `docs/dev/agent/design-lessons.md` (932): the agent design lessons
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
 - `docs/dev/agent/index.md` (67): MaiPai Agent: developer notes
 - `docs/dev/agent/name-head.md` (57): Train and ship the Reachy name head

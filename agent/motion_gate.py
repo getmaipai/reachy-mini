@@ -19,6 +19,8 @@ from maipai_bot_host import motion_plan as _plan
 from maipai_bot_host import motion_policy as _motion_policy
 from maipai_bot_host.motion_plan import MoveRefused  # noqa: F401  (the kit and its tests read it here)
 
+import daemon_link
+
 MARGIN_DEG = 10.0               # stay this far inside every mechanical limit
 BODY_YAW_MAX_DEG, HEAD_TO_BODY_MAX_DEG = 160.0, 65.0      # the stock kinematics limits (docs/dev/stock-robot/hardware.md)
 BODY_YAW_LIMIT_DEG = BODY_YAW_MAX_DEG - MARGIN_DEG
@@ -37,7 +39,7 @@ CEILING_REBASE_DEG = 30.0       # further apart than this, something else moved 
 MAX_DEG_PER_S = CEILING_DEG_PER_S  # planned moves (goto, queued moves) average at most two thirds of this: their soft start peaks at 1.5 times the average
 MAX_ACCEL_DEG_S2 = TURN_DEG_PER_S / (MIN_TURN_S / 2)    # full speed within half the shortest turn: 45 degrees in about 0.95 s
 MOTOR_GAP_S = 10.0              # between two motors-on or wake_up calls, so a bad sensor cannot make the robot flap
-VENV = "/venvs/mini_daemon"     # where Pollen's daemon lives; its Python version is not fixed, so the backend is looked for
+VENV = daemon_link.DAEMON_VENV     # where Pollen's daemon lives; its Python version is not fixed, so the backend is looked for
 GOVERNOR_MARK = "# maipai-agent motion governor"
 BACKEND_SUFFIX = "reachy_mini/daemon/backend/robot/backend.py"
 

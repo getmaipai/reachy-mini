@@ -13,6 +13,7 @@ from maipai_bot_host.link.plain_session import PlainSession
 from maipai_bot_host.presence import room_survey
 from maipai_bot_host.presence.room_survey import survey_id  # noqa: F401  (one random id per survey; read here)
 
+import daemon_link
 import handling_watch
 import head_control
 import home_pair
@@ -20,7 +21,7 @@ import home_ports
 import motion_gate
 import survey
 
-DAEMON_API = "http://127.0.0.1:8000"
+DAEMON_API = daemon_link.url()
 
 
 def acquire_media():

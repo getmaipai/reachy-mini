@@ -11,9 +11,10 @@ TARGET="${AGENT_BACKEND:-$SITE/reachy_mini/daemon/backend/robot/backend.py}"
 PYTHON="${AGENT_DAEMON_PYTHON:-/venvs/mini_daemon/bin/python}"
 BACKUP="$TARGET.maipai-orig"
 MARK="# maipai-agent motion governor"
-RESTART_URL="${AGENT_DAEMON_RESTART_URL-http://127.0.0.1:8000/api/daemon/restart}"
+API="${AGENT_API:-http://127.0.0.1:8000}"; API="${API%/}"      # where the daemon answers, as daemon_link.py says it
+RESTART_URL="${AGENT_DAEMON_RESTART_URL-$API/api/daemon/restart}"
 # Every route below hangs off the daemon's own address, taken from the restart URL unless it is given on its own.
-DAEMON_URL="${AGENT_DAEMON_URL-$(printf '%s' "${RESTART_URL:-http://127.0.0.1:8000/api/daemon/restart}" | sed -E 's#^(https?://[^/]+).*#\1#')}"
+DAEMON_URL="${AGENT_DAEMON_URL-$(printf '%s' "${RESTART_URL:-$API/api/daemon/restart}" | sed -E 's#^(https?://[^/]+).*#\1#')}"
 STATUS_URL="$DAEMON_URL/api/daemon/status"
 
 MODE="${1:-apply}"
