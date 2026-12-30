@@ -77,7 +77,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Sense a hand on the body early from IMU (`first-sign-of-hand`) | `presence/first_sign.py`, `motion` | implemented | not-yet |
 | A stuck servo is detected and recovered (`motor-health-watchdog`) | `presence/motor_health.py`, `motion` | implemented | not-possible: the servos report position, load and temperature but no fault flag; a load threshold would be a guess (hardware-fit.md, item 9) |
 | Spoken low-battery line while Home is away (`battery-lines`) | `presence/battery_lines.py`, `power` | implemented | implemented: the shared percent line; the unit says it whether or not Home is reachable |
-| Heat drops vision rate, then gestures, then voice (`thermal-load-shed`) | `presence/thermal.py`, `resource_guard` | partial: temperature reported, no load shedding | not-yet |
+| Heat drops vision rate, then gestures, then voice (`thermal-load-shed`) | `presence/thermal.py`, `resource_guard` | partial: agent sheds camera rate, then gestures, then idle looks; no voice step; not yet proven on a hot robot | not-yet |
 | Saying stop ends the turn (`stop-word`) | `speech/barge.py`, `-` | not-yet | implemented |
 | Mic reopens after a reply for a follow-up (`follow-up-window`) | `speech/follow_up.py`, `speaker_id` | not-yet | implemented |
 | Mood and overlay tags in a reply parsed once, never spoken (`reply-tags`) | `reply_tags.py`, `-` | not-yet | implemented |
