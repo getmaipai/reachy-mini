@@ -1219,6 +1219,12 @@ def run_paired_body(
             if isinstance(build_result[0], Exception):
                 raise build_result[0]
             loop = build_result[0]
+        except BodyLost:
+            # A body that drops out during the build is the same outage as one
+            # that drops out later: report it as body_lost, not as a plain build
+            # failure, so the outer state log carries the right state.
+            _log_state(_STATE_BODY_LOST)
+            return
         except Exception:
             # A code review (2026-09-28) caught this uncaught: a
             # model-download failure (no network, GitHub briefly
