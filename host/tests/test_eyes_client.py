@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -171,6 +172,35 @@ def test_write_timeout_drops_the_port_and_recovers(pty, make_client):
     client.set_look(Look(color=Palette.GREEN))
     assert wait_until(lambda: "GREEN" in pty.lines())
     assert state["failed"] == 1
+
+
+def test_plan_hb6_failing_writes_back_off(pty, make_client):
+    stamps: list[float] = []
+
+    class Failing:
+        def __init__(self, real):
+            self._real = real
+
+        def __getattr__(self, name):
+            return getattr(self._real, name)
+
+        def write(self, data):
+            stamps.append(time.monotonic())
+            raise serial.SerialTimeoutException("write timeout")
+
+    client = make_client(
+        pty.path, opener=lambda path, protocol: Failing(eyes_client.open_serial(path, protocol))
+    )
+    client.set_look(Look(color=Palette.GREEN))
+    base, cap = client._base_backoff_s, client._max_backoff_s
+    assert wait_until(lambda: len(stamps) >= 6)
+    gaps = [later - earlier for earlier, later in zip(stamps, stamps[1:])]
+    # The port is dropped and reopened with a capped backoff, never instantly.
+    assert min(gaps) >= base * 0.5, gaps
+    assert max(gaps) <= cap + 0.02, gaps
+    # The delay grows while writes keep failing, then holds at the cap.
+    assert gaps[1] > gaps[0], gaps
+    assert gaps[-2:] == pytest.approx([cap, cap], abs=0.02), gaps
 
 
 def test_a_second_client_cannot_open_the_same_port(pty, make_client):

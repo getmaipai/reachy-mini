@@ -258,7 +258,6 @@ class EyesClient:
                     attempt += 1
                     self._stop.wait(delay)
                     continue
-                attempt = 0
             with self._cond:
                 if not (self._look_dirty or self._pulses):
                     self._cond.wait(_IDLE_DRAIN_S)
@@ -271,5 +270,11 @@ class EyesClient:
                     self._port.write(self._protocol.encode(line))
                 self._drain()
             except (serial.SerialException, OSError):
+                # A failed write drops the port too, and waits the same capped
+                # backoff before reopening, so a sick board is not hammered.
                 self._drop()
+                self._stop.wait(next_backoff(attempt, self._base_backoff_s, self._max_backoff_s))
+                attempt += 1
+                continue
+            attempt = 0
         self._drop()
