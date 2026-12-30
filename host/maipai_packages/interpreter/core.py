@@ -12,7 +12,8 @@ from dataclasses import dataclass, field
 
 from maipai_packages import captions
 
-ROW_CHARS = 36  # one caption row of about 36 characters
+ROW_CHARS = captions.ROW_CHARS  # the shared caption width, under the name this package exports
+
 MAX_HEARD = 300  # characters of a heard sentence sent to the model
 MAX_TRANSLATION = 400
 LANGUAGES = {"en": "English", "es": "Spanish", "fr": "French", "de": "German", "pt": "Portuguese", "it": "Italian"}

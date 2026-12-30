@@ -345,3 +345,34 @@ def test_a_quiz_request_reads_one_phrase_and_three_meanings_and_keeps_nothing(tm
 def test_the_voice_works_on_the_hosted_route_from_the_seed_alone(tmp_path: Path) -> None:
     voice = voice_for(Coach(tmp_path, stock=True))
     assert voice.run(voice.parse("walk me through basic phrases"))
+
+
+def test_plan_hp9_one_chat_function_is_shared():
+    """One function asks the owner's model and one number sets a caption row."""
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).parents[1] / "maipai_packages"
+    sources = [path.read_text(encoding="utf-8") for path in root.rglob("*.py")]
+    assert sum(text.count("def chat_function(") for text in sources) == 1
+    assert sum(len(re.findall(r"^ROW_CHARS = \d", text, re.M)) for text in sources) == 1
+
+
+def test_plan_hp9_shared_chat_function_keeps_each_callers_settings(monkeypatch):
+    from maipai_packages import chat_model
+
+    sent = []
+
+    class Reply:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "ok"}}]}
+
+    monkeypatch.setattr(chat_model.requests, "post", lambda url, **kw: sent.append((url, kw)) or Reply())
+    ask = chat_model.chat_function("http://192.0.2.5:9/v1", "m", temperature=0.8, timeout=60.0)
+    assert ask("hello") == "ok"
+    url, kw = sent[0]
+    assert url == "http://192.0.2.5:9/v1/chat/completions"
+    assert kw["json"]["temperature"] == 0.8 and kw["timeout"] == 60.0

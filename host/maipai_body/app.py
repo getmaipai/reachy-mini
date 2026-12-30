@@ -997,9 +997,9 @@ def _start_language_coach(backend) -> None:
     from maipai_packages.language_coach import Coach
 
     try:
-        from maipai_packages.pantry.model import chat_function
+        from maipai_packages.chat_model import chat_function
 
-        ask = chat_function(config.llm.url, getattr(config.llm, "model", "") or "", getattr(config.llm, "api_key_env", "") or "")
+        ask = chat_function(config.llm.url, getattr(config.llm, "model", "") or "", getattr(config.llm, "api_key_env", "") or "", temperature=0.8, timeout=60.0)
     except ValueError:
         ask = None  # no model yet: the seed works, and More cards says to choose a brain
     folder = Path(cfg.folder) if cfg.folder else _data_dir() / "language-coach"

@@ -31,10 +31,10 @@ def configure(config) -> Interpreter:
     global _SHARED
     if _SHARED is not None:
         return _SHARED
-    from maipai_packages.interpreter.model import chat_function
+    from maipai_packages import chat_model
 
     try:
-        ask = chat_function(config.llm.url, getattr(config.llm, "model", "") or "", getattr(config.llm, "api_key_env", "") or "")
+        ask = chat_model.chat_function(config.llm.url, getattr(config.llm, "model", "") or "", getattr(config.llm, "api_key_env", "") or "", temperature=0, timeout=20.0)
     except ValueError:
         ask = None  # no model yet: the page says to choose a brain
     _SHARED = Interpreter(ask, route=_route_from(config), target=config.packages.interpreter.target_language)
