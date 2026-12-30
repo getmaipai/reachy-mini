@@ -230,7 +230,7 @@ def test_the_package_is_off_by_default_and_costs_nothing(monkeypatch: pytest.Mon
     assert result.returncode == 0, result.stderr
 
 
-def test_plan_HP1_language_coach_import_does_not_load_pantry(tmp_path: Path) -> None:
+def test_plan_hp1_language_coach_import_does_not_load_pantry(tmp_path: Path) -> None:
     code = (
         "import sys; from maipai_packages.language_coach import Coach; "
         "assert not [m for m in sys.modules if m.startswith('maipai_packages.pantry')], 'the pantry loads while the coach is only imported'; "
