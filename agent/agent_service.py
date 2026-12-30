@@ -2645,6 +2645,21 @@ STOCK_GUARD = StockAppGuard(_stock_state, stop_stock_app, _stock_help)
 
 RELOCK_S = 60.0           # the startup app is cleared again this often, in case a daemon update or the app store sets it back
 TOUCH_POLL_S = 0.25       # how often the antennas are read while the robot sleeps
+MAIN_POLL_S = 1.0         # how often the main loop reads the daemon state
+POLL_GAP_S = 0.25         # the two loops share one budget: together they read the daemon at most four times a second
+TOUCH_STATE_PATH = "/api/state/full?with_antenna_positions=true&with_control_mode=true"
+_poll_at = {"main": 0.0, "touch": 0.0, "any": 0.0}
+_touch_state = {"at": 0.0, "state": None}   # the newest daemon read by the antenna loop, for the main loop to reuse while asleep
+
+
+def poll_due(loop, gap, now=None):
+    """True when this loop may read the daemon state: at least `gap` since this loop last read it, and at least
+    POLL_GAP_S since any loop did. Across both loops that is at most four reads a second."""
+    now = time.monotonic() if now is None else now
+    if now - _poll_at[loop] < gap - 1e-6 or now - _poll_at["any"] < POLL_GAP_S - 1e-6:
+        return False
+    _poll_at[loop] = _poll_at["any"] = now
+    return True
 
 
 def touch_watch(comp):
@@ -2659,10 +2674,16 @@ def touch_watch(comp):
             TOUCH.update(None, False)
             time.sleep(1.0)
             continue
+        if not poll_due("touch", TOUCH_POLL_S):
+            time.sleep(0.02)          # the main loop just read: wait for the shared budget instead of skipping a reading
+            continue
         try:
-            present = (get_json("/api/state/full?with_antenna_positions=true", timeout=1) or {}).get("antennas_position")
+            full = get_json(TOUCH_STATE_PATH, timeout=1) or {}
         except Exception:
-            present = None
+            full = {}
+        _touch_state["at"] = time.monotonic()
+        _touch_state["state"] = full or None
+        present = full.get("antennas_position")
         if TOUCH.update(present, True) and not GUARD.faulted:
             log("antenna touch: waking up (read by the kit, the daemon's chat app start is off)")
             READY.note("antenna")
@@ -2814,7 +2835,8 @@ def main():
 
     comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: carry_line_must_wait(comp), loud=speaker.DEFAULT.busy,
                                         home_dir=os.path.join(KIT, "home-clips"), live=live_handling_line,
-                                        speaking=lambda: speaker.DEFAULT.holder_prio() is not None, on_state=note_bearing)
+                                        speaking=lambda: speaker.DEFAULT.holder_prio() is not None, on_state=note_bearing,
+                                        sleeping=lambda: bool(AGENT_STATE.get("asleep")))
     preload_lines(os.path.join(KIT, "clips", clip) for clip in handling_watch.CLIPS["carry"] + handling_watch.CLIPS["help"])
     clips = None
     if CLIPS:
@@ -2876,11 +2898,19 @@ def main():
             look = next(lk for f, lk, _n in FAMILIES if f == fam)
             overlay = dict(look=look, until=now + 3.0, ops=script(fam, 3.0), t0=now, fam=fam)
 
-        # --- poll the daemon once a second ---
+        # --- poll the daemon once a second; asleep, the antenna loop's read is reused instead of a second request ---
         if now >= next_poll:
-            next_poll = now + 1.0
-            try:
-                st = get_json("/api/state/full?with_antenna_positions=true&with_control_mode=true")
+            next_poll = now + MAIN_POLL_S
+            st, tried = None, False
+            if AGENT_STATE.get("asleep") and now - _touch_state["at"] < MAIN_POLL_S:
+                st, tried = _touch_state["state"], True     # a failed read still counts: the daemon not answering is logged asleep too
+            elif poll_due("main", MAIN_POLL_S, now=now):
+                tried = True
+                try:
+                    st = get_json(TOUCH_STATE_PATH)
+                except Exception:
+                    st = None
+            if st is not None:
                 state = st
                 hp = st.get("head_pose") or {}
                 pitch, z = hp.get("pitch", 0.0), hp.get("z", 0.0)
@@ -2905,7 +2935,7 @@ def main():
                         media_on = not get_json("/api/daemon/status").get("media_released", True)
                     except Exception:
                         pass
-            except Exception:
+            elif tried:
                 if daemon_ok:
                     log("daemon not reachable")
                 daemon_ok = False

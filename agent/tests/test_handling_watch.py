@@ -486,3 +486,106 @@ def test_the_mind_view_hears_about_handling_only_when_it_changes(monkeypatch):
     for motors_on in (True, True, False, False, True, True):
         acts.apply(SimpleNamespace(motion="still", posture="upright", motors_on=motors_on), "enabled")
     assert seen == ["handling clear", "held or tilted", "handling clear"]
+
+
+# --- H8: heat. Asleep, poll less ---
+
+import time
+
+
+def imu_state():
+    return {"head_pose": {"roll": 0.0, "pitch": 0.0, "yaw": 0.0},
+            "imu": {"accelerometer": [0.0, 0.0, 9.81], "gyroscope": [0.0, 0.0, 0.0], "quaternion": [1, 0, 0, 0]},
+            "control_mode": "enabled"}
+
+
+def test_h8_asleep_the_imu_is_read_five_times_a_second_and_awake_keeps_twenty(monkeypatch):
+    """The watch slows to five readings a second while the robot sleeps; awake it keeps its twenty."""
+    monkeypatch.setenv("AGENT_STATE_STREAM", "0")           # read by request only: the plain RATE_S loop
+    box = {"asleep": False}
+    samples = []
+    handling_watch.start(lambda path: imu_state(), lambda *a, **k: None, lambda *a: None, lambda m: None,
+                         on_state=lambda now, value: samples.append(time.monotonic()), stream_url=None,
+                         sleeping=lambda: box["asleep"])
+    time.sleep(1.5)                                       # awake: twenty readings a second
+    awake = len(samples)
+    assert awake >= 18
+    samples.clear()
+    box["asleep"] = True
+    time.sleep(1.5)                                       # asleep: five a second still catches a lift within a second
+    asleep = len(samples)
+    assert 4 <= asleep <= 11
+    assert asleep * 2 < awake
+
+
+def test_h8_the_state_stream_is_throttled_to_five_a_second_while_asleep():
+    import json as _json
+    import threading
+    from websockets.sync.server import serve
+    state = imu_state()
+
+    def handler(socket):
+        try:
+            while True:
+                socket.send(_json.dumps(state))
+                time.sleep(0.05)                          # the daemon pushes twenty frames a second
+        except Exception:
+            pass
+
+    server = serve(handler, "127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    samples = []
+    handling_watch.start(lambda path: {"control_mode": "enabled"}, lambda *a, **k: None, lambda *a: None, lambda m: None,
+                         on_state=lambda now, value: samples.append(time.monotonic()),
+                         stream_url=f"ws://127.0.0.1:{server.socket.getsockname()[1]}", sleeping=lambda: True)
+    time.sleep(1.5)
+    server.shutdown()
+    assert 4 <= len(samples) <= 11                        # five a second, not twenty
+
+
+def test_h8_a_lift_while_asleep_is_noticed_within_a_second():
+    w, events = fast_watch()
+    rate = handling_watch.ASLEEP_RATE_S
+    for i in range(6):                                    # asleep, still on the table
+        w.step({"control_mode": "disabled"}, Reading(), (0.0, 0.0, 0.0), i * rate)
+    lift_at = 6 * rate
+    for i in range(6, 6 + handling_watch.SIGN_READINGS):
+        w.step({"control_mode": "disabled"}, lifted(), (0.0, 0.0, 0.0), i * rate)
+    acted_at = (6 + handling_watch.SIGN_READINGS - 1) * rate
+    assert handling_watch.blocked() and len(said(events)) == 1
+    assert acted_at - lift_at <= 1.0                      # three readings at five a second: well inside a second
+
+
+def test_h8_main_and_antenna_polls_stay_under_four_a_second_together():
+    """Asleep, the main loop and the antenna reader share one budget: together at most four reads a second."""
+    import startup_lockout
+    agent_service._poll_at.update({"main": 0.0, "touch": 0.0, "any": 0.0})
+    polls, touch_at = [], []
+    now = [100.0]
+    detector = startup_lockout.TouchDetector(clock=lambda: now[0])
+    woke_at = [None]
+    rest, press = (0.0, 0.0), (0.4, 0.4)
+    pressed = [False]
+    next_main = 100.0
+    while now[0] < 102.0:
+        if now[0] >= next_main:                          # the main loop, once a second
+            next_main = now[0] + agent_service.MAIN_POLL_S
+            st = agent_service._touch_state["state"] if now[0] - agent_service._touch_state["at"] < agent_service.MAIN_POLL_S else None
+            if st is None and agent_service.poll_due("main", agent_service.MAIN_POLL_S, now=now[0]):
+                polls.append(now[0])
+                st = {"head_pose": {"pitch": 0.5, "z": -0.05}}
+        if agent_service.poll_due("touch", agent_service.TOUCH_POLL_S, now=now[0]):
+            polls.append(now[0])
+            touch_at.append(now[0])
+            agent_service._touch_state["at"] = now[0]
+            agent_service._touch_state["state"] = {"head_pose": {"pitch": 0.5, "z": -0.05}}
+            if detector.update(press if pressed[0] else rest, True) and woke_at[0] is None:
+                woke_at[0] = now[0]
+        now[0] += 0.01                                   # the touch loop retries every 0.02 s when the budget is full
+        if now[0] > 100.55 and not pressed[0]:            # a hand presses the antenna just after a reading
+            pressed[0] = True
+    gaps = [b - a for a, b in zip(touch_at, touch_at[1:])]
+    assert max(gaps) <= 0.25 + 1e-9                      # the antenna keeps its own pace: a touch wakes within half a second
+    assert woke_at[0] is not None and woke_at[0] - 100.56 <= 0.5 + 1e-9
+    assert len(polls) <= 9                               # two seconds at four a second, plus the boundary reading
+    assert all(b - a >= agent_service.POLL_GAP_S - 1e-9 for a, b in zip(polls, polls[1:]))

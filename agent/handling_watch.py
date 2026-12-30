@@ -36,6 +36,7 @@ from maipai_bot_host.presence.handling_reaction import (  # noqa: E402, F401  (t
 STATE_PATH = ("/api/state/full?with_imu=true&with_head_pose=true&with_control_mode=true"
               "&with_target_head_pose=true&with_target_head_joints=true&with_target_body_yaw=true&with_doa=true")
 RATE_S = 0.05               # twenty readings a second: the first sign of a lift needs three of them
+ASLEEP_RATE_S = 0.2         # asleep, five readings a second are enough: three of them still catch a lift within a second
 # The daemon pushes the same state over a WebSocket (Pollen's documented way to read it continuously). 1,200 requests a minute
 # wrote 1,400 journal lines a minute and filled the 200 MB journal in hours; the stream writes none.
 STREAM_PATH = ("/api/state/ws/full?frequency=20&with_imu=true&with_head_pose=true&with_target_head_pose=true"
@@ -209,7 +210,7 @@ class Watch(_shared.HandlingWatch):
 
 
 def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lambda: False, home_dir="", live=None,
-          speaking=lambda: False, on_state=None, stream_url=None):
+          speaking=lambda: False, on_state=None, stream_url=None, sleeping=lambda: False):
     """Start the watch in a daemon thread and return its HandlingActions, or None when it is off or unusable."""
     # A flag left behind by a crashed run would freeze every move, so both flags are cleared before anything else decides what to do.
     _set_flag(False)
@@ -251,7 +252,7 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
         mode, so that is asked for once a second and put into each frame."""
         import json
         from websockets.sync.client import connect
-        mode, mode_at = None, 0.0
+        mode, mode_at, last_use = None, 0.0, 0.0
         with connect(stream_url, open_timeout=3, max_size=None) as socket:
             nonlocal streaming
             while not stop.is_set():
@@ -266,6 +267,9 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
                         mode = get_json(CONTROL_MODE_PATH).get("control_mode", mode)
                     except Exception:
                         pass                                # keep the last one: a missed read is not a changed mode
+                if sleeping() and now - last_use < ASLEEP_RATE_S:
+                    continue                                # asleep: five readings a second, the rest of the frames are dropped
+                last_use = now
                 state = json.loads(frame)
                 state["control_mode"] = mode
                 if not streaming:
@@ -302,7 +306,8 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
                     log(f"handling watch error: {ex}. It keeps retrying every {FALLBACK_RATE_S:g} s.")
             if state is not None:
                 use(state, time.monotonic() - began)
-            stop.wait(max(0.0, (FALLBACK_RATE_S if stream_url else RATE_S) - (time.monotonic() - began)))
+            rate = FALLBACK_RATE_S if stream_url else (ASLEEP_RATE_S if sleeping() else RATE_S)
+            stop.wait(max(0.0, rate - (time.monotonic() - began)))
 
     threading.Thread(target=loop, name="handling-watch", daemon=True).start()
     return actions
