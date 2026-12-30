@@ -112,9 +112,6 @@ class Worker:
             pass
 
 
-setup_started = False
-
-
 def default_worker():
     """A worker in the stare venv, or FileNotFoundError saying what is missing. The packages are installed at
     setup time; this never starts the setup itself."""
@@ -126,6 +123,7 @@ def default_worker():
     for needed in (python, model):
         if not os.path.exists(needed):
             raise FileNotFoundError(f"{needed} is missing; run bash ~/maipai-agent/stare-setup.sh, then turn it on again")
+    return Worker([python, "-u", worker_py, model])
 
 
 class StareFeed:

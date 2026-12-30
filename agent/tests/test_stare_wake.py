@@ -196,7 +196,7 @@ def test_every_stage_is_logged_so_a_break_is_visible(capsys):
 
 
 def test_a_level_face_seen_from_below_counts_as_a_look():
-    """On a robot a person looking at it read pitch -27 to +9: the robot sits below the face (2026-12-21)."""
+    """On the robot a person looking at it read pitch -27 to +9: the robot sits below the face (2026-12-21)."""
     for pitch in (-7.0, -27.0, -29.0, 8.0):
         _, run, woke, _ = feed([dict(AT_ME, pitch=pitch)] * 20)
         run(3.0)
@@ -301,7 +301,6 @@ def test_plan_jw7_default_worker_does_not_install(monkeypatch):
             raise OSError("spawned in the test")
 
     monkeypatch.setattr(stare_feed.subprocess, "Popen", Popen)
-    monkeypatch.setattr(stare_feed, "setup_started", False)
     with tempfile.TemporaryDirectory() as tmp:
         home = os.path.join(tmp, "home")
         os.makedirs(os.path.join(home, "maipai-agent", "stare"))
@@ -310,3 +309,11 @@ def test_plan_jw7_default_worker_does_not_install(monkeypatch):
         with pytest.raises(FileNotFoundError):
             stare_feed.default_worker()
         assert not spawns, f"default_worker spawned a setup process: {spawns}"
+
+
+def test_default_worker_starts_the_detector_when_it_is_installed(monkeypatch):
+    started = []
+    monkeypatch.setattr(stare_feed.os.path, "exists", lambda _path: True)
+    monkeypatch.setattr(stare_feed, "Worker", lambda argv: started.append(argv) or "worker")
+    assert stare_feed.default_worker() == "worker"
+    assert started[0][2].endswith("stare_worker.py")
