@@ -1,7 +1,7 @@
 """Overheard: a held look hands what was said just before it to the Home voice connection."""
 import asyncio
 import json
-import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -68,19 +68,19 @@ def test_listener_clip_answer_after_eight_tenths_second_is_accepted(monkeypatch,
     pcm = b"\x01\x00" * 32000
     for name, value in (("REQUEST", tmp_path / "req.json"), ("CLIP", tmp_path / "clip.pcm"), ("META", tmp_path / "meta.json")):
         monkeypatch.setattr(ok, name, str(value))
-    worker = None
-    def answer():
-        threading.Event().wait(0.8)
-        (tmp_path / "clip.pcm").write_bytes(pcm)
-        (tmp_path / "meta.json").write_text(json.dumps({"ok": True, "started_ms_ago": 1000, "ended_ms_ago": 200}))
-    def wake_listener(pid, sig):
-        nonlocal worker
-        worker = threading.Thread(target=answer)
-        worker.start()
-    monkeypatch.setattr("agent_service.os.kill", wake_listener)
+    clock = [100.0]                                 # a fake clock, so a busy machine cannot push the answer past the wait
+    asked = []
+
+    def sleep(seconds):
+        clock[0] += seconds
+        if asked and clock[0] - asked[0] >= 0.8 and not (tmp_path / "meta.json").exists():
+            (tmp_path / "clip.pcm").write_bytes(pcm)
+            (tmp_path / "meta.json").write_text(json.dumps({"ok": True, "started_ms_ago": 1000, "ended_ms_ago": 200}))
+
+    monkeypatch.setattr(agent_service, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
+    monkeypatch.setattr("agent_service.os.kill", lambda pid, sig: asked.append(clock[0]))
     clip = service.take_overheard()
-    assert worker is not None
-    worker.join()
+    assert asked
     assert clip == ({"ok": True, "started_ms_ago": 1000, "ended_ms_ago": 200}, pcm), logged
 
 

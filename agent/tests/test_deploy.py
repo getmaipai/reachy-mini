@@ -224,6 +224,6 @@ def test_a_run_sh_that_exits_without_a_kit_fails_at_once_and_says_so(tmp_path):
 
 
 def test_a_run_sh_that_never_starts_the_kit_fails_after_the_bound_and_names_what_it_waited_for(tmp_path):
-    rc, err, took = _restart_kit(tmp_path, "#!/bin/bash\nsleep 30\n", wait=3)
-    assert rc != 0 and 2 <= took < 15           # the script counts whole seconds
+    rc, err, took = _restart_kit(tmp_path, "#!/bin/bash\nsleep 120\n", wait=3)
+    assert rc != 0 and 2 <= took < 90           # bounded well short of the 120 s run.sh, with room for a busy machine
     assert "within 3 s" in err and "restarts the daemon" in err

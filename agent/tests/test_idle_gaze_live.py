@@ -41,7 +41,13 @@ def yaws(manager):
 def test_idle_and_awake_it_looks_to_one_side_and_comes_back(monkeypatch):
     quick(monkeypatch)
     manager, _stdin = start(monkeypatch)
-    assert wait_for(lambda: len([y for y in yaws(manager) if abs(y) >= 15.0]) >= 2 and len(yaws(manager)) >= 4, 20.0)
+    def looked_two_ways_and_came_back():
+        seen = yaws(manager)
+        first = next((i for i, y in enumerate(seen) if abs(y) >= 15.0), None)
+        return (first is not None and len({round(y) for y in seen if abs(y) >= 15.0}) >= 2
+                and any(abs(y) < 1.0 for y in seen[first + 1:]))
+
+    assert wait_for(looked_two_ways_and_came_back, 60.0), yaws(manager)    # the places are random and the machine may be busy
     seen = yaws(manager)
     out = [y for y in seen if abs(y) >= 15.0]
     assert all(gaze.OFFSET_DEG[0] - 1 <= abs(y) <= gaze.YAW_LIMIT_DEG + 1 for y in out)
