@@ -408,6 +408,10 @@ class ReachyMiniClient:
 class ReachyMiniStateFeed:
     """Iterates typed ``StateFrame`` objects from ``ws://.../api/state/ws/full``."""
 
+    # A deliberate close is not a lost connection, so the feed remembers that it closed
+    # its own socket (see close()).
+    _closed_by_us = False
+
     def __init__(self, client: ReachyMiniClient, *, frequency: float = 10.0) -> None:
         self._client = client
         self._seq = 0
@@ -434,14 +438,30 @@ class ReachyMiniStateFeed:
                 except TimeoutError:
                     break
         except Exception as error:  # websockets' own ConnectionClosed and friends
-            self._client._mark_lost(error)
+            if not self._closed_by_us:
+                self._client._mark_lost(error)
+            message = None
+        if message is None:
+            raise StopIteration  # this feed closed its socket on purpose; nothing left to read
         data = json.loads(message)
         frame = _daemon_state_to_frame(self._seq, data)
         self._seq += 1
         return frame
 
     def close(self) -> None:
-        self._ws.close()
+        """Stop the feed and release its connection.
+
+        Closing on purpose is not a lost connection: the motion worker closes its feed
+        every time it stops and teach() closes one after each recorded move, so the
+        client has to remember which socket this feed closed itself. The next read then
+        sees ``ConnectionClosed`` from our own handshake and carries on quietly; a socket
+        that dies on its own still raises ``BodyLost`` through ``__next__``.
+        """
+        try:
+            self._ws.close()
+        except ConnectionClosed:
+            pass  # already gone: the goal was reached, nothing to report
+        self._closed_by_us = True
 
 
 def daemon_state_to_sample(data: dict[str, Any]) -> dict[str, Any]:
