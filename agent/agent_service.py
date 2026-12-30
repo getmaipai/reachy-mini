@@ -27,6 +27,7 @@ from maipai_bot_host import mind_tap
 import time
 import urllib.request
 import datetime
+from collections import deque
 
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"   # onnxruntime phones home to Microsoft unless this is set before it is imported; the kit sends nothing out
 
@@ -1275,13 +1276,44 @@ class Companion:
         log("the announce asked a question: listening for the answer, no wake word needed")
         return True
 
+    _pending_work = None      # wake and sleep work accepted and not yet started, oldest first
+    _running_work = None      # (fn, args) the worker is running now
+    _draining = False         # a worker owns the queue (set and cleared under _worker_lock)
+
     def _run(self, fn, *args):
+        """Keep accepted wake and sleep work in order, with one worker draining it. The same work twice in a row runs once."""
         with self._worker_lock:
-            if self.busy and self.busy.is_alive():
-                return False
-            self.busy = threading.Thread(target=fn, args=args, daemon=True)
-            self.busy.start()
+            if self._pending_work is None:
+                self._pending_work = deque()
+            latest = self._pending_work[-1] if self._pending_work else self._running_work
+            if latest != (fn, args):
+                self._pending_work.append((fn, args))
+            if not self._draining:
+                self._draining = True
+                self.busy = threading.Thread(target=self._drain_work, args=(), daemon=True)
+                self.busy.start()
             return True
+
+    def _drain_work(self):
+        while True:
+            with self._worker_lock:
+                if not self._pending_work:
+                    self._draining, self._running_work = False, None
+                    return
+                self._running_work = fn, args = self._pending_work.popleft()
+            try:
+                fn(*args)
+            except Exception as exc:
+                log(f"Agent work failed: {exc}. Check agent.log; queued work will continue.")
+
+    def stock_tick(self):
+        """The stock app check never holds the wake and sleep worker."""
+        with self._worker_lock:
+            worker = getattr(self, "stock_worker", None)
+            if self.home is None or (worker and worker.is_alive()) or not STOCK_GUARD.due():
+                return
+            self.stock_worker = threading.Thread(target=STOCK_GUARD.tick, name="stock-check", daemon=True)
+            self.stock_worker.start()
 
     def _wake_and_chat(self, why):
         """Start the chat app; it plays Pollen's own wake-up move from the sleep pose."""
@@ -3156,8 +3188,7 @@ def main():
         # --- pick the look ---
         GUARD.tick()
         heat_line(comp, asleep)
-        if comp.home is not None and STOCK_GUARD.due():
-            comp._run(STOCK_GUARD.tick)
+        comp.stock_tick()
         if not daemon_ok:
             look, ctx = ERROR, "daemon down"
         elif GUARD.faulted:
