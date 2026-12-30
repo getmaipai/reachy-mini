@@ -27,6 +27,7 @@ from maipai_bot_host import mind_tap
 import time
 import urllib.request
 import datetime
+import contextlib
 from collections import deque
 
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"   # onnxruntime phones home to Microsoft unless this is set before it is imported; the kit sends nothing out
@@ -1155,6 +1156,9 @@ def quiet_sleep_minutes():
 CHANNEL_WAIT_S = 20.0     # how long Home's channel waits for its turn on the worker
 
 
+CHANNEL_BEAT_S = 10.0     # heartbeats sent while a long command holds Home's channel thread
+
+
 class Companion:
     """Boot to chat, auto-sleep after quiet, and wake on "Hey Reachy"."""
 
@@ -2075,13 +2079,34 @@ class Companion:
             said["heard"] = bool(ok and self.someone_talking())
             return ok
 
-        result = self.speak_awake(say)
+        with self._channel_alive():
+            result = self.speak_awake(say)
         if result == "said":
             self.asked_aloud(text)
         answer = {"result": result}
         if result == "said" and said.get("heard"):
             answer["heard_by_someone"] = True     # only a yes is sent: a body that cannot tell stays silent on it
         return answer
+
+    @contextlib.contextmanager
+    def _channel_alive(self):
+        """Home's channel thread is busy inside a long command and cannot answer heartbeats: send them from here meanwhile."""
+        done = threading.Event()
+
+        def beat():
+            while not done.wait(CHANNEL_BEAT_S):
+                channel = getattr(self, "channel", None)
+                if channel is not None:
+                    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    channel.send({"type": "heartbeat", "device_time": now})
+
+        thread = threading.Thread(target=beat, name="channel-beat", daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            done.set()
+            thread.join(1.0)
 
     def speak_awake(self, say):
         """The one gate in this body's speech path (wake_first.py): awake before any word, and not back to sleep mid-sentence."""
@@ -2156,8 +2181,9 @@ class Companion:
                 channel = getattr(self, "channel", None)
                 return bool(channel is not None and channel.send(frame))
 
+            sound = safety_alarm.PlayQueue(play, lambda: sound_out.stop(post), log)
             self.alarm = safety_alarm.build(
-                home_dir=os.path.join(KIT, "home-clips"), sounds_dir=SOUNDS, play=play, stop=lambda: sound_out.stop(post), send=send,
+                home_dir=os.path.join(KIT, "home-clips"), sounds_dir=SOUNDS, play=sound.play, stop=sound.stop, send=send,
                 get_volume=lambda: get_json("/api/volume/current", timeout=3).get("volume"),
                 set_volume=lambda level: post("/api/volume/set", {"volume": int(level)}, timeout=5),
                 present=safety_alarm.presenter(self.head, post, self.alarm_can_move, log))

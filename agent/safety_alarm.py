@@ -14,6 +14,7 @@ import re
 import threading
 import types
 import wave
+from collections import deque
 
 from maipai_bot_host.initiative.alarm import ACK_PHRASES, VOLUME_FLOOR, AlarmController, chime_samples  # noqa: F401  (the tests read these here)
 from maipai_bot_host.speech.offline_clips import alarm_child_clip_ids, alarm_clip_ids
@@ -74,6 +75,46 @@ class Player:
 
     def stop(self):
         self._stop()
+
+
+class PlayQueue:
+    """The alarm's sounds on their own thread, so neither the main loop nor Home's channel waits for a sound to end.
+
+    Give its play() and stop() to build(). A new chime drops what has not started yet: the newest repeat replaces the older one.
+    """
+
+    def __init__(self, play, stop, log=lambda line: None):
+        self._play, self._stop, self._log = play, stop, log
+        self._lock = threading.Lock()
+        self._waiting = deque()
+        self._thread = None
+
+    def play(self, path):
+        with self._lock:
+            if os.path.basename(path) == CHIME_FILE:
+                self._waiting.clear()
+            self._waiting.append(path)
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._drain, name="alarm-sound", daemon=True)
+                self._thread.start()
+
+    def stop(self):
+        """Forget what is waiting and end the sound playing now."""
+        with self._lock:
+            self._waiting.clear()
+        self._stop()
+
+    def _drain(self):
+        while True:
+            with self._lock:
+                if not self._waiting:
+                    self._thread = None
+                    return
+                path = self._waiting.popleft()
+            try:
+                self._play(path)
+            except Exception as ex:  # noqa: BLE001 - one sound that fails never silences the rest of the alarm
+                self._log(f"an alarm sound failed: {ex}. Check agent.log; Home repeats the alarm.")
 
 
 class Volume:
