@@ -2005,8 +2005,8 @@ def main():
                         import handling_watch
                         if not handling_watch.blocked():
                             print(f"{time.strftime('%H:%M:%S')} look_up: nobody there, back to level", file=sys.stderr, flush=True)
-                            aim = head_owner.move(robot, manager, facing(robot.get_current_head_pose())[0], HOME_PITCH_DEG, 1.0,
-                                                  source="look up over")
+                            here = facing(robot.get_current_head_pose())[0]
+                            aim = head_owner.move(robot, manager, here, HOME_PITCH_DEG, 1.0, source="look up")
                             busy_until = now + 2 * move_seconds() + MOVE_SETTLE_S
                             face_steer = FaceSteer()
                             looked_up_at = None
