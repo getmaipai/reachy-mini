@@ -220,6 +220,33 @@ def test_a_fallen_robot_refuses_every_move_and_is_not_re_enabled_by_one():
     assert "set_target" in _kinds(client)
 
 
+def test_plan_hb3_body_yaw_checked_against_current_head_yaw():
+    """The head-to-body delta must hold across two calls, not just within one."""
+    import math
+
+    from maipai_bot_host.hal.errors import OutOfEnvelope
+
+    gate, client, bus, clock = _gate()
+    # One call carrying both values already checks the delta.
+    gate.goto(pose=HeadPose(yaw=math.radians(10.0)), body_yaw=math.radians(-5.0))
+    assert _kinds(client) == ["goto"]
+    # A second call carrying only the pose is checked against the body yaw
+    # the gate last commanded: head at 80 deg against body at -5 deg is a
+    # 85 deg delta, past the 65 deg bound, so it must raise.
+    big = math.radians(80.0)
+    with pytest.raises(OutOfEnvelope):
+        gate.set_target(pose=HeadPose(yaw=big))
+    gate.set_target(pose=HeadPose(yaw=math.radians(30.0)))
+    assert _kinds(client) == ["goto", "set_target"]
+    # A body_yaw-only call is checked against the commanded head yaw:
+    # body at -40 deg against head at 30 deg is a 70 deg delta and raises.
+    with pytest.raises(OutOfEnvelope):
+        gate.set_target(body_yaw=math.radians(-40.0))
+    # Body at 20 deg against head at 30 deg is a 10 deg delta and passes.
+    gate.set_target(body_yaw=math.radians(20.0))
+    assert _kinds(client) == ["goto", "set_target", "set_target"]
+
+
 def test_a_stream_of_targets_asks_the_daemon_about_moves_at_most_five_times_a_second():
     from maipai_body.bodies.reachy_mini.motors import MotorGate
 

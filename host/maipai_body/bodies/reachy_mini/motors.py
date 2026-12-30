@@ -248,6 +248,27 @@ class MotorGate:
 
     # -- the actuator --
 
+    def _clamp_with_last(
+        self,
+        pose: HeadPose | None,
+        antennas: AntennaPositions | None,
+        body_yaw: float | None,
+    ) -> None:
+        """Clamp this call's values against the last commanded ones too.
+
+        A stream sends one axis group per call, so a body_yaw-only call would
+        otherwise be checked as if the head sat at rest. Fill the missing side
+        from the last commanded target before clamping, and keep whatever the
+        caller passed (None included) on its way to the inner client.
+        """
+        previous = self._commanded
+        if pose is not None and body_yaw is None and previous is not None and previous.body_yaw is not None:
+            clamp_target(self.profile, pose, antennas, previous.body_yaw)
+        elif body_yaw is not None and pose is None and previous is not None and previous.pose is not None:
+            clamp_target(self.profile, previous.pose, antennas, body_yaw)
+        else:
+            clamp_target(self.profile, pose, antennas, body_yaw)
+
     def goto(
         self,
         pose: HeadPose | None = None,
@@ -256,7 +277,7 @@ class MotorGate:
         duration_s: float = 0.5,
         method: InterpolationMethod = "minjerk",
     ) -> None:
-        clamp_target(self.profile, pose, antennas, body_yaw)
+        self._clamp_with_last(pose, antennas, body_yaw)
         if not self._admit(streaming=False):
             return
         self._inner.goto(pose, antennas, body_yaw, duration_s, method)
@@ -269,7 +290,7 @@ class MotorGate:
         antennas: AntennaPositions | None = None,
         body_yaw: float | None = None,
     ) -> None:
-        clamp_target(self.profile, pose, antennas, body_yaw)
+        self._clamp_with_last(pose, antennas, body_yaw)
         if not self._admit(streaming=True):
             return
         if self._sleep_pose:
