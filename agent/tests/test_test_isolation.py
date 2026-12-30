@@ -21,11 +21,11 @@ def test_a_stand_in_home_never_takes_a_leased_port():
 _LEFT = []
 
 
-def test_a_retry_scheduled_by_a_test_is_tracked(cancelled_retries):
+def test_a_retry_scheduled_by_a_test_is_tracked(canceled_retries):
     agent_service._later(60, lambda: None)
-    assert len(cancelled_retries) == 1
-    _LEFT.extend(cancelled_retries)
+    assert len(canceled_retries) == 1
+    _LEFT.extend(canceled_retries)
 
 
-def test_the_retry_was_cancelled_when_its_test_ended():
+def test_the_retry_was_canceled_when_its_test_ended():
     assert _LEFT and all(t.finished.is_set() for t in _LEFT)

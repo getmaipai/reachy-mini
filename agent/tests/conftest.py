@@ -46,7 +46,7 @@ def own_shared_files(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def cancelled_retries(monkeypatch):
+def canceled_retries(monkeypatch):
     """A refused motor enable is sent again seconds later on a timer. Cancel it with the test that made it: it would post into the next one."""
     timers = []
     kit = sys.modules.get("agent_service")
