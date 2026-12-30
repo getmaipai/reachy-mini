@@ -21,10 +21,13 @@ onto after the fact.
 
 from __future__ import annotations
 
+from functools import partial
+
 import numpy as np
 import numpy.typing as npt
 from huggingface_hub.errors import EntryNotFoundError, LocalEntryNotFoundError
 from maipai_bot_host.vision.landmarks import FiveLandmarks
+from reachy_mini.vision import face_detector
 from reachy_mini.vision.face_detector import FaceDetector, _nms
 
 _STRIDES = (8, 16, 32)
@@ -36,12 +39,17 @@ class FiveLandmarkDetector(FaceDetector):
     padding and resize in `detect()`) is inherited unchanged."""
 
     def __init__(self, *args, **kwargs) -> None:
+        # Pollen's base class would ask the model host on every build. Read the cache only: nothing leaves the home here.
+        fetch = face_detector.hf_hub_download
+        face_detector.hf_hub_download = partial(fetch, local_files_only=True)
         try:
             super().__init__(*args, **kwargs)
         except (EntryNotFoundError, LocalEntryNotFoundError) as exc:
             raise RuntimeError(
                 "YuNet is missing from the offline cache; run a paired hub asset sync first"
             ) from exc
+        finally:
+            face_detector.hf_hub_download = fetch
 
     def _decode(
         self, outputs: dict[str, npt.NDArray[np.float32]], width: int

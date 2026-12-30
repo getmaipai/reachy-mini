@@ -129,7 +129,8 @@ def status(
     probed_host = (front_host or "").strip() or current["front_host"]
     return {
         "endpoint": current["endpoint"],
-        "hosted_ok": hosted_health(timeout=health_timeout),
+        # None means "not checked": an app pointed at a local front must not reach out to the hosted service.
+        "hosted_ok": None if current["endpoint"] == "local" else hosted_health(timeout=health_timeout),
         "local_ok": front_health(probed_host, current["front_port"] or FRONT_PORT, timeout=health_timeout)
         if probed_host
         else False,

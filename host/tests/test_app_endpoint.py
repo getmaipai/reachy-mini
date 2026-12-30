@@ -140,6 +140,35 @@ def test_status_reports_both_ends_and_never_switches_by_itself(fake_app, monkeyp
     assert set(app.methods) == {"conversation.status"}
 
 
+def test_plan_hb10_hc11b_status_on_a_local_front_never_calls_the_hosted_service(fake_app, monkeypatch):
+    _, port = fake_app
+    calls = []
+    monkeypatch.setattr(app_endpoint, "hosted_health", lambda *a, **k: calls.append(1) or True)
+    app_endpoint.set_endpoint("127.0.0.1", "local", front_host="192.0.2.44", port=port)
+    report = app_endpoint.status("127.0.0.1", port=port, health_timeout=0.1)
+    assert report["endpoint"] == "local" and report["hosted_ok"] is None
+    assert calls == []
+
+
+def test_plan_hb10_hc11b_detector_reads_the_cache_only(monkeypatch):
+    from huggingface_hub.errors import LocalEntryNotFoundError
+    from reachy_mini.vision import face_detector
+
+    from maipai_body.vision import detect
+
+    asked = []
+
+    def fetch(*args, **kwargs):
+        asked.append(kwargs.get("local_files_only"))
+        raise LocalEntryNotFoundError("not cached")
+
+    monkeypatch.setattr(face_detector, "hf_hub_download", fetch)
+    with pytest.raises(RuntimeError, match="offline cache"):
+        detect.FiveLandmarkDetector()
+    assert asked == [True]
+    assert face_detector.hf_hub_download is fetch
+
+
 def test_cli_status_prints_one_json_line(monkeypatch, capsys):
     from maipai_body import cli
 
