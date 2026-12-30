@@ -52,10 +52,11 @@ def test_apply_is_idempotent_and_keeps_one_backup(tmp_path):
     target, base = setup(tmp_path)
     assert run(base, "apply").returncode == 0
     first = target.read_text()
+    backup = backup_of(target).read_text()
     again = run(base, "apply")
     assert again.returncode == 0, again.stderr
     assert target.read_text() == first
-    assert "# maipai-agent camera color" in backup_of(target).read_text()
+    assert backup_of(target).read_text() == backup
 
 
 def test_auto_keeps_focus_and_exposure_but_drops_the_awb_line(tmp_path):
@@ -233,8 +234,8 @@ def test_plan_ah10_apply_then_undo_with_mark_and_no_backup(tmp_path):
     target.write_text(marked)
     backup_of(target).unlink(missing_ok=True)
     assert run(base, "apply").returncode == 0
-    assert backup_of(target).read_text() == marked
+    assert backup_of(target).read_text() == FAKE          # Pollen's file, never the edited one
     assert 'camerasrc.set_property("af-mode", 2)' in target.read_text()
     undone = run(base, "undo")
     assert undone.returncode == 0, undone.stderr
-    assert target.read_text() == marked
+    assert target.read_text() == FAKE
