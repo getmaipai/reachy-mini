@@ -216,11 +216,19 @@ class ReachyMiniClient:
         """Where the head, antennas and body actually are now (daemon REST reads)."""
         base = self._daemon_base
         try:
-            pose = HeadPose(**requests.get(f"{base}/api/state/present_head_pose", timeout=5).json())
-            left, right = requests.get(
+            head = requests.get(f"{base}/api/state/present_head_pose", timeout=5)
+            antennas = requests.get(
                 f"{base}/api/state/present_antenna_joint_positions", timeout=5
-            ).json()
-            body_yaw = float(requests.get(f"{base}/api/state/present_body_yaw", timeout=5).json())
+            )
+            body = requests.get(f"{base}/api/state/present_body_yaw", timeout=5)
+            # Check the status before parsing: a 500 answers with an error page, not JSON,
+            # and requests.HTTPError is a RequestException, so a bad status lands in the
+            # same handler as a dead socket below.
+            for response in (head, antennas, body):
+                response.raise_for_status()
+            pose = HeadPose(**head.json())
+            left, right = antennas.json()
+            body_yaw = float(body.json())
         except (*_CONNECTION_LOST_ERRORS, requests.RequestException) as error:
             self._mark_lost(error)  # NoReturn: raises BodyLost
         return PresentPose(
