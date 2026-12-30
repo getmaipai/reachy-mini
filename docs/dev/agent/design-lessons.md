@@ -748,6 +748,10 @@ All of them end in Pollen's `RobotBackend`, whose controller is the one `Governe
 - **Direct serial to the motors:** none. The daemon owns the port; `write_raw_packet` is refused inside it (`ALLOWED`). `serial` in `agent_service.py` is the eyes board.
 - **When the governor is down:** a crash in the motor loop stops the loop, so no motor write is made (the 2026-12-22 `conditions` crash); a daemon whose file lacks the patch, or a venv with an old bot-host, fails at import and does not start; the agent's gate sends nothing without a beat under 5 s old. Torque off is the one thing still allowed.
 
+### A look up must come down again (2026-12-30)
+
+The owner saw the robot stare at the ceiling. `look_up` tilts to -20 when Home reports a person the camera cannot find, and nothing moved it back. Now it returns to the level resting gaze after 4 s with no face (`LOOK_UP_RETURN_S`); the pitch limits are unchanged. Still open from the same log: the measured pitch sat 5 to 9 degrees higher than the command, and one camera picture took 2667 ms to read.
+
 ### A limiter that does not starve a loaded motor (2026-12-30, owner's decision; safety change)
 
 Pollen runs the head motors P only, so position error is their only torque. The 10 degree lead capped that torque at about a third, and two loaded head motors stopped far short of their targets. Now the head and body may run 5 degrees ahead, and a joint that stands there for a second earns more at 5 degrees a second, up to 20 more (`bot-host` 0.120.0, `hold_max`). The antennas are unchanged.

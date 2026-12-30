@@ -44,6 +44,7 @@ LOOP_S = 0.02                     # the motion loop wakes this often and drains 
 COMMANDS = ("hearing", "listen_on", "listen_off", "listening", "thinking", "speak", "stop", "quit", "look_up", "scan", "ponder")
 MOVE_COMMANDS = ("turn_by", "look_by", "face_front", "hold_still", "aim")      # Home's spoken commands, passed with their numbers
 LOOK_UP_GAP_S = 20.0              # at most one look_up command per this many seconds
+LOOK_UP_RETURN_S = 4.0            # a look up that has found nobody for this long comes back to the level resting gaze
 LOOK_UP_MAX_RUN = 3               # ... and at most this many in a row until a face is seen or person goes false
 TURN_GAP_S = 1.5                  # at least this long between two turns toward a speaker
 TURN_MIN_DEG = 3.0                # ignore a turn smaller than this; small moves only add noise
@@ -1765,6 +1766,7 @@ def main():
         pending_find = None
         spoken.aim_seq = 0
         last_face_seen = None     # monotonic time of the last face the camera found, for the voice scan's 60 s rule
+        looked_up_at = None       # monotonic time of a look up still waiting to find somebody
         scan_wanted = False       # someone spoke to her: look for them if no face is in view
         voice_yaw = scan_since = None
         scan_explicit = False
@@ -1968,6 +1970,7 @@ def main():
                     cues.cancel()
                     print(f"{time.strftime('%H:%M:%S')} look_up: tilting at {yaw:.1f} deg", file=sys.stderr, flush=True)
                     aim = head_owner.move(robot, manager, yaw, -20.0, 1.0, source="look up")
+                    looked_up_at = time.monotonic()
                     busy_until = time.monotonic() + 2 * move_seconds() + MOVE_SETTLE_S
                     face_steer = FaceSteer()
                 if name == "cue":
@@ -1993,6 +1996,20 @@ def main():
                         hold.clear()
                         face_steer = FaceSteer(chasing=True)      # after the cue, settle on the face once
                 busy_until = max(busy_until, cues.busy_until)  # no face steering while a cue is under way
+                if looked_up_at is not None:
+                    now = time.monotonic()
+                    if hold.holding(now) or live_face() is not None or (last_face_seen or 0.0) > looked_up_at:
+                        looked_up_at = None               # somebody is there: the face steering has the head from here
+                    elif (now - looked_up_at >= LOOK_UP_RETURN_S and now >= busy_until and scan is None and not search.steps
+                          and not spoken.busy() and last_command != "speak"):
+                        import handling_watch
+                        if not handling_watch.blocked():
+                            print(f"{time.strftime('%H:%M:%S')} look_up: nobody there, back to level", file=sys.stderr, flush=True)
+                            aim = head_owner.move(robot, manager, facing(robot.get_current_head_pose())[0], HOME_PITCH_DEG, 1.0,
+                                                  source="look up over")
+                            busy_until = now + 2 * move_seconds() + MOVE_SETTLE_S
+                            face_steer = FaceSteer()
+                            looked_up_at = None
                 import handling_watch
                 import thermal_shed
                 if idle_gaze_step(gaze, cues, hold, aim, time.monotonic(), scan is not None or search.steps or searching.is_set()
