@@ -34,6 +34,18 @@ fi
 STAGE="$ROOT/dist/reachy-mini-release/$TAG-final"
 NOTES="$ROOT/dist/reachy-mini-release/$TAG-notes.md"
 PUBLIC_KEY="$ROOT/dist/reachy-mini-release/$TAG-release-public.pem"
+# The notes come first: a missing changelog section must stop the run before anything is built or signed.
+mkdir -p "$ROOT/dist/reachy-mini-release"
+python3 - "$ROOT/CHANGELOG.md" "$VERSION" "$NOTES" <<'PY'
+import pathlib, re, sys
+source, version, output = map(pathlib.Path, sys.argv[1:])
+text = source.read_text()
+match = re.search(rf"^## \[{re.escape(str(version))}\] - [^\n]+\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+if not match:
+    raise SystemExit(f"CHANGELOG.md has no section for {version}; add release notes and retry.")
+output.write_text(f"# MaiPai for Reachy Mini {version}\n\n" + match.group(1).strip() + "\n")
+PY
+
 scripts/prepare-release.sh "$TAG" "$STAGE"
 scripts/sign-release-sums.sh --signing-key "$SIGNING_KEY" "$STAGE"
 
@@ -56,16 +68,6 @@ resolve_signing_key "$SIGNING_KEY"
 mkdir -p "$(dirname "$PUBLIC_KEY")"
 openssl pkey -in "$SIGNING_KEY_PATH" -pubout -out "$PUBLIC_KEY"
 KEYID="$(openssl pkey -in "$SIGNING_KEY_PATH" -pubout -outform DER | python3 -c 'import hashlib,sys; sys.stdout.write(hashlib.sha256(sys.stdin.buffer.read()[-32:]).hexdigest()[:16])')"
-
-python3 - "$ROOT/CHANGELOG.md" "$VERSION" "$NOTES" <<'PY'
-import pathlib, re, sys
-source, version, output = map(pathlib.Path, sys.argv[1:])
-text = source.read_text()
-match = re.search(rf"^## \[{re.escape(str(version))}\] - [^\n]+\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
-if not match:
-    raise SystemExit(f"CHANGELOG.md has no section for {version}; add release notes and retry.")
-output.write_text(f"# MaiPai for Reachy Mini {version}\n\n" + match.group(1).strip() + "\n")
-PY
 
 echo "Public key ($PUBLIC_KEY), keyid $KEYID:"
 cat "$PUBLIC_KEY"
