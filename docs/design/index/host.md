@@ -51,7 +51,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_body/static/dashboard*` (3 files, .css, .html, .js): The page chrome (sidebar, colors, type) comes from the shared dashboard shell; this file holds only the body-s (first: `dashboard.css`)
 - `host/maipai_body/static/index.html` (94): no header
 - `host/maipai_body/static/robot.html` (153): robot-banner, #robot-message { margin: 12px 0; padding: 10px; border-radius: 10px; }
-- `host/maipai_body/vision/detect.py` (94): Five-point face landmarks for alignment.
+- `host/maipai_body/vision/detect.py` (102): Five-point face landmarks for alignment.
 - `host/maipai_packages/__init__.py` (2): Optional local packages. Each one is off by default and costs nothing while off: nothing here is
 - `host/maipai_packages/captions.py` (27): Caption rows: a reply cut into short lines, and the reply type that says how many characters a row holds and w
 - `host/maipai_packages/specs.py` (28): Registers the optional feature packages this robot carries with the shared package registry.
