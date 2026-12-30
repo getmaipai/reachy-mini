@@ -1247,12 +1247,45 @@ def run_paired_body(
         service_threads.stop_all(timeout=1.0)
 
 
-class _Services:
-    """What the host runs beside the robot's own loop: the watchdog, the health document and the settings page."""
+def _start_coding_companion():
+    """The coding companion's local status endpoint, only when it is switched on (nothing is imported or opened otherwise).
 
-    def __init__(self, supervisor: Any, settings_server: Any) -> None:
+    A posted state is kept for the spoken "what is my coding agent doing"; this body wires no light or tone to it yet."""
+    try:
+        from maipai_body.robot_config import load_config
+
+        cfg = load_config().packages.coding_companion
+        if not cfg.enabled:
+            return None
+        from maipai_packages.coding_companion import shared_status
+        from maipai_packages.coding_companion.server import (
+            AgentAuth,
+            AgentServer,
+            default_token_path,
+        )
+
+        shared_status().show_request_text = cfg.show_request_text
+        auth = AgentAuth(default_token_path(_data_dir()))
+        server = AgentServer(shared_status(), auth, present=lambda view: None, port=cfg.port)
+        server.start()
+        return server
+    except Exception:
+        logger.warning(
+            "the coding companion did not start, so agent states are not received; check port under"
+            " [packages.coding_companion] in robot.toml and restart the host",
+            exc_info=True,
+        )
+        return None
+
+
+class _Services:
+    """What the host runs beside the robot's own loop: the watchdog, the health document, the settings page and,
+    when switched on, the coding companion's endpoint."""
+
+    def __init__(self, supervisor: Any, settings_server: Any, coding_server: Any = None) -> None:
         self.supervisor = supervisor
         self.settings_server = settings_server
+        self.coding_server = coding_server
 
     def stop(self) -> None:
         self.supervisor.stop()  # stopping the host on purpose is not a failure: nothing is restarted from here on
@@ -1260,6 +1293,8 @@ class _Services:
         _RUNTIME.clear()
         if self.settings_server is not None:
             self.settings_server.stop()
+        if self.coding_server is not None:
+            self.coding_server.stop()
 
 
 _RUNTIME: dict[str, Any] = {}  # the watchdog, the start time and the stop event of the running host
@@ -1397,7 +1432,7 @@ def _start_services(
     service_threads.SUPERVISOR = supervisor  # every service thread is now watched and restarted when it dies
     supervisor.start()
     start_from_environment(supervisor)  # a no-op unless MAIPAI_CHAOS is set (tests only)
-    return _Services(supervisor, _start_settings_page(robot, connected, seen))
+    return _Services(supervisor, _start_settings_page(robot, connected, seen), _start_coding_companion())
 
 
 def _run_fake_host(stop_event: threading.Event | None = None) -> None:

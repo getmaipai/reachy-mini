@@ -76,7 +76,7 @@ class _Handler(BaseHTTPRequestHandler):
             return self._reply(HTTPStatus.BAD_REQUEST, "state must be working, waiting or finished.")
         LOG.info("coding agent state %s", view.state)  # the state only, never the text
         self.server.present(view)
-        self._reply(HTTPStatus.OK, "shown")
+        self._reply(HTTPStatus.OK, "received")
 
 
 class AgentServer(ThreadingHTTPServer):
