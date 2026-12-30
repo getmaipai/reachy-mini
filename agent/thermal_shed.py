@@ -5,8 +5,30 @@ drops to still at 78 C, each clearing 3 C below where it set. This file adds wha
 once per warm episode, the red fault eyes at 85 C or while the firmware is throttling, and the numbers Home is sent.
 """
 
+import json
+import time
+
 from maipai_bot_host.presence.thermal import ThermalMonitor
 from maipai_bot_host.speech.offline_clips import THERMAL as WARM_CLIP  # noqa: F401  (the tests read it here)
+
+
+MOTOR_TEMP_FILE = "/tmp/maipai-motor-temps.json"     # written by governed_daemon.MotorTempWatch inside Pollen's daemon
+MOTOR_TEMP_STALE_S = 60.0
+
+
+def _motor_temps():
+    """The daemon's motor temperature file, or nothing when there is none or it is old."""
+    try:
+        with open(MOTOR_TEMP_FILE) as f:
+            data = json.load(f)
+        return data if time.time() - float(data["at"]) <= MOTOR_TEMP_STALE_S else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def read_motor_temperatures():
+    """Each motor's name, degrees C and hot mark, for the shared system reading."""
+    return _motor_temps().get("motors")
 
 
 class ThermalShed:
@@ -22,12 +44,16 @@ class ThermalShed:
         return self.state.vision_hz
 
     @property
+    def motor_hot(self):
+        return _motor_temps().get("hot") is True
+
+    @property
     def gestures_suspended(self):
-        return self.state.gestures_suspended
+        return self.state.gestures_suspended or self.motor_hot
 
     @property
     def idle_still(self):
-        return self.state.idle_still
+        return self.state.idle_still or self.motor_hot
 
     @property
     def fault(self):

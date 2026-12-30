@@ -78,6 +78,7 @@ import safety_alarm
 import wake_first
 import camera_light
 import care_mood_unit
+import thermal_shed
 import home_report
 SOFT_WORD_MODE = home_report.soft_word_mode(setting("AGENT_SOFT_WORD_MODE", ""), SOFT_WORD_HEAD, os.path.join(KIT, "models"))
 SOFT_WORD_RUNS = SOFT_WORD_MODE in ("shadow", "on")   # the listener runs the name head (it needs the model file)
@@ -1087,7 +1088,7 @@ POWER_WORDS = {"plugged": "plugged in", "battery": "on battery", "low": "low bat
 
 
 SPEECH_QUIET_S = 3.0      # speech the microphone array heard this recently counts as someone talking
-SYSTEM = home_report.System()
+SYSTEM = home_report.System(motor_temperature_reader=thermal_shed.read_motor_temperatures)
 
 
 def read_power(path=None, now=None):
@@ -1143,9 +1144,13 @@ def carry_line_must_wait(comp, spk=None):
     return bool((spk.holder_prio() or 0) >= speaker.SAFETY or (getattr(comp, "home", None) is None and comp.app_running))
 
 
+MOTOR_REST_QUIET_MIN = 1.0     # a hot motor lies down, motors off, after this much quiet
+
+
 def quiet_sleep_minutes():
-    """Warm awake idle gets a shorter quiet window so it can cool in sleep."""
-    import thermal_shed
+    """Warm awake idle gets a shorter quiet window so it can cool in sleep; a hot motor gets the shortest."""
+    if thermal_shed.SHED.motor_hot:
+        return min(AUTO_SLEEP_MIN, MOTOR_REST_QUIET_MIN)
     return AUTO_SLEEP_MIN / 2 if thermal_shed.SHED.gestures_suspended else AUTO_SLEEP_MIN
 
 

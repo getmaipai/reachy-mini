@@ -24,4 +24,5 @@ motion
 touch
 power
 motion_policy
+motor_temperature
 reply_window

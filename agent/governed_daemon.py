@@ -122,9 +122,19 @@ POWER_REGISTER, POWER_BYTES = 144, 2
 PLUGGED_V, UNPLUGGED_V = 7.0, 6.8       # plugged in from 7.0 up; battery once it falls under 6.8
 LOW_V, LOW_CLEAR_V = 6.3, 6.5           # 3.15 V a cell on a two-cell pack; clears from 6.5 up
 
+# Motor temperature. Every motor reports its own (register 146, one byte, degrees C; the XL330 and XC330 control tables). One motor is
+# read every MOTOR_TEMP_EVERY_S on the daemon's own controller, never a second serial user, and left in MOTOR_TEMP_FILE for the agent.
+# The motors cut their own torque at their Temperature Limit (70 C by default), which would drop the head, so the rest starts well before:
+# hot from MOTOR_HOT_C, until every motor is under MOTOR_COOL_C. Both are starting values, not measured on the robot.
+MOTOR_TEMP_FILE = "/tmp/maipai-motor-temps.json"     # the same file as agent/thermal_shed.py
+MOTOR_TEMP_REGISTER = 146
+MOTOR_TEMP_EVERY_S = 1.0
+MOTOR_TEMP_STALE_S = 60.0
+MOTOR_HOT_C, MOTOR_COOL_C = 60.0, 55.0
+
 # Standing conditions (maipai_bot_host.motion_governor.CONDITIONS, the names every MaiPai bot uses). Each is looked at every
 # CONDITION_EVERY_S and set or cleared on the governor, with one log line per change. low_battery (half speed) follows PowerWatch's
-# "low". held (no movement) follows the file the agent's handling watch keeps while the robot is held or lying down; the agent
+# "low". hot (half speed) follows MotorTempWatch. held (no movement) follows the file the agent's handling watch keeps while the robot is held or lying down; the agent
 # removes it before it turns the motors back on and at its own start, so the wake move is not held back.
 CONDITION_EVERY_S = 0.2
 HANDLED_FLAG = os.environ.get("AGENT_HANDLING_FLAG", "/tmp/maipai-handled")     # the same file as agent/handling_watch.py FLAG
@@ -208,11 +218,57 @@ class PowerWatch:
             log.warning("could not write %s: %s", self._path, ex)
 
 
+class MotorTempWatch:
+    """Reads one motor's temperature at a time and says whether any motor is hot. Never raises: it runs in the motor loop."""
+
+    def __init__(self, controller, clock=time.monotonic, wall=time.time, path=MOTOR_TEMP_FILE):
+        self._c, self._clock, self._wall, self._path = controller, clock, wall, path
+        self._due = -math.inf
+        self._failed_at = -math.inf
+        self._next = 0
+        self._seen = {}                      # motor name -> (degrees C, when)
+        self.hot = False
+
+    def tick(self):
+        now = self._clock()
+        if now < self._due:
+            return
+        self._due = now + MOTOR_TEMP_EVERY_S
+        try:
+            motors = sorted(self._c.get_motor_name_id().items(), key=lambda item: item[1])
+            name, motor_id = motors[self._next % len(motors)]
+            self._next += 1
+            self._seen[name] = (float(bytes(self._c.async_read_raw_bytes(motor_id, MOTOR_TEMP_REGISTER, 1))[0]), now)
+        except Exception as ex:
+            if now - self._failed_at >= POWER_LOG_S:
+                self._failed_at = now
+                log.warning("could not read a motor temperature: %s", ex)
+        self._seen = {name: seen for name, seen in self._seen.items() if now - seen[1] <= MOTOR_TEMP_STALE_S}
+        hottest = max((celsius for celsius, _ in self._seen.values()), default=None)
+        was = self.hot
+        self.hot = hottest is not None and hottest >= (MOTOR_COOL_C if was else MOTOR_HOT_C)
+        if self.hot != was:
+            log.info("motor temperature: %s", f"hot, {hottest:.0f} C; resting" if self.hot else "no longer hot")
+        motors_now = [{"name": name.replace("_", " "), "celsius": celsius, "hot_threshold_c": MOTOR_HOT_C}
+                      for name, (celsius, _) in self._seen.items()]
+        _defer_disk(self._save, motors_now, self.hot, self._wall())
+
+    def _save(self, motors, hot, at):
+        tmp = f"{self._path}.new"
+        try:
+            with open(tmp, "w") as f:
+                json.dump({"motors": motors, "hot": hot, "at": at}, f)
+            os.replace(tmp, self._path)
+        except OSError as ex:
+            log.warning("could not write %s: %s", self._path, ex)
+
+
 class ConditionWatch:
     """Keeps the governor's standing conditions equal to what the robot senses. Never raises: it runs in the motor loop."""
 
-    def __init__(self, controller, power, clock=time.monotonic, flag=None):
+    def __init__(self, controller, power, clock=time.monotonic, flag=None, temps=None):
         self._c, self._power, self._clock, self._flag = controller, power, clock, flag or HANDLED_FLAG
+        self._temps = temps
         self._due = -math.inf
 
     def tick(self):
@@ -222,6 +278,8 @@ class ConditionWatch:
         self._due = now + CONDITION_EVERY_S
         self._c.condition("low_battery", self._power.state == "low")
         self._c.condition("held", os.path.exists(self._flag))
+        if self._temps is not None:
+            self._c.condition("hot", self._temps.hot)
 
 
 class MotorProfile:
@@ -680,7 +738,8 @@ def apply(cls, clock=time.monotonic):
         original_init(self, *args, **kwargs)
         self.c = GovernedController(self.c, clock)
         self.power = PowerWatch(self.c._real, clock, history=POWER_HISTORY)
-        self.conditions = ConditionWatch(self.c, self.power, clock)
+        self.temps = MotorTempWatch(self.c._real, clock)
+        self.conditions = ConditionWatch(self.c, self.power, clock, temps=self.temps)
         self.beat = Beat(clock)
         self.c.profile.apply()                  # at start: the cap is in the motors before any move is asked for
 
@@ -695,6 +754,7 @@ def apply(cls, clock=time.monotonic):
             self.c.profile.tick()
             self.beat.tick()                    # only after a flush that did not raise: a governor that crashes leaves no beat
             self.power.tick()
+            self.temps.tick()
 
     def restarting(original):
         def method(self, *args, **kwargs):

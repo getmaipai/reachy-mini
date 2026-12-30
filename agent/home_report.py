@@ -13,6 +13,7 @@ import urllib.request
 import time
 
 from maipai_bot_host import health_record as _health
+from maipai_bot_host import identity
 from maipai_bot_host import power_panel
 from maipai_bot_host.link import state_frame
 from maipai_bot_host.link.state import StateReporter
@@ -26,6 +27,11 @@ CPU_WARN_C, CPU_FAILED_C = 75.0, 85.0       # starting values: the processor slo
 CURVE = ((6.0, 7), (6.1, 12), (6.2, 30), (6.3, 50), (6.4, 60))
 _LIMITS = {"temp_warn_c": CPU_WARN_C, "temp_failed_c": CPU_FAILED_C}
 _mind_records = {}
+
+# The shared health record carries motor temperatures only for a bot that declares the capability, so the agent says who it is.
+if not identity.declared_capabilities():
+    identity.configure(identity.BotIdentity(command="reachy-mini", api_prefix="/api/reachy-mini", settings_port_env="AGENT_SETTINGS_PORT",
+                                            capabilities=frozenset({"motor_temperature"})))
 
 
 def _mind_record(kind, value):

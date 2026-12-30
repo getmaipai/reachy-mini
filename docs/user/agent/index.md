@@ -34,6 +34,8 @@ After the wake chime, talk right away: the robot tells MaiPai Home you woke it, 
 
 When its computer gets hot, Reachy lowers how often it sends background camera pictures. If it gets hotter, it pauses hand gestures, then stops idle looks. It resumes each job as the computer cools. A warm Reachy also falls asleep after half the usual quiet time. Asked-for pictures and safety moves still happen.
 
+Reachy also watches how warm each motor is. When a motor reaches 60 C, every motor moves at half speed, Reachy stops idle looks and hand gestures, and it lies down with its motors off after 1 quiet minute (not if you turned auto-sleep off). It goes back to normal once every motor is under 55 C. The robot's health panel in MaiPai Home lists each motor's temperature and marks a hot one (MaiPai Home needs a version that shows motor temperatures).
+
 Here is what a person sees and hears as the computer warms up. At about 70 C it says one short line that it is getting warm, and it does not repeat that line while it stays warm; it can say it again after it has cooled. Its eyes stay as they are. At about 85 C, or whenever the computer's own firmware starts slowing the processor for heat, its eyes turn red and pulse, the same look it uses for a stuck motor. With MaiPai Home answering, the robot's card shows the heat level, the temperature and whether it is in that red fault state.
 
 - **Lights the Reachy Eyes.** White when idle, blue-green when listening, a color for each feeling. The eyes dim in a dark room.

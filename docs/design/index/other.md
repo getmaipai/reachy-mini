@@ -28,7 +28,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `agent/brain-mode.sh` (132): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
 - `agent/camera*` (2 files, .py, .sh): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and  (first: `camera-color.sh`)
-- `agent/capabilities.txt` (27): What this robot has and runs (capability names in maipai_bot_host.capabilities.KNOWN). One name per line.
+- `agent/capabilities.txt` (28): What this robot has and runs (capability names in maipai_bot_host.capabilities.KNOWN). One name per line.
 - `agent/care_mood_unit.py` (73): Care mood on this robot: only the counting. The rule and the record are commons `maipai_bot_host.care_mood` (c
 - `agent/check.sh` (77): Read-only status checks for a Reachy Mini robot. Every check prints one verdict line.
 - `agent/clip_rules.py` (25): Canned clips for the moments the brain is down. The rules are shared by every bot: maipai_bot_host.speech.offl
@@ -38,7 +38,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/discovery.py` (12): Brain rediscovery, Reachy's seam: the multicast announcement and the lost, found and repoint events are common
 - `agent/expression_model.py` (16): The smile model: only the seam. Its input, its score and `load` are commons `maipai_bot_host.vision.expression
 - `agent/gaze.py` (21): Idle glances on this robot: only the seam. The policy (when a look is due, how far, where a face was) is commo
-- `agent/governed_daemon.py` (723): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
+- `agent/governed_daemon.py` (783): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
 - `agent/governor.sh` (87): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
 - `agent/hand_gestures.py` (23): HUM-95: a wave greets back and an open palm holds the robot still. Off until Home turns on robot.hand_gestures
 - `agent/handling_watch.py` (320): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
@@ -73,7 +73,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/stare*` (4 files, .py, .sh): Set up look to wake on the robot: a small Python venv with mediapipe and the face landmarker model. (first: `stare-setup.sh`)
 - `agent/startup_lockout.py` (29): Keep Pollen's chat app from ever starting in a MaiPai mode (Home, Mini, your own AI).
 - `agent/survey.py` (16): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
-- `agent/thermal_shed.py` (52): Small agent seam for the shared Reachy thermal governor.
+- `agent/thermal_shed.py` (78): Small agent seam for the shared Reachy thermal governor.
 - `agent/wake*` (4 files, .py): Where the wake word came from, on this robot: only the read. The history and the pick are commons (first: `wake_bearing.py`)
 - `agent/clips/manifest.json` (334): no header
 - `agent/data/robot-network.json` (42): no header
