@@ -10,7 +10,6 @@ written down here.
 from maipai_bot_host.presence.shared_look_runner import (  # noqa: F401  (the agent and its tests read these here)
     EVERY_S,
     GLANCE_DEG,
-    HFOV_DEG,
     MAX_YAW_DEG,
     MIN_FACE_PX,
     QUICK_PACING,
