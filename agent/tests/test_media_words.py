@@ -95,6 +95,27 @@ def test_unreachable_home_means_no_listening():
     assert w.sender.answers == [False]
 
 
+def test_plan_jw5_failed_home_setup_retries(monkeypatch):
+    w = media_words.Words(sender=None)
+    attempts = []
+
+    def make_home():
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise OSError("no home yet")
+        return Home()
+
+    monkeypatch.setattr(w, "make_home", make_home)
+    monkeypatch.setattr(media_words.threading, "Thread",
+                        lambda target, daemon: type("T", (), {"start": lambda self: None})())
+    media_words.set_enabled(True)
+    block(w)
+    assert len(attempts) == 1 and not hasattr(w, "home")
+    block(w)
+    assert len(attempts) == 2 and w.home.calls == []
+    assert w.sender._enabled and not w.jobs.empty()
+
+
 def test_an_outage_is_logged_once_with_the_time_and_the_end_once(capsys, monkeypatch):
     w = words()
     media_words.set_enabled(True)

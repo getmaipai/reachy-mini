@@ -87,7 +87,7 @@ class Words:
         if now - self.checked >= 1.0:
             self.checked = now
             on = os.path.exists(ON_FLAG)
-            if on != self.on:
+            if on != self.on or (on and not hasattr(self, "home")):
                 self.on = on
                 self._switch(on)
         if not self.on or self.sender is None:
@@ -99,7 +99,7 @@ class Words:
             self._queue(clip)
 
     def _switch(self, on):
-        if on and self.sender is None:
+        if on and (self.sender is None or not hasattr(self, "home")):
             try:
                 from maipai_bot_host.speech.media_words import MediaWordsSender
                 self.sender = MediaWordsSender()
