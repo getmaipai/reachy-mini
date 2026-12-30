@@ -142,3 +142,18 @@ def test_agent_service_leaves_the_head_setting_unset_and_passes_the_state_to_hom
     src = (pathlib.Path(__file__).resolve().parents[1] / "agent_service.py").read_text()
     assert 'setting("AGENT_SOFT_WORD_HEAD", -1)' in src
     assert "home_report.soft_word_mode(" in src and "SOFT_WORD_HEAD" in src and "soft_word=" in src
+
+
+def test_h4_soft_word_does_not_start_camera_until_home_engages(monkeypatch):
+    service, _events = rig(monkeypatch)
+    asleep(service)
+    on(service)
+    camera = []
+    monkeypatch.setattr(service, "_camera_back", lambda: camera.append("started"))
+    monkeypatch.setattr(home_client.threading, "Thread", lambda **kwargs: type("T", (), {"start": lambda self: kwargs["target"]()})())
+    monkeypatch.setattr(service, "take_overheard", lambda: ({"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 900}, b"\x01\x00" * 10))
+
+    assert service.name_heard("NAME 0.90") is True
+    assert camera == []
+    service.soft_engaged()
+    assert camera == ["started"]

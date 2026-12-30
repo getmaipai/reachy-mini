@@ -1361,7 +1361,8 @@ class Companion:
             self.home.overheard, self.pending_overheard = (self.pending_overheard if why in ("look", "soft word") else None), None
             self.home.wake(since) if bearing is None else self.home.wake(since, bearing)   # hearing starts now; it does not wait for the head
             self.app_running = True
-        threading.Thread(target=self._camera_back, daemon=True).start()
+        if why != "soft word":
+            threading.Thread(target=self._camera_back, daemon=True).start()
         try:
             if move and not listening_pose and why not in ("resume", "look"):      # the head is already up
                 post("/api/move/play/wake_up")
@@ -1662,6 +1663,7 @@ class Companion:
         self.soft_until = 0.0
         with self._quiet_check_lock():
             self.soft_check_open = False
+        threading.Thread(target=self._camera_back, daemon=True).start()
         now = time.monotonic()
         if now - getattr(self, "soft_lifted_at", -math.inf) < LIFT_S:
             return
