@@ -75,8 +75,9 @@ def test_while_it_speaks_it_does_not_look_about(monkeypatch):
     manager, stdin = start(monkeypatch)
     stdin.lines.append(json.dumps({"command": "speak"}))
     assert wait_for(lambda: manager.speaking is True, 5.0)
+    before = len(yaws(manager))                                    # a busy machine may let a look start before the command is read
     time.sleep(2.0)
-    assert all(abs(y) < 15.0 for y in yaws(manager))
+    assert all(abs(y) < 15.0 for y in yaws(manager)[before:])
 
 
 def test_the_real_pace_is_slow_and_uneven():

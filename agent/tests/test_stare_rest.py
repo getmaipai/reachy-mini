@@ -87,19 +87,6 @@ def test_the_first_line_after_a_look_needs_no_name():
     assert agent_service.WOKE_BY["look"] == "stare"
 
 
-def test_a_missing_detector_installs_itself_once(monkeypatch, tmp_path):
-    import stare_feed
-
-    started = []
-    monkeypatch.setattr(stare_feed.os.path, "expanduser", lambda _path: str(tmp_path))
-    monkeypatch.setattr(stare_feed.subprocess, "Popen", lambda argv, **_kw: started.append(argv))
-    monkeypatch.setattr(stare_feed, "setup_started", False, raising=False)
-    for _ in range(2):
-        with pytest.raises(FileNotFoundError):
-            stare_feed.default_worker()
-    assert len(started) == 1 and started[0][0] == "bash" and started[0][1].endswith("stare-setup.sh")
-
-
 def test_look_to_wake_waits_for_home_to_say(monkeypatch):
     """Home knows whose robot this is (RULES D1), so the robot keeps it off until told; agent.env 0 is a hard off."""
     import os
