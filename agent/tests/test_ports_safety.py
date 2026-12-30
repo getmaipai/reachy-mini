@@ -29,13 +29,13 @@ def test_no_rule_mentions_dhcp_mdns_arp_icmp_or_other_udp(tmp_path):
 
 
 def test_rules_load_at_boot_only_when_confirmed():
-    assert "@reboot [ -f $KIT/.ports-confirmed ] && sudo -n $HELPER nft-load $RULES" in HOOK
+    assert "@reboot [ -f $KIT/.ports-confirmed ] && $(helper_cmd) nft-load $RULES" in HOOK
 
 
 def test_unconfirmed_rules_lift_by_timer_and_the_timer_dies_with_a_reboot():
     # the timer is a background shell (setsid, sleep 180): a reboot kills it, and the boot-time load needs the confirmation file,
     # so unconfirmed rules are gone after either 180 s or the next boot, never both loaded and unconfirmed
-    assert "sleep 180" in HOOK and "$HELPER nft-drop" in HOOK
+    assert "sleep 180" in HOOK and "$(helper_cmd) nft-drop" in HOOK
     assert "[ ! -f \"$KIT/.ports-confirmed\" ]" in HOOK
 
 
