@@ -10,6 +10,11 @@ SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
 KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 [ -f "$KEY" ] && SSH+=(-i "$KEY")
 bad=0
+# Preliminary probe: one line up front when the robot does not answer, instead of a DIFF line per kit file.
+if ! "${SSH[@]}" "pollen@$HOST" true 2>/dev/null; then
+  echo "unreachable $HOST (no ssh answer within 8 s): check that the robot is on and on this network, or pass its host with scripts/robot-drift.sh <host>, then run again"
+  exit 1
+fi
 # The system hooks reach the robot through scripts/agent-deploy.sh, not install.sh, so they are checked here too.
 for f in $(cd "$ROOT/agent" && ls system/*.sh system/*.nft 2>/dev/null); do
   if "${SSH[@]}" "pollen@$HOST" "cat ~/maipai-agent/$f" 2>/dev/null | cmp -s - "$ROOT/agent/$f"; then

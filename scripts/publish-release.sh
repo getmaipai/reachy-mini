@@ -23,7 +23,11 @@ if ! security find-generic-password -s "$ITEM" >/dev/null 2>&1; then
   KEYDIR="$(mktemp -d)"; chmod 700 "$KEYDIR"
   trap 'rm -rf "$KEYDIR"' EXIT
   "$SSL" genpkey -algorithm ed25519 -out "$KEYDIR/key.pem"
-  security add-generic-password -s "$ITEM" -a maipai -w "$(cat "$KEYDIR/key.pem")"
+  # Read the fresh PEM through a descriptor and hand it to the Keychain tool on stdin, so no copy of the key
+  # sits in argv where another process can read it with ps. Plain security add-generic-password -s ITEM -a maipai -w /dev/fd/3 stores the path text rather than the key, so the value rides stdin below. Hex keeps the PEM on one line, and scripts/signing-key.sh turns the hex back into the PEM when it reads the item.
+  KEY_HEX="$(xxd -ps /dev/fd/3 3<"$KEYDIR/key.pem" | tr -d '\n')"
+  [[ -n "$KEY_HEX" ]] || { echo "The generated key file $KEYDIR/key.pem is empty; run again." >&2; exit 1; }
+  printf 'add-generic-password -s %s -a maipai -w %s\n' "$ITEM" "$KEY_HEX" | security -i >/dev/null  # -w gets the hex on stdin, the way -w /dev/fd/3 gets a file
   rm -rf "$KEYDIR"
 fi
 
