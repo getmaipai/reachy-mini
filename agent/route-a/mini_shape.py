@@ -70,7 +70,9 @@ def last_turns(history: list[dict], keep: int = KEEP_TURNS) -> list[dict]:
 
 
 def shape(body: dict) -> dict:
-    """Return the request body as the model should see it. Bodies without messages pass through."""
+    """Return the request body as the model should see it. Bodies that are not objects, or have no messages, pass through."""
+    if not isinstance(body, dict):
+        return body
     messages = body.get("messages")
     if not isinstance(messages, list) or not messages:
         return body
