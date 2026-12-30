@@ -50,6 +50,7 @@ from maipai_bot_host.presence.source_feed import CLIP_MAX_S, CLIPS_PER_SESSION  
 import home_clips
 import care_mood_unit
 import dashboard_link
+import daemon_link
 import head_control
 import home_pair
 import home_ports
@@ -834,8 +835,7 @@ FULL_STATE_URL = DAEMON_API + "/api/state/full"
 
 def _get_json(url, timeout=0.6):
     """Read one local daemon state endpoint with a short, bounded timeout."""
-    with urllib.request.urlopen(url, timeout=timeout) as response:
-        return json.loads(response.read())
+    return daemon_link.get_json(url, timeout)
 
 
 LOOK_ONSET_S = 2.0            # speech must be absent this long before a new onset counts

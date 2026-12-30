@@ -94,6 +94,7 @@ import home_channel
 import home_clips
 import media_words
 import home_pair
+import daemon_link
 import motion_gate
 import sound_out
 import startup_lockout
@@ -353,8 +354,7 @@ class Eyes:
 
 # ---------- inputs ----------
 def get_json(path, timeout=2):
-    with urllib.request.urlopen(API + path, timeout=timeout) as r:
-        return json.loads(r.read())
+    return daemon_link.get_json(API + path, timeout)
 
 
 def _post_raw(path, body=None, timeout=30):
