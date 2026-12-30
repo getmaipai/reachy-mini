@@ -2662,6 +2662,19 @@ def poll_due(loop, gap, now=None):
     return True
 
 
+def heat_fault():
+    """H9: the red fault eyes at 85 C or while the firmware is throttling for heat, or None when nothing is wrong."""
+    import thermal_shed
+    return ERROR if thermal_shed.SHED.fault else None
+
+
+def heat_line(comp, asleep):
+    """H9: the warm-up line, once per warm spell. Awake only: the robot never speaks asleep, and never over another line."""
+    import thermal_shed
+    if not asleep and not carry_line_must_wait(comp):
+        thermal_shed.SHED.warm_line(comp.say_clip)
+
+
 def touch_watch(comp):
     """Home mode: wake from an antenna touch without the daemon's own touch watcher, which is switched off with its startup app."""
     next_lock = 0.0
@@ -3110,6 +3123,7 @@ def main():
 
         # --- pick the look ---
         GUARD.tick()
+        heat_line(comp, asleep)
         if comp.home is not None and STOCK_GUARD.due():
             comp._run(STOCK_GUARD.tick)
         if not daemon_ok:
@@ -3118,6 +3132,8 @@ def main():
             look, ctx = ERROR, "motor stuck"
         elif safety_alarm.ACTIVE.is_set():
             look, ctx = ALARM, "safety alarm"       # asleep or awake: an alarm is shown
+        elif heat_fault():
+            look, ctx = ERROR, "too hot"            # asleep or awake: a heat fault is shown (H9)
         elif asleep:
             look, ctx = OFF, "asleep"
         elif sleepy_until:

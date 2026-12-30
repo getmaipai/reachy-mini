@@ -115,9 +115,22 @@ def declared_capabilities(eyes_ok, path=None, soft_word=False):
     return sorted(names)
 
 
-def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=None, capabilities=None):
+def thermal_state(shed=None):
+    """The heat block Home reads: the level name, the temperature, the vision rate and whether it is a fault.
+    None when nothing was measured, so the frame leaves the part out."""
+    import thermal_shed
+
+    try:
+        state = (shed or thermal_shed.SHED).state
+    except Exception:
+        return None
+    return state.as_frame() if state.temp_c is not None or state.fault else None
+
+
+def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=None, capabilities=None, thermal=None):
     """One state frame. muted: this robot has no mute. tracking: it follows a face only during a conversation.
-    asleep None means still starting; a talking robot with no known voice state is listening. A part not measured is left out."""
+    asleep None means still starting; a talking robot with no known voice state is listening. A part not measured is left out.
+    thermal is handed in as a ThermalState; left out, it is read from the shared governor (thermal_shed.SHED)."""
     body = state_frame.build_frame(
         connected=asleep is not None, resting=bool(asleep), in_turn=bool(talking), turn_state=voice, muted=False, tracking=bool(talking),
         reconnecting=bool(reconnecting), default_turn="listening", power=power or {"state": "unknown"}, health=health or {},
@@ -126,6 +139,9 @@ def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=No
         _mind_record("power", " ".join(f"{k}={v}" for k, v in power.items()))
     if health:
         _mind_record("health", str(health.get("state", "unknown")))
+    heat = thermal if thermal is not None else thermal_state()
+    if heat:
+        body["thermal"] = heat
     for missing, keys in ((not power, ("power", "on_battery", "battery_level")), (not health, ("health",))):
         if missing:
             for key in keys:

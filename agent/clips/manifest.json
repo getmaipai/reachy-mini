@@ -315,6 +315,20 @@
       "file": "char_9.wav",
       "sha256": "bde2b28e99cc102f11ed5203f2c288645cf270a9336be5b46475b522e3c95f4c",
       "duration_s": 1.2416666666666667
+    },
+    {
+      "id": "line.thermal",
+      "text": "I'm a little warm, so I'm going to take it easy for a bit.",
+      "file": "line_thermal_1.wav",
+      "sha256": "fd4101c5759bdb7e9f60f77e033080932f7296073e250516bf9b8a881224558d",
+      "duration_s": 4.116666666666666
+    },
+    {
+      "id": "line.thermal.2",
+      "text": "I'm getting warm. I'll slow down until I cool off.",
+      "file": "line_thermal_2.wav",
+      "sha256": "eddaf1486681fa9fc28261821c0c63d99f870864c1befc630f3c5500c3e35153",
+      "duration_s": 3.941666666666667
     }
   ]
 }
