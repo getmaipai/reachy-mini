@@ -92,6 +92,7 @@ SOFT_WINDOW_S = 8.0       # a quiet wake waits this long for Home (it drops afte
 WORDS_PER_HOUR = setting("AGENT_SOFT_WORDS_PER_HOUR", 120)  # words route: most quiet wakes in an hour, so a television costs the hub a bounded number of transcriptions
 import offline_alerts
 import head_control
+import body_features
 import home_channel
 import home_clips
 import media_words
@@ -1565,9 +1566,8 @@ class Companion:
 
     def _quiet(self, why, settle=0.3):
         """A quiet spell ended the conversation. With look to wake on, rest head up and watch; otherwise sleep."""
-        import home_client
 
-        on = home_client.BodyFeatures.stare[0] and not home_client.BodyFeatures.camera_off
+        on = body_features.BodyFeatures.stare[0] and not body_features.BodyFeatures.camera_off
         if not on or self.home is None or self.handled or GUARD.faulted or self.reconnecting():
             return self._sleep_home(why, settle)
         log(f"{why}: resting with the head up, watching for a look")
@@ -1617,12 +1617,11 @@ class Companion:
     def rest_tick(self, now, asleep):
         if self.resting is None:
             return
-        import home_client
 
         self.rest_notice_tick(now, asleep)
         if asleep or self.home.active:
             return self._end_rest()
-        on = home_client.BodyFeatures.stare[0] and not home_client.BodyFeatures.camera_off
+        on = body_features.BodyFeatures.stare[0] and not body_features.BodyFeatures.camera_off
         import thermal_shed
         if not on or self.handled or GUARD.faulted or thermal_shed.SHED.idle_still or now - self.resting > STARE_REST_MIN * 60:
             return self._sleep_home("done resting")
@@ -1812,13 +1811,12 @@ class Companion:
         if WAKE_WORD and not (self.listener and self.listener.poll() is None):
             return
         self.watcher_retry_at = time.monotonic() + 30
-        import home_client
 
         here = os.path.dirname(os.path.abspath(__file__))
         python = os.environ.get("AGENT_REACHY_PYTHON", "/venvs/apps_venv/bin/python")
         try:
             self.watcher = subprocess.Popen(
-                [python, "-u", os.path.join(here, "stare_watch.py"), home_client.BodyFeatures.stare[1]],
+                [python, "-u", os.path.join(here, "stare_watch.py"), body_features.BodyFeatures.stare[1]],
                 stdout=subprocess.PIPE, stderr=None, text=True, start_new_session=True)
         except OSError as ex:
             log(f"look to wake could not start ({type(ex).__name__}); say Hey Reachy instead")
@@ -1971,17 +1969,16 @@ class Companion:
         level = level if isinstance(level, str) and level in ("low", "medium", "high") else None
         if not (isinstance(stare, bool) or level or isinstance(vision, str)):
             return
-        import home_client
 
-        on, sensitivity = home_client.BodyFeatures.stare
+        on, sensitivity = body_features.BodyFeatures.stare
         on = stare if isinstance(stare, bool) else on
         on = on and os.environ.get("AGENT_WAKE_STARE") != "0"      # agent.env 0: never on this robot
         sensitivity = level or sensitivity
-        home_client.BodyFeatures.stare = (on, sensitivity)
+        body_features.BodyFeatures.stare = (on, sensitivity)
         if isinstance(vision, str):
-            home_client.BodyFeatures.camera_off = vision == "none"
+            body_features.BodyFeatures.camera_off = vision == "none"
         if self.home is not None:
-            self.home.features({"stare": [on, sensitivity], "camera_off": home_client.BodyFeatures.camera_off})
+            self.home.features({"stare": [on, sensitivity], "camera_off": body_features.BodyFeatures.camera_off})
 
     def home_command(self, kind, payload):
         """A command Home pushed down the channel. An offer, or a notice with its text, wakes a conversation, in which Home says its line.
@@ -2014,8 +2011,7 @@ class Companion:
                 media_words.set_enabled(follow)
             hands = values.get("robot.hand_gestures") if isinstance(values, dict) else None
             if isinstance(hands, bool):
-                import home_client
-                home_client.BodyFeatures.hand_gestures = hands
+                body_features.BodyFeatures.hand_gestures = hands
                 if self.home is not None:
                     self.home.features({"hand_gestures": hands})
             if isinstance(values, dict) and any(key.startswith("safety.alarm.") for key in values):
@@ -2026,23 +2022,19 @@ class Companion:
             care_mood_settings(values)
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
             if isinstance(on, bool):
-                import home_client
-
-                home_client.BodyFeatures.gaze_interest = on
+                body_features.BodyFeatures.gaze_interest = on
                 if self.home is not None:
                     self.home.features({"gaze_interest": on})
             import shared_look_runner
             line = shared_look_runner.command(values)
             if line is not None:
-                import home_client
-                home_client.BodyFeatures.follow_gaze = line
+                body_features.BodyFeatures.follow_gaze = line
                 if self.home is not None:
                     self.home.features({"follow_gaze": line})
             import smile_reflex
             enabled = smile_reflex.wanted(values)
             if enabled is not None:
-                import home_client
-                home_client.BodyFeatures.smile_reflex = enabled
+                body_features.BodyFeatures.smile_reflex = enabled
                 if self.home is not None:
                     self.home.features({"smile_reflex": enabled})
             return

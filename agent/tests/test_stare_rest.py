@@ -2,14 +2,15 @@
 import pytest
 
 import agent_service
+import body_features
 import home_client
 from test_home_mode import companion
 
 
 @pytest.fixture(autouse=True)
 def look_on(monkeypatch):
-    monkeypatch.setattr(home_client.BodyFeatures, "stare", (True, "medium"))
-    monkeypatch.setattr(home_client.BodyFeatures, "camera_off", False)
+    monkeypatch.setattr(body_features.BodyFeatures, "stare", (True, "medium"))
+    monkeypatch.setattr(body_features.BodyFeatures, "camera_off", False)
 
 
 def rig(monkeypatch):
@@ -35,8 +36,8 @@ def test_a_quiet_spell_rests_head_up_with_the_conversation_closed(monkeypatch):
 @pytest.mark.parametrize("stare,camera_off", [((False, "medium"), False), ((True, "medium"), True)])
 def test_off_or_camera_off_sleeps_as_before(monkeypatch, stare, camera_off):
     service, events = rig(monkeypatch)
-    monkeypatch.setattr(home_client.BodyFeatures, "stare", stare)
-    monkeypatch.setattr(home_client.BodyFeatures, "camera_off", camera_off)
+    monkeypatch.setattr(body_features.BodyFeatures, "stare", stare)
+    monkeypatch.setattr(body_features.BodyFeatures, "camera_off", camera_off)
     service._quiet("no one talked", 0.3)
     assert not service.resting and lowered(events)
 
@@ -73,9 +74,9 @@ def test_resting_ends_when_it_should(monkeypatch, change):
     service._quiet("no one talked", 0.3)
     now = service.resting
     if change == "switched_off":
-        monkeypatch.setattr(home_client.BodyFeatures, "stare", (False, "medium"))
+        monkeypatch.setattr(body_features.BodyFeatures, "stare", (False, "medium"))
     if change == "camera_off":
-        monkeypatch.setattr(home_client.BodyFeatures, "camera_off", True)
+        monkeypatch.setattr(body_features.BodyFeatures, "camera_off", True)
     if change == "woken":
         service.home.active = True
     service.rest_tick(now + 1, asleep=change == "asleep")
@@ -103,10 +104,10 @@ def test_look_to_wake_waits_for_home_to_say(monkeypatch):
         out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, cwd=here)
         assert out.stdout.strip() == expected, out.stderr
     fake = types.SimpleNamespace(home=None)
-    monkeypatch.setattr(home_client.BodyFeatures, "stare", (False, "medium"))
+    monkeypatch.setattr(body_features.BodyFeatures, "stare", (False, "medium"))
     monkeypatch.setenv("AGENT_WAKE_STARE", "0")
     agent_service.Companion.stare_settings(fake, {"robot.wake.stare": True})
-    assert home_client.BodyFeatures.stare[0] is False
+    assert body_features.BodyFeatures.stare[0] is False
 
 
 def test_rest_watch_is_thermally_paced_and_hot_rest_sleeps(monkeypatch):

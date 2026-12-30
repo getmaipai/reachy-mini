@@ -161,6 +161,7 @@ def test_camera_off_keeps_the_look_detector_off():
     import types
 
     import agent_service
+    import body_features
     import home_client
 
     sent = []
@@ -171,8 +172,8 @@ def test_camera_off_keeps_the_look_detector_off():
             sent.append(on)
 
     fake = types.SimpleNamespace(home=types.SimpleNamespace(features=lambda update: home_client.apply_features(Body(), update)))
-    home_client.BodyFeatures.stare = (False, "medium")
-    home_client.BodyFeatures.camera_off = False
+    body_features.BodyFeatures.stare = (False, "medium")
+    body_features.BodyFeatures.camera_off = False
     for values in ({"robot.wake.stare": True}, {"robot.vision": "none"}, {"robot.vision": "continual"}):
         agent_service.Companion.stare_settings(fake, values)
     assert sent == [True, False, True]

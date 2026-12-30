@@ -6,14 +6,15 @@ import types
 import pytest
 
 import agent_service
+import body_features
 import home_client
 from test_notify_gesture import LOG, played, resting_robot
 
 
 @pytest.fixture(autouse=True)
 def look_on(monkeypatch):
-    monkeypatch.setattr(home_client.BodyFeatures, "stare", (True, "medium"))
-    monkeypatch.setattr(home_client.BodyFeatures, "camera_off", False)
+    monkeypatch.setattr(body_features.BodyFeatures, "stare", (True, "medium"))
+    monkeypatch.setattr(body_features.BodyFeatures, "camera_off", False)
     monkeypatch.setattr(agent_service, "REST_NOTICE", "1")
 
 

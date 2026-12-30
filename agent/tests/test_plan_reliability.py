@@ -1,4 +1,7 @@
 """Offline behavior checks for the Reachy supervisor's work scheduling."""
+import os
+import subprocess
+import sys
 import threading
 
 import pytest
@@ -6,6 +9,8 @@ import pytest
 import agent_service
 import safety_alarm
 from test_home_notify import companion
+
+AGENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def test_plan_f3_busy_worker_keeps_wake_until_release():
@@ -157,3 +162,23 @@ def test_plan_f8_the_alarm_never_waits_for_its_own_sound(monkeypatch, tmp_path):
         release.set()
         safety_alarm.ACTIVE.clear()
     assert len(played) == 1, "a sound still waiting was played after Home cleared the alarm"
+
+
+def test_plan_f21_settings_do_not_load_the_voice_client_into_the_supervisor():
+    code = """
+import sys
+sys.path[:0] = ['.', 'tests']
+import conftest
+import agent_service
+from test_home_notify import companion
+c = companion()
+c.home = None
+c.resting = None
+c.home_command('settings_changed', {'values': {'robot.wake.stare': True, 'robot.hand_gestures': True,
+                                              'robot.gaze_interest': True, 'robot.vision': 'none'}})
+assert agent_service.body_features.BodyFeatures.hand_gestures
+print('home_client' in sys.modules)
+"""
+    done = subprocess.run([sys.executable, "-c", code], cwd=AGENT, capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split()[-1] == "False"
