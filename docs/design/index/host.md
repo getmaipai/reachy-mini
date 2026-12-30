@@ -8,7 +8,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/bench/replay_endpoint.py` (130): Replay recorded turns through the real LocalSttClient end-of-turn logic on a virtual clock (no robot, no wall 
 - `host/bench/script-20.json` (107): no header
 - `host/maipai_body/__init__.py` (74): MaiPai Reachy Mini's Python host: everything that touches the robot, behind the HAL seam in ``maipai_bot_host.
-- `host/maipai_body/app.py` (1544): MaiPai Reachy Mini's host app: the daemon's one running app, and a fake-body mode for development.
+- `host/maipai_body/app.py` (1550): MaiPai Reachy Mini's host app: the daemon's one running app, and a fake-body mode for development.
 - `host/maipai_body/brain_adapters.py` (90): Lazy Reachy services for the shared brain and setup framework.
 - `host/maipai_body/captions.py` (10): Caption rows: a reply cut into short lines, and the reply type that says how many characters a row holds and w
 - `host/maipai_body/cli.py` (268): Host setup and status commands.
@@ -34,9 +34,9 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_body/bodies/reachy_mini/fixtures/faces/face*` (3 files, .npy): no header (first: `face_center.npy`)
 - `host/maipai_body/bodies/reachy_mini/fixtures/faces/generate.py` (51): Draws the synthetic frames in this directory. Deterministic: same output every run.
 - `host/maipai_body/bodies/reachy_mini/fixtures/faces/no_face.npy` (2): no header
-- `host/maipai_body/expression/__init__.py` (38): The expression package: the primitive vocabulary, rendered on a body's HAL seam.
-- `host/maipai_body/expression/envelope.py` (91): The calibrated envelope: fractions of the profile's declared axis limits.
-- `host/maipai_body/expression/motion_worker.py` (672): S-EXPR-01R's one 50 Hz writer and bounded per-axis motion mixer.
+- `host/maipai_body/expression/__init__.py` (41): The expression package: the primitive vocabulary, rendered on a body's HAL seam.
+- `host/maipai_body/expression/envelope.py` (92): The calibrated envelope: fractions of the profile's declared axis limits.
+- `host/maipai_body/expression/motion_worker.py` (663): S-EXPR-01R's one 50 Hz writer and bounded per-axis motion mixer.
 - `host/maipai_body/expression/reachy_mini_renderer.py` (337): RM-02: the primitive table's Reachy Mini column (``dev.md`` section 5).
 - `host/maipai_body/link/__init__.py` (1): Brain link utilities.
 - `host/maipai_body/measure/` (package, 16 files): Bench measurement tooling for the design's section 12 rows (M-R1 to M-R5).. Modules: battery, bench, cue_motion, kws, link_loss, loop_bench, motion, netcapture, report, run_header, stamps, stand_in_hub, turn_driver, wake_doa, ...
