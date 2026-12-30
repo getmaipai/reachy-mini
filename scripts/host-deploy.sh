@@ -39,8 +39,9 @@ COMMIT="$(git rev-parse --short HEAD)"
 DIRTY=""; [ -n "$(git status --porcelain -- host)" ] && DIRTY="-dirty"
 REL="$BASE/releases/$COMMIT$DIRTY"
 mkdir -p "$BASE/releases"
-if [ ! -d "$REL" ]; then
-  mkdir -p "$REL"
+mkdir -p "$REL"
+# A dirty tree at one commit reuses the same release directory, so build into it every time.
+{
   if [ -n "${HOST_DEPLOY_BUILD:-}" ]; then
     RELEASE_DIR="$REL" bash -c "$HOST_DEPLOY_BUILD" || { echo "host-deploy: the build failed."; rm -rf "${REL:?}"; exit 1; }
   else
@@ -53,7 +54,7 @@ if [ ! -d "$REL" ]; then
       || { echo "host-deploy: the release holds different code from host/ (stale build cache). Deleted it; run host-deploy again."; rm -rf "${REL:?}"; exit 1; }
   done
   printf 'commit=%s%s\nat=%s\n' "$COMMIT" "$DIRTY" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$REL/DEPLOYED"
-fi
+}
 CUR="$(current)"
 if [ "$CUR" != "$REL" ]; then
   [ -n "$CUR" ] && ln -sfn "$CUR" "$BASE/previous"
