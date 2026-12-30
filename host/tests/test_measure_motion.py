@@ -199,6 +199,46 @@ def test_the_recorder_closes_its_feed_when_the_feed_itself_fails():
     assert feed.closed is True
 
 
+def test_plan_HC5_feed_recorder_logs_errors_and_bounds_samples(caplog):
+    """A feed that dies mid-run must leave a trace in the log, and a long run must
+    not grow the sample list forever."""
+    import logging
+
+    from maipai_body.measure.motion import FeedRecorder
+
+    class _DyingFeed:
+        def __init__(self, good_frames, boom):
+            self._frames = list(good_frames)
+            self._boom = boom
+            self.closed = False
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            if self._frames:
+                return self._frames.pop(0)
+            raise self._boom
+
+        def close(self):
+            self.closed = True
+
+    feed = _DyingFeed([_frame(i) for i in range(3)], OSError("socket gone"))
+    recorder = FeedRecorder()
+    with caplog.at_level(logging.WARNING, logger="maipai_body.measure.motion"):
+        recorder.run(_Client(feed))
+    assert feed.closed is True
+    assert len(recorder.samples) == 3
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert warnings, "a failed state feed must be logged, not swallowed"
+
+    bounded_feed = _DyingFeed([_frame(i) for i in range(25)], StopIteration())
+    bounded_feed._boom = StopIteration()
+    recorder = FeedRecorder(max_samples=10)
+    recorder.run(_Client(bounded_feed))
+    assert len(recorder.samples) == 10
+
+
 def test_axis_peaks_exceeding_limits_reports_both_sides_of_one_axis():
     both = [_s(0, pitch=math.radians(80)), _s(33, pitch=math.radians(-80))]
     exceeded = axis_peaks_exceeding_limits(REACHY_MINI_PROFILE, both)

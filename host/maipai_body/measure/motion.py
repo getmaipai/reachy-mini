@@ -9,12 +9,15 @@ The unit has no encoders: the state feed is the encoder stand-in
 
 from __future__ import annotations
 
+import logging
 import threading
 from dataclasses import dataclass, field
 from typing import Literal
 
 from maipai_body.bodies.reachy_mini.envelope import axis_bounds_rad
 from maipai_bot_host.hal.seam import BodyProfile, StateFrame
+
+logger = logging.getLogger(__name__)
 
 ONSET_THRESHOLD_RAD = 0.01
 SETTLE_THRESHOLD_RAD = 0.003
@@ -85,6 +88,7 @@ class FeedRecorder:
     """Collects typed samples from a seam ``StateFeed`` on a background thread."""
 
     samples: list[Sample] = field(default_factory=list)
+    max_samples: int = 100_000
     _stop: threading.Event = field(default_factory=threading.Event)
 
     def run(self, client, frequency: float = 30.0) -> None:
@@ -94,17 +98,22 @@ class FeedRecorder:
                 sample = sample_from_frame(frame)
                 if sample is not None:
                     self.samples.append(sample)
+                    overflow = len(self.samples) - self.max_samples
+                    if overflow > 0:
+                        del self.samples[:overflow]
                 if self._stop.is_set():
                     break
-        except Exception:
+        except StopIteration:
             pass
+        except Exception:
+            logger.warning("state feed failed while recording; keeping samples captured so far", exc_info=True)
         finally:
             close = getattr(feed, "close", None)
             if close is not None:
                 try:
                     close()
                 except Exception:
-                    pass
+                    logger.warning("state feed close failed after recording", exc_info=True)
 
     def latest_ns(self) -> int | None:
         """The feed's own stamp of the newest sample, or ``None`` before the first."""
