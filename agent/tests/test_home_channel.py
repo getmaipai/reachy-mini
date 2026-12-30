@@ -97,12 +97,88 @@ def test_the_address_is_the_channel_path_behind_homes_address():
 
 def test_plan_ah7_reconnect_delay_is_one_value():
     """The reconnect wait is a single delay in seconds, not a growing schedule."""
-    assert isinstance(home_channel.BACKOFF_S, float)
+    from websockets.asyncio.server import serve as ws_serve
+
+    backoff = 0.1
+    count = {"n": 0}
+    marks = []
+    got, ready = {}, threading.Event()
+
+    async def handler(ws):
+        count["n"] += 1
+        marks.append(("open", count["n"], time.monotonic()))
+        await ws.send(json.dumps({"type": "device-command", "id": f"{count['n']}:0:ab:u", "kind": "offer", "payload": {}}))
+        async for _ in ws:
+            if count["n"] == 1:
+                marks.append(("closed", 1, time.monotonic()))
+                await ws.close()
+                return
+
+    async def main():
+        async with ws_serve(handler, "127.0.0.1", 0) as server:
+            got["port"] = server.sockets[0].getsockname()[1]
+            ready.set()
+            await asyncio.Future()
+
+    threading.Thread(target=lambda: asyncio.run(main()), daemon=True).start()
+    assert ready.wait(5)
+    channel = home_channel.HomeChannel(FakeVoice(), lambda k, p: None, log=lambda *_: None,
+                                       url=f"ws://127.0.0.1:{got['port']}/api/devices/me/events", heartbeat_s=5, backoff=backoff)
+    channel.start()
+    try:
+        assert wait_for(lambda: count["n"] == 2)
+    finally:
+        channel.stop()
+
+    closed = [when for kind, _, when in marks if kind == "closed"]
+    reopened = [when for kind, n, when in marks if kind == "open" and n == 2]
+    assert closed and reopened
+    delay = reopened[0] - closed[0]
+    # A growing schedule would make the second wait several times longer; a single delay stays close to the configured value.
+    assert backoff <= delay < 3 * backoff, f"the reconnect wait drifted off the single delay: {delay:.3f}s for a {backoff}s backoff"
 
 
 def test_plan_ah8_no_unused_last_id():
-    """HomeChannel keeps no last_id property: the channel tracks that itself."""
+    """The channel itself remembers the last acknowledged command id, so after a drop Home must not see a
+    second client re-send a command that was already handled. HomeChannel keeps no last_id of its own; a
+    stray one on the seam would mean two sources of truth about what was handled."""
     assert not hasattr(home_channel.HomeChannel, "last_id")
+
+    from websockets.asyncio.server import serve as ws_serve
+
+    got, ready = {}, threading.Event()
+
+    async def handler(ws):
+        got["id"] = getattr(ws, "id", None)
+        command = {"type": "device-command", "id": "9:0:ab:u", "kind": "offer", "payload": {}}
+        await ws.send(json.dumps(command))
+        async for raw in ws:
+            frame = json.loads(raw)
+            got.setdefault("frames", []).append(frame)
+            if frame.get("type") == "ack" and frame.get("id") == "9:0:ab:u":
+                await ws.close()
+                return
+
+    async def main():
+        async with ws_serve(handler, "127.0.0.1", 0) as server:
+            got["port"] = server.sockets[0].getsockname()[1]
+            ready.set()
+            await asyncio.Future()
+
+    threading.Thread(target=lambda: asyncio.run(main()), daemon=True).start()
+    assert ready.wait(5)
+    url = f"ws://127.0.0.1:{got['port']}/api/devices/me/events"
+    channel = home_channel.HomeChannel(FakeVoice(), lambda k, p: None, log=lambda *_: None,
+                                       url=url, heartbeat_s=5, backoff=0.1)
+    channel.start()
+    try:
+        def closed_then_reopened():
+            frames = got.get("frames", [])
+            return (any(f.get("type") == "ack" and f.get("id") == "9:0:ab:u" for f in frames)
+                    and len([f for f in frames if f.get("type") == "ack" and f.get("id") == "9:0:ab:u"]) == 2)
+        assert wait_for(closed_then_reopened), f"no ack on the second connection: {got.get('frames', [])}"
+    finally:
+        channel.stop()
 
 
 def test_it_reconnects_after_the_connection_drops():
