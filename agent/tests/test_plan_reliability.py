@@ -107,7 +107,7 @@ def test_plan_f18_a_channel_wake_takes_its_turn_behind_the_worker(monkeypatch, k
     assert wakes == [worker]
 
 
-def test_plan_f8_a_long_announce_still_sends_heartbeats(monkeypatch):
+def test_f8_a_long_announce_still_sends_heartbeats(monkeypatch):
     comp = companion()
     sent, beaten = [], threading.Event()
 
@@ -128,7 +128,7 @@ def test_plan_f8_a_long_announce_still_sends_heartbeats(monkeypatch):
     assert sent and sent[0]["type"] == "heartbeat" and sent[0]["device_time"].endswith("Z")
 
 
-def test_plan_f8_the_alarm_never_waits_for_its_own_sound(monkeypatch, tmp_path):
+def test_f8_the_alarm_never_waits_for_its_own_sound(monkeypatch, tmp_path):
     comp = companion()
     playing, release, played, stops = threading.Event(), threading.Event(), [], []
 
@@ -164,7 +164,7 @@ def test_plan_f8_the_alarm_never_waits_for_its_own_sound(monkeypatch, tmp_path):
     assert len(played) == 1, "a sound still waiting was played after Home cleared the alarm"
 
 
-def test_plan_f21_settings_do_not_load_the_voice_client_into_the_supervisor():
+def test_f21_settings_do_not_load_the_voice_client_into_the_supervisor():
     code = """
 import sys
 sys.path[:0] = ['.', 'tests']
