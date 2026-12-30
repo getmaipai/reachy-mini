@@ -112,7 +112,7 @@ def test_it_is_off_by_default_and_switches_on_from_robot_toml():
     from maipai_body.robot_config import RobotConfig, build_brain
 
     assert RobotConfig().packages.home_assistant.enabled is False and [h for h in build_brain(RobotConfig()).handlers if type(h).__name__ not in ("LocalTools", "WebSearchGate", "ChatMemoryGate")] == []
-    cfg = RobotConfig.model_validate({"packages": {"home_assistant": {"enabled": True, "url": "https://ha.example.com"}}})
+    cfg = RobotConfig.model_validate({"packages": {"home_assistant": {"enabled": True, "url": "https://homeassistant.local"}}})
     assert len([h for h in build_brain(cfg).handlers if type(h).__name__ not in ("LocalTools", "WebSearchGate", "ChatMemoryGate")]) == 1
 
 
@@ -210,7 +210,7 @@ def test_a_plain_http_address_with_a_token_needs_an_explicit_opt_in_unless_it_is
         HomeAssistant("http://192.0.2.20:8123")
     HomeAssistant("http://192.0.2.20:8123", allow_plain_http=True)
     HomeAssistant("http://127.0.0.1:8123")
-    HomeAssistant("https://ha.example.com")
+    HomeAssistant("https://homeassistant.local")
 
 
 def test_an_unidentified_speaker_cannot_use_it_unless_the_owner_allowed_that():
@@ -231,3 +231,41 @@ def test_only_listed_adults_can_use_it_and_never_while_a_child_is_near():
     near[0] = True
     assert "child" in ha.handle("home assistant lights on", "alex")
     assert len(session.posts) == 1
+
+
+# ---- only a local Home Assistant and a local picture model unless the owner allows more ----------------------
+
+
+def test_plan_hp7_public_host_refused_without_allow_remote():
+    from maipai_body.robot_config import RobotConfig, build_brain
+
+    def config(**ha):
+        return RobotConfig.model_validate({"packages": {"home_assistant": {"enabled": True, **ha}}})
+
+    with pytest.raises(HomeAssistantError, match="allow_remote"):
+        build_brain(config(url="https://ha.example.com"))
+    build_brain(config(url="https://ha.example.com", allow_remote=True))
+    for local in ("https://192.0.2.20:8123", "https://homeassistant.local:8123", "https://homeassistant", "https://[::1]:8123",
+                  "https://100.64.0.7:8123", "https://ha.tail1234.ts.net"):
+        build_brain(config(url=local))
+
+
+def test_plan_hp7_a_camera_picture_never_reaches_a_remote_model_without_allow_remote():
+    from maipai_body.robot_config import RobotConfig, build_brain
+
+    def handler(model_url, **ha):
+        cfg = RobotConfig.model_validate(
+            {"llm": {"url": model_url, "model": "m"},
+             "packages": {"home_assistant": {"enabled": True, "url": "http://192.0.2.20:8123", "allow_plain_http": True,
+                                             "allow_unidentified": True, "cameras": {"front door": "camera.front_door"}, **ha}}}
+        )
+        return next(h for h in build_brain(cfg).handlers if type(h).__name__ == "HomeAssistant")
+
+    remote = handler("https://models.example.com/v1")
+    session = Session(get=lambda url, kw: Resp(content=JPEG))
+    remote._session = session
+    assert "allow_remote" in remote.handle("home assistant, what do you see on the front door camera")
+    assert session.gets == []  # the picture is not even fetched
+    assert remote._ask_model is None
+    assert handler("https://models.example.com/v1", allow_remote=True)._ask_model is not None
+    assert handler("http://127.0.0.1:1234/v1")._ask_model is not None

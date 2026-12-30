@@ -32,6 +32,7 @@ class HomeAssistantConfig(StrictModel):
     trigger: str = "home assistant"  # a request that starts with these words goes to Home Assistant
     cameras: dict[str, str] = Field(default_factory=dict)  # spoken name -> camera entity, for example front door = "camera.front_door"
     allow_plain_http: bool = False  # an http:// address on your home network sends the token in clear text; off unless you accept that
+    allow_remote: bool = False  # an address outside your home network, for Home Assistant or the model that reads camera pictures
     allow_unidentified: bool = False  # the robot recognizes nobody on its own: only when true may a turn with no named speaker use it
     speakers: list[str] = Field(default_factory=list)  # lowercase names allowed to use it; empty means any named speaker
 
@@ -191,6 +192,8 @@ def build_brain(config: RobotConfig, **home_dependencies):
                 cameras=ha.cameras,
                 language=config.home.language,
                 allow_plain_http=ha.allow_plain_http,
+                allow_remote=ha.allow_remote,
+                model_url=config.llm.url,
                 allow_unidentified=ha.allow_unidentified,
                 speakers=ha.speakers,
                 child_present=child_gate.any_present,

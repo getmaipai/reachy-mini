@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import ipaddress
 import os
 import re
 import unicodedata
@@ -30,6 +31,23 @@ class HomeAssistantError(RuntimeError):
     """A plain message the robot can say: what went wrong and what to do."""
 
 
+_LOCAL_SUFFIXES = (".local", ".lan", ".home", ".home.arpa", ".internal", ".localhost", ".ts.net")
+_TAILNET = ipaddress.ip_network("100.64.0.0/10")
+
+
+def is_local_url(url: str) -> bool:
+    """Whether ``url`` names this computer or the home network, judged from the text alone (no lookup is made)."""
+    host = (urlsplit(url).hostname or "").rstrip(".")
+    try:
+        address = ipaddress.ip_address(host.split("%", 1)[0])
+    except ValueError:
+        # A bare name has no dot; an all-digit or hex one is an address written another way, so it does not count.
+        if "." not in host:
+            return bool(host) and not re.fullmatch(r"\d+|0x[0-9a-f]+", host)
+        return host.endswith(_LOCAL_SUFFIXES)
+    return address.is_loopback or address.is_link_local or address.is_private or address in _TAILNET
+
+
 def _scrub_speech(text: object) -> str:
     """Text the robot will say: no brackets or angle brackets (reply tags), no hidden or control characters, a length limit."""
     swapped = str(text).replace("[", " ").replace("]", " ").replace("<", " ").replace(">", " ")
@@ -53,12 +71,20 @@ class HomeAssistant:
         allow_unidentified: bool = False,
         speakers: list[str] | None = None,
         child_present: Callable[[], bool] | None = None,
+        allow_remote: bool = False,
+        model_url: str = "",
     ) -> None:
         parts = urlsplit(url)
         if parts.scheme not in {"http", "https"} or not parts.hostname:
             raise HomeAssistantError("The Home Assistant address must start with http:// or https://. Fix url under [packages.home_assistant] in robot.toml.")
         if parts.scheme == "http" and parts.hostname not in {"127.0.0.1", "localhost", "::1"} and not allow_plain_http:
             raise HomeAssistantError("The Home Assistant token would travel in clear text. Use an https:// address, or set allow_plain_http = true under [packages.home_assistant] if you accept that on your home network.")
+        if not allow_remote and not is_local_url(url):
+            raise HomeAssistantError("That Home Assistant address is not on your home network. Use its local address, or set allow_remote = true under [packages.home_assistant] in robot.toml if you accept that.")
+        # A camera picture leaves home only when the owner allowed it.
+        self._model_is_remote = bool(model_url) and not allow_remote and not is_local_url(model_url)
+        if self._model_is_remote:
+            ask_model = None
         self.allow_unidentified = allow_unidentified
         self.speakers = [name.lower() for name in (speakers or [])]
         self._child_present = child_present
@@ -170,6 +196,8 @@ class HomeAssistant:
         return data
 
     def describe_camera(self, entity: str, request: str) -> str:
+        if self._model_is_remote:
+            raise HomeAssistantError("Your model is not on your home network, so no camera picture is sent to it. Set a local model under [llm], or set allow_remote = true under [packages.home_assistant] in robot.toml.")
         if self._ask_model is None:
             raise HomeAssistantError("No picture-reading model is set up, so I cannot describe a camera. Set the model under [llm] in robot.toml.")
         jpeg = self.snapshot(entity)
