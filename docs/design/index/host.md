@@ -10,7 +10,6 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_body/__init__.py` (74): MaiPai Reachy Mini's Python host: everything that touches the robot, behind the HAL seam in ``maipai_bot_host.
 - `host/maipai_body/app.py` (1550): MaiPai Reachy Mini's host app: the daemon's one running app, and a fake-body mode for development.
 - `host/maipai_body/brain_adapters.py` (90): Lazy Reachy services for the shared brain and setup framework.
-- `host/maipai_body/captions.py` (10): Caption rows: a reply cut into short lines, and the reply type that says how many characters a row holds and w
 - `host/maipai_body/cli.py` (268): Host setup and status commands.
 - `host/maipai_body/host_seams.py` (73): What this robot hands the shared speech package (maipai-bot-host 0.11.0): six seams, filled once from ``maipai
 - `host/maipai_body/network_facts.py` (25): What only this robot's host adds to the shared Network page (commons ``maipai_bot_host.network_page``).
