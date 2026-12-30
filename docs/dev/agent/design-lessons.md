@@ -930,3 +930,10 @@ When awake idle is quiet, thermal shedding now halves the auto-sleep quiet windo
 - **Where the daemon is:** `daemon_link.py` holds its address (`AGENT_API`), its Pythons and a kept-open read. The look-around had its own copy of the address and ignored `AGENT_API`.
 - **What we assume about Pollen:** app version, move lengths and journal patterns are in `agent/data/pollen.json`. Prove a new Pollen version on a robot, then change that file.
 - **Child processes:** wait on every one, close the agent's copy of its log handle, and never read from one without a time limit. One bad camera frame ended look to wake until a restart.
+
+## Nothing long may hold the main loop or Home's channel (2026-12-30)
+
+- **One queue:** wake and sleep work, including wakes asked from Home's channel thread, runs in order on one worker. The same work twice in a row runs once. The stock app check has its own thread.
+- **Alarm:** its sounds play on their own thread (`safety_alarm.PlayQueue`), so "stop", "cleared" and the main loop never wait for a sound.
+- **Announce, still open:** the shared channel acknowledges a command when its handler returns, so an announce still holds the channel thread. The agent sends heartbeats meanwhile, but the next command (an alarm too) waits. Fixing that needs a later acknowledgement in commons `bot-host`.
+- Tests: `agent/tests/test_plan_reliability.py`. Not yet proven on a robot.

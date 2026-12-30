@@ -4,6 +4,7 @@ import pathlib
 import subprocess
 
 import agent_service
+import body_features
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -126,7 +127,7 @@ def test_home_sleep_ends_the_session_and_lowers_the_head(monkeypatch):
     service = companion(monkeypatch, events)
     import home_client
 
-    monkeypatch.setattr(home_client.BodyFeatures, "stare", (False, "medium"))     # look to wake on rests instead (test_stare_rest)
+    monkeypatch.setattr(body_features.BodyFeatures, "stare", (False, "medium"))     # look to wake on rests instead (test_stare_rest)
     service.home.active = True
     service._sleep()
     posts = [path for kind, path in events if kind == "post"]

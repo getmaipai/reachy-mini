@@ -25,7 +25,7 @@ def _command(event_id: str, kind: str, payload=None) -> str:
             "kind": kind,
             "payload": payload or {},
             "issued_at": "2026-10-06T12:00:00Z",
-            "expires_at": "2026-10-07T12:00:00Z",
+            "expires_at": "2099-01-01T00:00:00Z",
             "hlc": "1:0:abcdef",
         }
     )

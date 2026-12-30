@@ -47,6 +47,7 @@ from maipai_bot_host.presence import source_feed
 from maipai_bot_host.speech import duplex_wire
 from maipai_bot_host.presence.source_feed import CLIP_MAX_S, CLIPS_PER_SESSION  # noqa: F401  (the tests read them here)
 
+import body_features
 import home_clips
 import care_mood_unit
 import dashboard_link
@@ -199,17 +200,8 @@ Player = DuplexPlayer      # the played-position tracker is shared by every bot 
 PIPE_QUEUE = 50           # lines waiting for the body helper; when full the oldest audio line goes, never a command
 
 
-class BodyFeatures:
+class BodyFeatures(body_features.BodyFeatures):
     """Run the daemon's installed Reachy SDK in its own Python process."""
-
-    gaze_interest = False      # robot.gaze_interest (HUM-95), kept across helper restarts: look only at detected things
-
-    hand_gestures = False      # robot.hand_gestures (HUM-95), kept the same way
-    smile_reflex = False       # robot.perception.attributes with continual vision, default off
-
-    # robot.wake.stare and its sensitivity: agent.env at start, then whatever Home says
-    stare = (os.environ.get("AGENT_WAKE_STARE") == "1", os.environ.get("AGENT_WAKE_STARE_SENSITIVITY") or "medium")
-    camera_off = False         # robot.vision is none: no look detector whatever the switch says
 
     def set_stare(self, on, sensitivity="medium"):
         type(self).stare = (bool(on), sensitivity)
@@ -226,8 +218,6 @@ class BodyFeatures:
         type(self).gaze_interest = bool(on)
         if self.proc and self.proc.poll() is None:
             self._enqueue(json.dumps({"command": "gaze_interest", "on": bool(on)}) + "\n")
-
-    follow_gaze = None         # robot.follow_gaze (HUM-84): the last line for the helper, kept across restarts
 
     def set_follow_gaze(self, line):
         type(self).follow_gaze = line
