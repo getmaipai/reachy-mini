@@ -97,7 +97,7 @@ def test_nothing_heard_says_it_is_still_trying(monkeypatch):
     service, clock = away(monkeypatch, FakeLocal(None))
     service._wake_and_chat("wake word")
     service._wake_and_chat("wake word")
-    assert service.said_lines == ["brain.lost", "brain.retry", "brain.retry"]
+    assert service.said_lines == ["brain.lost", "brain.retry"]     # one line per try: told, then still trying
 
 
 def test_stop_lies_the_robot_down(monkeypatch):

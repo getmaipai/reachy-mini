@@ -807,7 +807,6 @@ def start_discovery():
                              socket.inet_aton(discovery.GROUP) + socket.inet_aton("0.0.0.0"))
             sock.settimeout(1.0)
             last_tick = time.monotonic()
-            last_lost_clip = -1e30
             while True:
                 before = rediscovery.address
                 discovery.listen_once(sock, rediscovery)
@@ -818,16 +817,11 @@ def start_discovery():
                     last_tick = now
                     for event in rediscovery.tick():
                         if event == ("lost",):
-                            log("brain lost")
-                            if now - last_lost_clip >= 300.0:
-                                play_clip_id(pack, "brain.lost")
-                                last_lost_clip = now
+                            log("brain lost")           # said only to someone who talks to it
                         elif event[0] in ("found", "repoint"):
                             _, ip, port = event
                             log(f"brain {event[0]} at {ip}:{port}")
                             os.environ["AGENT_BRAIN_ADDRESS"] = ip
-                            if event[0] == "found":
-                                play_clip_id(pack, "brain.back")
         except Exception as ex:
             log(f"discovery is off: {ex}")
 
@@ -1070,6 +1064,9 @@ class HomeVoice:
         self._say(reply_listen.said_command(text))
 
 
+# Wakes no person asked for: a lost Home is not announced to them.
+NOBODY_ASKED = ("revive", "resume", "announce", "question asked", "soft word", "look")
+SEARCH_PAUSE = threading.Event().wait      # the pause between the steps of the antenna wave
 RECONNECT_S = 120.0          # how long a dropped Home connection is retried before the robot lies down
 RECONNECT_FIRST_S, RECONNECT_EVERY_S = 5.0, 8.0
 REST_SOUND_LOG = os.environ.get("AGENT_REST_SOUND_LOG") == "1"     # log-only: a short loud sound at rest is named in the log, nothing moves
@@ -1334,7 +1331,7 @@ class Companion:
             log("waking up (soft word): quiet, no sound and no head move, until MaiPai Home says the words were for the robot")
         else:
             log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
-        self.asked = not offline
+        self.asked = not offline and why not in NOBODY_ASKED
         move = not (GUARD.faulted or self.handled or why == "soft word")   # stuck, held or fallen: it still hears and answers, without moving; a soft word lifts the head only once Home takes it up
         if why != "soft word":
             with self._quiet_check_lock():
@@ -1384,12 +1381,14 @@ class Companion:
         now = time.monotonic()
         self.reconnect_until, self.retry_at, self.sway = now + RECONNECT_S, now + RECONNECT_FIRST_S, None
         self.reconnect_since = now
-        if not self.told_away:
+        first = not self.told_away
+        if first:
             self.told_away = True
             self.say_clips(["brain.lost"])      # said before listening, so it does not hear itself
         answer = self.local.handle(self.local.listen())
         if answer is None:
-            self.say_clips(["brain.retry"])
+            if not first:                       # one line a try
+                self.say_clips(["brain.retry"])
             return
         name, clips = answer
         log(f"local command: {name}")
@@ -1861,11 +1860,9 @@ class Companion:
         self.home_gone = self.home_gone or unreachable
         if unreachable and self.local is not None:
             self.local.warm()                  # loaded now, so the next wake is heard at once
-        if unreachable and not self.told_away:
+        if unreachable and asked:              # nobody talking, nothing said (owner, 2026-12-30): the antennas show it
+            self.say_clip("brain.retry" if self.told_away else "brain.lost")
             self.told_away = True
-            self.say_clip("brain.lost")        # plain words, once per outage
-        elif unreachable and asked:
-            self.say_clip("brain.retry")       # a wake is always answered
         if (unreachable and asked) or (not self.reconnecting() and (unreachable or why.startswith(DROPPED))):
             log(f"lost Home: staying up and reconnecting for up to {RECONNECT_S:g} s")
             self.reconnect_until, self.retry_at, self.sway = now + RECONNECT_S, now + RECONNECT_FIRST_S, None
@@ -1883,7 +1880,7 @@ class Companion:
             self._run(self._sleep_home, "Home did not come back")
         elif now >= self.retry_at:
             self.retry_at = now + RECONNECT_EVERY_S
-            self._sway()
+            self._search_wave()
             # A retry never takes the microphone: the client connects first and says ANSWERED, and only then
             # home_answered() hands the microphone over. The robot keeps hearing its name through an outage.
             # With local commands and Home known away, the check-in says when Home is back.
@@ -2107,6 +2104,36 @@ class Companion:
         self.channel = home_channel.HomeChannel(home_channel.ChannelSession(), self.home_command, log=log)
         self.channel.start()
         return self.channel
+
+    def _search_wave(self):
+        """While Home is away: the antennas wave once per retry, and end where they were, so no new angle is held."""
+        if GUARD.faulted or self.handled:
+            return
+        running = getattr(self, "waving", None)
+        if running is not None and running.is_alive():
+            return
+        try:
+            start = get_json("/api/state/full?with_antenna_positions=true")["antennas_position"]
+            right, left = float(start[0]), float(start[1])
+        except Exception as ex:
+            log(f"could not read the antennas to wave them while reconnecting: {ex}")
+            return
+
+        from maipai_bot_host.speech.offline_rules import SEARCH_WAVE
+        self.swayed_until = time.monotonic() + sum(step[2] for step in SEARCH_WAVE) + 0.2      # lying down waits for it
+
+        def wave():
+            try:
+                for d_right, d_left, seconds in SEARCH_WAVE:
+                    TOUCH.quiet()              # our own movement, not a hand on an antenna
+                    post("/api/move/goto", {"antennas": [right + d_right, left + d_left], "duration": seconds,
+                                            "interpolation": "minjerk"})
+                    SEARCH_PAUSE(seconds)
+            except Exception as ex:
+                log(f"could not wave the antennas while reconnecting: {ex}")
+
+        self.waving = threading.Thread(target=wave, daemon=True)
+        self.waving.start()
 
     def _sway(self):
         """A slow look to one side and then the other while waiting: never sitting up frozen."""

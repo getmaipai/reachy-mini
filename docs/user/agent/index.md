@@ -45,7 +45,7 @@ Here is what a person sees and hears as the computer warms up. At about 70 C it 
 - **Answers how it is.** With MaiPai Home answering, you can ask "how's your battery?" or "is everything OK?". It answers from its own readings. Time left is a guess from the voltage, and it has no percentage to give.
 - **Says what you should know.** MaiPai Home can have it speak up, for example about a low battery, in your companion's voice. It waits while someone is talking. This needs a MaiPai Home with robot notices.
 - **Sounds a home alarm.** When MaiPai Home reports a home alarm, such as smoke, the robot plays a chime and says the alarm line in your companion's voice. It is loud on purpose, it plays even when the robot is asleep, and it repeats until MaiPai Home says the alarm is over. This needs MaiPai Home answering. It is built and tested off the robot, and not yet proven on a robot.
-- **Still warns you without Home.** If MaiPai Home cannot be reached, the robot says it itself when its battery has been low for two minutes, and again, more urgently, when it is almost empty. Each is said once until you plug it in. It also says when it has lost its connection, and calls for help when it falls over.
+- **Still warns you without Home.** If MaiPai Home cannot be reached, the robot says it itself when its battery has been low for two minutes, and again, more urgently, when it is almost empty. Each is said once until you plug it in. It also calls for help when it falls over.
 - **Moves gently on a low battery.** When the battery is low, every motor moves at half speed until you plug it in. While you hold or carry the robot, nothing moves it at all, whichever app asks. It still hears you and answers.
 
 ## Notices what happens to it
@@ -76,7 +76,7 @@ It tilts its head at most three times in ten minutes. After two tilts in a row t
 
 Turn on the robot setting for time-sensitive notices and Reachy wakes up and says a notice out loud when one arrives. It says only notices that are not private. For a private notice it stays quiet, and the notice waits in the app. This needs MaiPai Home.
 
-If the robot cannot reach MaiPai Home, it says it cannot reach its brain and keeps its head up while it tries again for two minutes. Say “Hey Reachy” at any time and it answers. It says “I’m back” when MaiPai Home returns. Until then it cannot tell the time or set a timer, unless you turn on `AGENT_LOCAL_COMMANDS` (tested on a robot with recorded audio only): then say “Hey Reachy”, and after that “what time is it”, “timer”, “louder”, “quieter” or “stop”. Set `AGENT_TIMEZONE` (for example `America/New_York`) so it tells your local time.
+If the robot cannot reach MaiPai Home, it says nothing on its own. It keeps its head up and gently waves its antennas, one then the other, while it tries again for two minutes. If you talk to it during that time, it tells you it cannot reach its brain. It says “I’m back” only if it had told you that. Until then it cannot tell the time or set a timer, unless you turn on `AGENT_LOCAL_COMMANDS` (tested on a robot with recorded audio only): then say “Hey Reachy”, and after that “what time is it”, “timer”, “louder”, “quieter” or “stop”. Set `AGENT_TIMEZONE` (for example `America/New_York`) so it tells your local time.
 
 You can ask Home to look into what is on the TV. While it works on that, Reachy sends Home a few seconds of what it hears, up to six times. Home turns the sound into words to find names and clues, then drops it. Reachy does this only when an adult asks. It needs MaiPai Home.
 

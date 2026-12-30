@@ -187,3 +187,37 @@ def test_a_reconnect_does_not_chime_but_a_persons_wake_still_does(monkeypatch):
     assert service.home_hearing() is False and len(rang) == 1       # the reconnect is silent
     service._wake_and_chat("wake word")
     assert service.home_hearing() is True and len(rang) == 2
+
+
+def test_losing_home_with_nobody_talking_is_silent_both_ways(monkeypatch):
+    service, clock = rig(monkeypatch)
+    service.home.active = True
+    service.asked = False
+    service.home_closed(DOWN)
+    assert service.spoken == [] and service.reconnecting()
+    service.reconnected()
+    service.home_status("back")
+    assert service.spoken == []
+
+
+@pytest.mark.parametrize("why", ["revive", "resume", "announce", "soft word", "look", "question asked"])
+def test_a_wake_no_person_asked_for_does_not_announce_the_outage(monkeypatch, why):
+    service, clock = rig(monkeypatch)
+    service._wake_and_chat(why)
+    service.home_closed(DOWN)
+    assert service.spoken == []
+
+
+def test_each_retry_waves_the_antennas_and_leaves_them_where_they_were(monkeypatch):
+    service, clock = rig(monkeypatch)
+    posts = []
+    monkeypatch.setattr(agent_service, "post", lambda path, body=None, timeout=30: posts.append((path, body)))
+    monkeypatch.setattr(agent_service, "get_json", lambda path: {"antennas_position": [0.1, -0.1], "head_pose": {}})
+    monkeypatch.setattr(agent_service.threading, "Thread", lambda target, args=(), daemon=True, **_k: type("T", (), {"start": lambda self: target(*args), "is_alive": lambda self: False})())
+    monkeypatch.setattr(agent_service, "SEARCH_PAUSE", lambda seconds: None)
+    service.home_closed(DOWN)
+    clock[0] += 9
+    service.reconnect_tick(asleep=False)
+    waves = [body["antennas"] for path, body in posts if path == "/api/move/goto" and "antennas" in body]
+    assert len(waves) >= 3 and waves[0] != [0.1, -0.1] and waves[-1] == [0.1, -0.1]
+    assert not any("head_pose" in body for _p, body in posts if body)
