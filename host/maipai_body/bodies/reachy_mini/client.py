@@ -465,11 +465,11 @@ class ReachyMiniStateFeed:
         sees ``ConnectionClosed`` from our own handshake and carries on quietly; a socket
         that dies on its own still raises ``BodyLost`` through ``__next__``.
         """
+        self._closed_by_us = True  # set first: a reader on another thread sees the close as ours
         try:
             self._ws.close()
         except ConnectionClosed:
             pass  # already gone: the goal was reached, nothing to report
-        self._closed_by_us = True
 
 
 def daemon_state_to_sample(data: dict[str, Any]) -> dict[str, Any]:
