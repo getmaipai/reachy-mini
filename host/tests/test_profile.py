@@ -57,6 +57,43 @@ def test_host_antenna_rates_do_not_exceed_agent_limit():
     assert _RATE_LIMITS["antenna_left"] <= 60.0 * 3.141592653589793 / 180.0
     assert _RATE_LIMITS["antenna_right"] <= 60.0 * 3.141592653589793 / 180.0
 
+
+def test_plan_TD3_host_limits_within_agent_range():
+    """Host rate and acceleration limits do not exceed the agent's joint limits."""
+    import math
+    from maipai_body.expression.motion_worker import _RATE_LIMITS, _ACCEL_LIMITS
+
+    # Agent antenna: speed=60 deg/s, accel=240 deg/s^2
+    agent_antenna_speed_rad = math.radians(60.0)
+    agent_antenna_accel_rad = math.radians(240.0)
+
+    # Host antenna rates must be <= agent antenna speed
+    assert _RATE_LIMITS["antenna_left"] <= agent_antenna_speed_rad
+    assert _RATE_LIMITS["antenna_right"] <= agent_antenna_speed_rad
+
+    # Host antenna accelerations must be <= agent antenna acceleration
+    assert _ACCEL_LIMITS["antenna_left"] <= agent_antenna_accel_rad
+    assert _ACCEL_LIMITS["antenna_right"] <= agent_antenna_accel_rad
+
+    # Agent HEAD/BODY: speed=120 deg/s, accel=700 deg/s^2
+    agent_head_speed_rad = math.radians(120.0)
+    agent_head_accel_rad = math.radians(700.0)
+
+    # Host head rates must be <= agent HEAD speed
+    assert _RATE_LIMITS["head_pitch"] <= agent_head_speed_rad
+    assert _RATE_LIMITS["head_yaw"] <= agent_head_speed_rad
+    assert _RATE_LIMITS["head_roll"] <= agent_head_speed_rad
+
+    # Host head accelerations must be <= agent HEAD acceleration
+    assert _ACCEL_LIMITS["head_pitch"] <= agent_head_accel_rad
+    assert _ACCEL_LIMITS["head_yaw"] <= agent_head_accel_rad
+    assert _ACCEL_LIMITS["head_roll"] <= agent_head_accel_rad
+
+    # Host body_yaw rate must be <= agent BODY speed
+    assert _RATE_LIMITS["body_yaw"] <= agent_head_speed_rad
+    assert _ACCEL_LIMITS["body_yaw"] <= agent_head_accel_rad
+
+
 def test_capabilities_match_the_vocabulary_ids():
     """The profile declares only ids in the pinned shared vocabulary."""
     from maipai_body.host_seams import SPEC_VERSION

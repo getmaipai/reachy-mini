@@ -642,8 +642,8 @@ _ACCEL_LIMITS = {
     "head_yaw": 4.0,
     "head_pitch": 4.0,
     "head_roll": 4.0,
-    "antenna_left": 8.0,
-    "antenna_right": 8.0,
+    "antenna_left": math.radians(240.0),  # the agent's antenna limit (agent/joint_limits.py)
+    "antenna_right": math.radians(240.0),
     "body_yaw": 4.0,
 }
 
