@@ -113,7 +113,6 @@ class MotionWorker:
         self._initialized_axes: set[str] = set()
         self._release_axes: set[str] = set()
         self._force_write = False
-        self._release_axes: set[str] = set()
         self._stopped = False
         self._safety_stop = threading.Event()
         self._running = False
@@ -271,15 +270,12 @@ class MotionWorker:
     def clear_layer(self, layer: MotionLayer) -> None:
         with self._lock:
             old = self._requests[layer]
-            self._release_axes.update(
-                old.target.axes() if old.target.owned_axes is None else old.target.owned_axes
-            )
+            released = old.target.axes() if old.target.owned_axes is None else old.target.owned_axes
+            # Keep whatever an earlier clear in the same tick window queued.
+            self._release_axes |= set(released)
             self._requests[layer] = _Request(MotionTarget(), old.target, self._clock(), 0.0, False)
             self._requests[layer].active = False
             self._force_write = False
-            self._release_axes = set(
-                old.target.axes() if old.target.owned_axes is None else old.target.owned_axes
-            )
             if self._sequence_layer == layer:
                 self._sequence.clear()
                 self._sequence_layer = None
@@ -569,11 +565,6 @@ class MotionWorker:
             antennas=antennas,
             owned_axes=frozenset(("head_pitch", "antenna_left", "antenna_right")),
         )
-        request = self._requests[MotionLayer.EXPRESSION]
-        if request.active and request.target.owns("head_pitch"):
-            # Speech modulation only substitutes the pitch axis while an
-            # explicit speak primitive owns the expression layer.
-            pass
 
     def _is_relaxing(self, target: dict[str, float]) -> bool:
         return any(abs(value) < abs(self._output[axis]) - 1e-8 for axis, value in target.items())

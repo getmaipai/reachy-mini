@@ -156,3 +156,33 @@ def test_the_worker_keeps_the_commanded_antennas_apart_from_what_the_feed_report
     assert commanded.left == pytest.approx(0.6, abs=0.02)
     assert present.left == pytest.approx(0.0)
     assert driven_at is not None and driven_at < 100 * 0.02
+
+
+def test_plan_hb11_two_clear_layers_in_one_tick_release_both_axes():
+    client = FakeReachyMiniClient()
+    worker = MotionWorker(client, REACHY_MINI_PROFILE, clock=lambda: 0.0)
+    worker.set_layer(MotionLayer.GAZE, pose=HeadPose(yaw=0.5))
+    worker.set_layer(MotionLayer.EXPRESSION, antennas=AntennaPositions(left=0.4, right=-0.4))
+    for stamp in range(100):
+        worker.tick(stamp * 0.02)
+
+    # Both layers are released inside one tick window; neither clear may
+    # drop the axes the other one queued for release.
+    worker.clear_layer(MotionLayer.GAZE)
+    worker.clear_layer(MotionLayer.EXPRESSION)
+    assert worker._release_axes == {
+        "head_pitch",
+        "head_roll",
+        "head_yaw",
+        "antenna_left",
+        "antenna_right",
+    }
+    worker.set_layer(MotionLayer.IDLE, body_yaw=0.1)
+    for stamp in range(100, 130):
+        worker.tick(stamp * 0.02)
+
+    target = client.sent_commands[-1]
+    assert target.kind == "set_target"
+    assert target.pose is not None
+    assert target.antennas is not None
+    assert target.body_yaw == pytest.approx(0.1, abs=0.01)
