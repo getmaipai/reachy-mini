@@ -41,7 +41,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/governed_daemon.py` (723): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
 - `agent/governor.sh` (87): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
 - `agent/hand_gestures.py` (23): HUM-95: a wave greets back and an open palm holds the robot still. Off until Home turns on robot.hand_gestures
-- `agent/handling_watch.py` (313): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
+- `agent/handling_watch.py` (320): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
 - `agent/head_control.py` (11): The one owner of the head: commons `maipai_bot_host.presence.head_owner` (capability humane_motion). Re-export
 - `agent/home*` (11 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (18): The shape of this robot's moves: only the seam. Head leads, body follows, eased curves, the dip and the antenn
@@ -77,9 +77,9 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/wake*` (4 files, .py): Where the wake word came from, on this robot: only the read. The history and the pick are commons (first: `wake_bearing.py`)
 - `agent/clips/manifest.json` (334): no header
 - `agent/data/robot-network.json` (42): no header
-- `agent/route-a/mini_shape.py` (142): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske
+- `agent/route-a/mini_shape.py` (144): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske
 - `agent/route-a/pins.env` (17): Interim front for Pollen's conversation app (slice 10). Labeled exception: it is retired when Local Mini moves
-- `agent/route-a/serve.sh` (80): run the interim front that lets Pollen's conversation app talk to Local Mini, on loopback, and reach the robot
+- `agent/route-a/serve.sh` (81): run the interim front that lets Pollen's conversation app talk to Local Mini, on loopback, and reach the robot
 - `agent/system/05-scan-default.sh` (10): Usage: 05-scan-default.sh apply | undo | pre-deploy | post-deploy (run by agent-deploy.sh)
 - `agent/system/10-telemetry-off.sh` (27): turn Pollen's usage telemetry (PostHog) off through the daemon's own API, and confirm it in daemon_config.json
 - `agent/system/15-user-audio-off.sh` (21): stop the pollen user's own PipeWire and WirePlumber, which reset the speaker volume when an SSH login starts t
@@ -117,7 +117,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/fake_daemon.py` (56): A tiny stand-in for Pollen's daemon API on 127.0.0.1, for kit tests.
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
-- `agent/tests/test*` (155 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (158 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header
