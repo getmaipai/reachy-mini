@@ -1152,6 +1152,9 @@ def quiet_sleep_minutes():
     return AUTO_SLEEP_MIN / 2 if thermal_shed.SHED.gestures_suspended else AUTO_SLEEP_MIN
 
 
+CHANNEL_WAIT_S = 20.0     # how long Home's channel waits for its turn on the worker
+
+
 class Companion:
     """Boot to chat, auto-sleep after quiet, and wake on "Hey Reachy"."""
 
@@ -1263,6 +1266,10 @@ class Companion:
         return True
 
     def asked_aloud(self, text):
+        """An announce the robot said by itself ended as a question (called from Home's channel thread). True when it listens."""
+        return bool(self._run_wait(self._listen_for_answer, text))
+
+    def _listen_for_answer(self, text):
         """An announce the robot said by itself ended as a question: Home is told what was said and a conversation is opened
         (or kept open) for the answer. True when it listens."""
         if not reply_listen.expects_reply(text) or self.home is None or self.handled:
@@ -1305,6 +1312,28 @@ class Companion:
                 fn(*args)
             except Exception as exc:
                 log(f"Agent work failed: {exc}. Check agent.log; queued work will continue.")
+
+    def _run_wait(self, fn, *args, timeout=CHANNEL_WAIT_S):
+        """For another thread (Home's channel): run fn in the worker's turn and give back what it returned.
+        After `timeout` the caller goes on with None; the work stays queued and still runs."""
+        if threading.current_thread() is self.busy:
+            return fn(*args)
+        done, out = threading.Event(), {}
+
+        def work():
+            try:
+                out["value"] = fn(*args)
+            except Exception as exc:
+                out["error"] = exc
+            finally:
+                done.set()
+
+        self._run(work)
+        if not done.wait(timeout):
+            log(f"Agent work is still waiting after {timeout:g} s; it runs when the current step ends.")
+        if "error" in out:
+            raise out["error"]
+        return out.get("value")
 
     def stock_tick(self):
         """The stock app check never holds the wake and sleep worker."""
@@ -2025,6 +2054,13 @@ class Companion:
         if self.home.active:
             log(f"Home {kind}: a conversation is already open")
             return
+        self._run_wait(self._offer_wake, kind)
+
+    def _offer_wake(self, kind):
+        """The wake for an offer or a notice, in the worker's turn: what was true when it arrived may not be now."""
+        if self.handled or self.home.active:
+            log(f"Home {kind}: not waking ({'being handled' if self.handled else 'a conversation is already open'})")
+            return
         log(f"Home {kind}: waking a conversation")
         self._wake_home("offer")
 
@@ -2051,7 +2087,7 @@ class Companion:
         """The one gate in this body's speech path (wake_first.py): awake before any word, and not back to sleep mid-sentence."""
         def wake():
             self.last_talk = time.monotonic()
-            self._wake_and_chat("announce")
+            self._run_wait(self._wake_and_chat, "announce")
         self.last_talk = time.monotonic()             # the idle clock restarts: no auto-sleep while it is about to speak
         result = wake_first.speak(say, asleep=lambda: AGENT_STATE.get("asleep") is True, wake=wake, tucked=lambda: bool(self.handled or GUARD.faulted), wait_s=WAKE_CONFIRM_S, log=log)
         self.last_talk = time.monotonic()             # and again after the last word, so it returns to its normal sleep rules from here
