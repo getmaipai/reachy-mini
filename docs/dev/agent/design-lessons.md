@@ -915,3 +915,10 @@ Every mover checks the governor, not only the goto gate: the conversation loop (
 ## Warm idle and look-to-wake rest shed more load (2026-12-29)
 
 When awake idle is quiet, thermal shedding now halves the auto-sleep quiet window from 75 C, and the 78 C idle-still rung holds the breathing and idle pose steady. While resting with look-to-wake, camera reads follow the shared thermal vision rate (2 Hz from 70 C); at 78 C the robot ends rest and sleeps instead of keeping the camera open. At normal temperature the held-look confirmation keeps its faster read cadence. Offline tests cover these policies; they have not been proven on the robot.
+
+## Why the head went to the ceiling (2026-12-30)
+
+- **Trigger:** `home_body.py` looked up whenever Home's reply said `person: true` and the daemon tracked no face. Home sets `person` for a person object anywhere in the picture, for any face count above 0, and always for a speaking frame (`backend/src/routes/devices.ts`). Someone sitting, turned away or far off therefore sent the head up.
+- **Fix:** ask for `mind=1` and look up only when a sure person box starts within 2% of the top edge (`head_above`). No boxes, no look up. No new wire field.
+- **Safety net, not the fix:** the 4 s return to level stays.
+- **Not measured on the robot:** how often a real person close by is boxed at the top edge, and the 5 to 9 degrees between measured and commanded pitch.

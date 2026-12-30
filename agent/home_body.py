@@ -43,6 +43,7 @@ DAEMON_API = os.environ.get("AGENT_API", "").strip().rstrip("/") or "http://127.
 LOOP_S = 0.02                     # the motion loop wakes this often and drains everything waiting
 COMMANDS = ("hearing", "listen_on", "listen_off", "listening", "thinking", "speak", "stop", "quit", "look_up", "scan", "ponder")
 MOVE_COMMANDS = ("turn_by", "look_by", "face_front", "hold_still", "aim")      # Home's spoken commands, passed with their numbers
+HEAD_ABOVE_TOP = 0.02              # a person box starting this close to the top edge is cut off: the head is above the picture
 LOOK_UP_GAP_S = 20.0              # at most one look_up command per this many seconds
 LOOK_UP_RETURN_S = 4.0            # a look up that has found nobody for this long comes back to the level resting gaze
 LOOK_UP_MAX_RUN = 3               # ... and at most this many in a row until a face is seen or person goes false
@@ -1212,6 +1213,17 @@ def trace_frame(kind, status, posted_at, held_s):
         pass                                   # a diagnostic must never affect the camera
 
 
+def head_above(reply):
+    """True when Home's boxes show a person running off the top of the picture. "Someone is in view" is not enough: they may
+    be sitting, turned away or far off, and then there is nothing above to look at."""
+    seen = reply.get("seen")
+    for item in (seen.get("objects") or []) if isinstance(seen, dict) else []:
+        box = item.get("box") if isinstance(item, dict) else None
+        if item.get("label") == "person" and not item.get("uncertain") and isinstance(box, list) and len(box) == 4 and box[1] <= HEAD_ABOVE_TOP:
+            return True
+    return False
+
+
 def _mind_seen(reply):
     """Report Home's optional scene summary only during an open Mind watch."""
     try:
@@ -1407,6 +1419,8 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                 url = urllib.parse.urlunsplit((parsed_url.scheme, parsed_url.netloc, parsed_url.path,
                                               urllib.parse.urlencode(query), parsed_url.fragment))
             url = _scene_picture_query(url)
+            if commands is not None and "mind=1" not in url:
+                url += "&mind=1"        # the boxes are what says a head is above the picture
             request = urllib.request.Request(
                 url if people is None else f"{url}&people={min(20, people)}", data=jpeg, method="POST",
                 headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
@@ -1420,7 +1434,7 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                 if robot is not None and commands is not None:
                     try:
                         reply = json.loads(body)
-                        person = bool(reply.get("person"))
+                        person = head_above(reply)
                         detected = robot.get_tracked_face(wait=False).detected
                         if person and not detected:
                             now = time.monotonic()

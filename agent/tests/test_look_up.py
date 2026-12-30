@@ -1,5 +1,7 @@
 """The look_up lane: a person with no face tilts the head up, throttled and bounded."""
 import json
+
+import pytest
 import queue
 import sys
 import threading
@@ -113,12 +115,49 @@ def run_frames(home_body, monkeypatch, payloads, robot, commands):
                          robot=robot, commands=commands)
 
 
+def seen(*objects, person=True):
+    return json.dumps({"person": person, "seen": {"objects": list(objects)}}).encode()
+
+
+def someone(top, uncertain=False, label="person"):
+    return {"label": label, "count": 1, "uncertain": uncertain, "box": [0.3, top, 0.4, 0.5]}
+
+
+CUT_OFF = seen(someone(0.0))      # a person whose box runs off the top of the picture: the head is above the frame
+
+
+@pytest.mark.parametrize("payload", [
+    json.dumps({"person": True}).encode(),                 # no boxes: no evidence (an older Home, or a speaking frame)
+    seen(),                                                # only the face count said someone is there
+    seen(someone(0.3)),                                    # sitting, turned away or far off: the head is in the picture
+    seen(someone(0.0, uncertain=True)),                    # a doubtful detection
+    seen(someone(0.0, label="chair")),
+])
+def test_a_person_in_view_without_a_head_above_the_frame_never_looks_up(monkeypatch, payload):
+    import home_body
+
+    commands = queue.Queue()
+    run_frames(home_body, monkeypatch, [payload], FakeRobot(detected=False), commands)
+    assert commands.empty()
+
+
+def test_pictures_ask_home_for_the_boxes(monkeypatch):
+    import home_body
+
+    asked = []
+    monkeypatch.setattr(home_body.urllib.request, "urlopen", lambda request, **kwargs: asked.append(request.full_url) or FakeResponse())
+    monkeypatch.setattr(home_body.home_pair, "ssl_context", lambda: None)
+    home_body.run_camera(FakeCamera(), "https://home.example.com", "cookie=x", FrameStopping(1),
+                         robot=FakeRobot(detected=False), commands=queue.Queue())
+    assert asked and all("mind=1" in url for url in asked)
+
+
 def test_person_without_a_face_queues_look_up(monkeypatch):
     import home_body
 
     robot = FakeRobot(detected=False)
     commands = queue.Queue()
-    run_frames(home_body, monkeypatch, [json.dumps({"person": True}).encode()], robot, commands)
+    run_frames(home_body, monkeypatch, [CUT_OFF], robot, commands)
     assert commands.get_nowait() == "look_up"
     assert robot.face_calls == 1
 
@@ -128,7 +167,7 @@ def test_no_look_up_when_a_face_is_seen(monkeypatch):
 
     robot = FakeRobot(detected=True)
     commands = queue.Queue()
-    run_frames(home_body, monkeypatch, [json.dumps({"person": True}).encode()], robot, commands)
+    run_frames(home_body, monkeypatch, [CUT_OFF], robot, commands)
     assert commands.empty()
 
 
@@ -148,7 +187,7 @@ def test_look_up_is_throttled_to_once_per_twenty_seconds(monkeypatch):
     commands = queue.Queue()
     stamps = iter([0.0, 5.0])
     own_clock(monkeypatch, home_body, stamps)
-    payload = json.dumps({"person": True}).encode()
+    payload = CUT_OFF
     # Two frames five seconds apart: only the first may queue a look_up because of the gap rule.
     run_frames(home_body, monkeypatch, [payload, payload], robot, commands)
     assert commands.qsize() == 1
@@ -159,7 +198,7 @@ def test_at_most_three_in_a_row_until_a_face_is_seen(monkeypatch):
 
     robot = FakeRobot(detected=False)
     commands = queue.Queue()
-    payload = json.dumps({"person": True}).encode()
+    payload = CUT_OFF
     stamps = iter([0.0, 21.0, 42.0, 63.0, 84.0])
     own_clock(monkeypatch, home_body, stamps)
     run_frames(home_body, monkeypatch, [payload] * 5, robot, commands)
@@ -173,8 +212,8 @@ def test_the_run_counter_resets_when_a_face_returns(monkeypatch):
     commands = queue.Queue()
     stamps = iter([float(index) * 21.0 for index in range(10)])
     own_clock(monkeypatch, home_body, stamps)
-    person = json.dumps({"person": True}).encode()
-    seen = json.dumps({"person": True}).encode()
+    person = CUT_OFF
+    seen = CUT_OFF
     # Three look_ups, then a face, then three more are allowed again.
     run_frames(home_body, monkeypatch, [person] * 3, robot, commands)
     assert commands.qsize() == 3
@@ -203,7 +242,7 @@ def test_a_failing_face_report_never_queues_look_up(monkeypatch):
             raise RuntimeError("the daemon dropped the tracking stream")
 
     commands = queue.Queue()
-    run_frames(home_body, monkeypatch, [json.dumps({"person": True}).encode()], BrokenRobot(), commands)
+    run_frames(home_body, monkeypatch, [CUT_OFF], BrokenRobot(), commands)
     assert commands.empty()
 
 
