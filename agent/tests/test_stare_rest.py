@@ -153,6 +153,7 @@ def test_hot_awake_quiet_time_shortens_before_sleep(monkeypatch):
     class Shed:
         gestures_suspended = True
         idle_still = False
+        motor_hot = False
 
     monkeypatch.setattr(thermal_shed, "SHED", Shed())
     assert agent_service.quiet_sleep_minutes() == agent_service.AUTO_SLEEP_MIN / 2
