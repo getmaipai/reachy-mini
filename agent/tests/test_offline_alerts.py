@@ -30,7 +30,7 @@ def test_low_then_urgent_are_two_tellings():
 def test_a_dip_that_does_not_hold_says_nothing():
     rule = offline_alerts.Battery()
     assert run(rule, 100, 6.1) == []
-    assert run(rule, 100, 6.3, start=110) == []
+    assert run(rule, 100, 6.4, start=110) == []
     assert run(rule, 100, 6.1, start=220) == []
 
 

@@ -2,7 +2,7 @@
 
 # Bot behavior parity
 
-This table lists 182 bot behaviors; Reachy implements 95 and StackChan 136. Each row names the commons module and capability that define it, then how each bot stands: implemented, partial, not-possible (with the hardware reason) or not-yet. Rows marked `proposed:` still need a commons definition.
+This table lists 182 bot behaviors; Reachy implements 94 and StackChan 136. Each row names the commons module and capability that define it, then how each bot stands: implemented, partial, not-possible (with the hardware reason) or not-yet. Rows marked `proposed:` still need a commons definition.
 
 Built from code reading on 2026-12-24 (origin/main of each repo). A row is implemented only where code is wired; nothing here was seen on a robot unless a row says so. Where the other bot's code could not be proven, the row says not-yet.
 
@@ -77,7 +77,7 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 | Sense a hand on the body early from IMU (`first-sign-of-hand`) | `presence/first_sign.py`, `motion` | implemented | not-yet |
 | A stuck servo is detected and recovered (`motor-health-watchdog`) | `presence/motor_health.py`, `motion` | implemented | not-possible: the servos report position, load and temperature but no fault flag; a load threshold would be a guess (hardware-fit.md, item 9) |
 | Spoken low-battery line while Home is away (`battery-lines`) | `presence/battery_lines.py`, `power` | implemented | implemented: the shared percent line; the unit says it whether or not Home is reachable |
-| Heat drops vision rate, then gestures, then voice (`thermal-load-shed`) | `presence/thermal.py`, `resource_guard` | implemented: agent/thermal_shed.py slows face reads at 70 C, suspends gestures at 75 C, holds the idle still at 78 C, says the warm-up line once per warm episode, shows the red fault eyes at 85 C or under firmware throttling, and sends the level in the state frame (agent/home_report.py) | not-yet |
+| Heat drops vision rate, then gestures, then voice (`thermal-load-shed`) | `presence/thermal.py`, `resource_guard` | partial: temperature reported, no load shedding | not-yet |
 | Saying stop ends the turn (`stop-word`) | `speech/barge.py`, `-` | not-yet | implemented |
 | Mic reopens after a reply for a follow-up (`follow-up-window`) | `speech/follow_up.py`, `speaker_id` | not-yet | implemented |
 | Mood and overlay tags in a reply parsed once, never spoken (`reply-tags`) | `reply_tags.py`, `-` | not-yet | implemented |
@@ -219,8 +219,8 @@ Built from code reading on 2026-12-24 (origin/main of each repo). A row is imple
 
 | Status | Reachy | StackChan |
 |---|---|---|
-| implemented | 95 | 136 |
-| partial | 15 | 5 |
+| implemented | 94 | 136 |
+| partial | 16 | 5 |
 | not-possible | 30 | 18 |
 | not-yet | 42 | 23 |
 
