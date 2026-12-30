@@ -143,7 +143,6 @@ class StandInHub:
         ]
         self._commands: list[dict] = []
         self._device_commands: list[dict] = []
-        self._device_command_history: dict[str, dict] = {}
         self.command_acks: list[dict] = []
         self.command_handshakes: list[dict[str, str | None]] = []
         self._polls: dict[str, int] = {}
@@ -372,13 +371,7 @@ class StandInHub:
             "expires_at": "2026-10-07T12:00:00Z",
             "hlc": "1:0:abcdef",
         }
-        self._device_command_history[event_id] = command
         self._device_commands.append(command)
-
-    def replay_command(self, event_id: str) -> None:
-        command = self._device_command_history.get(event_id)
-        if command is not None:
-            self._device_commands.append(dict(command))
 
     # -- internals --
 

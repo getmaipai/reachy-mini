@@ -235,8 +235,6 @@ class AgentRobot:
 
     def _call(self, command: str, stdin: str | None = None) -> tuple[int, str, str]:
         result = self._run(command, stdin)
-        if isinstance(result, tuple) and len(result) == 3:
-            return result
         return result[0], result[1], result[2]
 
     def _read_all(self) -> dict:

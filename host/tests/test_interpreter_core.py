@@ -312,7 +312,7 @@ def test_speak_it_changes_alone_and_is_checked() -> None:
 
 
 def test_the_reply_carries_36_character_rows_and_speaks_when_speak_it_is_on() -> None:
-    from maipai_body import captions
+    from maipai_packages import captions
 
     interpreter = make(Model("Hola, como estas? Espero que tengas un dia muy bonito hoy."))
     interpreter.set(active=True)
@@ -337,10 +337,11 @@ def test_an_error_sentence_follows_the_same_switch() -> None:
 
 
 def test_the_turn_path_shows_an_interpreter_reply_in_rows_and_stays_quiet_when_speak_it_is_off() -> None:
-    from maipai_body import captions
     from maipai_bot_host.brain.interface import TurnRequest
     from maipai_bot_host.brain.own_llm import OwnLLMBrain
     from maipai_bot_host.config import LlmConfig
+
+    from maipai_packages import captions
 
     brain = OwnLLMBrain(LlmConfig(url="http://127.0.0.1:1/v1", model="m"))
     interpreter = make(Model("Donde esta la estacion de tren mas cercana?"))
@@ -349,3 +350,30 @@ def test_the_turn_path_shows_an_interpreter_reply_in_rows_and_stays_quiet_when_s
     event = next(iter(brain.stream_turn(TurnRequest(text="Where is the nearest train station?"))))
     assert isinstance(event.delta_text, captions.Styled) and event.delta_text.speak is False
     assert all(len(row) <= 36 for row in captions.pieces(str(event.delta_text), event.delta_text.row_chars))
+
+
+# ---- one home for the caption rows, and a stand-in command channel that replays what it stored -----------------
+
+def test_plan_HC9_body_captions_module_is_gone() -> None:
+    import importlib
+
+    from maipai_packages import captions
+
+    assert not (HOST / "maipai_body" / "captions.py").exists()
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("maipai_body.captions")
+
+    interpreter = make(Model("Hola, como estas? Espero que tengas un dia muy bonito hoy."))
+    interpreter.set(active=True)
+    reply = interpreter.handler().handle(
+        "Hello, how are you? I hope you have a very nice day today."
+    )
+    assert isinstance(reply, captions.Styled) and reply.row_chars == captions.ROW_CHARS == 36
+    assert reply.speak is True
+    assert all(len(row) <= 36 for row in captions.pieces(str(reply), reply.row_chars))
+
+
+def test_plan_HC9_the_stand_in_hub_keeps_no_replay_nothing_calls() -> None:
+    from maipai_body.measure.stand_in_hub import StandInHub
+
+    assert not hasattr(StandInHub, "replay_command")
