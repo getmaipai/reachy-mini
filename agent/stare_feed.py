@@ -8,6 +8,7 @@ import os
 import struct
 import subprocess
 import sys
+import threading
 import time
 
 from maipai_bot_host.presence import stare_wake
@@ -19,6 +20,7 @@ EVERY_S = 0.2          # one picture every 0.2 s while the setting is on
 LOOK_EVERY_S = 0.1
 LOOK_FAST_S = 1.5      # a look older than this has woke the robot or will not: back to the slow pace
 RETRY_S = 600.0        # after a failure, wait ten minutes before trying again
+ASK_TIMEOUT_S = 60.0           # the first answer waits for the model to load on the robot
 REPORT_S = 2.0         # while a face is in view, say what the detector reads this often
 # The robot sits on a table below the face. Someone looking at it keeps the head nearly level and lowers the eyes, so
 # the camera sees the face from below: -27 to +9 degrees on a real face looking at the robot (2026-12-21), where the
@@ -96,9 +98,15 @@ class Worker:
 
     def ask(self, jpeg):
         """One dict per face in this picture, the largest first. OSError when the worker died."""
-        self.proc.stdin.write(struct.pack(">I", len(jpeg)) + jpeg)
-        self.proc.stdin.flush()
-        line = self.proc.stdout.readline()
+        hung = threading.Timer(ASK_TIMEOUT_S, self.proc.kill)   # ending the worker unblocks both the write and the read
+        hung.daemon = True
+        hung.start()
+        try:
+            self.proc.stdin.write(struct.pack(">I", len(jpeg)) + jpeg)
+            self.proc.stdin.flush()
+            line = self.proc.stdout.readline()
+        finally:
+            hung.cancel()
         if not line:
             raise OSError("the look to wake worker stopped answering")
         return json.loads(line)["faces"]
@@ -110,6 +118,11 @@ class Worker:
             self.proc.wait(5)
         except subprocess.TimeoutExpired:
             pass
+        for pipe in (self.proc.stdin, self.proc.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass                    # the worker is gone and took the other end with it
 
 
 def default_worker():
@@ -286,7 +299,15 @@ class StareFeed:
             wait = EVERY_S
             while not stopping.wait(wait):
                 began = time.monotonic()
-                self.step(enabled.is_set(), sensitivity())
+                try:
+                    self.step(enabled.is_set(), sensitivity())
+                except Exception as exc:          # one bad frame or read must not end look to wake until a restart
+                    self._close()
+                    self.people, self.stage = [], "failed"
+                    print(f"look to wake hit an error ({type(exc).__name__}: {exc}); it tries again in {RETRY_S:g} s. "
+                          f"If this keeps happening, restart the robot.", file=sys.stderr, flush=True)
+                    wait = RETRY_S
+                    continue
                 # The reading takes 0.1 to 0.25 s on the robot; waiting EVERY_S on top gave two pictures a second, and one
                 # missed picture then ended a look. The wait is what is left of EVERY_S.
                 wait = 0.03 if self.retry_soon else max(0.02, self.every(self.clock()) - (time.monotonic() - began))

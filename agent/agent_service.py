@@ -1006,9 +1006,10 @@ class HomeVoice:
         if self.proc and self.proc.poll() is None:
             return
         here = os.path.dirname(os.path.abspath(__file__))
-        self.proc = subprocess.Popen(
-            [sys.executable, "-u", os.path.join(here, "home_client.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=open(os.path.join(KIT, "home.log"), "a"), text=True, bufsize=1, cwd=KIT)
+        with open(os.path.join(KIT, "home.log"), "a") as err:      # the child keeps its own copy of the handle
+            self.proc = subprocess.Popen(
+                [sys.executable, "-u", os.path.join(here, "home_client.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=err, text=True, bufsize=1, cwd=KIT)
         threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
         log("Home voice client started")
         if self.settings:
@@ -2268,11 +2269,12 @@ class Companion:
         if borrow and not self.borrow_mic():     # idempotent: safe if already released
             return
         here = os.path.dirname(os.path.abspath(__file__))
-        self.listener = subprocess.Popen(
-            [sys.executable, os.path.join(here, "wake_listener.py"), "--models", os.path.join(KIT, "models"),
-             "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_RUNS else []),
-            stdout=subprocess.PIPE, stderr=open(os.path.join(KIT, "wake.log"), "a"), text=True, cwd=KIT,
-            start_new_session=True)   # its own process group, so arecord stops with it
+        with open(os.path.join(KIT, "wake.log"), "a") as err:      # the child keeps its own copy of the handle
+            self.listener = subprocess.Popen(
+                [sys.executable, os.path.join(here, "wake_listener.py"), "--models", os.path.join(KIT, "models"),
+                 "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_RUNS else []),
+                stdout=subprocess.PIPE, stderr=err, text=True, cwd=KIT,
+                start_new_session=True)   # its own process group, so arecord stops with it
         self.listener_began = time.monotonic()
         threading.Thread(target=self._read_listener, args=(self.listener,), daemon=True).start()
         log("listening for the wake word")
@@ -2800,6 +2802,7 @@ def parse_journal_line(line):
 def journal_reader(q):
     """Follow the daemon journal and push recognized events."""
     while True:
+        p = None
         try:
             p = subprocess.Popen(["journalctl", "-u", "reachy-mini-daemon", "-f", "-n", "0", "-o", "cat"],
                                  stdout=subprocess.PIPE, text=True, errors="ignore")
@@ -2809,7 +2812,21 @@ def journal_reader(q):
                     q.put(hit)
         except Exception as ex:
             log(f"journal reader error: {ex}")
+        finally:
+            if p is not None:
+                reap(p)                 # or every restart of journalctl leaves a zombie and an open pipe
         time.sleep(5)
+
+
+def reap(p):
+    """End a child we stopped reading and collect it."""
+    try:
+        if p.poll() is None:
+            p.kill()
+        p.wait(5)
+        p.stdout.close()
+    except Exception as ex:
+        log(f"could not end a finished child process: {ex}")
 
 
 # The sensor read is camera_light.py; the rule (exposure to eye brightness) is commons presence/ambient_light.
