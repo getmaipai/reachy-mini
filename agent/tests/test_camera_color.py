@@ -52,11 +52,10 @@ def test_apply_is_idempotent_and_keeps_one_backup(tmp_path):
     target, base = setup(tmp_path)
     assert run(base, "apply").returncode == 0
     first = target.read_text()
-    backup = pathlib.Path(str(target) + ".maipai-orig").read_text()
     again = run(base, "apply")
     assert again.returncode == 0, again.stderr
     assert target.read_text() == first
-    assert pathlib.Path(str(target) + ".maipai-orig").read_text() == backup
+    assert "# maipai-agent camera color" in backup_of(target).read_text()
 
 
 def test_auto_keeps_focus_and_exposure_but_drops_the_awb_line(tmp_path):
@@ -226,3 +225,16 @@ def test_an_unknown_command_is_refused_and_changes_nothing(tmp_path):
     result = run(base, "remove")
     assert result.returncode == 2
     assert target.read_text() == FAKE
+
+
+def test_plan_ah10_apply_then_undo_with_mark_and_no_backup(tmp_path):
+    target, base = setup(tmp_path, env={"AGENT_DAEMON_RESTART_URL": ""})
+    marked = FAKE.replace('        capsfilter =', '        # maipai-agent camera color\n        try:\n            camerasrc.set_property("af-mode", 2)\n        except Exception:\n            pass\n        capsfilter =')
+    target.write_text(marked)
+    backup_of(target).unlink(missing_ok=True)
+    assert run(base, "apply").returncode == 0
+    assert backup_of(target).read_text() == marked
+    assert 'camerasrc.set_property("af-mode", 2)' in target.read_text()
+    undone = run(base, "undo")
+    assert undone.returncode == 0, undone.stderr
+    assert target.read_text() == marked

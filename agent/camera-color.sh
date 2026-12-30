@@ -85,13 +85,17 @@ if [ "$MODE" = undo ]; then
   stripped="$TARGET.undo-stripped"
   cp -p "$TARGET" "$stripped"
   remove_block "$stripped"
-  if diff -q <(grep -Ev '^[[:space:]]*(#|$)' "$stripped") <(grep -Ev '^[[:space:]]*(#|$)' "$BACKUP") >/dev/null; then
+  # The backup can hold an older kit block of its own, so strip it the same way before comparing.
+  stripped_backup="$BACKUP.undo-stripped"
+  cp -p "$BACKUP" "$stripped_backup"
+  remove_block "$stripped_backup"
+  if diff -q <(grep -Ev '^[[:space:]]*(#|$)' "$stripped") <(grep -Ev '^[[:space:]]*(#|$)' "$stripped_backup") >/dev/null; then
     cp -p "$BACKUP" "$TARGET"
-    rm -f "$stripped"
+    rm -f "$stripped" "$stripped_backup"
     echo "Restored Pollen's original $TARGET from $BACKUP."
     restart_daemon
   else
-    rm -f "$stripped"
+    rm -f "$stripped" "$stripped_backup"
     echo "The edited $TARGET does not match the backup $BACKUP once the kit block is removed. Compare the two files, then copy $BACKUP over $TARGET by hand or reinstall reachy_mini." >&2
     exit 1
   fi
@@ -103,11 +107,7 @@ if ! grep -qF "$ANCHOR" "$TARGET"; then
   exit 1
 fi
 
-if grep -qF "$MARK" "$TARGET"; then
-  [ -e "$BACKUP" ] || cp -p "$TARGET" "$BACKUP"
-else
-  cp -p "$TARGET" "$BACKUP"
-fi
+cp -p "$TARGET" "$BACKUP"
 before="$(read_file "$TARGET")"
 mode="$(awb_setting)"
 pad="$(awk -v line="$(grep -nF "$ANCHOR" "$TARGET" | head -1 | cut -d: -f1)" 'NR==line { match($0, /[^\t ]/); print substr($0, 1, RSTART - 1) }' "$TARGET")"
