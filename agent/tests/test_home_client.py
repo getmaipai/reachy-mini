@@ -13,6 +13,7 @@ import time
 import numpy as np
 import pytest
 from playback_fake import FAIL_AFTER_S, playback_command, size_of, wait_until
+from stand_ins import outside_lease
 
 AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
 
@@ -331,7 +332,7 @@ def paired_home(tmp_path):
     token.parent.mkdir(parents=True)
     token.write_text("tok-123")
     Redeem.seen = []
-    hub = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redeem)
+    hub = outside_lease(lambda: http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redeem))
     threading.Thread(target=hub.serve_forever, daemon=True).start()
     home = FakeHome()
     played = tmp_path / "played.raw"
@@ -421,7 +422,7 @@ def test_a_check_in_tells_home_the_robot_is_on(monkeypatch):
         def log_message(self, *args):
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Home)
+    server = outside_lease(lambda: http.server.ThreadingHTTPServer(("127.0.0.1", 0), Home))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         monkeypatch.setenv("AGENT_HOME_URL", f"http://127.0.0.1:{server.server_address[1]}")

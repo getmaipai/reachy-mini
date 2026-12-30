@@ -13,6 +13,7 @@ import time
 
 import numpy as np
 from playback_fake import FAIL_AFTER_S, playback_command, wait_until
+from stand_ins import outside_lease
 
 AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]
 
@@ -76,7 +77,7 @@ def test_a_check_in_carries_what_the_robot_page_shows(monkeypatch, tmp_path):
     import home_client
 
     CheckIn.bodies = []
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), CheckIn)
+    server = outside_lease(lambda: http.server.ThreadingHTTPServer(("127.0.0.1", 0), CheckIn))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     table = tmp_path / "wireless"
     table.write_text(" wlan0: 0000   70.  -42.  -256        0      0      0    355      0        0\n")
@@ -164,7 +165,7 @@ def test_a_session_reports_both_ends_without_waiting_for_the_beat(tmp_path):
     token = tmp_path / ".config" / "maipai" / "reachy-duplex-token"
     token.parent.mkdir(parents=True)
     token.write_text("tok-123")
-    hub = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redeem)
+    hub = outside_lease(lambda: http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redeem))
     threading.Thread(target=hub.serve_forever, daemon=True).start()
     home = FakeHome()
     played = tmp_path / "played.raw"

@@ -7,6 +7,7 @@ import time
 
 import numpy as np
 from playback_fake import FAIL_AFTER_S, playback_command, size_of, wait_until
+from stand_ins import outside_lease
 
 
 class BlockingStdin:
@@ -409,7 +410,7 @@ class HomeClient:
                 self.port = server.sockets[0].getsockname()[1]
                 await asyncio.Event().wait()
 
-        self.hub = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redeem)
+        self.hub = outside_lease(lambda: http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redeem))
         threading.Thread(target=self.hub.serve_forever, daemon=True).start()
         ready = threading.Event()
 
@@ -543,7 +544,7 @@ def test_the_idle_clock_ends_a_session_and_reports_quiet(tmp_path):
             if isinstance(message, bytes):
                 continue
 
-    hub = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redeem)
+    hub = outside_lease(lambda: http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redeem))
     threading.Thread(target=hub.serve_forever, daemon=True).start()
     ready = threading.Event()
     holder = {}

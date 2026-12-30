@@ -10,6 +10,7 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import home_channel  # noqa: E402
+from stand_ins import outside_lease
 
 
 class FakeVoice:
@@ -235,7 +236,7 @@ def test_the_companion_opens_the_channel_with_the_real_voice_and_signs_in_itself
         def log_message(self, *_):
             pass
 
-    http_server = http.server.HTTPServer(("127.0.0.1", 0), Home)
+    http_server = outside_lease(lambda: http.server.HTTPServer(("127.0.0.1", 0), Home))
     threading.Thread(target=http_server.serve_forever, daemon=True).start()
     monkeypatch.setenv("HOME", str(tmp_path))
     (tmp_path / ".config" / "maipai").mkdir(parents=True)

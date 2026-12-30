@@ -3,6 +3,7 @@ import os
 import pathlib
 import sys
 import tempfile
+import threading
 import types
 
 import pytest
@@ -42,3 +43,22 @@ def own_shared_files(tmp_path, monkeypatch):
     """And one set per test for the processes a test starts, so a client left by one test cannot hold the next one's speaker."""
     for key, name in SHARED_PATHS.items():
         monkeypatch.setenv(key, str(tmp_path / name))
+
+
+@pytest.fixture(autouse=True)
+def cancelled_retries(monkeypatch):
+    """A refused motor enable is sent again seconds later on a timer. Cancel it with the test that made it: it would post into the next one."""
+    timers = []
+    kit = sys.modules.get("agent_service")
+    if kit is not None:
+        def later(seconds, call):
+            timer = threading.Timer(seconds, call)
+            timer.daemon = True
+            timers.append(timer)
+            timer.start()
+
+        monkeypatch.setattr(kit, "_later", later)
+    yield timers
+    for timer in timers:
+        timer.cancel()
+
