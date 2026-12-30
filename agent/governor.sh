@@ -12,6 +12,9 @@ PYTHON="${AGENT_DAEMON_PYTHON:-/venvs/mini_daemon/bin/python}"
 BACKUP="$TARGET.maipai-orig"
 MARK="# maipai-agent motion governor"
 RESTART_URL="${AGENT_DAEMON_RESTART_URL-http://127.0.0.1:8000/api/daemon/restart}"
+# Every route below hangs off the daemon's own address, taken from the restart URL unless it is given on its own.
+DAEMON_URL="${AGENT_DAEMON_URL-$(printf '%s' "${RESTART_URL:-http://127.0.0.1:8000/api/daemon/restart}" | sed -E 's#^(https?://[^/]+).*#\1#')}"
+STATUS_URL="$DAEMON_URL/api/daemon/status"
 
 MODE="${1:-apply}"
 case "$MODE" in
@@ -19,9 +22,17 @@ case "$MODE" in
   *) echo "usage: governor.sh apply|undo" >&2; exit 2 ;;
 esac
 
+# The route is read before it is used: a daemon that does not answer on its status route will not take the restart either, and the
+# patched file would sit on disk unloaded without anybody saying so.
 restart_daemon() {
   [ -n "$RESTART_URL" ] || return 0
-  curl -sS -m 10 -X POST "$RESTART_URL" >/dev/null || echo "The daemon did not take the restart at $RESTART_URL. Restart reachy-mini-daemon yourself so the change takes effect." >&2
+  local code
+  code="$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$STATUS_URL" 2>/dev/null || true)"
+  if [ "$code" != 200 ]; then
+    echo "The daemon did not answer on $STATUS_URL (HTTP ${code:-none}), so the change is on disk but not loaded. Start reachy-mini-daemon, then run governor.sh $MODE again." >&2
+    return 0
+  fi
+  curl -sS -f -m 10 -X POST "$RESTART_URL" >/dev/null || echo "The daemon did not take the restart at $RESTART_URL. Restart reachy-mini-daemon yourself so the change takes effect." >&2
 }
 
 if [ ! -f "$TARGET" ]; then
@@ -58,7 +69,7 @@ if grep -qF "$MARK" "$TARGET"; then
     fi
     if [ -n "$stale" ]; then
       echo "$stale; restarting the daemon so the new limits are in force."
-      ${AGENT_DAEMON_PROCESS_RESTART-sudo -n /usr/bin/systemctl restart reachy-mini-daemon} || echo "The daemon was not restarted. Run: sudo systemctl restart reachy-mini-daemon" >&2
+          ${AGENT_DAEMON_PROCESS_RESTART-sudo -n /usr/bin/systemctl restart reachy-mini-daemon} || echo "The daemon was not restarted. Run: sudo systemctl restart reachy-mini-daemon" >&2
     fi
   fi
   exit 0
