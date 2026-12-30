@@ -15,6 +15,15 @@ def hook(tmp_path, action, **env):
     return subprocess.run(["bash", str(SYSTEM / "20-ports.sh"), action], capture_output=True, text=True, env=full)
 
 
+def tailscale_hook(tmp_path, action, **env):
+    bindir = tmp_path / "bin"
+    bindir.mkdir(exist_ok=True)
+    (bindir / "sudo").write_text("#!/bin/bash\nprintf '%s\\n' \"$*\" >> \"$SUDO_LOG\"\nexit 0\n")
+    (bindir / "sudo").chmod(0o755)
+    full = dict(os.environ, KIT=str(tmp_path), PATH=f"{bindir}:{os.environ['PATH']}", SUDO_LOG=str(tmp_path / "sudo.log"), **env)
+    return subprocess.run(["bash", str(SYSTEM / "70-tailscale.sh"), action], capture_output=True, text=True, env=full)
+
+
 def test_render_puts_each_family_in_its_set(tmp_path):
     out = hook(tmp_path, "render", MAIPAI_REACHY_ADMIN_ADDRESSES="192.0.2.10 fe80::1", MAIPAI_REACHY_HUB_ADDRESS="192.0.2.20")
     assert out.returncode == 0, out.stderr
@@ -104,3 +113,16 @@ def test_telemetry_off_says_what_to_do_when_the_daemon_never_answers(tmp_path):
     env = dict(os.environ, HOME=str(tmp_path), TELEMETRY_API="http://127.0.0.1:9/api/telemetry", TELEMETRY_WAIT_S="2")
     r = subprocess.run(["bash", str(SYSTEM / "10-telemetry-off.sh"), "apply"], capture_output=True, text=True, env=env)
     assert r.returncode == 1 and "did not answer" in r.stderr and "run the install again" in r.stderr
+
+
+def test_plan_jw2_tailscale_undo_keeps_the_login(tmp_path):
+    r = tailscale_hook(tmp_path, "undo")
+    assert r.returncode == 0, r.stderr
+    sudo_log = (tmp_path / "sudo.log").read_text()
+    assert "tailscale logout" not in sudo_log, "undo must not log out of the tailnet"
+    assert "tailscale-down" not in sudo_log
+    helper = subprocess.run(
+        ["bash", str(SYSTEM / "maipai-system"), "tailscale-stop"],
+        capture_output=True, text=True, env=dict(os.environ, MAIPAI_SYSTEM_DRY="1"))
+    assert helper.stdout.strip() == "would run: tailscale down"
+    assert "logout" not in helper.stdout
