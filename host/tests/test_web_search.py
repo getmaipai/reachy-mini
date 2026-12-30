@@ -1015,3 +1015,36 @@ def test_plan_HP5_general_question_falls_back_to_wikipedia_without_ddgs(monkeypa
     result = web.handle("search the web for pizza places near the harbour")
     assert isinstance(result, dict) and "tool_result" in result
     assert len(asked) == 1
+
+
+def test_plan_HP6_total_time_stays_under_nine_seconds(monkeypatch):
+    """The engine stage has its 7 s budget; the question as a whole may not run past 9 s, so the Wikipedia
+    fallback shares what is left after every earlier source has spent its time."""
+    clock = [100.0]
+    wiki_urls = []
+
+    class EngineClient:
+        def __init__(self, *, timeout):
+            pass
+
+        def text(self, query, **kwargs):
+            clock[0] += 7.0  # the engine stage used its whole 7 s budget
+            raise OSError("refused")
+
+    def wiki_fetch(url, timeout):
+        wiki_urls.append((url, timeout))
+        return WIKI_DATA
+
+    web = WebSearch(client_factory=EngineClient, monotonic=lambda: clock[0], sleep=lambda s: None,
+                    wiki_fetch=wiki_fetch)
+    web.handle("what is the latest news about space")  # news question: feeds fail, engines burn 7 s, Wikipedia answers
+    assert len(wiki_urls) == 1
+    assert clock[0] - 100.0 <= 9.0  # feeds plus engines at 7 s plus Wikipedia still inside nine
+    url, timeout = wiki_urls[0]
+    assert timeout == 2.0  # Wikipedia gets only the two seconds left in the question budget
+
+    # the same stage again, but Wikipedia offline too: nothing answers and the question stops at the roof
+    clock[0] += 10
+    web._wiki_fetch = lambda url, timeout: (_ for _ in ()).throw(OSError("offline"))
+    web.handle("what is the latest news about space")
+    assert clock[0] - 110.0 <= 9.0  # the whole failed question stayed inside nine

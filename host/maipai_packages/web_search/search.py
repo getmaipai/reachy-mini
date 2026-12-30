@@ -84,6 +84,7 @@ _ATTEMPTS = 4  # engine requests per spoken question, never more
 _TRIES_PER_ENGINE = 2
 _RETRY_PAUSE_S = 0.4
 _TOTAL_BUDGET_S = 7.0
+_QUESTION_BUDGET_S = 9.0
 _ENGINE_TIMEOUT_S = 4.0
 _WIKI_TIMEOUT_S = 3.0
 _WIKI_URL = ("https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch={q}&gsrlimit=3&prop=extracts"
@@ -205,7 +206,7 @@ class WebSearch:
                 return reply_variants.pick("web_search_cooldown")
             return reply_variants.pick("web_search_rate")
         try:
-            results, answered, last_error = self._search(query)
+            results, answered, last_error = self._search(query, now)
             LOG.info("web search completed backend=%s status=%s query_len=%d", answered or "none",
                      "results" if results else "empty", len(query))
             if results:
@@ -229,7 +230,7 @@ class WebSearch:
                 return reply_variants.pick("web_search_timeout")
             return reply_variants.pick("web_search_failed")
 
-    def _search(self, query: str) -> tuple[list[str], str | None, Exception | None]:
+    def _search(self, query: str, start: float) -> tuple[list[str], str | None, Exception | None]:
         """One source answers: Wikipedia first for a plain fact, a news feed first for recent news (the two feeds take turns per
         question), then up to 4 engine requests inside one 7 s budget (the next healthy engine of the first tier that has one,
         fresh engines before repeats, a repeat only after a 0.4 s pause and at most twice). When all of that gave nothing and
@@ -237,7 +238,7 @@ class WebSearch:
         kind = question_kind(query)
         last_error: Exception | None = None
         if kind == "fact":
-            results, error = self._ask_wikipedia(query)
+            results, error = self._ask_wikipedia(query, self._monotonic() - start)
             if results:
                 return results, _WIKI, None
             last_error = error or last_error
@@ -256,7 +257,7 @@ class WebSearch:
             return results, engine, None
         last_error = error or last_error
         if kind != "fact":
-            results, error = self._ask_wikipedia(query)
+            results, error = self._ask_wikipedia(query, self._monotonic() - start)
             if results:
                 return results, _WIKI, None
             last_error = last_error or error
@@ -371,13 +372,16 @@ class WebSearch:
             last_error = error or last_error
         return [], None, last_error
 
-    def _ask_wikipedia(self, query: str) -> tuple[list[str], Exception | None]:
-        """Wikipedia's own API, one request, no extra dependency. Returns "<title> (en.wikipedia.org): <extract>"."""
+    def _ask_wikipedia(self, query: str, spent_s: float = 0.0) -> tuple[list[str], Exception | None]:
+        """Wikipedia's own API, one request, no extra dependency. Returns "<title> (en.wikipedia.org): <extract>".
+        The timeout is the smaller of its own limit and the time the question has left, so a slow engine stage
+        cannot push the whole question past the nine second roof."""
+        timeout = max(0.1, min(_WIKI_TIMEOUT_S, _QUESTION_BUDGET_S - spent_s))
         error: Exception | None = None
         results: list[str] = []
         try:
             fetch = self._wiki_fetch or _wiki_fetch
-            data = fetch(_WIKI_URL.format(q=quote_plus(_wiki_terms(query))), _WIKI_TIMEOUT_S)
+            data = fetch(_WIKI_URL.format(q=quote_plus(_wiki_terms(query))), timeout)
             pages = sorted(((data or {}).get("query") or {}).get("pages", {}).values(), key=lambda page: page.get("index", 99))
             for page in pages[:2]:
                 title, extract = _clean(page.get("title", "")), _clean(page.get("extract", ""))
