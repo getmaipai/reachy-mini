@@ -27,8 +27,6 @@ from maipai_bot_host import mind_tap
 import time
 import urllib.request
 import datetime
-import contextlib
-from collections import deque
 
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"   # onnxruntime phones home to Microsoft unless this is set before it is imported; the kit sends nothing out
 
@@ -92,7 +90,6 @@ SOFT_WINDOW_S = 8.0       # a quiet wake waits this long for Home (it drops afte
 WORDS_PER_HOUR = setting("AGENT_SOFT_WORDS_PER_HOUR", 120)  # words route: most quiet wakes in an hour, so a television costs the hub a bounded number of transcriptions
 import offline_alerts
 import head_control
-import body_features
 import home_channel
 import home_clips
 import media_words
@@ -1154,12 +1151,6 @@ def quiet_sleep_minutes():
     return AUTO_SLEEP_MIN / 2 if thermal_shed.SHED.gestures_suspended else AUTO_SLEEP_MIN
 
 
-CHANNEL_WAIT_S = 20.0     # how long Home's channel waits for its turn on the worker
-
-
-CHANNEL_BEAT_S = 10.0     # heartbeats sent while a long command holds Home's channel thread
-
-
 class Companion:
     """Boot to chat, auto-sleep after quiet, and wake on "Hey Reachy"."""
 
@@ -1271,10 +1262,6 @@ class Companion:
         return True
 
     def asked_aloud(self, text):
-        """An announce the robot said by itself ended as a question (called from Home's channel thread). True when it listens."""
-        return bool(self._run_wait(self._listen_for_answer, text))
-
-    def _listen_for_answer(self, text):
         """An announce the robot said by itself ended as a question: Home is told what was said and a conversation is opened
         (or kept open) for the answer. True when it listens."""
         if not reply_listen.expects_reply(text) or self.home is None or self.handled:
@@ -1288,66 +1275,13 @@ class Companion:
         log("the announce asked a question: listening for the answer, no wake word needed")
         return True
 
-    _pending_work = None      # wake and sleep work accepted and not yet started, oldest first
-    _running_work = None      # (fn, args) the worker is running now
-    _draining = False         # a worker owns the queue (set and cleared under _worker_lock)
-
     def _run(self, fn, *args):
-        """Keep accepted wake and sleep work in order, with one worker draining it. The same work twice in a row runs once."""
         with self._worker_lock:
-            if self._pending_work is None:
-                self._pending_work = deque()
-            latest = self._pending_work[-1] if self._pending_work else self._running_work
-            if latest != (fn, args):
-                self._pending_work.append((fn, args))
-            if not self._draining:
-                self._draining = True
-                self.busy = threading.Thread(target=self._drain_work, args=(), daemon=True)
-                self.busy.start()
+            if self.busy and self.busy.is_alive():
+                return False
+            self.busy = threading.Thread(target=fn, args=args, daemon=True)
+            self.busy.start()
             return True
-
-    def _drain_work(self):
-        while True:
-            with self._worker_lock:
-                if not self._pending_work:
-                    self._draining, self._running_work = False, None
-                    return
-                self._running_work = fn, args = self._pending_work.popleft()
-            try:
-                fn(*args)
-            except Exception as exc:
-                log(f"Agent work failed: {exc}. Check agent.log; queued work will continue.")
-
-    def _run_wait(self, fn, *args, timeout=CHANNEL_WAIT_S):
-        """For another thread (Home's channel): run fn in the worker's turn and give back what it returned.
-        After `timeout` the caller goes on with None; the work stays queued and still runs."""
-        if threading.current_thread() is self.busy:
-            return fn(*args)
-        done, out = threading.Event(), {}
-
-        def work():
-            try:
-                out["value"] = fn(*args)
-            except Exception as exc:
-                out["error"] = exc
-            finally:
-                done.set()
-
-        self._run(work)
-        if not done.wait(timeout):
-            log(f"Agent work is still waiting after {timeout:g} s; it runs when the current step ends.")
-        if "error" in out:
-            raise out["error"]
-        return out.get("value")
-
-    def stock_tick(self):
-        """The stock app check never holds the wake and sleep worker."""
-        with self._worker_lock:
-            worker = getattr(self, "stock_worker", None)
-            if self.home is None or (worker and worker.is_alive()) or not STOCK_GUARD.due():
-                return
-            self.stock_worker = threading.Thread(target=STOCK_GUARD.tick, name="stock-check", daemon=True)
-            self.stock_worker.start()
 
     def _wake_and_chat(self, why):
         """Start the chat app; it plays Pollen's own wake-up move from the sleep pose."""
@@ -1566,8 +1500,9 @@ class Companion:
 
     def _quiet(self, why, settle=0.3):
         """A quiet spell ended the conversation. With look to wake on, rest head up and watch; otherwise sleep."""
+        import home_client
 
-        on = body_features.BodyFeatures.stare[0] and not body_features.BodyFeatures.camera_off
+        on = home_client.BodyFeatures.stare[0] and not home_client.BodyFeatures.camera_off
         if not on or self.home is None or self.handled or GUARD.faulted or self.reconnecting():
             return self._sleep_home(why, settle)
         log(f"{why}: resting with the head up, watching for a look")
@@ -1617,11 +1552,12 @@ class Companion:
     def rest_tick(self, now, asleep):
         if self.resting is None:
             return
+        import home_client
 
         self.rest_notice_tick(now, asleep)
         if asleep or self.home.active:
             return self._end_rest()
-        on = body_features.BodyFeatures.stare[0] and not body_features.BodyFeatures.camera_off
+        on = home_client.BodyFeatures.stare[0] and not home_client.BodyFeatures.camera_off
         import thermal_shed
         if not on or self.handled or GUARD.faulted or thermal_shed.SHED.idle_still or now - self.resting > STARE_REST_MIN * 60:
             return self._sleep_home("done resting")
@@ -1811,12 +1747,13 @@ class Companion:
         if WAKE_WORD and not (self.listener and self.listener.poll() is None):
             return
         self.watcher_retry_at = time.monotonic() + 30
+        import home_client
 
         here = os.path.dirname(os.path.abspath(__file__))
         python = os.environ.get("AGENT_REACHY_PYTHON", "/venvs/apps_venv/bin/python")
         try:
             self.watcher = subprocess.Popen(
-                [python, "-u", os.path.join(here, "stare_watch.py"), body_features.BodyFeatures.stare[1]],
+                [python, "-u", os.path.join(here, "stare_watch.py"), home_client.BodyFeatures.stare[1]],
                 stdout=subprocess.PIPE, stderr=None, text=True, start_new_session=True)
         except OSError as ex:
             log(f"look to wake could not start ({type(ex).__name__}); say Hey Reachy instead")
@@ -1969,16 +1906,17 @@ class Companion:
         level = level if isinstance(level, str) and level in ("low", "medium", "high") else None
         if not (isinstance(stare, bool) or level or isinstance(vision, str)):
             return
+        import home_client
 
-        on, sensitivity = body_features.BodyFeatures.stare
+        on, sensitivity = home_client.BodyFeatures.stare
         on = stare if isinstance(stare, bool) else on
         on = on and os.environ.get("AGENT_WAKE_STARE") != "0"      # agent.env 0: never on this robot
         sensitivity = level or sensitivity
-        body_features.BodyFeatures.stare = (on, sensitivity)
+        home_client.BodyFeatures.stare = (on, sensitivity)
         if isinstance(vision, str):
-            body_features.BodyFeatures.camera_off = vision == "none"
+            home_client.BodyFeatures.camera_off = vision == "none"
         if self.home is not None:
-            self.home.features({"stare": [on, sensitivity], "camera_off": body_features.BodyFeatures.camera_off})
+            self.home.features({"stare": [on, sensitivity], "camera_off": home_client.BodyFeatures.camera_off})
 
     def home_command(self, kind, payload):
         """A command Home pushed down the channel. An offer, or a notice with its text, wakes a conversation, in which Home says its line.
@@ -2011,7 +1949,8 @@ class Companion:
                 media_words.set_enabled(follow)
             hands = values.get("robot.hand_gestures") if isinstance(values, dict) else None
             if isinstance(hands, bool):
-                body_features.BodyFeatures.hand_gestures = hands
+                import home_client
+                home_client.BodyFeatures.hand_gestures = hands
                 if self.home is not None:
                     self.home.features({"hand_gestures": hands})
             if isinstance(values, dict) and any(key.startswith("safety.alarm.") for key in values):
@@ -2022,19 +1961,23 @@ class Companion:
             care_mood_settings(values)
             on = values.get("robot.gaze_interest") if isinstance(values, dict) else None
             if isinstance(on, bool):
-                body_features.BodyFeatures.gaze_interest = on
+                import home_client
+
+                home_client.BodyFeatures.gaze_interest = on
                 if self.home is not None:
                     self.home.features({"gaze_interest": on})
             import shared_look_runner
             line = shared_look_runner.command(values)
             if line is not None:
-                body_features.BodyFeatures.follow_gaze = line
+                import home_client
+                home_client.BodyFeatures.follow_gaze = line
                 if self.home is not None:
                     self.home.features({"follow_gaze": line})
             import smile_reflex
             enabled = smile_reflex.wanted(values)
             if enabled is not None:
-                body_features.BodyFeatures.smile_reflex = enabled
+                import home_client
+                home_client.BodyFeatures.smile_reflex = enabled
                 if self.home is not None:
                     self.home.features({"smile_reflex": enabled})
             return
@@ -2050,13 +1993,6 @@ class Companion:
         if self.home.active:
             log(f"Home {kind}: a conversation is already open")
             return
-        self._run_wait(self._offer_wake, kind)
-
-    def _offer_wake(self, kind):
-        """The wake for an offer or a notice, in the worker's turn: what was true when it arrived may not be now."""
-        if self.handled or self.home.active:
-            log(f"Home {kind}: not waking ({'being handled' if self.handled else 'a conversation is already open'})")
-            return
         log(f"Home {kind}: waking a conversation")
         self._wake_home("offer")
 
@@ -2071,8 +2007,7 @@ class Companion:
             said["heard"] = bool(ok and self.someone_talking())
             return ok
 
-        with self._channel_alive():
-            result = self.speak_awake(say)
+        result = self.speak_awake(say)
         if result == "said":
             self.asked_aloud(text)
         answer = {"result": result}
@@ -2080,31 +2015,11 @@ class Companion:
             answer["heard_by_someone"] = True     # only a yes is sent: a body that cannot tell stays silent on it
         return answer
 
-    @contextlib.contextmanager
-    def _channel_alive(self):
-        """Home's channel thread is busy inside a long command and cannot answer heartbeats: send them from here meanwhile."""
-        done = threading.Event()
-
-        def beat():
-            while not done.wait(CHANNEL_BEAT_S):
-                channel = getattr(self, "channel", None)
-                if channel is not None:
-                    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                    channel.send({"type": "heartbeat", "device_time": now})
-
-        thread = threading.Thread(target=beat, name="channel-beat", daemon=True)
-        thread.start()
-        try:
-            yield
-        finally:
-            done.set()
-            thread.join(1.0)
-
     def speak_awake(self, say):
         """The one gate in this body's speech path (wake_first.py): awake before any word, and not back to sleep mid-sentence."""
         def wake():
             self.last_talk = time.monotonic()
-            self._run_wait(self._wake_and_chat, "announce")
+            self._wake_and_chat("announce")
         self.last_talk = time.monotonic()             # the idle clock restarts: no auto-sleep while it is about to speak
         result = wake_first.speak(say, asleep=lambda: AGENT_STATE.get("asleep") is True, wake=wake, tucked=lambda: bool(self.handled or GUARD.faulted), wait_s=WAKE_CONFIRM_S, log=log)
         self.last_talk = time.monotonic()             # and again after the last word, so it returns to its normal sleep rules from here
@@ -2173,9 +2088,8 @@ class Companion:
                 channel = getattr(self, "channel", None)
                 return bool(channel is not None and channel.send(frame))
 
-            sound = safety_alarm.PlayQueue(play, lambda: sound_out.stop(post), log)
             self.alarm = safety_alarm.build(
-                home_dir=os.path.join(KIT, "home-clips"), sounds_dir=SOUNDS, play=sound.play, stop=sound.stop, send=send,
+                home_dir=os.path.join(KIT, "home-clips"), sounds_dir=SOUNDS, play=play, stop=lambda: sound_out.stop(post), send=send,
                 get_volume=lambda: get_json("/api/volume/current", timeout=3).get("volume"),
                 set_volume=lambda level: post("/api/volume/set", {"volume": int(level)}, timeout=5),
                 present=safety_alarm.presenter(self.head, post, self.alarm_can_move, log))
@@ -3242,7 +3156,8 @@ def main():
         # --- pick the look ---
         GUARD.tick()
         heat_line(comp, asleep)
-        comp.stock_tick()
+        if comp.home is not None and STOCK_GUARD.due():
+            comp._run(STOCK_GUARD.tick)
         if not daemon_ok:
             look, ctx = ERROR, "daemon down"
         elif GUARD.faulted:
