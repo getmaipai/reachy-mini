@@ -41,7 +41,7 @@ case "${1:-}" in
     for _ in $(seq 1 20); do curl -sf -m2 "$SHAPE_URL/models" >/dev/null && break; pause; done
     curl -sf -m3 "$SHAPE_URL/models" >/dev/null || { echo "serve: the request shaper did not answer at $SHAPE_URL. Read $RUN/shape.log."; exit 1; }
     if ! alive "$RUN/front.pid"; then
-      HF_HUB_OFFLINE="${S2S_OFFLINE:-$([ -f "$BASE/warm" ] && echo 1 || echo 0)}" nohup "$VENV/bin/speech-to-speech" serve --host 127.0.0.1 --port "$FRONT_PORT" \
+      HF_HUB_OFFLINE="${S2S_OFFLINE:-$([ -f "$BASE/warm" ] && echo 1 || echo 0)}" HF_HUB_DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 nohup "$VENV/bin/speech-to-speech" serve --host 127.0.0.1 --port "$FRONT_PORT" \
         --stt "$S2S_STT" --tts "$S2S_TTS" --llm_backend chat-completions --model_name "$MINI_LLM_MODEL" \
         --responses_api_base_url "$SHAPE_URL" --responses_api_api_key none > "$RUN/front.log" 2>&1 &
       echo $! > "$RUN/front.pid"
