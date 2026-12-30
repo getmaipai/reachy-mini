@@ -9,7 +9,6 @@ import json
 import time
 
 from maipai_bot_host.presence.thermal import ThermalMonitor
-from maipai_bot_host.speech.offline_clips import THERMAL as WARM_CLIP  # noqa: F401  (the tests read it here)
 
 
 MOTOR_TEMP_FILE = "/tmp/maipai-motor-temps.json"     # written by governed_daemon.MotorTempWatch inside Pollen's daemon
@@ -29,6 +28,15 @@ def _motor_temps():
 def read_motor_temperatures():
     """Each motor's name, degrees C and hot mark, for the shared system reading."""
     return _motor_temps().get("motors")
+
+
+def __getattr__(name):
+    """WARM_CLIP, read on first use: the clip list lives with the speech player, which needs scipy, and look to wake imports this
+    file in an interpreter that has none."""
+    if name == "WARM_CLIP":
+        from maipai_bot_host.speech.offline_clips import THERMAL
+        return THERMAL
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class ThermalShed:
@@ -65,7 +73,7 @@ class ThermalShed:
         self.state                                     # read now, so the line follows the reading that crossed 70 C
         if not self.monitor.take_line():
             return False
-        say(WARM_CLIP)
+        say(__getattr__("WARM_CLIP"))
         return True
 
     def background_due(self, now, previous, *, urgent=False):
