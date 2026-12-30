@@ -3,7 +3,7 @@
 
 Home pushes typed commands here (an offer to say something, a setting change, a volume change). The robot
 acknowledges each one, answers Home's heartbeat, and hands the command to the agent. It reconnects with a
-growing wait, and tells Home the id of the last command it handled so nothing is sent twice. Home keeps a
+fixed wait, and tells Home the id of the last command it handled so nothing is sent twice. Home keeps a
 command until it is acknowledged, so a robot that was off hears it when it comes back.
 """
 import threading
@@ -12,7 +12,7 @@ from maipai_bot_host.link.channel import CommandChannel
 
 PATH = "/api/devices/me/events"
 HEARTBEAT_S = 20.0
-BACKOFF_S = (2.0, 5.0, 15.0, 30.0)   # starting values, unmeasured
+BACKOFF_S = 2.0   # reconnect wait in seconds, unmeasured
 
 
 def channel_url(base):
@@ -85,7 +85,7 @@ class HomeChannel:
             header_hook=lambda headers: {**headers, "Cookie": self.voice.cookie, "Origin": control},
             ssl_context=self._trust(),
             heartbeat_s=heartbeat_s,
-            reconnect_delay_s=backoff[0],
+            reconnect_delay_s=backoff,
             on_auth_failure=self._sign_in_again,
         )
 
@@ -108,10 +108,6 @@ class HomeChannel:
     @property
     def connected(self):
         return self._channel.connected
-
-    @property
-    def last_id(self):
-        return self._channel.last_event_id
 
     def send(self, frame):
         """One frame up the channel (an alarm acknowledgement). False when the channel is down."""

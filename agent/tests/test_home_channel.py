@@ -68,7 +68,6 @@ def test_an_offer_reaches_the_agent_and_is_acknowledged():
         assert {"type": "ack", "id": "1:0:ab:uuid"} in got["frames"]
         assert got["headers"]["cookie"] == "session=abc"
         assert wait_for(lambda: any(f.get("type") == "heartbeat" for f in got.get("frames", [])))
-        assert channel.last_id == "1:0:ab:uuid"
     finally:
         channel.stop()
 
@@ -96,6 +95,16 @@ def test_the_address_is_the_channel_path_behind_homes_address():
     assert home_channel.channel_url("http://192.0.2.20:8787") == "ws://192.0.2.20:8787/api/devices/me/events"
 
 
+def test_plan_ah7_reconnect_delay_is_one_value():
+    """The reconnect wait is a single delay in seconds, not a growing schedule."""
+    assert isinstance(home_channel.BACKOFF_S, float)
+
+
+def test_plan_ah8_no_unused_last_id():
+    """HomeChannel keeps no last_id property: the channel tracks that itself."""
+    assert not hasattr(home_channel.HomeChannel, "last_id")
+
+
 def test_it_reconnects_after_the_connection_drops():
     got, ready, handled = {}, threading.Event(), []
     from websockets.asyncio.server import serve as ws_serve
@@ -118,7 +127,7 @@ def test_it_reconnects_after_the_connection_drops():
     threading.Thread(target=lambda: asyncio.run(main()), daemon=True).start()
     assert ready.wait(5)
     channel = home_channel.HomeChannel(FakeVoice(), lambda k, p: handled.append(k), log=lambda *_: None,
-                                       url=f"ws://127.0.0.1:{got['port']}/api/devices/me/events", heartbeat_s=0.1, backoff=(0.1,))
+                                       url=f"ws://127.0.0.1:{got['port']}/api/devices/me/events", heartbeat_s=0.1, backoff=0.1)
     channel.start()
     try:
         assert wait_for(lambda: len(handled) == 2)
@@ -212,7 +221,7 @@ def test_the_channel_trusts_the_household_certificate_over_tls(tmp_path, monkeyp
     monkeypatch.setenv("AGENT_HOME_CA", str(crt))
     handled, logged = [], []
     channel = home_channel.HomeChannel(FakeVoice(), lambda k, p: handled.append(k), log=logged.append,
-                                       url=f"wss://127.0.0.1:{got['port']}/api/devices/me/events", heartbeat_s=0.2, backoff=(0.2,))
+                                       url=f"wss://127.0.0.1:{got['port']}/api/devices/me/events", heartbeat_s=0.2, backoff=0.2)
     channel.start()
     try:
         assert wait_for(lambda: any(f.get("type") == "ack" for f in got.get("frames", []))), f"never connected: {logged[:2]}"
