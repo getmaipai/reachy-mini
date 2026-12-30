@@ -73,9 +73,9 @@ case "${1:-}" in
     render > "$RULES" || exit 1
     printf 'table inet maipai_egress\ndelete table inet maipai_egress\n' > "$OFF" || exit 1   # the 180 s timer and undo both load this
     sys nft-load "$RULES" || { echo "egress: nft rejected the rules (see above); nothing was changed." >&2; exit 1; }
-    ( crontab -l 2>/dev/null | grep -v 'maipai-egress.rules'; echo "@reboot [ -f $KIT/.egress-confirmed ] && sudo -n $HELPER nft-load $RULES" ) | crontab -
+    ( crontab -l 2>/dev/null | grep -v 'maipai-egress.rules'; echo "@reboot [ -f $KIT/.egress-confirmed ] && $(helper_cmd) nft-load $RULES" ) | crontab -
     if [ ! -f "$KIT/.egress-confirmed" ]; then
-      setsid nohup bash -c "sleep $LIFT; [ -f '$KIT/.egress-confirmed' ] || sudo -n $HELPER nft-load $OFF" >/dev/null 2>&1 < /dev/null &
+      setsid nohup bash -c "sleep $LIFT; [ -f '$KIT/.egress-confirmed' ] || $(helper_cmd) nft-load $OFF" >/dev/null 2>&1 < /dev/null &
       echo "egress: rules loaded ($MODE); they lift themselves in $LIFT s unless scripts/verify-robot-egress.sh confirms them"
     else
       echo "egress: rules loaded ($MODE)"

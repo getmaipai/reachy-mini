@@ -55,9 +55,9 @@ case "${1:-}" in
     admin_ok || { echo "ports: no admin address in agent.env (MAIPAI_REACHY_ADMIN_ADDRESSES); refusing to close the ports." >&2; exit 1; }
     render > "$RULES" || exit 1
     sys nft-load "$RULES" || { echo "ports: nft rejected the rules (see above); nothing was changed." >&2; exit 1; }
-    ( crontab -l 2>/dev/null | grep -v 'maipai-input.rules'; echo "@reboot [ -f $KIT/.ports-confirmed ] && sudo -n $HELPER nft-load $RULES" ) | crontab -
+    ( crontab -l 2>/dev/null | grep -v 'maipai-input.rules'; echo "@reboot [ -f $KIT/.ports-confirmed ] && $(helper_cmd) nft-load $RULES" ) | crontab -
     if [ ! -f "$KIT/.ports-confirmed" ]; then
-      setsid nohup bash -c "sleep 180; [ -f '$KIT/.ports-confirmed' ] || sudo -n $HELPER nft-drop" >/dev/null 2>&1 < /dev/null &
+      setsid nohup bash -c "sleep 180; [ -f '$KIT/.ports-confirmed' ] || $(helper_cmd) nft-drop" >/dev/null 2>&1 < /dev/null &
       echo "ports: rules loaded; they lift themselves in 180 s unless scripts/verify-robot-ports.sh confirms them"
     else
       echo "ports: rules loaded"

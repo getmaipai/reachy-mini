@@ -13,7 +13,9 @@ case "${1:-}" in
     command -v tailscaled >/dev/null 2>&1 && { echo "tailscale: already installed"; exit 0; }
     sys tailscale-install ;;
   undo) sys tailscale-stop; echo "tailscale: tunnel stopped (the login and the package stay; remove the package with apt by hand if you want it gone)" ;;
-  status) tailscale status 2>&1 | head -5 || echo "tailscale: not installed" ;;
+  status)
+    command -v tailscale >/dev/null 2>&1 || { echo "tailscale: not installed"; exit 0; }
+    tailscale status 2>&1 | head -5 ;;
   pre-deploy|post-deploy) exit 0 ;;
   *) echo "usage: 70-tailscale.sh apply|undo|status|pre-deploy|post-deploy" >&2; exit 2 ;;
 esac

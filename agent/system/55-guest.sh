@@ -35,10 +35,12 @@ case "${1:-}" in
     printf 'table inet maipai_guest\ndelete table inet maipai_guest\n' > "$OFF" || exit 1
     cp "$KIT/system/maipai-guest.nft" "$HKIT/maipai-guest.nft" || exit 1
     # the revert is armed first, so a failure after the load still lifts
-    setsid nohup bash -c "sleep $SECS; [ -f '$KIT/.guest-confirmed' ] || sudo -n $HELPER nft-load $OFF" >/dev/null 2>&1 < /dev/null &
+    setsid nohup bash -c "sleep $SECS; [ -f '$KIT/.guest-confirmed' ] || $(helper_cmd) nft-load $OFF" >/dev/null 2>&1 < /dev/null &
     sys nft-load "$HKIT/maipai-guest.nft" || { echo "guest: nft rejected the rules; nothing was changed." >&2; exit 1; }
     echo "guest: rules loaded; they lift themselves in $SECS s unless you run: 55-guest.sh confirm" ;;
   confirm) touch "$KIT/.guest-confirmed"; echo "guest: confirmed, the timed revert is canceled (remove with undo or by connecting a trusted network)" ;;
-  status) sys nft-list 2>&1 | grep -A40 'table inet maipai_guest' | head -45 || echo "guest: no guest table loaded" ;;
+  status)
+    tables="$(sys nft-list 2>&1)" || { echo "guest: could not read the firewall rules; run agent/deploy.sh again. $tables" >&2; exit 1; }
+    grep -A40 'table inet maipai_guest' <<<"$tables" | head -45 | grep . || echo "guest: no guest table loaded" ;;
   *) echo "usage: 55-guest.sh apply|undo|try [SECS]|confirm|status|pre-deploy|post-deploy" >&2; exit 2 ;;
 esac

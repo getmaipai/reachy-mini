@@ -167,3 +167,23 @@ def test_helper_installs_guest_files_as_root_owned_and_removes_them():
     assert "/etc/NetworkManager/dispatcher.d/90-maipai-guest" in r.stdout and "-o root" in r.stdout
     r = subprocess.run(["bash", str(SYSTEM / "maipai-system"), "guest-remove"], capture_output=True, text=True, env=env)
     assert r.returncode == 0 and "delete table inet maipai_guest" in r.stdout
+
+
+def test_plan_jw11_revert_timers_work_without_an_installed_helper(tmp_path):
+    """A timer that calls the installed helper's path cannot lift the rules on a robot where only the kit's copy exists."""
+    env = dict(os.environ, MAIPAI_HELPER_PATH=str(tmp_path / "absent"))
+    run = subprocess.run(["bash", "-c", f'. "{SYSTEM}/lib-root.sh"; helper_cmd'], capture_output=True, text=True, env=env)
+    assert run.stdout.strip() == f"sudo -n bash {SYSTEM}/maipai-system"
+    for name in ("20-ports.sh", "50-egress.sh", "55-guest.sh"):
+        assert "sudo -n $HELPER" not in (SYSTEM / name).read_text(), name
+
+
+def test_plan_jw11_status_says_when_it_could_not_read_the_rules(tmp_path):
+    bindir = tmp_path / "fail"
+    bindir.mkdir()
+    (bindir / "sudo").write_text("#!/bin/bash\necho 'sudo: a password is required' >&2\nexit 1\n")
+    (bindir / "sudo").chmod(0o755)
+    env = dict(os.environ, KIT=str(tmp_path), PATH=f"{bindir}:{os.environ['PATH']}")
+    run = subprocess.run(["bash", str(SYSTEM / "55-guest.sh"), "status"], capture_output=True, text=True, env=env)
+    assert run.returncode != 0 and "could not read" in run.stdout + run.stderr
+    assert "no guest table loaded" not in run.stdout
