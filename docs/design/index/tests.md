@@ -4,7 +4,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 
 - support files under `host/tests/` (24): fixtures, goldens and helpers (chrome_cdp.py, conftest.py, eyes_fakes.py, intent_utterances.json, ...)
 - `host/tests/test_alarm*` (1 files): ALARM-PLAY-01: the loop, expression, channel and clip hooks the alarm uses. (test_alarm_wiring.py)
-- `host/tests/test_app*` (3 files): HC12: a BodyLost raised while the conversation loop is built still reaches (test_app_body_lost.py, test_app_endpoint.py, test_app_link_ladder.py)
+- `host/tests/test_app*` (4 files): HC12: a BodyLost raised while the conversation loop is built still reaches (test_app_body_lost.py, test_app_endpoint.py, test_app_link_ladder.py, and 1 more)
 - `host/tests/test_attention*` (1 files): S-EXPR-04: attention glue, driven from presence observations. (test_attention.py)
 - `host/tests/test_audio*` (1 files): no header (test_audio_config.py)
 - `host/tests/test_bargein*` (3 files): BARGE-02: the playback side. Flush, generation tags, the reply tail, the stop spotter. (test_bargein_playback.py, test_bargein_run_loop.py, test_bargein_tts.py)
@@ -95,7 +95,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_privacy*` (1 files): The privacy sentence is one text on the settings page and the robot's first-run screen. (test_privacy_sentence.py)
 - `host/tests/test_profile*` (1 files): Tests named for the promises RM-01 makes about the Reachy Mini profile. (test_profile.py)
 - `host/tests/test_qa*` (1 files): Patch UX17, the question and answer game screens: the pure core is plain C and its host test runs here against (test_qa_screens.py)
-- `host/tests/test_reachy*` (3 files): HB5: hold() reads the present state over three 5 s GETs and copes with a daemon that answers 500. (test_reachy_client_hold.py, test_reachy_hold.py, test_reachy_state_feed.py)
+- `host/tests/test_reachy*` (2 files): HB5: hold() reads the present state over three 5 s GETs and copes with a daemon that answers 500. (test_reachy_client_hold.py, test_reachy_state_feed.py)
 - `host/tests/test_recent*` (1 files): no header (test_recent_chats.py)
 - `host/tests/test_render*` (1 files): The robot's own game sounds rendered from its tone core (scripts/render-unit-sounds.py): the clips exist, they (test_render_unit_sounds.py)
 - `host/tests/test_reply*` (3 files): The parser never speaks a long bracket run or JSON (docs/design/history/llm-display-control-2026-11-17.md sect (test_reply_stream_hardening.py, test_reply_tags.py, test_reply_variants.py)
