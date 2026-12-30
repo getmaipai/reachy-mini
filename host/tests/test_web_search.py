@@ -1000,3 +1000,18 @@ def test_a_year_in_a_plain_statement_does_not_send_the_sentence_to_the_internet(
     assert should_search("who won the world cup in 2026")
     assert should_search("Did the 2026 mission land")
     assert should_search("So the 2026 mission landed?")
+
+
+def test_plan_HP5_general_question_falls_back_to_wikipedia_without_ddgs(monkeypatch):
+    """With the ddgs library missing, the engines cannot run but Wikipedia still answers."""
+    monkeypatch.setitem(sys.modules, "ddgs", None)  # makes the import raise ModuleNotFoundError
+    asked: list[str] = []
+
+    def wiki(url, timeout):
+        asked.append(url)
+        return WIKI_DATA
+
+    web = WebSearch(wiki_fetch=wiki)
+    result = web.handle("search the web for pizza places near the harbour")
+    assert isinstance(result, dict) and "tool_result" in result
+    assert len(asked) == 1

@@ -246,7 +246,12 @@ class WebSearch:
             if results:
                 return results, source, None
             last_error = error or last_error
-        results, engine, error = self._search_engines(query)
+        try:
+            results, engine, error = self._search_engines(query)
+        except ModuleNotFoundError as missing:  # no ddgs: the engines cannot run, but Wikipedia still can
+            if kind == "fact":  # already asked above
+                raise
+            results, engine, error = [], None, missing
         if results:
             return results, engine, None
         last_error = error or last_error
@@ -255,6 +260,8 @@ class WebSearch:
             if results:
                 return results, _WIKI, None
             last_error = last_error or error
+        if isinstance(last_error, ModuleNotFoundError):
+            raise last_error  # nothing answered: say the search library is missing
         return [], None, last_error
 
     def _search_engines(self, query: str) -> tuple[list[str], str | None, Exception | None]:
