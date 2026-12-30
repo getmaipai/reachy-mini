@@ -230,6 +230,20 @@ def test_the_package_is_off_by_default_and_costs_nothing(monkeypatch: pytest.Mon
     assert result.returncode == 0, result.stderr
 
 
+def test_plan_HP1_language_coach_import_does_not_load_pantry(tmp_path: Path) -> None:
+    code = (
+        "import sys; from maipai_packages.language_coach import Coach; "
+        "assert not [m for m in sys.modules if m.startswith('maipai_packages.pantry')], 'the pantry loads while the coach is only imported'; "
+        f"coach = Coach(r'{tmp_path}', lambda p: '[{{\"text\": \"El pan\", \"meaning\": \"The bread\"}}]'); "
+        "assert coach.more_cards('es', 'food')['added'] == 1; "
+        "loaded = sorted(m for m in sys.modules if m.startswith('maipai_packages.pantry')); "
+        "assert loaded == ['maipai_packages.pantry', 'maipai_packages.pantry.dedupe', 'maipai_packages.pantry.filter', "
+        "'maipai_packages.pantry.generator', 'maipai_packages.pantry.library', 'maipai_packages.pantry.record'], loaded"
+    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1])
+    assert result.returncode == 0, result.stderr
+
+
 def test_the_host_starts_the_coach_only_when_switched_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from maipai_body import app
     from maipai_body import robot_config as config
