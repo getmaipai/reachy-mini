@@ -369,7 +369,8 @@ def test_a_hub_restart_keeps_the_robot_up_and_reconnects(monkeypatch):
     events, clock = [], [1000.0]
     service = companion(monkeypatch, events)
     monkeypatch.setattr(agent_service.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(agent_service, "get_json", lambda path: {"head_pose": {"yaw": 0.3, "pitch": -0.2}})
+    monkeypatch.setattr(agent_service, "get_json", lambda path: {"head_pose": {"yaw": 0.3, "pitch": -0.2}, "antennas_position": [0.1, -0.1]})
+    monkeypatch.setattr(agent_service, "SEARCH_PAUSE", lambda seconds: None)
     service.home.active = True
     service.home_closed("the voice session stopped (ConnectionClosedError: no close frame received or sent)")
     assert service.reconnecting() and service.home.said == []             # not put to sleep
@@ -379,6 +380,7 @@ def test_a_hub_restart_keeps_the_robot_up_and_reconnects(monkeypatch):
     service.reconnect_tick(asleep=False)
     assert service.home.said == ["reconnect"]                             # a retry: the microphone stays with the listener
     assert ("stop_listener", None) not in events and not service.app_running
+    service.waving.join(5)
     assert any(path == "/api/move/goto" for kind, path in events if kind == "post")    # alive, not frozen
     service.home_closed("could not reach MaiPai Home at http://192.0.2.20 (refused); check that Home is on")
     assert service.reconnecting()                                         # still restarting: try again

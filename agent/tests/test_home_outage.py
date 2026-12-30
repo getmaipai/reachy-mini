@@ -156,7 +156,7 @@ def test_giving_up_waits_for_the_sway_to_finish_before_lying_down(monkeypatch):
     service.reconnect_tick(asleep=False)                  # sways for 3 s
     clock[0] += 1
     service._sleep_home("Home did not come back")
-    assert waited and waited[-1] >= 2.0
+    assert waited and waited[-1] >= 1.5                      # the rest of the antenna wave
 
 
 def test_home_coming_back_while_the_robot_sleeps_says_nothing(monkeypatch):

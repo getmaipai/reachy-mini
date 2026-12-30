@@ -2112,6 +2112,8 @@ class Companion:
         running = getattr(self, "waving", None)
         if running is not None and running.is_alive():
             return
+        from maipai_bot_host.speech.offline_rules import SEARCH_WAVE
+        self.swayed_until = time.monotonic() + sum(step[2] for step in SEARCH_WAVE) + 0.2      # lying down waits for it
         try:
             start = get_json("/api/state/full?with_antenna_positions=true")["antennas_position"]
             right, left = float(start[0]), float(start[1])
@@ -2119,8 +2121,6 @@ class Companion:
             log(f"could not read the antennas to wave them while reconnecting: {ex}")
             return
 
-        from maipai_bot_host.speech.offline_rules import SEARCH_WAVE
-        self.swayed_until = time.monotonic() + sum(step[2] for step in SEARCH_WAVE) + 0.2      # lying down waits for it
 
         def wave():
             try:
