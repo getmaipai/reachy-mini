@@ -265,7 +265,7 @@ def test_a_work_item_that_raises_is_counted_not_fatal_to_the_heartbeat(tmp_path)
     assert beats[-1]["turns_failed"] >= 1
 
 
-def test_plan_HC4_one_work_item_in_flight(tmp_path):
+def test_plan_hc4_one_work_item_in_flight(tmp_path):
     """A turn can outlast the turn interval. The beat keeps its own clock, but the next
     item waits for the one already running instead of piling up beside it."""
     now = [0.0]

@@ -56,7 +56,7 @@ def _run(tmp_path, *, build_side_effect=None, build_return=None, stop_event=None
     return client
 
 
-def test_plan_HC12_build_failure_logs_body_lost(tmp_path, caplog):
+def test_plan_hc12_build_failure_logs_body_lost(tmp_path, caplog):
     """The body stops answering during the model download: the outer state log says body_lost."""
     caplog.set_level(logging.INFO, logger="maipai_body.app")
 
@@ -65,7 +65,7 @@ def test_plan_HC12_build_failure_logs_body_lost(tmp_path, caplog):
     assert "state: body_lost" in caplog.text
 
 
-def test_plan_HC12_other_build_failures_stay_plain_errors(tmp_path, caplog):
+def test_plan_hc12_other_build_failures_stay_plain_errors(tmp_path, caplog):
     """A failed download is not an outage: it stays one error line and no body_lost state."""
     caplog.set_level(logging.INFO, logger="maipai_body.app")
 
@@ -75,7 +75,7 @@ def test_plan_HC12_other_build_failures_stay_plain_errors(tmp_path, caplog):
     assert "state: body_lost" not in caplog.text
 
 
-def test_plan_HC12_loss_during_the_loop_logs_body_lost(tmp_path, caplog):
+def test_plan_hc12_loss_during_the_loop_logs_body_lost(tmp_path, caplog):
     """A loss after the loop is running reaches the same state log, through the outer handler."""
     caplog.set_level(logging.INFO, logger="maipai_body.app")
     loop = MagicMock()
@@ -87,7 +87,7 @@ def test_plan_HC12_loss_during_the_loop_logs_body_lost(tmp_path, caplog):
     assert "state: body_lost" in caplog.text
 
 
-def test_plan_HC12_every_boot_ends_with_the_stopped_state(tmp_path, caplog):
+def test_plan_hc12_every_boot_ends_with_the_stopped_state(tmp_path, caplog):
     """Whichever branch ends the boot, the last state line is stopped."""
     caplog.set_level(logging.INFO, logger="maipai_body.app")
     loop = MagicMock()

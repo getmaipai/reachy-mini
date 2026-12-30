@@ -354,7 +354,7 @@ def test_the_turn_path_shows_an_interpreter_reply_in_rows_and_stays_quiet_when_s
 
 # ---- one home for the caption rows, and a stand-in command channel that replays what it stored -----------------
 
-def test_plan_HC9_body_captions_module_is_gone() -> None:
+def test_plan_hc9_body_captions_module_is_gone() -> None:
     import importlib
 
     from maipai_packages import captions
@@ -373,7 +373,7 @@ def test_plan_HC9_body_captions_module_is_gone() -> None:
     assert all(len(row) <= 36 for row in captions.pieces(str(reply), reply.row_chars))
 
 
-def test_plan_HC9_the_stand_in_hub_keeps_no_replay_nothing_calls() -> None:
+def test_plan_hc9_the_stand_in_hub_keeps_no_replay_nothing_calls() -> None:
     from maipai_body.measure.stand_in_hub import StandInHub
 
     assert not hasattr(StandInHub, "replay_command")

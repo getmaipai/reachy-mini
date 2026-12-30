@@ -127,7 +127,7 @@ def test_percentile_is_nearest_rank_over_observed_values():
     assert percentile((10.0, 20.0), 95) == 20.0
 
 
-def test_plan_TD5_p95_is_an_observed_value():
+def test_plan_td5_p95_is_an_observed_value():
     # Four duck runs: a linear-interpolated p95 would land on 385.0 ms,
     # a value nobody ever measured. The gate must report an observed one.
     samples = [

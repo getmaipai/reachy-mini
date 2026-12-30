@@ -1002,7 +1002,7 @@ def test_a_year_in_a_plain_statement_does_not_send_the_sentence_to_the_internet(
     assert should_search("So the 2026 mission landed?")
 
 
-def test_plan_HP5_general_question_falls_back_to_wikipedia_without_ddgs(monkeypatch):
+def test_plan_hp5_general_question_falls_back_to_wikipedia_without_ddgs(monkeypatch):
     """With the ddgs library missing, the engines cannot run but Wikipedia still answers."""
     monkeypatch.setitem(sys.modules, "ddgs", None)  # makes the import raise ModuleNotFoundError
     asked: list[str] = []
@@ -1017,7 +1017,7 @@ def test_plan_HP5_general_question_falls_back_to_wikipedia_without_ddgs(monkeypa
     assert len(asked) == 1
 
 
-def test_plan_HP6_total_time_stays_under_nine_seconds(monkeypatch):
+def test_plan_hp6_total_time_stays_under_nine_seconds(monkeypatch):
     """The engine stage has its 7 s budget; the question as a whole may not run past 9 s, so the Wikipedia
     fallback shares what is left after every earlier source has spent its time."""
     clock = [100.0]

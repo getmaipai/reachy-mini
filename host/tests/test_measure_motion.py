@@ -199,7 +199,7 @@ def test_the_recorder_closes_its_feed_when_the_feed_itself_fails():
     assert feed.closed is True
 
 
-def test_plan_HC5_feed_recorder_logs_errors_and_bounds_samples(caplog):
+def test_plan_hc5_feed_recorder_logs_errors_and_bounds_samples(caplog):
     """A feed that dies mid-run must leave a trace in the log, and a long run must
     not grow the sample list forever."""
     import logging

@@ -58,7 +58,7 @@ def test_host_antenna_rates_do_not_exceed_agent_limit():
     assert _RATE_LIMITS["antenna_right"] <= 60.0 * 3.141592653589793 / 180.0
 
 
-def test_plan_TD3_host_limits_within_agent_range():
+def test_plan_td3_host_limits_within_agent_range():
     """Host rate and acceleration limits do not exceed the agent's joint limits."""
     import math
     from maipai_body.expression.motion_worker import _RATE_LIMITS, _ACCEL_LIMITS

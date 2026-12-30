@@ -87,7 +87,7 @@ def test_the_unmute_phrase_is_one_exact_line():
     assert is_unmute("") is False
 
 
-def test_plan_TD4_phrases_are_the_commons_tuple():
+def test_plan_td4_phrases_are_the_commons_tuple():
     """The body's copy is the shared speech package's list, phrase for phrase and in order."""
     from maipai_bot_host.speech import kws
 

@@ -114,7 +114,7 @@ class _Bus:
         return None
 
 
-def test_plan_HB5_hold_reads_state_with_five_second_gets(monkeypatch):
+def test_plan_hb5_hold_reads_state_with_five_second_gets(monkeypatch):
     body, calls, sent = _client(monkeypatch, _healthy_routes())
 
     body.hold()
@@ -133,7 +133,7 @@ def test_plan_HB5_hold_reads_state_with_five_second_gets(monkeypatch):
     assert target["body_yaw"] == pytest.approx(BODY_YAW)
 
 
-def test_plan_HB5_hold_survives_a_500(monkeypatch):
+def test_plan_hb5_hold_survives_a_500(monkeypatch):
     routes = _healthy_routes()
     routes["present_head_pose"] = _Response("<html><body>daemon said no</body></html>", status=500)
     body, calls, sent = _client(monkeypatch, routes)
@@ -145,7 +145,7 @@ def test_plan_HB5_hold_survives_a_500(monkeypatch):
     assert body._lost  # the run loop rebuilds the client instead of retrying a broken daemon
 
 
-def test_plan_HB5_a_later_bad_status_still_marks_the_body_lost(monkeypatch):
+def test_plan_hb5_a_later_bad_status_still_marks_the_body_lost(monkeypatch):
     routes = _healthy_routes()
     routes["present_body_yaw"] = _Response("", status=503)
     body, _, sent = _client(monkeypatch, routes)
@@ -158,7 +158,7 @@ def test_plan_HB5_a_later_bad_status_still_marks_the_body_lost(monkeypatch):
         body.enable()
 
 
-def test_plan_HB5_present_state_reports_the_read_pose_and_angles(monkeypatch):
+def test_plan_hb5_present_state_reports_the_read_pose_and_angles(monkeypatch):
     body, _, _ = _client(monkeypatch, _healthy_routes())
 
     present = body.present_state()
@@ -169,7 +169,7 @@ def test_plan_HB5_present_state_reports_the_read_pose_and_angles(monkeypatch):
     assert present.body_yaw == pytest.approx(BODY_YAW)
 
 
-def test_plan_HB5_the_stop_primitive_holds_through_the_motion_worker(monkeypatch):
+def test_plan_hb5_the_stop_primitive_holds_through_the_motion_worker(monkeypatch):
     """The engine's stop path reaches ``hold`` through the worker; a 500 must surface there."""
     routes = _healthy_routes()
     body, _, sent = _client(monkeypatch, routes)
@@ -188,7 +188,7 @@ def test_plan_HB5_the_stop_primitive_holds_through_the_motion_worker(monkeypatch
         worker.stop()
 
 
-def test_plan_HB5_a_hold_behind_the_motor_gate_still_stops(monkeypatch):
+def test_plan_hb5_a_hold_behind_the_motor_gate_still_stops(monkeypatch):
     """The app wraps the client in the gate; a stop reaches the client through it."""
     routes = _healthy_routes()
     body, _, sent = _client(monkeypatch, routes)
@@ -205,7 +205,7 @@ def test_plan_HB5_a_hold_behind_the_motor_gate_still_stops(monkeypatch):
     assert gate.commanded is None
 
 
-def test_plan_HB5_a_held_body_still_reaches_hold_through_the_engine(monkeypatch):
+def test_plan_hb5_a_held_body_still_reaches_hold_through_the_engine(monkeypatch):
     """MOVE-CARRY-01 suppresses every primitive but stop, so a carried body still holds."""
     routes = _healthy_routes()
     body, _, sent = _client(monkeypatch, routes)
