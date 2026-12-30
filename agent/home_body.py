@@ -145,6 +145,69 @@ def warm_block(name, blocked):
     return blocked
 
 
+class ReadPacer:
+    """Paces camera reads by the shared thermal ladder: at most vision_hz reads a second once the computer is warm."""
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.last_at = None
+
+    def due(self):
+        import thermal_shed
+        hz = thermal_shed.SHED.vision_hz
+        return hz >= 5.0 or self.last_at is None or self.clock() - self.last_at >= 1.0 / hz
+
+    def paced(self, read):
+        """A read function that gives None until the next read is due, so a fast loop still reads at the shared rate."""
+        def paced_read():
+            if not self.due():
+                return None
+            value = read()
+            self.last_at = self.clock()
+            return value
+        return paced_read
+
+
+class SmileReader:
+    """The smile read beside the motion loop, never in it: one read in flight at a time, and paced by the shared
+    vision rate once the computer is warm (two reads a second from 70 C)."""
+
+    def __init__(self, get_frame, crop_of, observe, *, clock=time.monotonic):
+        self._get_frame, self._crop_of, self._observe, self._clock = get_frame, crop_of, observe, clock
+        self._lock = threading.Lock()
+        self._in_flight = False
+        self._last_at = None
+
+    def gap_s(self):
+        """Seconds between reads: the face poll's own pace while cool, the shared vision rate once warm."""
+        import thermal_shed
+        hz = thermal_shed.SHED.vision_hz
+        return 1.0 / hz if hz < 5.0 else FACE_POLL_S
+
+    def request(self):
+        """Ask for one read when one is due and none is in flight. Never waits: the motion loop keeps moving."""
+        now = self._clock()
+        if self._last_at is not None and now - self._last_at < self.gap_s():
+            return False
+        with self._lock:
+            if self._in_flight:
+                return False
+            self._in_flight = True
+        self._last_at = now
+        threading.Thread(target=self._read, daemon=True).start()
+        return True
+
+    def _read(self):
+        try:
+            frame = self._get_frame()
+            self._observe(self._crop_of(frame) if frame is not None else None)
+        except Exception as exc:
+            print(f"smile read failed: {type(exc).__name__}; the next read tries again", file=sys.stderr, flush=True)
+        finally:
+            with self._lock:
+                self._in_flight = False
+
+
 def face_target(opener=urllib.request.urlopen):
     """(x, y) of the face the daemon sees, each -1 to 1 across the picture, or None."""
     try:
@@ -1640,7 +1703,7 @@ def main():
                 from maipai_bot_host.presence.hand_gestures import HandGestureDetector
 
                 feed = hand_gestures.HandFeed(
-                    camera.get_frame_jpeg, lambda jpeg: hand_gestures.post_hands(base, cookie, jpeg), HandGestureDetector(),
+                    ReadPacer().paced(camera.get_frame_jpeg), lambda jpeg: hand_gestures.post_hands(base, cookie, jpeg), HandGestureDetector(),
                     lambda name: commands.put("greet" if name == "wave" else "palm"),
                     lambda: count_faces() > 0 and not searching.is_set())
                 threading.Thread(target=feed.run, args=(hands_on, stopping), daemon=True).start()
@@ -1654,7 +1717,8 @@ def main():
                     return
                 try:
                     import stare_feed
-                    feed = stare_feed.StareFeed(lambda: stare_feed.raw_picture(camera.get_frame()), stare_feed.default_worker,
+                    pacer = ReadPacer()
+                    feed = stare_feed.StareFeed(pacer.paced(lambda: stare_feed.raw_picture(camera.get_frame())), stare_feed.default_worker,
                                                 lambda: tell_home(),
                                                 lambda: count_faces() > 0 and not searching.is_set())
                     feed.run(stare_on, lambda: stare_level[0], stopping)
@@ -1707,6 +1771,7 @@ def main():
         cues = home_gestures.CueRunner()
         smile_events = queue.SimpleQueue()
         smile_reflex = None
+        smile_reader = None     # the smile read's helper, made with the reflex; its reads run beside the loop
         look_runner = None        # HUM-84, made when robot.follow_gaze is first on
         look_reads = None         # ... with the thread that reads the faces for it
         gaze = gaze_mod.Gaze(now=time.monotonic() * TIME_SCALE)      # slow looks about while awake and idle
@@ -1998,11 +2063,16 @@ def main():
                     import smile_reflex as smiles
                     smile_reflex = smiles.load(lambda: smile_events.put(True))
                 if smile_reflex is not None and camera is not None:
-                    frame = camera.get_frame()
-                    crop = largest_face_crop(detector, frame) if frame is not None else None
-                    del frame
                     import handling_watch
-                    smile_reflex.observe(crop, enabled=smile_on.is_set(), held=handling_watch.blocked())
+                    if smile_reader is None:
+                        def observe_smile(crop):
+                            # Read on the reader's thread: a read that turned off or failed mid-flight simply says nothing.
+                            if smile_reflex is not None:
+                                smile_reflex.observe(crop, enabled=smile_on.is_set(), held=handling_watch.blocked())
+
+                        smile_reader = SmileReader(camera.get_frame, lambda frame: largest_face_crop(detector, frame),
+                                                   observe_smile)
+                    smile_reader.request()
                 hold.see(face, now)
                 if not follow_on.is_set():
                     look_runner = None
