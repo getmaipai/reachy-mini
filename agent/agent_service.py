@@ -234,8 +234,22 @@ for fam, look, names in FAMILIES:
         EMO[n] = (fam, look)
 
 # Durations of each recorded move in seconds (read from Pollen's libraries).
-EMO_DUR = {"no1": 2.7, "dance3": 18.4, "tired1": 7.4, "welcoming2": 4.3, "sleep1": 19.8, "electric1": 3.5, "attentive2": 6.5, "mini-deep-sleep": 16.0, "uncomfortable1": 6.0, "furious1": 5.7, "anxiety1": 8.1, "no_excited1": 4.5, "inquiring1": 2.1, "laughing1": 4.6, "inquiring3": 2.9, "loving1": 5.6, "proud1": 3.8, "calming1": 6.1, "yes1": 3.4, "write-tag": 5.0, "relief2": 6.9, "sad1": 9.0, "success2": 2.4, "waiting": 10.0, "oops2": 2.7, "confused1": 7.9, "understanding1": 3.9, "disgusted1": 6.9, "rage1": 5.1, "proud3": 3.4, "success1": 2.3, "thoughtful2": 5.5, "thoughtful1": 5.9, "inquiring2": 2.6, "toc-toc-toc": 13.4, "no_sad1": 7.0, "boredom1": 15.7, "boredom2": 14.2, "reprimand2": 11.1, "downcast1": 5.9, "proud2": 3.2, "dying1": 5.7, "amazed1": 3.4, "curious1": 11.8, "helpful1": 4.4, "irritated2": 5.3, "displeased2": 2.9, "irritated1": 2.5, "dance1": 3.2, "shy1": 7.8, "switch-personality": 3.0, "fear1": 3.5, "oops1": 2.5, "displeased1": 3.4, "exhausted1": 18.3, "lonely1": 10.2, "indifferent1": 2.6, "dance2": 17.3, "surprised1": 2.5, "impatient1": 4.0, "attentive1": 4.3, "reprimand3": 4.3, "surprised2": 3.0, "helpful2": 3.8, "wake-mini-up": 15.7, "reprimand1": 4.7, "cheerful1": 2.8, "scared1": 7.2, "yes_sad1": 5.1, "go_away1": 4.8, "resigned1": 4.7, "understanding2": 2.6, "uncertain1": 6.1, "serenity1": 4.6, "relief1": 5.0, "enthusiastic2": 3.4, "welcoming1": 3.5, "sad2": 7.3, "incomprehensible2": 3.4, "enthusiastic1": 2.7, "laughing2": 2.9, "frustrated1": 6.0, "contempt1": 3.6, "impatient2": 3.9, "lost1": 8.1, "come1": 3.2, "grateful1": 2.5}
-DANCE_DUR = {"interwoven_spirals": 4.2, "sharp_side_tilt": 3.2, "side_peekaboo": 5.3, "polyrhythm_combo": 3.2, "jackson_square": 5.3}
+def load_pollen(path=None):
+    """What the kit knows about Pollen's software (data/pollen.json): the app version it was proved with, move lengths, journal patterns."""
+    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "pollen.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return {"app_version": str(data["app_version"]),
+                "emotion_seconds": {str(k): float(v) for k, v in data["emotion_seconds"].items()},
+                "dance_seconds": {str(k): float(v) for k, v in data["dance_seconds"].items()},
+                "journal_patterns": [(re.compile(rx), str(kind)) for rx, kind in data["journal_patterns"]]}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, re.error) as ex:
+        raise RuntimeError(f"The robot's data file {path} is missing or broken ({ex}). Deploy the kit again.") from ex
+
+
+POLLEN = load_pollen()
+EMO_DUR, DANCE_DUR = POLLEN["emotion_seconds"], POLLEN["dance_seconds"]
 
 
 def script(fam, dur):
@@ -2607,26 +2621,7 @@ def uptime():
 
 
 # Lines of the daemon journal the kit reacts to: (pattern, event kind).
-JOURNAL_PATTERNS = [
-    (re.compile(r"Tool call: play_emotion emotion=(\S+)"), "emotion"),
-    (re.compile(r"Tool call: dance move=(\S+) repeat=(\d+)"), "dance"),
-    (re.compile(r"Tool call: (stop_dance|stop_emotion|go_to_sleep)"), "tool"),
-    (re.compile(r"Tool call: camera"), "camera"),
-    (re.compile(r"Tool call: volume_control"), "volume"),
-    (re.compile(r"Tool call: head_tracking enabled=True"), "tracking"),
-    (re.compile(r"role=user content=(.*)"), "user"),
-    (re.compile(r"role=assistant content=(.*)"), "assistant"),
-    (re.compile(r"Turn latency: first audio delta"), "audio"),
-    (re.compile(r"audio_gstreamer:\d+ \| Audio pipeline latency"), "ready"),
-    (re.compile(r"audio_gstreamer:\d+ \| Head wobbler enabled"), "pipeline"),
-    (re.compile(r"Realtime session updated successfully"), "session"),
-    (re.compile(r"User intervention: flushing"), "barge"),
-    (re.compile(r"POST /api/move/play/goto_sleep"), "sleepmove"),
-    (re.compile(r"Stopping app"), "appstop"),
-    (re.compile(r"Starting app"), "appstart"),
-    (re.compile(r"Waking up from antenna touch|Auto-starting app from antenna"), "antenna"),
-    (re.compile(r"Motor '(\w+)' hardware errors"), "motor"),
-]
+JOURNAL_PATTERNS = POLLEN["journal_patterns"]
 
 
 def motors_off(ids):
@@ -2834,7 +2829,7 @@ find_sensor, room_level = camera_light.find_sensor, camera_light.room_level
 
 
 # ---------- main ----------
-SUPPORTED_APP = "1.3.1"
+SUPPORTED_APP = POLLEN["app_version"]
 
 
 def app_version():
@@ -2843,6 +2838,14 @@ def app_version():
     for d in glob.glob("/venvs/apps_venv/lib/python3.*/site-packages/reachy_mini_conversation_app-*.dist-info"):
         return os.path.basename(d)[len("reachy_mini_conversation_app-"):-len(".dist-info")]
     return None
+
+
+def check_app_version():
+    """Say clearly, once at start, when the installed conversation app is not the one data/pollen.json describes."""
+    seen = app_version()
+    if seen != SUPPORTED_APP:
+        log(f"ERROR: the conversation app is {seen or 'not installed'}, but this kit was proved with {SUPPORTED_APP}. Wake behavior "
+            f"and move timing may be wrong. Install {SUPPORTED_APP}, or update data/pollen.json after proving the new version on a robot.")
 
 
 def main():
@@ -2873,9 +2876,7 @@ def main():
         log(f"move clock setup: {(result.stderr if result.returncode else result.stdout).strip()}")
     except Exception as ex:
         log(f"move clock setup failed: {ex}")
-    seen = app_version()
-    if seen != SUPPORTED_APP:
-        log(f"WARNING: the conversation app is {seen or 'not found'}, this kit was proved with {SUPPORTED_APP}; check the journal patterns and the wake behavior")
+    check_app_version()
     if SOFT_WAKE:
         make_sounds()
     restore_wake_sound()   # Pollen's own wake tone stays; an earlier kit had silenced it

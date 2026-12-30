@@ -1,0 +1,25 @@
+{
+  "app_version": "1.3.1",
+  "emotion_seconds": {"no1": 2.7, "dance3": 18.4, "tired1": 7.4, "welcoming2": 4.3, "sleep1": 19.8, "electric1": 3.5, "attentive2": 6.5, "mini-deep-sleep": 16.0, "uncomfortable1": 6.0, "furious1": 5.7, "anxiety1": 8.1, "no_excited1": 4.5, "inquiring1": 2.1, "laughing1": 4.6, "inquiring3": 2.9, "loving1": 5.6, "proud1": 3.8, "calming1": 6.1, "yes1": 3.4, "write-tag": 5.0, "relief2": 6.9, "sad1": 9.0, "success2": 2.4, "waiting": 10.0, "oops2": 2.7, "confused1": 7.9, "understanding1": 3.9, "disgusted1": 6.9, "rage1": 5.1, "proud3": 3.4, "success1": 2.3, "thoughtful2": 5.5, "thoughtful1": 5.9, "inquiring2": 2.6, "toc-toc-toc": 13.4, "no_sad1": 7.0, "boredom1": 15.7, "boredom2": 14.2, "reprimand2": 11.1, "downcast1": 5.9, "proud2": 3.2, "dying1": 5.7, "amazed1": 3.4, "curious1": 11.8, "helpful1": 4.4, "irritated2": 5.3, "displeased2": 2.9, "irritated1": 2.5, "dance1": 3.2, "shy1": 7.8, "switch-personality": 3.0, "fear1": 3.5, "oops1": 2.5, "displeased1": 3.4, "exhausted1": 18.3, "lonely1": 10.2, "indifferent1": 2.6, "dance2": 17.3, "surprised1": 2.5, "impatient1": 4.0, "attentive1": 4.3, "reprimand3": 4.3, "surprised2": 3.0, "helpful2": 3.8, "wake-mini-up": 15.7, "reprimand1": 4.7, "cheerful1": 2.8, "scared1": 7.2, "yes_sad1": 5.1, "go_away1": 4.8, "resigned1": 4.7, "understanding2": 2.6, "uncertain1": 6.1, "serenity1": 4.6, "relief1": 5.0, "enthusiastic2": 3.4, "welcoming1": 3.5, "sad2": 7.3, "incomprehensible2": 3.4, "enthusiastic1": 2.7, "laughing2": 2.9, "frustrated1": 6.0, "contempt1": 3.6, "impatient2": 3.9, "lost1": 8.1, "come1": 3.2, "grateful1": 2.5},
+  "dance_seconds": {"interwoven_spirals": 4.2, "sharp_side_tilt": 3.2, "side_peekaboo": 5.3, "polyrhythm_combo": 3.2, "jackson_square": 5.3},
+  "journal_patterns": [
+    ["Tool call: play_emotion emotion=(\\S+)", "emotion"],
+    ["Tool call: dance move=(\\S+) repeat=(\\d+)", "dance"],
+    ["Tool call: (stop_dance|stop_emotion|go_to_sleep)", "tool"],
+    ["Tool call: camera", "camera"],
+    ["Tool call: volume_control", "volume"],
+    ["Tool call: head_tracking enabled=True", "tracking"],
+    ["role=user content=(.*)", "user"],
+    ["role=assistant content=(.*)", "assistant"],
+    ["Turn latency: first audio delta", "audio"],
+    ["audio_gstreamer:\\d+ \\| Audio pipeline latency", "ready"],
+    ["audio_gstreamer:\\d+ \\| Head wobbler enabled", "pipeline"],
+    ["Realtime session updated successfully", "session"],
+    ["User intervention: flushing", "barge"],
+    ["POST /api/move/play/goto_sleep", "sleepmove"],
+    ["Stopping app", "appstop"],
+    ["Starting app", "appstart"],
+    ["Waking up from antenna touch|Auto-starting app from antenna", "antenna"],
+    ["Motor '(\\w+)' hardware errors", "motor"]
+  ]
+}
