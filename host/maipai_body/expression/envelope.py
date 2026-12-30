@@ -1,14 +1,15 @@
 """The calibrated envelope: fractions of the profile's declared axis limits.
 
 RM-02's own words: "the envelope as fractions of the daemon's declared
-limits written into device-scope settings with the run's date." No
-settings store exists in this repo yet (that is Home's
-``spec/settings``, RT-02 territory), so this module is that
-declaration's stand-in, one dict, read by the renderer and nowhere
-else. These are design defaults, not an owner's measured calibration
-run (there is no unit yet): M-R2's simulator rows verify them against
-the daemon's own limits, and a physical run replaces them once the
-unit exists.
+limits written into device-scope settings with the run's date." The
+settings store is here already: ``maipai_body/settings_page.py`` serves
+the page and writes ``robot.toml`` through the shared backend, and the
+key shapes come from the vendored spec under ``spec-vendor/spec``. This
+module is that declaration's stand-in, one dict, read by the renderer
+and nowhere else. These are design defaults, not an owner's measured
+calibration run (there is no unit yet): M-R2's simulator rows verify
+them against the daemon's own limits, and a physical run replaces them
+once the unit exists.
 """
 
 from __future__ import annotations
