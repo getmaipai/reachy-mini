@@ -23,8 +23,8 @@ from maipai_bot_host.motion_governor import Actuator, Coupled, MotionGovernor
 
 import joint_limits
 
-if not {"max_lead", "lead_lag", "hold_max"} <= set(Actuator.__dataclass_fields__):       # a daemon venv with an older shared package must not start unlimited, nor half-limited
-    raise RuntimeError("The shared package maipai-bot-host in the daemon's Python is older than 0.120.0, so the hand-hold limit is missing or mistakes tracking lag for a hand and "
+if not {"max_lead", "lead_lag", "hold_max"} <= set(Actuator.__dataclass_fields__) or not hasattr(MotionGovernor, "take_stalled"):       # a daemon venv with an older shared package must not start unlimited, nor half-limited
+    raise RuntimeError("The shared package maipai-bot-host in the daemon's Python is older than 0.122.0, so the hand-hold limit is missing or mistakes tracking lag for a hand and "
                        "the motors are not governed. Run agent/install.sh again, which installs the pinned version, then restart the daemon.")
 
 MAX_DEG_PER_S = joint_limits.HEAD_TURN_DEG_PER_S     # the head as a whole; every joint's own limit is in joint_limits.py
@@ -532,6 +532,7 @@ class GovernedController:
         self._peak = {}
         self._logged_at = clock()
         self._rebased = {}
+        self._stalled = {}                     # the rebased joints that were not following: only these are "held or pushed"
         self._last_out = None
         self.traveled = 0.0                    # degrees the command has moved in all, so a goto can tell a move that goes on from one that is stuck
         self.trace = MoveTrace(clock)
@@ -661,6 +662,8 @@ class GovernedController:
         acted = self._governor.take_rebased()
         for name, gap in acted.items():
             self._rebased[name] = max(self._rebased.get(name, 0.0), gap)
+        for name, gap in self._governor.take_stalled().items():
+            self._stalled[name] = max(self._stalled.get(name, 0.0), gap)
         moving = self.lagging or any(abs(out[n] - measured.get(n, out[n])) > 0.3 for n in out)
         self.trace.tick(now, [n for n in TRACE_JOINTS if n in out], out, measured, acted, moving)
         radians = {name: math.radians(value) for name, value in out.items()}
@@ -689,6 +692,7 @@ class GovernedController:
             for name, (asked, limit) in sorted(self._governor.take_limited().items()):
                 log.info("governor: stretched %s: asked %.0f deg/s, limit %.0f deg/s; it takes longer, it is not dropped", name, asked, limit)
             rebased, self._rebased = self._rebased, {}
+            stalled, self._stalled = self._stalled, {}
             commanded = {name: round(speed, 1) for name, speed in self._governor.take_peaks().items() if speed > 1.0}
             read = {name: round(speed, 1) for name, speed in self._peak.items()}
             self._peak = {}
@@ -700,7 +704,7 @@ class GovernedController:
             for name in dead:
                 log.warning("governor: %s is not responding: it was commanded up to %.0f deg/s and moved %.1f deg/s while other motors moved; "
                             "check it for a hardware error or a jam, and turn the robot off and on", name, commanded[name], read.get(name, 0.0))
-            for name, gap in sorted(rebased.items()):
+            for name, gap in sorted(stalled.items()):     # not every pull-back: a motor that only trails a move is not held
                 if name not in dead:
                     log.info("governor: %s is held or pushed %.0f deg off its command; the command follows it, so it cannot whip when let go", name, gap)
             if commanded or read:
