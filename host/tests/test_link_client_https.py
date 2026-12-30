@@ -65,7 +65,7 @@ def https_stand_in_hub(tmp_path):
     _StandInHub.kind_seen = None
     _StandInHub.capabilities_seen = None
     _StandInHub.poll_responses = [
-        {"status": "approved", "device_token": "tok-123", "expires_at": "2027-01-01"}
+        {"status": "approved", "device_token": "tok-123", "expires_at": "2099-01-01"}
     ]
     _StandInHub.redeem_status = 200
     _StandInHub.redeem_calls = 0

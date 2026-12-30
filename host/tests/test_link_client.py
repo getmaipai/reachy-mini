@@ -26,7 +26,7 @@ class _StandInHub(http.server.BaseHTTPRequestHandler):
     capabilities_seen: list | None = None
     pairing_secret_seen: str | None = None
     poll_responses: list[dict] = [
-        {"status": "approved", "device_token": "tok-123", "expires_at": "2027-01-01"}
+        {"status": "approved", "device_token": "tok-123", "expires_at": "2099-01-01"}
     ]
     redeem_status: int = 200
     redeem_calls: int = 0
@@ -97,7 +97,7 @@ def stand_in_hub():
     _StandInHub.capabilities_seen = None
     _StandInHub.pairing_secret_seen = None
     _StandInHub.poll_responses = [
-        {"status": "approved", "device_token": "tok-123", "expires_at": "2027-01-01"}
+        {"status": "approved", "device_token": "tok-123", "expires_at": "2099-01-01"}
     ]
     _StandInHub.redeem_status = 200
     _StandInHub.redeem_calls = 0
@@ -249,7 +249,7 @@ def test_poll_waits_through_pending_before_approval(stand_in_hub, tmp_path, monk
     handler.poll_responses = [
         {"status": "pending"},
         {"status": "pending"},
-        {"status": "approved", "device_token": "tok-123", "expires_at": "2027-01-01"},
+        {"status": "approved", "device_token": "tok-123", "expires_at": "2099-01-01"},
     ]
     monkeypatch.setattr("maipai_bot_host.link.client.POLL_INTERVAL_S", 0.01)
     store = PairingStore(tmp_path / "pairing.json")
