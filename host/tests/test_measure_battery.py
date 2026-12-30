@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import threading
+import time
 
 import pytest
 
@@ -261,6 +263,48 @@ def test_a_work_item_that_raises_is_counted_not_fatal_to_the_heartbeat(tmp_path)
     beats = read_heartbeats(tmp_path / "hb.jsonl")
     assert len(beats) == 3  # the beat never stopped
     assert beats[-1]["turns_failed"] >= 1
+
+
+def test_plan_HC4_one_work_item_in_flight(tmp_path):
+    """A turn can outlast the turn interval. The beat keeps its own clock, but the next
+    item waits for the one already running instead of piling up beside it."""
+    now = [0.0]
+    guard = threading.Lock()
+    live = [0]
+    peak = [0]
+    starts: list[float] = []
+    log = HeartbeatLog(tmp_path / "hb.jsonl", boot_id="a", boot_clock=lambda: now[0])
+
+    def slow_turn():
+        with guard:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+            starts.append(now[0])
+        time.sleep(0.5)
+        with guard:
+            live[0] -= 1
+
+    def advance(seconds: float) -> None:
+        now[0] += seconds
+        time.sleep(seconds / 100.0)
+
+    run_battery(
+        log,
+        workload="tracking",
+        duration_s=100.0,
+        interval_s=30.0,
+        work_interval_s=20.0,
+        work=slow_turn,
+        read_facts=lambda: {},
+        background_work=True,
+        clock=lambda: now[0],
+        sleep=advance,
+    )
+    beats = read_heartbeats(tmp_path / "hb.jsonl")
+    assert [b["t_boot_s"] for b in beats] == [0.0, 30.0, 60.0, 90.0]
+    assert peak[0] == 1
+    assert len(starts) >= 2  # a later slot ran once the earlier item was over
+    assert beats[-1]["turns_done"] >= 1
 
 
 @pytest.mark.skipif(

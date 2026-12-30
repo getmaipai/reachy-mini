@@ -304,6 +304,7 @@ def run_battery(
     started = clock()
     next_beat = 0.0
     next_work = 0.0
+    worker: threading.Thread | None = None
     while True:
         elapsed = clock() - started
         if elapsed >= duration_s:
@@ -311,7 +312,10 @@ def run_battery(
         if work is not None and elapsed >= next_work:
             next_work += work_interval_s
             if background_work:
-                threading.Thread(target=one_item, daemon=True).start()
+                # A slow item keeps its slot: the beat goes on, but no second copy of it.
+                if worker is None or not worker.is_alive():
+                    worker = threading.Thread(target=one_item, daemon=True)
+                    worker.start()
             else:
                 one_item()
         if elapsed >= next_beat:
