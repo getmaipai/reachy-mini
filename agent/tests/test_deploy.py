@@ -192,6 +192,11 @@ def _restart_kit(tmp_path, run_sh, wait=None):
         (fake / name).chmod(0o755)
     (fake / "setsid").write_text('#!/bin/bash\nexec "$@"\n')       # the robot has setsid; a Mac does not
     (fake / "setsid").chmod(0o755)
+    # The deploy looks for the kit by process name, and on the robot there is one kit. On this Mac other test runs have theirs:
+    # look only for this test's own.
+    (fake / "pgrep").write_text(f'#!/bin/bash\nargs=("$@")\nfor i in "${{!args[@]}}"; do args[$i]="${{args[$i]//maipai-agent\\//{kit}/}}"; done\n'
+                                'exec /usr/bin/pgrep "${args[@]}"\n')
+    (fake / "pgrep").chmod(0o755)
     text = (ROOT / "agent/deploy-remote.sh").read_text()
     func = text[text.index("restart_kit() {"):text.index("check_manifest() {")]
     driver = f'KIT="{kit}"\n{func}\nrestart_kit\n'
@@ -200,15 +205,13 @@ def _restart_kit(tmp_path, run_sh, wait=None):
         env["AGENT_START_WAIT"] = str(wait)
     t = time.time()
     r = subprocess.run(["bash", "-c", driver], capture_output=True, text=True, env=env, timeout=150)
-    for pid in (kit / "pid").read_text().split() if (kit / "pid").exists() else []:
-        subprocess.run(["kill", pid], capture_output=True)
+    subprocess.run(["pkill", "-f", f"{kit}/"], capture_output=True)     # the kit and a run.sh still waiting: nothing is left behind
     return r.returncode, r.stderr, time.time() - t
 
 
 def _slow_run_sh(seconds):
     # exec -a gives the process the name the deploy looks for, as the real run.sh does by exec'ing the kit's python
-    return (f'#!/bin/bash\nsleep {seconds}\necho $$ > "$(dirname "$0")/pid"\n'
-            'exec -a maipai-agent/agent_service.py sleep 60\n')
+    return f'#!/bin/bash\nsleep {seconds}\nexec -a "$(dirname "$0")/agent_service.py" sleep 60\n'
 
 
 def test_a_daemon_restart_inside_run_sh_does_not_fail_the_deploy(tmp_path):
