@@ -211,7 +211,9 @@ class Watch(_shared.HandlingWatch):
 
 def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lambda: False, home_dir="", live=None,
           speaking=lambda: False, on_state=None, stream_url=None, sleeping=lambda: False):
-    """Start the watch in a daemon thread and return its HandlingActions, or None when it is off or unusable."""
+    """Start the watch in a daemon thread and return its HandlingActions, or None when it is off or unusable.
+
+    The actions carry a stop() handle: calling it ends the watch thread and no reading arrives after that."""
     # A flag left behind by a crashed run would freeze every move, so both flags are cleared before anything else decides what to do.
     _set_flag(False)
     _set_file(FLAG + "-feel", False)
@@ -226,7 +228,7 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
     actions = HandlingActions(post=post, play=play, log=log, clips_dir=clips_dir, busy=busy, get=get_json, home_dir=home_dir,
                               live=live, speaking=speaking)
     watch = Watch(HandlingMonitor(), actions, to_body_frame, log, loud=loud)
-    stop = threading.Event()
+    halt = threading.Event()
     failed = False
     streaming, said_closed = False, [False]
     if stream_url is None and os.environ.get("AGENT_STATE_STREAM", "").strip() != "0":
@@ -255,7 +257,7 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
         mode, mode_at, last_use = None, 0.0, 0.0
         with connect(stream_url, open_timeout=3, max_size=None) as socket:
             nonlocal streaming
-            while not stop.is_set():
+            while not halt.is_set():
                 try:
                     frame = socket.recv(timeout=1.0)
                 except TimeoutError:
@@ -283,7 +285,7 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
     def loop():
         nonlocal failed, streaming
         retry_at = 0.0
-        while not stop.is_set():
+        while not halt.is_set():
             if stream_url and time.monotonic() >= retry_at:
                 try:
                     reason = stream()
@@ -291,7 +293,7 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
                     reason = f"{type(ex).__name__}: {ex}"
                 streaming = False
                 retry_at = time.monotonic() + STREAM_RETRY_S
-                if stop.is_set():
+                if halt.is_set():
                     return
                 if not said_closed[0]:
                     said_closed[0] = True
@@ -307,7 +309,12 @@ def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lamb
             if state is not None:
                 use(state, time.monotonic() - began)
             rate = FALLBACK_RATE_S if stream_url else (ASLEEP_RATE_S if sleeping() else RATE_S)
-            stop.wait(max(0.0, rate - (time.monotonic() - began)))
+            halt.wait(max(0.0, rate - (time.monotonic() - began)))
+
+    def stop():
+        """End the watch: the loop leaves at once and the state stream closes with it."""
+        halt.set()
 
     threading.Thread(target=loop, name="handling-watch", daemon=True).start()
+    actions.stop = stop
     return actions

@@ -589,3 +589,23 @@ def test_h8_main_and_antenna_polls_stay_under_four_a_second_together():
     assert woke_at[0] is not None and woke_at[0] - 100.56 <= 0.5 + 1e-9
     assert len(polls) <= 9                               # two seconds at four a second, plus the boundary reading
     assert all(b - a >= agent_service.POLL_GAP_S - 1e-9 for a, b in zip(polls, polls[1:]))
+
+
+# --- AH9: the caller gets a stop handle back from start() ---
+
+
+def test_plan_ah9_start_returns_a_working_stop(monkeypatch):
+    """start() hands back a stop() that ends the watch thread, so nothing keeps reading after it."""
+    monkeypatch.setenv("AGENT_STATE_STREAM", "0")
+    samples = []
+    acts = handling_watch.start(lambda path: imu_state(), lambda *a, **k: None, lambda *a: None, lambda m: None,
+                                on_state=lambda now, value: samples.append(time.monotonic()), stream_url=None)
+    assert acts is not None and callable(getattr(acts, "stop", None))
+    time.sleep(0.6)
+    running = len(samples)
+    assert running > 0                                   # it was reading before the stop
+    acts.stop()
+    time.sleep(0.4)
+    stopped_at = len(samples)
+    time.sleep(0.6)
+    assert len(samples) == stopped_at                   # the watch really stopped: no more readings arrive
