@@ -11,5 +11,5 @@ The purpose of every script is in `scripts/INDEX.md` (generated from each script
 - `scripts/robot/` (17 files, .py, .sh): List the outside-the-home connections of the model processes on this computer (macOS and Linux, through lsof). (first: `brain_egress.py`)
 - `scripts/robot/tests/fixtures/` (3 files, .log, .txt): data files (first: `illusion-agent.log`)
 - `scripts/robot/tests/` (2 files, .py): Tests for illusion_check.py with log excerpts recorded from the robot on 2026-12-25 (spoken words never appear (first: `test_illusion_check.py`)
-- `scripts/tests/` (6 files, .py): Doc links: relative markdown links must point at files that exist. (first: `test_doc_links.py`)
+- `scripts/tests/` (7 files, .py): cut-release.sh refuses a missing changelog section before it builds or signs anything. (first: `test_cut_release.py`)
 - `scripts/udev/` (1 files, .sh): Give the daemon's service user serial access to the Reachy Eyes LED (first: `reachy-eyes-setup.sh`)

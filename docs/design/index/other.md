@@ -87,12 +87,12 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/30-journal.sh` (20): keep the robot's system journal across reboots, capped, so a power cut or a crash leaves logs to read (N07, CR
 - `agent/system/40-wifi-powersave.sh` (29): turn Wi-Fi power save off for the robot's wlan0 (brcmfmac logs "power save enabled" at boot; L-02-37 saw 3 to 
 - `agent/system/50-egress.sh` (93): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
-- `agent/system/55-guest.sh` (44): lock the robot down on any Wi-Fi that is not trusted: default-drop firewall, reachable only through the tailne
+- `agent/system/55-guest.sh` (46): lock the robot down on any Wi-Fi that is not trusted: default-drop firewall, reachable only through the tailne
 - `agent/system/58-ssh-keys-only.sh` (60): turn SSH password login off on the robot, so only a key gets in. Off until agent.env sets AGENT_SSH_KEYS_ONLY=
 - `agent/system/60-local-commands.sh` (8): a deploy installs what offline commands need before the kit restarts, when they are switched on.
-- `agent/system/70-tailscale.sh` (19): install the Tailscale client on the robot, capped small, so it can reach Home from any Wi-Fi. Off until agent.
+- `agent/system/70-tailscale.sh` (21): install the Tailscale client on the robot, capped small, so it can reach Home from any Wi-Fi. Off until agent.
 - `agent/system/90-root-helper.sh` (60): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
-- `agent/system/lib-root.sh` (10): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
+- `agent/system/lib-root.sh` (12): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
 - `agent/system/maipai*` (6 files, , .conf, .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
 - `agent/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
 - `agent/tests/accept/body_process.py` (77): Starts the real body helper (agent/home_body.py) as its own process against the stand-ins in hw/ and a recordi
