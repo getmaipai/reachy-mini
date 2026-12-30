@@ -8,19 +8,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-STOP_PHRASES: tuple[str, ...] = (
-    "stop",
-    "stop it",
-    "be quiet",
-    "quiet",
-    "shut up",
-    "enough",
-    "cancel",
-    "never mind",
-    "hush",
-)
+from maipai_bot_host.speech.kws import STOP_WORD_PHRASES, UNMUTE_PHRASE
 
-UNMUTE_PHRASE = "listen again"
+# The shared speech list: one definition for every bot.
+STOP_PHRASES: tuple[str, ...] = STOP_WORD_PHRASES
 
 MAX_WORDS = 4
 
@@ -63,8 +54,7 @@ def classify_stop(text: str) -> StopResult:
             return StopResult(kind="stop", phrase=phrase)
         # A repeated command still counts as one stop.
         if len(words) % len(expected) == 0 and all(
-            words[i : i + len(expected)] == expected
-            for i in range(0, len(words), len(expected))
+            words[i : i + len(expected)] == expected for i in range(0, len(words), len(expected))
         ):
             return StopResult(kind="stop", phrase=phrase)
     return StopResult(kind="none")
