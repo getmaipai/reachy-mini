@@ -4,18 +4,18 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 
 - `host/.gitkeep` (0): no header
 - `host/pyproject.toml` (162): The distribution name matches the daemon app entry point registered below
-- `host/robot.example.toml` (108): Select "llm" to run without Home, or "home" to use the Home adapter.
+- `host/robot.example.toml` (109): Select "llm" to run without Home, or "home" to use the Home adapter.
 - `host/bench/replay_endpoint.py` (130): Replay recorded turns through the real LocalSttClient end-of-turn logic on a virtual clock (no robot, no wall 
 - `host/bench/script-20.json` (107): no header
 - `host/maipai_body/__init__.py` (74): MaiPai Reachy Mini's Python host: everything that touches the robot, behind the HAL seam in ``maipai_bot_host.
-- `host/maipai_body/app.py` (1550): MaiPai Reachy Mini's host app: the daemon's one running app, and a fake-body mode for development.
+- `host/maipai_body/app.py` (1585): MaiPai Reachy Mini's host app: the daemon's one running app, and a fake-body mode for development.
 - `host/maipai_body/brain_adapters.py` (90): Lazy Reachy services for the shared brain and setup framework.
 - `host/maipai_body/cli.py` (268): Host setup and status commands.
 - `host/maipai_body/host_seams.py` (73): What this robot hands the shared speech package (maipai-bot-host 0.11.0): six seams, filled once from ``maipai
 - `host/maipai_body/network_facts.py` (25): What only this robot's host adds to the shared Network page (commons ``maipai_bot_host.network_page``).
 - `host/maipai_body/own_probe.py` (113): Own mode, honest about the owner's stack: one small request per part says what it can do and what it lacks.
 - `host/maipai_body/paths.py` (22): Where the host keeps its files: one data folder, found the same way by every part.
-- `host/maipai_body/robot_config.py` (216): Reachy configuration composition and optional body package wiring.
+- `host/maipai_body/robot_config.py` (219): Reachy configuration composition and optional body package wiring.
 - `host/maipai_body/settings*` (8 files, .json, .py): no header (first: `settings_keys_hidden.json`)
 - `host/maipai_body/time_facts.py` (15): What only this robot's host adds to the shared Time page (commons ``maipai_bot_host.time_page``).
 - `host/maipai_body/assets/brand/PROVENANCE.md` (17): Brand assets provenance
@@ -54,6 +54,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_body/vision/detect.py` (102): Five-point face landmarks for alignment.
 - `host/maipai_packages/__init__.py` (2): Optional local packages. Each one is off by default and costs nothing while off: nothing here is
 - `host/maipai_packages/captions.py` (27): Caption rows: a reply cut into short lines, and the reply type that says how many characters a row holds and w
+- `host/maipai_packages/chat_model.py` (28): The owner's own model as a plain function ``ask(prompt) -> text`` (an OpenAI-style chat address from `[llm]` i
 - `host/maipai_packages/specs.py` (28): Registers the optional feature packages this robot carries with the shared package registry.
 - `host/maipai_packages/coding_companion/__init__.py` (11): The coding companion: the robot shows what a coding agent on this computer is doing.
 - `host/maipai_packages/coding_companion/clean.py` (58): Everything the agent sends is cleaned before it is shown, and refused when it looks like a secret or a path.
@@ -62,10 +63,9 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_packages/coding_companion/server.py` (140): The agent's endpoint: POST /status on 127.0.0.1 with the package's own token.
 - `host/maipai_packages/coding_companion/state.py` (68): The agent's latest state, as the package keeps it. Only the newest state is kept (changes are coalesced).
 - `host/maipai_packages/home_assistant/__init__.py` (12): Home Assistant voice and camera snapshots, as an optional local package (off by default).
-- `host/maipai_packages/home_assistant/client.py` (197): The Home Assistant connection: conversation text in, speech text out; one camera picture on request.
+- `host/maipai_packages/home_assistant/client.py` (225): The Home Assistant connection: conversation text in, speech text out; one camera picture on request.
 - `host/maipai_packages/interpreter/__init__.py` (19): Interpreter (docs/plan/language-coach-and-interpreter.md, part A): you speak, the robot shows the translation 
-- `host/maipai_packages/interpreter/core.py` (197): The interpreter: a heard sentence goes to the owner's own model in one short request and comes back as a trans
-- `host/maipai_packages/interpreter/model.py` (27): The owner's own model as a plain function ``ask(prompt) -> text`` for the interpreter (an OpenAI-style chat ad
+- `host/maipai_packages/interpreter/core.py` (198): The interpreter: a heard sentence goes to the owner's own model in one short request and comes back as a trans
 - `host/maipai_packages/interpreter/wiring.py` (41): How the host builds the one interpreter from robot.toml: the owner's model, the route, the start language. One
 - `host/maipai_packages/language_coach/__init__.py` (201): Language coach (docs/plan/language-coach-and-interpreter.md, part B): a lesson, flash cards and a five questio
 - `host/maipai_packages/language_coach/errors.py` (7): One error for every refusal in the language coach: the message says what went wrong and what to do, and the da
@@ -83,7 +83,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_packages/memory_notes/chat_facts.py` (225): Plain rules that pick a few personal facts out of what a person said, and that choose which stored notes fit a
 - `host/maipai_packages/memory_notes/chat_memory.py` (178): Remember small personal things the person says while chatting, and bring a fitting one back later.
 - `host/maipai_packages/memory_notes/store.py` (404): One plain text file per person; one note per line: ``- 2026-11-18 [ab12cd] the note``.
-- `host/maipai_packages/pantry/` (package, 13 files): Content pantry (docs/design/content-pantry.md): jokes, riddles, trivia and stories the host generates with the. Modules: dedupe, filter, generator, library, model, record, seed_loader, shelf, sync, talk_fallback, twenty_fallback, unit_link
+- `host/maipai_packages/pantry/` (package, 12 files): Content pantry (docs/design/content-pantry.md): jokes, riddles, trivia and stories the host generates with the. Modules: dedupe, filter, generator, library, record, seed_loader, shelf, sync, talk_fallback, twenty_fallback, unit_link
 - `host/maipai_packages/pantry/objects/core.json` (532): no header
 - `host/maipai_packages/pantry/objects/de.json` (108): no header
 - `host/maipai_packages/pantry/objects/es.json` (108): no header

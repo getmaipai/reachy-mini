@@ -20,7 +20,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_check*` (1 files): The original repository key-scanner script is not part of this host checkout. (test_check_no_keys.py)
 - `host/tests/test_cli*` (2 files): `python -m maipai_body.cli` must define every helper before it runs main(). (test_cli_module_run.py, test_cli_run_and_example.py)
 - `host/tests/test_clip*` (1 files): G4b: the render-side logic (stamping, packing), with a fake synthesizer. (test_clip_render.py)
-- `host/tests/test_coding*` (1 files): The coding companion takes its data folder and command constructor from the bot, not from the body package. (test_coding_companion_wiring.py)
+- `host/tests/test_coding*` (2 files): An enabled coding companion has a listening endpoint in the running host. (test_coding_companion_endpoint.py, test_coding_companion_wiring.py)
 - `host/tests/test_connection*` (1 files): Losing the connection raises BodyLost once; nothing is retried silently. (test_connection_loss.py)
 - `host/tests/test_cross*` (3 files): Open bugs found by reading shared host packages as a tester (review report 4, 2026-11-18). (test_cross_review_open_bugs.py, test_cross_review_open_bugs_2.py, test_cross_review_open_bugs_3.py)
 - `host/tests/test_daemon*` (1 files): Reaching the robot's daemon by name, without the SDK or its lock. (test_daemon_reach.py)
