@@ -393,6 +393,27 @@ def test_the_daemon_writes_a_beat_the_gate_can_read(tmp_path):
 # --- the motors' own cap, a second layer under the software one -----------------------------------------------------------------
 
 
+HEADS_AND_BODY = [j for j in joint_limits.MOTOR_NAME if "antenna" not in j]
+
+
+def test_the_antenna_motors_keep_no_profile_of_their_own_and_the_head_motors_keep_theirs():
+    backend, _ = make()
+    assert all(bytes(bus(backend).regs[i][108:116]) == bytes(8) for i in (17, 18))
+    assert bytes(bus(backend).regs[11][108:116]) != bytes(8)
+
+
+def test_an_antenna_cap_left_in_the_motor_is_written_back_to_zero():
+    """A motor keeps its cap until it loses power, so a robot deployed over the old caps must have them cleared."""
+    backend, clock = awake()
+    raw = bus(backend)
+    raw.regs[18][108:116] = (66).to_bytes(4, "little") + (17).to_bytes(4, "little")
+    for _ in range(int(12 / TICK)):                          # one motor is checked a second: nine of them in nine seconds
+        clock.now += TICK
+        backend._update()
+        raw.advance(TICK)
+    assert bytes(raw.regs[18][108:116]) == bytes(8)
+
+
 def test_every_motor_gets_its_speed_cap_when_the_daemon_starts():
     backend, _ = make()
     regs = bus(backend).regs
@@ -400,13 +421,13 @@ def test_every_motor_gets_its_speed_cap_when_the_daemon_starts():
         velocity, accel = joint_limits.profile_units(joint)
         assert int.from_bytes(regs[bus(backend).ids[motor]][108:112], "little") == accel
         assert int.from_bytes(regs[bus(backend).ids[motor]][112:116], "little") == velocity
-    antenna = int.from_bytes(regs[17][112:116], "little") * joint_limits.VELOCITY_DEG_S_PER_UNIT
-    assert antenna == pytest.approx(joint_limits.ANTENNA.speed * joint_limits.PROFILE_MARGIN, rel=0.02)    # a little above the software limit
-    assert antenna > joint_limits.ANTENNA.speed                                                              # never below it: the software layer shapes
+    head = int.from_bytes(regs[11][112:116], "little") * joint_limits.VELOCITY_DEG_S_PER_UNIT
+    assert head == pytest.approx(joint_limits.HEAD.speed * joint_limits.PROFILE_MARGIN, rel=0.02)    # a little above the software limit
+    assert head > joint_limits.HEAD.speed                                                              # never below it: the software layer shapes
 
 
 @pytest.mark.parametrize("enable", [lambda b: b.c.enable_torque(), lambda b: b.c.enable_antennas(True),
-                                    lambda b: b.c.enable_torque_on_ids(["right_antenna"])])
+                                    lambda b: b.c.enable_torque_on_ids(["stewart_1"])])
 def test_the_speed_cap_is_written_before_torque_goes_on_by_any_path(enable):
     backend, _ = make()
     bus(backend).events.clear()
@@ -416,7 +437,7 @@ def test_the_speed_cap_is_written_before_torque_goes_on_by_any_path(enable):
     events = bus(backend).events
     first_torque = next(i for i, e in enumerate(events) if e.startswith("torque"))
     assert any(e.startswith("profile") for e in events[:first_torque])
-    assert int.from_bytes(bus(backend).regs[17][112:116], "little") > 0
+    assert int.from_bytes(bus(backend).regs[11][112:116], "little") > 0
 
 
 def test_a_path_that_skips_the_software_layer_is_still_held_by_the_motor():
@@ -424,25 +445,25 @@ def test_a_path_that_skips_the_software_layer_is_still_held_by_the_motor():
     backend, clock = awake()
     run(backend, clock, 0.2)
     raw = bus(backend)
-    raw.set_antennas_positions([math.radians(170), math.radians(-170)])      # straight to the controller, no governor
+    raw.set_body_rotation(math.radians(150))                                  # straight to the controller, no governor
     for _ in range(100):
         raw.advance(TICK)
-    cap = joint_limits.ANTENNA.speed * joint_limits.PROFILE_MARGIN
-    assert raw.worst_speed("right_antenna", since=raw.t - 2.0) <= cap * 1.05
-    assert raw.worst_speed("right_antenna") <= cap * 1.05
+    cap = joint_limits.BODY.speed * joint_limits.PROFILE_MARGIN
+    assert raw.worst_speed("body_yaw", since=raw.t - 2.0) <= cap * 1.05
+    assert raw.worst_speed("body_yaw") <= cap * 1.05
 
 
 def test_a_motor_that_lost_its_cap_is_given_it_again_and_the_log_says_so(caplog):
     backend, clock = awake()
     caplog.set_level(logging.WARNING, logger="maipai.governor")
     raw = bus(backend)
-    raw.regs[18][108:116] = bytes(8)                         # the left antenna lost power and forgot
+    raw.regs[11][108:116] = bytes(8)                         # a head motor lost power and forgot
     for _ in range(int(12 / TICK)):                          # one motor is checked a second: nine of them in nine seconds
         clock.now += TICK
         backend._update()
         raw.advance(TICK)
-    assert int.from_bytes(raw.regs[18][112:116], "little") > 0
-    assert [r.getMessage() for r in caplog.records if "left_antenna" in r.getMessage() and "speed cap" in r.getMessage()]
+    assert int.from_bytes(raw.regs[11][112:116], "little") > 0
+    assert [r.getMessage() for r in caplog.records if "stewart_1" in r.getMessage() and "speed cap" in r.getMessage()]
 
 
 def test_the_log_proves_the_caps_were_written_and_read_back_from_every_motor(caplog):

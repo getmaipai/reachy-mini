@@ -56,7 +56,12 @@ MOTOR_NAME = {"body_yaw": "body_rotation", **{f"stewart_{n}": f"stewart_{n}" for
 
 
 def profile_units(joint):
-    """(profile velocity, profile acceleration) register values for a joint: its limits times the margin, at least 1 (0 would mean no cap)."""
+    """(profile velocity, profile acceleration) register values for a joint: its limits times the margin, at least 1 (0 would mean no cap).
+
+    The antennas get (0, 0), no cap, as stock: with a cap in the motor the left servo kept shaking around a still goal (2026-12-29).
+    The zeros are written like any other value, so a cap left in a motor from an earlier version is cleared."""
     limit = LIMITS[joint]
+    if limit is ANTENNA:
+        return 0, 0
     return (max(1, round(limit.speed * PROFILE_MARGIN / VELOCITY_DEG_S_PER_UNIT)),
             max(1, round(limit.accel * PROFILE_MARGIN / ACCELERATION_DEG_S2_PER_UNIT)))
