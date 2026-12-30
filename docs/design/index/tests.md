@@ -95,7 +95,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_privacy*` (1 files): The privacy sentence is one text on the settings page and the robot's first-run screen. (test_privacy_sentence.py)
 - `host/tests/test_profile*` (1 files): Tests named for the promises RM-01 makes about the Reachy Mini profile. (test_profile.py)
 - `host/tests/test_qa*` (1 files): Patch UX17, the question and answer game screens: the pure core is plain C and its host test runs here against (test_qa_screens.py)
-- `host/tests/test_reachy*` (2 files): HB5: hold() reads the present state over three 5 s GETs and copes with a daemon that answers 500. (test_reachy_client_hold.py, test_reachy_state_feed.py)
+- `host/tests/test_reachy*` (3 files): HB5: hold() reads the present state over three 5 s GETs and copes with a daemon that answers 500. (test_reachy_client_hold.py, test_reachy_hold.py, test_reachy_state_feed.py)
 - `host/tests/test_recent*` (1 files): no header (test_recent_chats.py)
 - `host/tests/test_render*` (1 files): The robot's own game sounds rendered from its tone core (scripts/render-unit-sounds.py): the clips exist, they (test_render_unit_sounds.py)
 - `host/tests/test_reply*` (3 files): The parser never speaks a long bracket run or JSON (docs/design/history/llm-display-control-2026-11-17.md sect (test_reply_stream_hardening.py, test_reply_tags.py, test_reply_variants.py)
