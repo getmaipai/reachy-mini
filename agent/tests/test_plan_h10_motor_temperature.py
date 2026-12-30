@@ -51,7 +51,7 @@ def saved(tmp_path):
     return json.loads((tmp_path / "temps.json").read_text())
 
 
-def test_plan_h10_the_daemon_reads_one_motor_at_a_time_and_writes_them(tmp_path):
+def test_h10_the_daemon_reads_one_motor_at_a_time_and_writes_them(tmp_path):
     temps, clock, motors = watch(tmp_path)
     temps.tick()
     temps.tick()
@@ -64,7 +64,7 @@ def test_plan_h10_the_daemon_reads_one_motor_at_a_time_and_writes_them(tmp_path)
     assert data["hot"] is False and data["at"] == 1_000_000.0
 
 
-def test_plan_h10_a_hot_motor_stays_hot_until_it_has_cooled(tmp_path):
+def test_h10_a_hot_motor_stays_hot_until_it_has_cooled(tmp_path):
     temps, clock, motors = watch(tmp_path)
     motors.temps[11] = int(gd.MOTOR_HOT_C)
     rounds(temps, clock)
@@ -77,7 +77,7 @@ def test_plan_h10_a_hot_motor_stays_hot_until_it_has_cooled(tmp_path):
     assert not temps.hot and saved(tmp_path)["hot"] is False
 
 
-def test_plan_h10_a_failed_read_never_raises_and_old_readings_are_dropped(tmp_path):
+def test_h10_a_failed_read_never_raises_and_old_readings_are_dropped(tmp_path):
     temps, clock, motors = watch(tmp_path)
     motors.temps[11] = 65
     rounds(temps, clock)
@@ -87,7 +87,7 @@ def test_plan_h10_a_failed_read_never_raises_and_old_readings_are_dropped(tmp_pa
     assert not temps.hot
 
 
-def test_plan_h10_a_hot_motor_slows_every_motor(tmp_path):
+def test_h10_a_hot_motor_slows_every_motor(tmp_path):
     class Governed:
         def __init__(self):
             self.on = {}
@@ -120,7 +120,7 @@ class CoolComputer:
         return State()
 
 
-def test_plan_h10_a_hot_motor_holds_idle_and_gestures_and_old_news_does_not(tmp_path, monkeypatch):
+def test_h10_a_hot_motor_holds_idle_and_gestures_and_old_news_does_not(tmp_path, monkeypatch):
     shed = thermal_shed.ThermalShed(monitor=CoolComputer())
     monkeypatch.setattr(thermal_shed, "MOTOR_TEMP_FILE", temp_file(tmp_path, True))
     assert shed.motor_hot and shed.idle_still and shed.gestures_suspended and not shed.fault
@@ -128,7 +128,7 @@ def test_plan_h10_a_hot_motor_holds_idle_and_gestures_and_old_news_does_not(tmp_
     assert not (shed.motor_hot or shed.idle_still or shed.gestures_suspended)
 
 
-def test_plan_h10_a_hot_motor_shortens_the_quiet_time_before_it_lies_down(tmp_path, monkeypatch):
+def test_h10_a_hot_motor_shortens_the_quiet_time_before_it_lies_down(tmp_path, monkeypatch):
     import agent_service
 
     monkeypatch.setattr(thermal_shed, "MOTOR_TEMP_FILE", temp_file(tmp_path, True))
@@ -139,7 +139,7 @@ def test_plan_h10_a_hot_motor_shortens_the_quiet_time_before_it_lies_down(tmp_pa
     assert agent_service.quiet_sleep_minutes() == 0.0
 
 
-def test_plan_h10_the_health_record_shows_each_motor_temperature(tmp_path, monkeypatch):
+def test_h10_the_health_record_shows_each_motor_temperature(tmp_path, monkeypatch):
     import agent_service
 
     monkeypatch.setattr(thermal_shed, "MOTOR_TEMP_FILE", temp_file(tmp_path, True))
