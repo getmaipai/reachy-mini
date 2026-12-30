@@ -115,22 +115,9 @@ class Worker:
 setup_started = False
 
 
-def _install_once(here):
-    """The detector is missing: install it in the background, once per run of the agent."""
-    global setup_started
-    if setup_started:
-        return
-    setup_started = True
-    try:
-        subprocess.Popen(["bash", os.path.join(here, "stare-setup.sh")], start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError as exc:
-        print(f"could not install look to wake ({type(exc).__name__}); run bash ~/maipai-agent/stare-setup.sh",
-              file=sys.stderr, flush=True)
-
-
 def default_worker():
-    """A worker in the stare venv, or FileNotFoundError saying what is missing."""
+    """A worker in the stare venv, or FileNotFoundError saying what is missing. The packages are installed at
+    setup time; this never starts the setup itself."""
     home = os.path.expanduser("~")
     python = os.path.join(home, "maipai-agent", "stare", ".venv", "bin", "python")
     model = os.path.join(home, "maipai-agent", "stare", "face_landmarker.task")
@@ -138,9 +125,7 @@ def default_worker():
     worker_py = os.path.join(here, "stare_worker.py")
     for needed in (python, model):
         if not os.path.exists(needed):
-            _install_once(here)
-            raise FileNotFoundError(f"{needed} is missing; installing it, or run bash ~/maipai-agent/stare-setup.sh")
-    return Worker([python, "-u", worker_py, model])
+            raise FileNotFoundError(f"{needed} is missing; run bash ~/maipai-agent/stare-setup.sh, then turn it on again")
 
 
 class StareFeed:

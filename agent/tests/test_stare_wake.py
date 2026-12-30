@@ -196,7 +196,7 @@ def test_every_stage_is_logged_so_a_break_is_visible(capsys):
 
 
 def test_a_level_face_seen_from_below_counts_as_a_look():
-    """On the robot a person looking at it read pitch -27 to +9: the robot sits below the face (2026-12-21)."""
+    """On a robot a person looking at it read pitch -27 to +9: the robot sits below the face (2026-12-21)."""
     for pitch in (-7.0, -27.0, -29.0, 8.0):
         _, run, woke, _ = feed([dict(AT_ME, pitch=pitch)] * 20)
         run(3.0)
@@ -286,3 +286,27 @@ def test_a_held_look_wakes_at_the_hold_with_fast_pictures():
 def test_the_client_hears_of_a_look_within_a_twentieth_of_a_second():
     import home_client
     assert home_client.STARE_POLL_S <= 0.05
+
+
+def test_plan_jw7_default_worker_does_not_install(monkeypatch):
+    """The packages are installed at setup time, not inside the running agent: default_worker must not spawn a setup process."""
+    import os
+    import tempfile
+
+    spawns = []
+
+    class Popen:
+        def __init__(self, argv, **kwargs):
+            spawns.append(argv)
+            raise OSError("spawned in the test")
+
+    monkeypatch.setattr(stare_feed.subprocess, "Popen", Popen)
+    monkeypatch.setattr(stare_feed, "setup_started", False)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = os.path.join(tmp, "home")
+        os.makedirs(os.path.join(home, "maipai-agent", "stare"))
+        monkeypatch.setattr(stare_feed.os.path, "expanduser", lambda p: home)
+        # Both the venv python and the model are missing: the old code kicked off stare-setup.sh here.
+        with pytest.raises(FileNotFoundError):
+            stare_feed.default_worker()
+        assert not spawns, f"default_worker spawned a setup process: {spawns}"
