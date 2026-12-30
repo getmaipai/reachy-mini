@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from maipai_bot_host.measure.stats import percentile
+
 # Untuned guesses from the attention design. Every number below is a proposal
 # that still needs robot measurements before it counts as a limit.
 DEFAULT_PEAK_RSS_MB = 128.0
@@ -101,20 +103,6 @@ class BudgetReport:
         return "\n".join(lines)
 
 
-def percentile(values: tuple[float, ...], q: float) -> float:
-    """Linear-interpolated percentile over an already collected value tuple."""
-    if not values:
-        return 0.0
-    ordered = sorted(values)
-    if len(ordered) == 1:
-        return ordered[0]
-    position = (len(ordered) - 1) * (q / 100.0)
-    low = int(position)
-    high = min(low + 1, len(ordered) - 1)
-    weight = position - low
-    return ordered[low] * (1.0 - weight) + ordered[high] * weight
-
-
 def _mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
@@ -167,9 +155,7 @@ def summarize_profile(profile: str, samples: list[BudgetSample]) -> ProfileSumma
     )
 
 
-def evaluate(
-    samples: list[BudgetSample], limits: BudgetLimits = BudgetLimits()
-) -> BudgetReport:
+def evaluate(samples: list[BudgetSample], limits: BudgetLimits = BudgetLimits()) -> BudgetReport:
     """Run the budget gate over recorded samples and compare both profiles."""
     failures: list[str] = []
     grouped: dict[str, list[BudgetSample]] = {}

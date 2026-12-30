@@ -120,11 +120,33 @@ def test_custom_limits_are_honored():
     assert report.passed is True
 
 
-def test_percentile_interpolates():
-    assert percentile((10.0, 20.0, 30.0, 40.0), 50) == 25.0
+def test_percentile_is_nearest_rank_over_observed_values():
+    assert percentile((10.0, 20.0, 30.0, 40.0), 50) == 20.0
     assert percentile((10.0, 20.0, 30.0, 40.0), 0) == 10.0
     assert percentile((10.0,), 95) == 10.0
-    assert math.isclose(percentile((10.0, 20.0), 95), 19.5)
+    assert percentile((10.0, 20.0), 95) == 20.0
+
+
+def test_plan_TD5_p95_is_an_observed_value():
+    # Four duck runs: a linear-interpolated p95 would land on 385.0 ms,
+    # a value nobody ever measured. The gate must report an observed one.
+    samples = [
+        _sample(
+            "stock",
+            duck_latency_ms=(100.0, 120.0, 140.0, 400.0),
+            stop_latency_ms=(150.0, 160.0, 170.0, 180.0),
+        ),
+        _sample("proposed", duck_latency_ms=(90.0, 110.0, 130.0, 380.0)),
+    ]
+    summary = summarize_profile("stock", [samples[0]])
+    assert summary.duck_latency_p95_ms == 400.0
+    assert summary.duck_latency_p50_ms == 120.0
+    assert summary.stop_latency_p95_ms == 180.0
+
+    report = evaluate(samples)
+    assert report.profiles["proposed"].duck_latency_p95_ms == 380.0
+    assert report.deltas["duck_latency_p95_ms"] == -20.0
+    assert all(math.isclose(value, round(value)) for value in (400.0, 380.0))
 
 
 def test_summarize_pools_multiple_samples():
