@@ -60,7 +60,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/prior-art/07-security-and-reverse-engineering.md` (194): Projects reviewed
 - `docs/design/results/robot-detect-bench.json` (9): no header
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
-- `docs/dev/agent/design*` (3 files, .md): the agent design lessons (first: `design-lessons.md`)
+- `docs/dev/agent/design-lessons.md` (978): the agent design lessons
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
 - `docs/dev/agent/index.md` (67): MaiPai Agent: developer notes
 - `docs/dev/agent/name-head.md` (57): Train and ship the Reachy name head
@@ -123,7 +123,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/agent/local.md` (14): MaiPai Mini AI and your own AI: not available yet
 - `docs/user/agent/lock-on.md` (5): Stays with you
 - `docs/user/agent/mind.md` (32): The Mind page
-- `docs/user/agent/settings*` (3 files, .md): Settings (first: `settings.md`)
+- `docs/user/agent/settings.md` (78): Settings
 - `docs/user/agent/ssh-keys-only.md` (40): Turn off password login on the robot
 - `docs/user/agent/troubleshooting.md` (79): Troubleshooting on the robot
 - `docs/user/agent/wifi.md` (62): Add a phone hotspot as a second network

@@ -23,7 +23,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `.github/ISSUE_TEMPLATE/config.yml` (5): no header
 - `.github/ISSUE_TEMPLATE/feature_request.yml` (38): no header
 - `agent/README.md` (62): MaiPai Agent for Reachy Mini
-- `agent/agent*` (5 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
+- `agent/agent*` (3 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
 - `agent/announce.py` (35): Home's `announce` command, Reachy's seam: speak a line in Home's voice (a notice, a weather alert, an arrival)
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `agent/body_features.py` (18): The body helper's switches, as Home last set them.
@@ -47,7 +47,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/head_control.py` (19): The one owner of the head: commons `maipai_bot_host.presence.head_owner` (capability humane_motion). Re-export
 - `agent/home*` (11 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (18): The shape of this robot's moves: only the seam. Head leads, body follows, eased curves, the dip and the antenn
-- `agent/install*` (3 files, .sh): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless. (first: `install.sh`)
+- `agent/install.sh` (151): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/joint_limits.py` (70): The joint table: the top speed, top acceleration and follow gap of every Reachy Mini joint. The one place thes
 - `agent/link_watchdog.py` (49): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/lively_extras.py` (89): Three opt-in extras, all off unless agent.env sets them to 1: wordless chirps (AGENT_CHIRPS), antenna gestures
