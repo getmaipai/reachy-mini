@@ -61,13 +61,11 @@ def test_refusal_refreshes_and_retries(tmp_path):
     assert calls == ["http://home.example.com:62911/api/voice/duplex", "http://home.example.com:62910/api/devices/me/hub-endpoints", "http://home.example.com:62912/api/voice/duplex"]
 
 
-def test_vendored_route_table_matches_commons():
-    source = next((parent / "commons-tags/spec-spec-v0.1.612/spec/vocab/robot-network.json" for parent in Path(__file__).resolve().parents
-                   if (parent / "commons-tags/spec-spec-v0.1.612/spec/vocab/robot-network.json").is_file()),
-                  Path("commons-tags/spec-spec-v0.1.612/spec/vocab/robot-network.json"))
-    if not source.is_file():
-        pytest.skip(f"commons tag route table is missing at {source}")
-    assert home_ports.TABLE.read_bytes() == source.read_bytes()
+def test_the_route_table_is_the_shared_one():
+    from maipai_bot_host.link import role_ports
+
+    assert not (Path(home_ports.__file__).with_name("data") / "robot-network.json").exists()
+    assert any(route["path"].startswith("/api/urgent") for route in role_ports.ROUTES)
 
 
 def test_the_channel_session_carries_the_ports_its_users_need(monkeypatch):

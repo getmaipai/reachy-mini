@@ -6,9 +6,7 @@
 set -u
 HOST="${1:-reachy-mini.local}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-[ -f "$KEY" ] && SSH+=(-i "$KEY")
+. "$ROOT/scripts/lib/ssh.sh"; robot_ssh 8
 bad=0
 # Preliminary probe: one line up front when the robot does not answer, instead of a DIFF line per kit file.
 if ! "${SSH[@]}" "pollen@$HOST" true 2>/dev/null; then
@@ -24,7 +22,7 @@ for f in $(cd "$ROOT/agent" && ls system/*.sh system/*.nft 2>/dev/null); do
     bad=1
   fi
 done
-for f in system/maipai-guest-dispatch agent_service.py safety_alarm.py motor_guard.py startup_lockout.py wake_bearing.py humane_move.py handling_watch.py speaker.py sound_out.py motion_gate.py sleep_sound.py owner_volume.py wake_listener.py wake_stats.py notify_gesture.py home_report.py capabilities.txt offline_alerts.py announce.py wake_first.py reply_listen.py body_features.py posture.py home_client.py home_body.py home_gestures.py home_hold.py head_control.py gaze.py dashboard_link.py daemon_link.py home_channel.py home_pair.py home_ports.py data/robot-network.json data/pollen.json survey.py home_survey.py home_clips.py local_commands.py clip_rules.py app_status.py discovery.py link_watchdog.py agent_api.py brain-mode.sh silent-start.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh governor.sh governed_daemon.py joint_limits.py check.sh run.sh stare_feed.py stare_worker.py stare_watch.py stare-setup.sh requirements.lock local-commands.lock local-commands-setup.sh camera_light.py care_mood_unit.py expression_model.py hand_gestures.py home_pulse.py media_words.py overheard_keeper.py self_voice.py shared_look_runner.py smile_reflex.py thermal_shed.py migrate.sh scan-default-migrate.sh agent.env.example; do
+for f in system/maipai-guest-dispatch agent_service.py safety_alarm.py motor_guard.py startup_lockout.py wake_bearing.py humane_move.py handling_watch.py speaker.py sound_out.py motion_gate.py sleep_sound.py owner_volume.py wake_listener.py wake_stats.py notify_gesture.py home_report.py capabilities.txt offline_alerts.py announce.py wake_first.py reply_listen.py body_features.py posture.py home_client.py home_body.py home_gestures.py home_hold.py head_control.py gaze.py dashboard_link.py daemon_link.py home_channel.py home_pair.py home_ports.py data/pollen.json survey.py home_survey.py home_clips.py local_commands.py clip_rules.py app_status.py discovery.py link_watchdog.py agent_api.py brain-mode.sh silent-start.sh default-volume.sh mic-firmware.sh camera-color.sh move-clock.sh governor.sh governed_daemon.py joint_limits.py check.sh run.sh stare_feed.py stare_worker.py stare_watch.py stare-setup.sh requirements.lock local-commands.lock local-commands-setup.sh camera_light.py care_mood_unit.py expression_model.py hand_gestures.py home_pulse.py media_words.py overheard_keeper.py self_voice.py shared_look_runner.py smile_reflex.py thermal_shed.py migrate.sh scan-default-migrate.sh agent.env.example; do
   if "${SSH[@]}" "pollen@$HOST" "cat ~/maipai-agent/$f" 2>/dev/null | cmp -s - "$ROOT/agent/$f"; then
     echo "same  $f"
   else
