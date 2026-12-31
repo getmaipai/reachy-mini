@@ -946,3 +946,11 @@ When awake idle is quiet, thermal shedding now halves the auto-sleep quiet windo
 - **Upstream:** Pollen's `release_media` should pause the tracker, and its loop should treat end of stream as a lost feed.
 - **Checked on the robot after deploy (2026-12-30), asleep:** daemon CPU went from 105% to 32.6% total, with no nice-19 thread. Awake was not measured.
 
+
+## What counts as a sound direction, and what answers a sound (2026-12-30)
+
+- A reading within 3 degrees of 0 or pi is the sensor's end stop, and an angle unchanged for 8 s is a held value. Neither is a direction, whatever the speech flag says.
+- One own-motion mask covers the microphones: head, body turn or antennas moving, plus 0.5 s. The antenna threshold (0.3 rad/s) sits above the idle sway (about 0.13 rad/s), or the sensor would be deaf all day.
+- Noise perks the antennas only. Speech turns the head, and the body follows a turn past the neck's reach. Sounds that Home names still get the glance.
+- The antennas hold still while the client reports speech, listening or not; breathing goes on.
+- Not checked on the robot: the thresholds, whether a still speaker's angle stays identical for 8 s, and whether the perk shows after a move that left a plain hold queued.
