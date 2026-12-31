@@ -49,3 +49,18 @@ def test_plan_p7_an_angle_unchanged_past_the_limit_is_not_a_direction():
     body.on_poll(19.6, doa(0.45), full(), False, False)
     assert body.bearing_live(19.6)
     assert body.recent_direction(19.6) is not None
+
+
+@pytest.mark.parametrize("part", ["body", "pitch", "roll"])
+def test_plan_p5_any_part_of_the_body_that_moves_masks_the_sound_direction(part):
+    """A body turn or a nod is motor noise as much as a head turn is."""
+    body = Body()
+    for i in range(8):
+        moved = math.radians(3.0 * i)
+        state = full()
+        state["body_yaw"] = moved if part == "body" else 0.0
+        if part != "body":
+            state["head_pose"][part] = moved
+        body.on_poll(10.0 + i * 0.2, doa(0.5 + i * 0.01), state, False, False, loud=True)
+    assert body.sent[1:] == []                      # nothing but, at most, what the first still reading asked for
+    assert body.recent_direction(11.4, 1.0) is None

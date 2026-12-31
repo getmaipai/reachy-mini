@@ -327,6 +327,7 @@ class BodyFeatures(body_features.BodyFeatures):
         self.home_listening = False
         self.listening_speech_pose = False
         self.head_deg = None            # where the head pointed at the last poll
+        self.body_motion = OwnMotion(math.radians(HEAD_MOVING_DEG) / DOA_POLL_S, OWN_NOISE_TAIL_S)
         self.antenna_motion = OwnMotion(ANTENNA_MOVING_RAD_S, OWN_NOISE_TAIL_S)
         self.turn_log = []              # (time, offset of the target from the head) of the turns sent, for the follows-the-head check
         self.ignore_until = 0.0         # no voice turn until then: the reading followed the head
@@ -359,14 +360,10 @@ class BodyFeatures(body_features.BodyFeatures):
             self.loud_onset = now
             self.stretch_onset, self.stretch_reacted = now, False
         try:
-            head = math.degrees(float(full["head_pose"]["yaw"]))
-            if self.head_deg is not None and abs(head - self.head_deg) > HEAD_MOVING_DEG:
-                self.turning_until = max(self.turning_until, now + OWN_NOISE_TAIL_S)     # the motors are loud: not a direction
-            self.head_deg = head
+            self.head_deg = math.degrees(float(full["head_pose"]["yaw"]))
         except (KeyError, TypeError, ValueError):
             pass
-        if self.antenna_motion.update(None, _angles(full, "antennas_position"), None, now):
-            self.turning_until = max(self.turning_until, self.antenna_motion.until)
+        self.mask_own_motion(full, now)
         if own_voice:                   # the robot's own voice is not a direction
             self.turning_until = max(self.turning_until, now + OWN_NOISE_TAIL_S)
             self.last_angle = angle
@@ -401,6 +398,18 @@ class BodyFeatures(body_features.BodyFeatures):
         if not loud:
             self.loud_onset, self.reflex_done = None, False
         self.last_angle = angle
+
+    def mask_own_motion(self, full, now):
+        """The one own-motion mask for sound: while any part of the body moves (head, body turn, antennas) and for
+        OWN_NOISE_TAIL_S after, the motors are what the microphones hear."""
+        try:
+            pose = full["head_pose"]
+            joints = (float(pose.get("roll", 0.0)), float(pose.get("pitch", 0.0)), float(pose["yaw"]), float(full.get("body_yaw") or 0.0))
+        except (AttributeError, KeyError, TypeError, ValueError):
+            joints = None
+        for motion, angles in ((self.body_motion, joints), (self.antenna_motion, _angles(full, "antennas_position"))):
+            if motion.update(None, angles, None, now):
+                self.turning_until = max(self.turning_until, motion.until)
 
     def bearing_live(self, now):
         """False once the daemon has given the same angle for STUCK_ANGLE_S: it is holding an old value, not hearing one."""
@@ -945,7 +954,7 @@ FOLLOW_WINDOW_S = 120.0       # ... when both happened within this long
 FOLLOW_IGNORE_S = 30.0        # and the voice is ignored this long
 VOICE_ONLY_MAX_DEG = 90.0     # a voice reading alone never takes the head past this; a clear speaker may
 ANTENNA_MOVING_RAD_S = 0.3    # antennas faster than this are a move (the idle sway peaks near 0.13, a commanded move near 1)
-HEAD_MOVING_DEG = 1.0         # the head moved more than this between two polls: its motors are noise
+HEAD_MOVING_DEG = 1.0         # head or body faster than this per direction poll is a move: its motors are noise
 BURST_LOG_GAP_S = 2.0         # at most one burst line this often, so a noisy room cannot flood the log
 SOUND_REFLEX_GAP_S = 6.0      # one glance toward a sound, then no other for this long
 SOUND_ANGLE_LEAD_S = 0.3      # a new angle reading counts for a sound that began up to this long after it
