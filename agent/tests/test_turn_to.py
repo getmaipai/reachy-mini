@@ -69,13 +69,14 @@ def test_head_target_deg_points_at_the_speaker_and_clamps():
     # The head yaw shifts the target with it.
     assert home_client.head_target_deg({"angle": math.pi / 2, "speech_detected": True},
                                        {"head_pose": {"yaw": 0.3}}) == pytest.approx(math.degrees(0.3))
-    # A source far to one side reaches 90 degrees; the body does the part the head cannot.
-    assert home_client.head_target_deg({"angle": 0.0, "speech_detected": True},
-                                       {"head_pose": {"yaw": 0.0}}) == pytest.approx(90.0)
-    assert home_client.head_target_deg({"angle": math.pi, "speech_detected": True},
-                                       {"head_pose": {"yaw": 0.0}}) == pytest.approx(-90.0)
+    # A source far to one side reaches nearly 90 degrees; the body does the part the head cannot.
+    near = math.radians(4)          # just inside the ends of the sensor's range, which are not directions
+    assert home_client.head_target_deg({"angle": near, "speech_detected": True},
+                                       {"head_pose": {"yaw": 0.0}}) == pytest.approx(86.0)
+    assert home_client.head_target_deg({"angle": math.pi - near, "speech_detected": True},
+                                       {"head_pose": {"yaw": 0.0}}) == pytest.approx(-86.0)
     # Past the body's reach it clamps.
-    assert home_client.head_target_deg({"angle": 0.0, "speech_detected": True},
+    assert home_client.head_target_deg({"angle": near, "speech_detected": True},
                                        {"head_pose": {"yaw": 2.5}}) == pytest.approx(170.0)
 
 

@@ -950,6 +950,8 @@ CUE_SETTLE_S = 4.0            # direction readings taken while a cue moves the h
 TURN_LIMIT_DEG = motion_gate.YAW_LIMIT_DEG   # body plus head reach about 225 degrees; a head angle wraps past 180, less the margin
 
 
+RAIL_MARGIN_RAD = math.radians(3)  # an angle this close to either end of the sensor's 0 to pi range is the end stop, not a voice
+
 TRACE_MAX_BYTES = 4_000_000
 FACE_URL = DAEMON_API + "/api/media/tracking/face"
 EVIDENCE_HALF_VIEW_DEG = 30.0      # the camera is taken to cover a voice this close to where the head points (the lens sees about 51 each way)
@@ -988,8 +990,15 @@ def head_target_deg(doa, full, mic_active=False):
         yaw = float(pose["yaw"])
     except (KeyError, TypeError, ValueError):
         return None
+    if on_rail(angle):
+        return None
     target = math.degrees(yaw + (math.pi / 2 - angle))
     return max(-TURN_LIMIT_DEG, min(TURN_LIMIT_DEG, target))
+
+
+def on_rail(angle):
+    """True for a reading at either end of the direction sensor's range."""
+    return min(abs(angle), abs(angle - math.pi)) <= RAIL_MARGIN_RAD
 
 
 def stable_target(samples, now, max_age=None):
@@ -1022,7 +1031,7 @@ def room_direction(doa, full):
         yaw = float(pose["yaw"])
     except (KeyError, TypeError, ValueError):
         return None
-    return angle - yaw
+    return None if on_rail(angle) else angle - yaw
 
 
 class SourceEvidence:
