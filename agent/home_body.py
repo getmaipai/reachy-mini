@@ -23,6 +23,7 @@ import home_hold
 import head_control
 import gaze as gaze_mod
 from maipai_bot_host.presence import idle_gaze
+from maipai_bot_host.presence.approach import ApproachDetector
 from maipai_bot_host.presence.antenna_signs import REST as SIGN_REST, AntennaSigns
 import posture
 from maipai_bot_host.aim import AimLimits, Pose, parse_aim, picture_query
@@ -213,6 +214,29 @@ class SmileReader:
         finally:
             with self._lock:
                 self._in_flight = False
+
+
+APPROACH_READ_S = 1.0      # robot setting AGENT_APPROACH: one face read this often, never faster
+
+
+def face_width(detector, frame):
+    """The widest face in the picture as a share of its width, or None."""
+    return max((face.bbox[2] / frame.shape[1] for face in detector.detect(frame)), default=None)
+
+
+def approach_watch(read_width, stopping):
+    """Somebody walking up (commons presence/approach): the antennas perk, nothing else moves and nothing is said.
+
+    Reads stop while the computer is warm. A picture that cannot be read is skipped."""
+    import thermal_shed
+    detector = ApproachDetector()
+    while not stopping.wait(APPROACH_READ_S):
+        try:
+            if thermal_shed.SHED.vision_hz >= 5.0 and detector.update(time.monotonic(), read_width()):
+                print(f"{time.strftime('%H:%M:%S')} approach: somebody is walking up", file=sys.stderr, flush=True)
+                perk_antennas()
+        except Exception as exc:
+            print(f"approach read failed: {type(exc).__name__}", file=sys.stderr, flush=True)
 
 
 def face_target(opener=urllib.request.urlopen):
@@ -1807,6 +1831,13 @@ def main():
                 threading.Thread(target=feed.run, args=(hands_on, stopping), daemon=True).start()
             except ImportError as exc:
                 report("hand gestures", exc)
+
+            if detector is not None and os.environ.get("AGENT_APPROACH") == "1":
+                def read_width():
+                    frame = camera.get_frame()
+                    return None if frame is None else face_width(detector, frame)
+
+                threading.Thread(target=approach_watch, args=(read_width, stopping), daemon=True).start()
 
             def run_stare():
                 while not stopping.is_set() and not stare_on.wait(1.0):
