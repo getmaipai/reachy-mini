@@ -77,7 +77,7 @@ One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). R
 - `scripts/verify-robot-detect-bench.sh`: PERCEPT-03. Judge the saved robot headroom measurement; with MAIPAI_ROBOT_BENCH=1 take it first (needs the owner's word to use the robot).
 - `scripts/verify-robot-doa-frame.sh`: measure on the real robot which frame the daemon's voice direction (/api/state/doa) is in: relative to the head or relative to the body.
 - `scripts/verify-robot-e2e-cues.sh`: prove the whole path for Home's cues on the real robot: this Mac's speaker says the wake word and two lines, the hub decides, and the robot'
-- `scripts/verify-robot-egress.sh`: prove Stock has telemetry off and no PostHog peers, then prove closed egress blocks WAN while preserving LAN and restores Stock.
+- `scripts/verify-robot-egress.sh`: prove the egress mode the robot is set to: stock reaches Pollen with telemetry off and no PostHog peers; closed blocks WAN and keeps LAN.
 - `scripts/verify-robot-hold.sh`: prove on the real robot that a face it has found keeps the head when a voice comes from somewhere else, and that the head turns again once t
 - `scripts/verify-robot-humanism-bench.sh`: HUM-70. Run the staged humanism bench on the awake robot without fetching assets.
 - `scripts/verify-robot-illusion.sh`: prove the illusion checker itself (unit tests with recorded log excerpts); `scripts/robot/illusion_check.py` is the watched proof.
