@@ -64,10 +64,10 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_packages/coding_companion/state.py` (68): The agent's latest state, as the package keeps it. Only the newest state is kept (changes are coalesced).
 - `host/maipai_packages/home_assistant/__init__.py` (12): Home Assistant voice and camera snapshots, as an optional local package (off by default).
 - `host/maipai_packages/home_assistant/client.py` (225): The Home Assistant connection: conversation text in, speech text out; one camera picture on request.
-- `host/maipai_packages/interpreter/__init__.py` (19): Interpreter (docs/plan/language-coach-and-interpreter.md, part A): you speak, the robot shows the translation 
+- `host/maipai_packages/interpreter/__init__.py` (19): Interpreter: you speak, the robot shows the translation as captions in the language you pick
 - `host/maipai_packages/interpreter/core.py` (198): The interpreter: a heard sentence goes to the owner's own model in one short request and comes back as a trans
 - `host/maipai_packages/interpreter/wiring.py` (41): How the host builds the one interpreter from robot.toml: the owner's model, the route, the start language. One
-- `host/maipai_packages/language_coach/__init__.py` (201): Language coach (docs/plan/language-coach-and-interpreter.md, part B): a lesson, flash cards and a five questio
+- `host/maipai_packages/language_coach/__init__.py` (201): Language coach: a lesson, flash cards and a five question quiz for Spanish, French, German, Portuguese and Ita
 - `host/maipai_packages/language_coach/errors.py` (7): One error for every refusal in the language coach: the message says what went wrong and what to do, and the da
 - `host/maipai_packages/language_coach/extra.py` (52): Extra cards from your own model (docs/plan/language-coach-and-interpreter.md, part B).
 - `host/maipai_packages/language_coach/seed.py` (68): The seed phrase packs (docs/plan/language-coach-and-interpreter.md, part B): original text written for this pr
@@ -83,7 +83,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_packages/memory_notes/chat_facts.py` (225): Plain rules that pick a few personal facts out of what a person said, and that choose which stored notes fit a
 - `host/maipai_packages/memory_notes/chat_memory.py` (178): Remember small personal things the person says while chatting, and bring a fitting one back later.
 - `host/maipai_packages/memory_notes/store.py` (404): One plain text file per person; one note per line: ``- 2026-11-18 [ab12cd] the note``.
-- `host/maipai_packages/pantry/` (package, 12 files): Content pantry (docs/design/content-pantry.md): jokes, riddles, trivia and stories the host generates with the. Modules: dedupe, filter, generator, library, record, seed_loader, shelf, sync, talk_fallback, twenty_fallback, unit_link
+- `host/maipai_packages/pantry/` (package, 12 files): Content pantry: jokes, riddles, trivia and stories the host generates with the owner's model, filters, dedupes. Modules: dedupe, filter, generator, library, record, seed_loader, shelf, sync, talk_fallback, twenty_fallback, unit_link
 - `host/maipai_packages/pantry/objects/core.json` (532): no header
 - `host/maipai_packages/pantry/objects/de.json` (108): no header
 - `host/maipai_packages/pantry/objects/es.json` (108): no header
