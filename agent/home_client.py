@@ -374,18 +374,16 @@ class BodyFeatures(body_features.BodyFeatures):
         if target is not None:
             self.note_direction(now, target, angle=angle, daemon=daemon)
             self.turn_early(now)
-        elif loud:                      # a loud sound that is not (yet) speech: remember where it came from, and glance toward it at once
+        elif loud:                      # a loud sound that is not (yet) speech: remember where it came from; only the antennas answer
             heard = head_target_deg(bearing, full, True)
             if heard is not None:
                 self.sound_direction = (now, heard)
-                if (not self.reflex_done and now >= self.turning_until and now - self.last_reflex >= SOUND_REFLEX_GAP_S
-                        and self.angle_changed_at is not None and self.angle_changed_at >= (self.loud_onset or now) - SOUND_ANGLE_LEAD_S):
-                    self.reflex_done = True
-                    self.stretch_reacted = True
-                    self.last_reflex = now
-                    mind_tap.event("sense", "heard_sound", lambda: f"direction {round(heard, 1)} degrees; speech")
-                    self._sound_cue({"command": "sound", "yaw_deg": round(heard, 1)}, now)      # a glance toward it and back; a held angle is never a direction: only a fresh reading counts
-                    print(f"sound: glance toward {heard:.0f} deg (a fresh bearing)", file=sys.stderr, flush=True)
+            if not self.reflex_done and now >= self.turning_until and now - self.last_reflex >= SOUND_REFLEX_GAP_S:
+                self.reflex_done = True
+                self.stretch_reacted = True
+                self.last_reflex = now
+                mind_tap.event("sense", "heard_sound", lambda: "a loud sound that is not speech")
+                self._noise_cue(now)
         decision = "no reaction"
         if impulse and not own_voice and not daemon:
             decision = self._sudden_sound(now, doa, full)
@@ -415,28 +413,25 @@ class BodyFeatures(body_features.BodyFeatures):
         """False once the daemon has given the same angle for STUCK_ANGLE_S: it is holding an old value, not hearing one."""
         return self.angle_changed_at is None or now - self.angle_changed_at < STUCK_ANGLE_S
 
-    def _sound_cue(self, item, now):
-        """Send a silent sound reaction to the body and treat the next readings as motor noise, as a cue does."""
-        self.command(item)
-        self.turn_samples = []
-        self.turning_until = now + CUE_SETTLE_S
+    def _noise_cue(self, now):
+        """Noise earns the antennas only: speech turns the head, a sentence the body (turn_early and the thinking turn)."""
+        self.command({"command": "noise"})
+        self.turning_until = max(self.turning_until, now + NOISE_SETTLE_S)
+        print("sound: noise, antennas only", file=sys.stderr, flush=True)
 
     def _sudden_sound(self, now, doa, full):
-        """A clap, a door or a laugh just ended. The glance at its onset already answered it when the direction sensor had a fresh
-        reading; otherwise the sensor only holds an old speech angle (its register changes with its own speech detector, not with
-        a clap), so the honest answer is a small startle with no direction."""
+        """A clap, a door or a laugh just ended. The antennas answered it at its onset, or answer it now."""
         if getattr(self, "stretch_reacted", False):
-            return "glanced at its onset"
+            return "answered at its onset"
         if now - self.last_reflex < SOUND_REFLEX_GAP_S:
             why = "too soon after the last one"
         elif self.turning_until > getattr(self, "stretch_onset", now):
-            why = "the head was moving"
+            why = "the body was moving"
         else:
             self.last_reflex = now
             self.stretch_reacted = True
-            self._sound_cue({"command": "startle"}, now)
-            print("sound: startle (no bearing: the direction reading was a held value)", file=sys.stderr, flush=True)
-            return "startle"
+            self._noise_cue(now)
+            return "antennas"
         print(f"sound: sudden but no reaction, {why}", file=sys.stderr, flush=True)
         return f"no reaction, {why}"
 
@@ -956,7 +951,8 @@ VOICE_ONLY_MAX_DEG = 90.0     # a voice reading alone never takes the head past 
 ANTENNA_MOVING_RAD_S = 0.3    # antennas faster than this are a move (the idle sway peaks near 0.13, a commanded move near 1)
 HEAD_MOVING_DEG = 1.0         # head or body faster than this per direction poll is a move: its motors are noise
 BURST_LOG_GAP_S = 2.0         # at most one burst line this often, so a noisy room cannot flood the log
-SOUND_REFLEX_GAP_S = 6.0      # one glance toward a sound, then no other for this long
+SOUND_REFLEX_GAP_S = 6.0      # one antenna perk at a noise, then no other for this long
+NOISE_SETTLE_S = 1.5          # direction readings ignored this long while the antennas perk
 SOUND_ANGLE_LEAD_S = 0.3      # a new angle reading counts for a sound that began up to this long after it
 OWN_NOISE_TAIL_S = 0.5        # readings stay ignored this long after the robot's own noise stops
 MIN_TURN_GAP_S = 4.0          # no two turns closer than this

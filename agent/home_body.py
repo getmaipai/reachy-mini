@@ -881,6 +881,17 @@ def listening_pose(now=None):
     return _listening
 
 
+PERK_S = 0.9                # a noise perks the antennas up and lets them back, in this long
+PERK_ANTENNA = 0.1          # radians: right antenna here, left at its negative, at the top of the perk
+_noise_at = -math.inf
+
+
+def perk_antennas():
+    """A noise that is not speech: the antennas answer and nothing else moves."""
+    global _noise_at
+    _noise_at = time.monotonic()
+
+
 _goal = None                 # (yaw, pitch) the playing idle move glides toward
 _followed_at = -math.inf     # when an idle move last played, so a goal is never set where nothing reads it
 FOLLOW_FRESH_S = 0.5
@@ -965,6 +976,9 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
                 ease = ramp * ramp * (3 - 2 * ramp)
                 held = np.array(self._held, dtype=float)
                 antennas = held + ease * (antennas - held)
+            u = (time.monotonic() - _noise_at) / PERK_S
+            if 0.0 < u < 1.0 and not hot_still:
+                antennas = antennas + math.sin(math.pi * u) ** 2 * (np.array([PERK_ANTENNA, -PERK_ANTENNA]) - antennas)
             antennas = antennas + hear * (np.array([HEARD_ANTENNA, -HEARD_ANTENNA]) - antennas)
             return pose, antennas, math.radians(look_body)
 
@@ -1624,6 +1638,8 @@ def main():
                     queued = cue_command(item)
                     if queued is not None:
                         commands.put(queued)
+                elif item.get("command") == "noise":
+                    perk_antennas()
                 elif item.get("command") == "scan":
                     commands.put(("scan", item.get("yaw"), item.get("explicit") is True))
                 elif item.get("command") in ("listen_on", "listen_off"):

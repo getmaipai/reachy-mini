@@ -1,4 +1,4 @@
-"""A clap, a bark or a door: the head glances toward it at once, on the robot, and does not wait for the hub to name the sound."""
+"""A clap, a bark or a door: the antennas answer at once, on the robot. The head and body are for speech (and for a sound Home names)."""
 import math
 
 import home_client
@@ -28,18 +28,17 @@ def doa(angle, speech=False):
 LEFT = math.radians(20)      # 0 is the robot's left, pi/2 straight ahead
 
 
-def test_a_clap_with_a_fresh_bearing_glances_toward_it_once():
+def test_a_clap_moves_the_antennas_once():
     body = Body()
     body.on_poll(10.0, doa(LEFT), full(), False, False, loud=True)
-    assert len(body.sent) == 1
-    command = body.sent[0]
-    assert command["command"] == "sound" and command["yaw_deg"] > 30      # to the left of straight ahead: a glance, and the body brings the head back
+    assert body.sent == [{"command": "noise"}]
     body.on_poll(10.2, doa(LEFT), full(), False, False, loud=True)         # the same sound still ringing
     body.on_poll(12.0, doa(LEFT), full(), False, False, loud=True)         # another within the gap
     assert len(body.sent) == 1
+    assert body.recent_direction(10.2) is not None                          # where it came from is kept, the head stays
 
 
-def test_a_second_clap_after_the_gap_glances_again():
+def test_a_second_clap_after_the_gap_moves_them_again():
     body = Body()
     body.on_poll(10.0, doa(LEFT), full(), False, False, loud=True)
     body.on_poll(11.0, doa(LEFT), full(), False, False, loud=False)
@@ -47,7 +46,7 @@ def test_a_second_clap_after_the_gap_glances_again():
     assert len(body.sent) == 2
 
 
-def test_quiet_never_glances():
+def test_quiet_moves_nothing():
     body = Body()
     body.on_poll(10.0, doa(LEFT), full(), False, False, loud=False)
     assert body.sent == []
@@ -73,6 +72,5 @@ def test_a_held_bearing_is_not_a_direction():
     body = Body()
     body.on_poll(1.0, doa(LEFT), full(), False, False, loud=False)          # the sensor shows an old angle
     body.on_poll(30.0, doa(LEFT), full(), False, False, loud=True)          # a sound, but the angle never updated
-    assert body.sent == []
-    body.on_poll(30.2, doa(LEFT + 0.3), full(), False, False, loud=True)    # the reading lands a moment later
-    assert len(body.sent) == 1
+    assert body.sent == [{"command": "noise"}]                              # the sound is real, the direction is not
+    assert body.recent_direction(30.0) is None

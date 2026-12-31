@@ -1,6 +1,5 @@
-"""A clap, a door or a laugh is a sudden loud burst. The microphone array's direction register holds its last value unless its own
-speech detector fires, so a clap has no fresh bearing: the robot glances toward the sound and comes back when it has one, and startles
-(a small look up and back, no direction) when it does not. Recorded readings drive the real decision path."""
+"""A clap, a door or a laugh is a sudden loud burst. It is noise, not speech, so only the antennas answer it, once
+(test_sound_tiers.py). Recorded readings drive the real decision path."""
 import math
 
 import home_client
@@ -66,20 +65,20 @@ def test_a_constant_hum_is_never_an_impulse():
     assert mic.take_impulse(31.0) is False
 
 
-def test_a_clap_with_a_held_bearing_startles_without_a_direction():
+def test_a_clap_with_a_held_bearing_moves_only_the_antennas():
     body = Body()
     body.on_poll(1.0, doa(HELD), full(), False, False, loud=False)
     body.on_poll(10.1, doa(HELD), full(), False, False, loud=True)       # the clap, angle unchanged
     body.on_poll(10.6, doa(HELD), full(), False, False, loud=False, impulse=True)
-    assert body.sent == [{"command": "startle"}]
+    assert body.sent == [{"command": "noise"}]
 
 
-def test_a_clap_with_a_fresh_bearing_glances_toward_it_and_returns():
+def test_a_clap_with_a_fresh_bearing_never_moves_the_head():
     body = Body()
     body.on_poll(10.0, doa(HELD), full(), False, False, loud=False)
     body.on_poll(10.1, doa(LEFT), full(), False, False, loud=True)       # the register moved with the clap
     body.on_poll(10.6, doa(LEFT), full(), False, False, loud=False, impulse=True)
-    assert len(body.sent) == 1 and body.sent[0]["command"] == "sound" and body.sent[0]["yaw_deg"] > 30   # a glance (the body returns), never a turn that stays
+    assert body.sent == [{"command": "noise"}]
 
 
 def test_no_second_reaction_within_the_gap_and_none_while_the_head_moves():
@@ -101,7 +100,7 @@ def test_no_second_reaction_within_the_gap_and_none_while_the_head_moves():
 def test_speech_in_the_same_poll_is_left_to_the_voice_turn():
     body = Body()
     body.on_poll(10.6, doa(LEFT, speech=True), full(), True, False, loud=False, impulse=True)
-    assert [c for c in body.sent if c["command"] in ("startle", "sound")] == []
+    assert [c for c in body.sent if c["command"] != "turn_to"] == []
 
 
 def test_the_log_counts_reactions_and_names_why_not(capsys):
@@ -112,7 +111,7 @@ def test_the_log_counts_reactions_and_names_why_not(capsys):
     body.on_poll(12.0, doa(HELD), full(), False, False, loud=True)
     body.on_poll(12.5, doa(HELD), full(), False, False, loud=False, impulse=True)
     err = capsys.readouterr().err
-    assert "sound: startle (no bearing: the direction reading was a held value)" in err
+    assert "sound: noise, antennas only" in err
     assert "sound: sudden but no reaction, too soon after the last one" in err
 
 
@@ -120,7 +119,7 @@ def test_the_loud_but_no_glance_line_is_gone(capsys):
     body = Body()
     body.on_poll(1.0, doa(HELD), full(), False, False, loud=False)
     body.on_poll(10.0, doa(HELD), full(), False, False, loud=True)         # speech onsets and hum also reach here: no line each
-    assert body.sent == [] and "loud but no glance" not in capsys.readouterr().err
+    assert body.sent == [{"command": "noise"}] and "loud but no glance" not in capsys.readouterr().err
 
 
 def test_the_startle_is_a_small_look_up_and_back_with_no_turn():
@@ -204,5 +203,5 @@ def test_the_burst_line_says_bearing_and_decision_and_is_rate_limited(capsys):
     body.on_poll(13.0, doa(HELD), full(), False, False, loud=False, burst=quiet)
     lines = [line for line in capsys.readouterr().err.splitlines() if line.startswith("sound: burst")]
     assert len(lines) == 2
-    assert "peak=6000" in lines[0] and "floor=40" in lines[0] and "rise=0.05" in lines[0] and "bearing=held" in lines[0] and "startle" in lines[0]
+    assert "peak=6000" in lines[0] and "floor=40" in lines[0] and "rise=0.05" in lines[0] and "bearing=held" in lines[0] and "answered at its onset" in lines[0]
     assert "no reaction" in lines[1] and "longer than 0.8 s" in lines[1]
