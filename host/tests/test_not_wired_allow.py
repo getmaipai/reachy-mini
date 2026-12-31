@@ -66,6 +66,16 @@ def test_plan_hb8_td2_every_module_is_wired_or_listed():
     assert all(rows.values()), "every row in the allow file needs a reason"
 
 
+def test_plan_hb9_teach_modules_are_listed():
+    """The teach-a-move path is run by the live script, so both of its modules are wired in."""
+    gone = unwired()
+    for name in ("maipai_body.moves.teach", "maipai_body.moves.service"):
+        assert name not in gone, f"{name} should be reached by an entry point, not left dangling"
+    rows = listed()
+    for name in ("maipai_body.moves.teach", "maipai_body.moves.service"):
+        assert name not in rows, f"{name} is wired in, so its row in {ALLOW.name} is stale"
+
+
 def test_plan_hc7_td7_own_probe_is_listed():
     assert "maipai_body.own_probe" in unwired()
     assert "do not call it yet" in listed()["maipai_body.own_probe"]
