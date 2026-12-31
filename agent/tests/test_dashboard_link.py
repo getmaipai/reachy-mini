@@ -2,6 +2,7 @@
 import os
 import pathlib
 import subprocess
+import types
 
 import pytest
 
@@ -37,14 +38,22 @@ def _capture_checkin(monkeypatch, tmp_path, url_file):
     sent = {}
 
     class Done:
-        def close(self):
-            pass
+        status = 200
+
+        def read(self):
+            return b""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
 
     def fake_urlopen(request, timeout=0, context=None):
         sent["body"] = __import__("json").loads(request.data)
         return Done()
 
-    monkeypatch.setattr(home_client.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(home_client.urllib.request, "build_opener", lambda *handlers: types.SimpleNamespace(open=fake_urlopen))
     monkeypatch.setattr(home_client, "local_ip", lambda base: None)
     monkeypatch.setattr(home_client, "signal_level", lambda **kw: None)
     client = home_client.HomeVoice.__new__(home_client.HomeVoice)

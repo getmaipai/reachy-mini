@@ -111,7 +111,7 @@ def test_set_target_is_not_limited_twice():
     robot = FakeRobot(yaw=-126.0, body=-126.0)
     home_body.cap_set_target(robot, clock=lambda: 0.0)
     robot.set_target(head=turned(-7.0, -8.0), antennas=[0.1, -0.1], body_yaw=math.radians(-7.0))
-    assert abs(home_body.facing(robot.get_current_head_pose())[0] - (-7.0)) <= 1e-6
+    assert abs(home_body.humane_move.pose_yaw_pitch(robot.get_current_head_pose())[0] - (-7.0)) <= 1e-6
     assert abs(robot.body - math.radians(-7.0)) <= 1e-9
     assert robot.sent[-1][1] == [0.1, -0.1]
 

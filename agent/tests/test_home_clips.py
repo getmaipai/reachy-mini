@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import types
 import urllib.error
 
 import pytest
@@ -170,6 +171,8 @@ def test_home_mode_syncs_the_set_with_the_signed_in_session(monkeypatch):
     voice.ports = home_ports.HomePorts(voice.base)    # the address is set after construction here, so the role lookup needs its table
 
     class Reply:
+        status = 200
+
         def read(self):
             return b"bytes"
 
@@ -183,7 +186,7 @@ def test_home_mode_syncs_the_set_with_the_signed_in_session(monkeypatch):
         seen.append((request.full_url, request.get_header("Cookie"), request.get_header("Origin")))
         return Reply()
 
-    monkeypatch.setattr(home_client.urllib.request, "urlopen", opener)
+    monkeypatch.setattr(home_client.urllib.request, "build_opener", lambda *handlers: types.SimpleNamespace(open=opener))
     monkeypatch.setattr(home_clips, "sync", lambda get, bundled, dest: seen.append((get(BUNDLE), os.path.basename(bundled), os.path.basename(dest))) or "updated")
     assert voice.sync_clips() == "updated"
     assert seen == [("http://192.0.2.20:8787" + BUNDLE, "session=abc", "http://192.0.2.20:8787"), (b"bytes", "clips", "home-clips")]

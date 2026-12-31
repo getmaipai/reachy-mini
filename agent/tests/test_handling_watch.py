@@ -383,18 +383,18 @@ def test_a_frozen_body_helper_holds_its_last_target_while_blocked():
     for _ in range(20):
         clock[0] += TICK
         robot.set_target(head=turned(60.0, -8.0), antennas=[0.0, 0.0], body_yaw=math.radians(60.0))
-    moving = home_body.facing(robot.get_current_head_pose())[0]
+    moving = home_body.humane_move.pose_yaw_pitch(robot.get_current_head_pose())[0]
     assert 5.0 < moving < 60.0                                          # part way through the turn
     stopped[0] = True
     for _ in range(60):
         clock[0] += TICK
         robot.set_target(head=turned(60.0, -8.0), antennas=[0.0, 0.0], body_yaw=math.radians(60.0))
-    assert abs(home_body.facing(robot.get_current_head_pose())[0] - moving) <= 0.5      # held where it was: no finish, no snap
+    assert abs(home_body.humane_move.pose_yaw_pitch(robot.get_current_head_pose())[0] - moving) <= 0.5      # held where it was: no finish, no snap
     stopped[0] = False
     for _ in range(120):
         clock[0] += TICK
         robot.set_target(head=turned(60.0, -8.0), antennas=[0.0, 0.0], body_yaw=math.radians(60.0))
-    assert abs(home_body.facing(robot.get_current_head_pose())[0] - 60.0) <= 1.5        # set down again, it goes on
+    assert abs(home_body.humane_move.pose_yaw_pitch(robot.get_current_head_pose())[0] - 60.0) <= 1.5        # set down again, it goes on
 
 
 def test_the_carry_line_cuts_in_on_home_and_on_a_cue_but_not_on_a_help_line(tmp_path):

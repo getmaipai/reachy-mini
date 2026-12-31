@@ -122,7 +122,7 @@ def head_only(robot, manager, yaw, pitch, roll, duration):
     pitch = max(PITCH_MIN_DEG, min(PITCH_MAX_DEG, pitch))
     roll = max(-ROLL_LIMIT_DEG, min(ROLL_LIMIT_DEG, roll))
     target = create_head_pose(0, 0, 0, roll, pitch, yaw, degrees=True)
-    now_yaw, now_pitch = home_body.facing(pose)
+    now_yaw, now_pitch = home_body.humane_move.pose_yaw_pitch(pose)
     # Never quicker than a move that peaks under the governor: a glance asked at 120 degrees a second was cut flat at 60 by it.
     duration = max(duration, home_body.humane_move.glide_seconds(yaw - now_yaw), home_body.humane_move.glide_seconds(pitch - now_pitch))
     manager.clear_move_queue()

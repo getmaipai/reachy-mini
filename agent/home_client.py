@@ -38,6 +38,7 @@ import urllib.request
 
 import numpy as np
 from maipai_bot_host import turn_clock
+from maipai_bot_host.link.signed_request import signed_request
 from maipai_bot_host.aim import AimLimits, geometry_hello
 from maipai_bot_host.speech.duplex import DuplexClient, DuplexFault, DuplexHandler, DuplexPlayer, hold, ws_url  # noqa: F401  (the agent and its tests read ws_url here)
 
@@ -1217,15 +1218,10 @@ class HomeVoice:
                             path=os.environ.get("AGENT_HOME_WIRELESS", WIRELESS))
         if rssi is not None:
             payload["rssi"] = rssi
-        body = json.dumps(payload).encode()
-        target = self.ports.base_for("control")
-        request = urllib.request.Request(f"{target}/api/devices/me/checkin", data=body, method="PUT", headers={
-            "Content-Type": "application/json", "Origin": target, "Cookie": self.cookie or self.sign_in()})
         try:
-            urllib.request.urlopen(request, timeout=8, context=home_pair.ssl_context()).close()
+            signed_request(self, self.ports.base_for("control"), "/api/devices/me/checkin", data=json.dumps(payload).encode(),
+                           method="PUT", content_type="application/json", timeout=8, context=home_pair.ssl_context())
         except urllib.error.HTTPError as exc:
-            if exc.code == 401:
-                self.cookie = None      # the sign-in ran out: the next one signs in again
             raise Fault(f"Home refused the check-in ({exc.code}); {PAIR_HINT}") from None
         except OSError as exc:
             raise Fault(f"could not reach MaiPai Home at {self.base} ({exc}); check that Home is on") from None
@@ -1243,9 +1239,7 @@ class HomeVoice:
     def _get_asset(self, path):
         """One file from Home with this robot's sign-in (blocking)."""
         target = self.ports.base_for(home_ports.role_for("GET", path))
-        request = urllib.request.Request(target + path, method="GET", headers={"Origin": target, "Cookie": self.cookie or self.sign_in()})
-        with urllib.request.urlopen(request, timeout=20, context=home_pair.ssl_context()) as response:
-            return response.read()
+        return signed_request(self, target, path, timeout=20, context=home_pair.ssl_context())[1]
 
     def _sign(self, state):
         body = getattr(self, "body", None)      # the clip is made before the body in a new HomeVoice
@@ -1255,11 +1249,10 @@ class HomeVoice:
     def _post_clip(self, request_id, pcm):
         """Send one asked-for clip to Home (blocking). A failure is said in the log and the clip is gone."""
         target = self.ports.base_for("voice")
-        url = f"{target}/api/music/identify?kind=pcm16&rate={RATE}&request={request_id}"
+        path = f"/api/music/identify?kind=pcm16&rate={RATE}&request={request_id}"
         try:
-            request = urllib.request.Request(url, data=pcm, method="POST", headers={
-                "Content-Type": "application/octet-stream", "Origin": target, "Cookie": self.cookie or self.sign_in()})
-            urllib.request.urlopen(request, timeout=20, context=home_pair.ssl_context()).close()
+            signed_request(self, target, path, data=pcm, method="POST", content_type="application/octet-stream",
+                           timeout=20, context=home_pair.ssl_context())
         except Exception as exc:          # the ask times out in Home; the next one tries again
             print(f"could not send Home the clip it asked for ({type(exc).__name__}); check that Home is on", file=sys.stderr, flush=True)
 

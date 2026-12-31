@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 
 import announce
+import home_client
 import home_pair
 import home_pulse
 import home_report
@@ -56,7 +57,16 @@ def test_each_caller_renews_once(monkeypatch):
         "pulse": lambda s: home_pulse.Sender(s)._request(b"{}"),
         "report": lambda s: home_report.Reporter(s, lambda: {})._put(b"{}"),
         "media words": media,
+        "check in": lambda s: home_client.HomeVoice.check_in(client(s)),
+        "asset": lambda s: home_client.HomeVoice._get_asset(client(s), "/api/x"),
+        "clip": lambda s: home_client.HomeVoice._post_clip(client(s), "r1", b"pcm"),
     }
+    def client(session):
+        session.session_running = False
+        return session
+
+    monkeypatch.setattr(home_client, "local_ip", lambda base: None)
+    monkeypatch.setattr(home_client, "signal_level", lambda **kw: None)
     for name, call in callers.items():
         seen, session = lapsed_once(monkeypatch), Session()
         call(session)

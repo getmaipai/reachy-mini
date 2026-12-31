@@ -14,7 +14,7 @@ def test_pitch_down_is_positive_so_looking_up_is_negative():
     """Rotation about the side axis: a positive pitch tips the nose down. The code's own face steering agrees."""
     a = math.radians(10.0)
     pose = [[math.cos(a), 0, math.sin(a), 0], [0, 1, 0, 0], [-math.sin(a), 0, math.cos(a), 0], [0, 0, 0, 1]]
-    assert home_body.facing(pose)[1] == np.float64(10.0) or abs(home_body.facing(pose)[1] - 10.0) < 1e-6
+    assert home_body.humane_move.pose_yaw_pitch(pose)[1] == np.float64(10.0) or abs(home_body.humane_move.pose_yaw_pitch(pose)[1] - 10.0) < 1e-6
     steer = home_body.FaceSteer(chasing=True)
     steer.update((0.0, 0.5))
     step = steer.update((0.0, 0.5))                       # a face low in the picture: look down
