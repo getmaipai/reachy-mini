@@ -28,6 +28,10 @@ The eyes board can freeze. Its software has no way to restart itself. Only power
 
 If it freezes again, report it. It has been reported to the eyes' maker: [reachy-eyes issue 3](https://github.com/brainwavecollective/reachy-eyes/issues/3).
 
+## The robot stopped reacting
+
+The service ends itself when it stops responding for 3 minutes or uses too much memory. It starts again within 5 minutes. Wait, then try again. If it keeps happening, read `~/maipai-agent/agent.log` on the robot and look for "Timeout" or "hang guard". The limits are `AGENT_HANG_S` and `AGENT_MEM_MAX_MB` in `~/maipai-agent/agent.env`.
+
 ## The volume is not 100%
 
 The service sets the volume before chat starts and again 20 seconds after each wake. If it is wrong, read `~/maipai-agent/agent.log` on the robot. Look for "volume set". A message that says it could not means the robot's service was not ready yet. Wake the robot again.

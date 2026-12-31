@@ -44,6 +44,7 @@ render() {  # print the full rules text
   rm -f "${tmp:?}"
 }
 
+boot_rules() { sys boot-rules sync >/dev/null 2>&1 || echo "ports: the root helper cannot load the rules early in boot (it needs version 6); they load from the boot job as before"; }
 admin_ok() { [ -n "$(elements 4 $ADMIN)$(elements 6 $ADMIN)" ]; }
 
 case "${1:-}" in
@@ -56,6 +57,8 @@ case "${1:-}" in
     render > "$RULES" || exit 1
     sys nft-load "$RULES" || { echo "ports: nft rejected the rules (see above); nothing was changed." >&2; exit 1; }
     ( crontab -l 2>/dev/null | grep -v 'maipai-input.rules'; echo "@reboot [ -f $KIT/.ports-confirmed ] && $(helper_cmd) nft-load $RULES" ) | crontab -
+    # Confirmed rules also load before the network is up. An older helper cannot do that, and the boot job above still loads them.
+    boot_rules
     if [ ! -f "$KIT/.ports-confirmed" ]; then
       setsid nohup bash -c "sleep 180; [ -f '$KIT/.ports-confirmed' ] || $(helper_cmd) nft-drop" >/dev/null 2>&1 < /dev/null &
       echo "ports: rules loaded; they lift themselves in 180 s unless scripts/verify-robot-ports.sh confirms them"
@@ -67,6 +70,7 @@ case "${1:-}" in
     sys nft-drop 2>/dev/null
     ( crontab -l 2>/dev/null | grep -v 'maipai-input.rules' ) | crontab -
     rm -f "${KIT:?}/.ports-confirmed" "${RULES:?}"
+    boot_rules
     echo "ports: rules removed"
     ;;
   post-deploy) exit 0 ;;

@@ -117,7 +117,7 @@ def test_apply_is_a_no_op_when_the_installed_helper_is_identical(tmp_path):
 
 
 def test_helper_v2_tailscale_dry_run(tmp_path):
-    assert helper("version").stdout.strip() == "5"
+    assert helper("version").stdout.strip() == "6"
     r = helper("tailscale-install")
     assert r.returncode == 0, r.stderr
     assert "apt-get install -y tailscale" in r.stdout
@@ -206,7 +206,7 @@ def test_a_newer_kit_helper_waits_for_the_owner_and_does_not_fail_the_deploy(tmp
     r, calls = _apply_with_password_sudo(tmp_path, "#!/bin/bash\nVERSION=3\n")
     assert r.returncode == 0, r.stderr                      # a failing hook would roll the whole deploy back
     out = r.stdout + r.stderr
-    assert "waiting for the owner" in out and "Version 3 stays" in out and "version 5" in out
+    assert "waiting for the owner" in out and "Version 3 stays" in out and "version 6" in out
     assert "password" in out and "reachy-helper" not in out
     assert not any("visudo" in c for c in calls)            # nothing past the refused install ran
 

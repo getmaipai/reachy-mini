@@ -32,7 +32,8 @@ MaiPai Agent is the interim kit that runs on a stock Reachy Mini Wireless today.
 | `mic-firmware.sh` | Flashes or reapplies the 2- or 6-channel microphone setup |
 | `check.sh` | Read-only robot checks for MaiPai Agent, audio and Eyes state |
 | `run.sh` | Starts the service under a lock so cron can restart it safely |
-| `install.sh` | Copies everything to `~/maipai-agent` on the robot, builds a venv, downloads the models, adds the cron lines |
+| `system/hang-guard.py` | Ends a service that hangs or passes its memory cap, so cron starts a fresh one |
+| `install.sh` | Places the files a deploy would (through `agent-deploy.sh --files-only`), builds a venv, downloads the models, adds the cron lines |
 | `agent.env.example` | The settings (copied once to `agent.env`) |
 
 ## How it works

@@ -47,7 +47,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/head_control.py` (19): The one owner of the head: commons `maipai_bot_host.presence.head_owner` (capability humane_motion). Re-export
 - `agent/home*` (11 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (18): The shape of this robot's moves: only the seam. Head leads, body follows, eased curves, the dip and the antenn
-- `agent/install.sh` (151): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
+- `agent/install.sh` (157): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/joint_limits.py` (70): The joint table: the top speed, top acceleration and follow gap of every Reachy Mini joint. The one place thes
 - `agent/link_watchdog.py` (49): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/lively_extras.py` (89): Three opt-in extras, all off unless agent.env sets them to 1: wordless chirps (AGENT_CHIRPS), antenna gestures
@@ -64,7 +64,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/owner_volume.py` (4): The owner's speaker volume, set by a spoken command. The rule is shared by every bot: maipai_bot_host.speech.v
 - `agent/posture.py` (77): What MaiPai Home last said about how this robot should sit: the settings it keeps across a restart.
 - `agent/reply_listen.py` (40): A spoken question opens the microphone: this robot's side of the shared rule (maipai_bot_host.speech.reply_win
-- `agent/run.sh` (18): Start the kit service on the robot. cron calls this at boot and every
+- `agent/run.sh` (19): Start the kit service on the robot. cron calls this at boot and every
 - `agent/safety_alarm.py` (176): Home's `alarm` command, Reachy's seam: a chime and Home's recorded alarm line, loud, until Home says the alarm
 - `agent/scan-default-migrate.sh` (10): One-time removal of the old example's disabled search setting.
 - `agent/self_voice.py` (17): The robot never takes its own voice, or a replay of it, for a person. The guard is shared by every bot:
@@ -88,7 +88,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/05-scan-default.sh` (10): Usage: 05-scan-default.sh apply | undo | pre-deploy | post-deploy (run by agent-deploy.sh)
 - `agent/system/10-telemetry-off.sh` (27): turn Pollen's usage telemetry (PostHog) off through the daemon's own API, and confirm it in daemon_config.json
 - `agent/system/15-user-audio-off.sh` (21): stop the pollen user's own PipeWire and WirePlumber, which reset the speaker volume when an SSH login starts t
-- `agent/system/20-ports.sh` (74): let only the hub and the owner's computers reach the robot's SSH (22), daemon API (8000) and app page (7860).
+- `agent/system/20-ports.sh` (78): let only the hub and the owner's computers reach the robot's SSH (22), daemon API (8000) and app page (7860).
 - `agent/system/30-journal.sh` (20): keep the robot's system journal across reboots, capped, so a power cut or a crash leaves logs to read (N07, CR
 - `agent/system/40-wifi-powersave.sh` (29): turn Wi-Fi power save off for the robot's wlan0 (brcmfmac logs "power save enabled" at boot; L-02-37 saw 3 to 
 - `agent/system/50-egress.sh` (93): let the robot's outbound traffic follow the endpoint: the home LAN, the router's DNS and NTP, and the brain co
@@ -97,6 +97,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/system/60-local-commands.sh` (8): a deploy installs what offline commands need before the kit restarts, when they are switched on.
 - `agent/system/70-tailscale.sh` (21): install the Tailscale client on the robot, capped small, so it can reach Home from any Wi-Fi. Off until agent.
 - `agent/system/90-root-helper.sh` (60): install the one narrow root helper (/usr/local/sbin/maipai-system) and the sudoers file that lets pollen run o
+- `agent/system/hang-guard.py` (78): Run the agent service and end it when it hangs or grows too large, so the every-5-minutes job starts a fresh o
 - `agent/system/lib-root.sh` (12): one way for every system hook to do root work: through the one narrow helper when it is installed, else throug
 - `agent/system/maipai*` (6 files, , .conf, .nft): MaiPai Reachy egress rules. 50-egress.sh fills the marker line below and loads this file with nft. (first: `maipai-egress.nft`)
 - `agent/system/reachy-daemon-offline.conf` (5): Environment for reachy-mini-daemon.service, read by the kit's egress hook (system/50-egress.sh).
@@ -123,7 +124,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
 - `agent/tests/stand_ins.py` (19): A stand-in Home must not sit on a port the robot reads as leased.
-- `agent/tests/test*` (192 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (194 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header

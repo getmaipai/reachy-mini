@@ -1,9 +1,11 @@
 #!/bin/bash
 # Intent: the one root program the kit needs on the robot, with a short fixed list of subcommands and checked arguments.
 # Installed as /usr/local/sbin/maipai-system by 05-root-helper.sh; /etc/sudoers.d/maipai lets the pollen user run only this path with no password.
-# Usage (through sudo): maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | tailscale-install | tailscale-up FILE | tailscale-down | tailscale-stop | tailscale-start | guest-install | guest-remove | ssh-keys-only apply|undo | units-reload | reboot | detach-grant | restore-aside | restore-grant
+# Usage (through sudo): maipai-system version | nft-load FILE | nft-drop | boot-rules sync | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | tailscale-install | tailscale-up FILE | tailscale-down | tailscale-stop | tailscale-start | guest-install | guest-remove | ssh-keys-only apply|undo | units-reload | reboot | detach-grant | restore-aside | restore-grant
 #   nft-load FILE   load nft rules from FILE, which must be a regular file (no symlink) directly in /home/pollen/maipai-kit
 #   nft-drop        delete the table inet maipai_input
+#   boot-rules sync  once ~/maipai-kit/.ports-confirmed exists, keep a root-owned copy of maipai-input.rules and load it before the network
+#                    comes up (maipai-boot-rules.service); without the marker or the file, remove the unit and the copy (version 6)
 #   journal         make the system journal persistent and capped (apply) or put Pollen's setting back (undo)
 #   audio           mask (apply) or unmask (undo) the user PipeWire units for every user
 #   wifi-powersave  turn Wi-Fi power save off (apply) or back to the default (undo), for the default and every saved Wi-Fi profile
@@ -23,11 +25,28 @@
 #   restore-grant   put back the broad password-free grant from /root/pollen-nopasswd.removed (exists only in helper version 1)
 # MAIPAI_SYSTEM_DRY=1 prints the commands instead of running them (offline tests).
 # Placement: Reachy-only root helper. Upstream: none. Every new version needs the owner's approval.
-VERSION=5
+VERSION=6
 KITDIR=/home/pollen/maipai-kit
 [ "$(id -u)" != 0 ] && KITDIR="${MAIPAI_SYSTEM_KITDIR:-$KITDIR}"
 run() { if [ -n "${MAIPAI_SYSTEM_DRY:-}" ]; then echo "would run: $*"; else "$@"; fi; }
 die() { echo "maipai-system: $*" >&2; exit 2; }
+check_rules() {  # check_rules FILE : refuse anything but the three MaiPai tables
+  local f="$1" bad
+  # Every statement outside a table's braces must name one of the three MaiPai tables; comments and quoted text are dropped first.
+  bad="$(awk '
+    { gsub(/"[^"]*"/, ""); sub(/#.*/, ""); line = $0 " ;"
+      for (i = 1; i <= length(line); i++) {
+        c = substr(line, i, 1)
+        if (depth == 0 && (c == "{" || c == ";")) { check(); stmt = "" }
+        else if (depth == 0) stmt = stmt c
+        if (c == "{") depth++; else if (c == "}") { depth--; if (depth < 0) { print "an extra }"; exit } }
+      } }
+    function check(   t) { t = stmt; gsub(/[ \t]+/, " ", t); sub(/^ /, "", t); sub(/ $/, "", t)
+      if (t != "" && t !~ /^(delete )?table inet maipai_(input|egress|guest)$/) print t }
+    END { if (depth != 0) print "unbalanced braces" }' "$f")"
+  grep -Eiq '(^|[[:space:];])include[[:space:]]' "$f" && die "nft-load refuses include directives; put the rules in the file itself"
+  [ -z "$bad" ] || die "nft-load only loads MaiPai tables (maipai_input, maipai_egress, maipai_guest); refused: $(printf '%s' "$bad" | head -n 1)"
+}
 UNITS="pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service"
 
 case "${1:-}" in
@@ -38,24 +57,39 @@ case "${1:-}" in
     case "$f" in "$KITDIR"/*) ;; *) die "nft-load only reads files in $KITDIR, not $f" ;; esac
     case "${f#"$KITDIR"/}" in */*|..*) die "nft-load only reads a file directly in $KITDIR" ;; esac
     { [ -f "$f" ] && [ ! -L "$f" ]; } || die "$f is not a regular file"
-    # Every statement outside a table's braces must name one of the three MaiPai tables; comments and quoted text are dropped first.
-    bad="$(awk '
-      { gsub(/"[^"]*"/, ""); sub(/#.*/, ""); line = $0 " ;"
-        for (i = 1; i <= length(line); i++) {
-          c = substr(line, i, 1)
-          if (depth == 0 && (c == "{" || c == ";")) { check(); stmt = "" }
-          else if (depth == 0) stmt = stmt c
-          if (c == "{") depth++; else if (c == "}") { depth--; if (depth < 0) { print "an extra }"; exit } }
-        } }
-      function check(   t) { t = stmt; gsub(/[ \t]+/, " ", t); sub(/^ /, "", t); sub(/ $/, "", t)
-        if (t != "" && t !~ /^(delete )?table inet maipai_(input|egress|guest)$/) print t }
-      END { if (depth != 0) print "unbalanced braces" }' "$f")"
-    grep -Eiq '(^|[[:space:];])include[[:space:]]' "$f" && die "nft-load refuses include directives; put the rules in the file itself"
-    [ -z "$bad" ] || die "nft-load only loads MaiPai tables (maipai_input, maipai_egress, maipai_guest); refused: $(printf '%s' "$bad" | head -n 1)"
+    check_rules "$f"
     run nft -c -f "$f" || die "nft rejected $f; nothing was changed"
     run nft -f "$f"
     ;;
   nft-drop) run nft delete table inet maipai_input ;;
+  boot-rules)
+    [ "${2:-}" = sync ] || die "boot-rules needs sync"
+    # Fixed paths. MAIPAI_BOOT_ROOT is honored only when not root (offline tests).
+    ROOT_DIR=""
+    [ "$(id -u)" != 0 ] && ROOT_DIR="${MAIPAI_BOOT_ROOT:-}"
+    copy="$ROOT_DIR/etc/maipai-boot/input.nft"
+    unit="$ROOT_DIR/etc/systemd/system/maipai-boot-rules.service"
+    f="$KITDIR/maipai-input.rules"
+    # Only the port rules: the egress rules name a service's cgroup, which does not exist that early in boot.
+    if [ -f "$KITDIR/.ports-confirmed" ] && [ -f "$f" ] && [ ! -L "$f" ]; then
+      if [ -n "${MAIPAI_SYSTEM_DRY:-}" ] && [ -z "$ROOT_DIR" ]; then echo "would write $copy and $unit, then enable it"; exit 0; fi
+      mkdir -p "$(dirname "$copy")" "$(dirname "$unit")"
+      # Check the root-owned copy, so the file cannot change between the check and the use.
+      cp "$f" "$copy.new" && chmod 0644 "$copy.new"
+      (check_rules "$copy.new" && run nft -c -f "$copy.new") || { rm -f "$copy.new"; die "$f was refused; the boot rules were not changed"; }
+      mv "$copy.new" "$copy"
+      printf '%s\n' '[Unit]' 'Description=MaiPai: close the SSH, daemon and app ports before the network is up' \
+        'DefaultDependencies=no' 'After=local-fs.target' 'Wants=network-pre.target' 'Before=network-pre.target' '' \
+        '[Service]' 'Type=oneshot' 'ExecStart=/usr/sbin/nft -f /etc/maipai-boot/input.nft' '' \
+        '[Install]' 'WantedBy=sysinit.target' > "$unit"
+      run systemctl daemon-reload
+      run systemctl enable maipai-boot-rules.service
+    elif [ -e "$unit" ] || [ -e "$copy" ]; then
+      run systemctl disable maipai-boot-rules.service
+      run rm -f "$unit" "$copy"
+      run systemctl daemon-reload
+    fi
+    ;;
   journal)
     case "${2:-}" in
       apply)
@@ -246,5 +280,5 @@ DISPATCH
     [ -f /root/pollen-nopasswd.removed ] || die "there is no saved grant to restore"
     run install -m 0440 -o root -g root /root/pollen-nopasswd.removed /etc/sudoers.d/pollen-nopasswd
     ;;
-  *) die "usage: maipai-system version | nft-load FILE | nft-drop | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | ssh-keys-only apply|undo | units-reload | reboot | detach-grant | restore-aside | restore-grant" ;;
+  *) die "usage: maipai-system version | nft-load FILE | nft-drop | boot-rules sync | journal apply|undo | audio apply|undo | wifi-powersave apply|undo | nft-list | journal-status | ssh-keys-only apply|undo | units-reload | reboot | detach-grant | restore-aside | restore-grant" ;;
 esac

@@ -16,10 +16,10 @@ fail() { FAILED="${FAILED:+$FAILED,}$1"; note "FAILED $1"; }
 SUDO_ANY="unknown"; HELPER_OK=0; REMOTE=fail
 if [ "$PHASE" = "final" ]; then
   if "${SSH[@]}" 'sudo -n true' >/dev/null 2>&1; then SUDO_ANY=allowed; else SUDO_ANY=denied; fi
-  "${SSH[@]}" "sudo -n $H version" 2>/dev/null | grep -qx 5 && HELPER_OK=1
+  "${SSH[@]}" "sudo -n $H version" 2>/dev/null | grep -qx 6 && HELPER_OK=1
   bash scripts/agent-deploy.sh >/dev/null 2>&1 && bash scripts/agent-deploy.sh --verify >/dev/null 2>&1 && REMOTE=ok
 else
-  "${SSH[@]}" "sudo -n $H version" 2>/dev/null | grep -qx 5 && HELPER_OK=1 || fail helper
+  "${SSH[@]}" "sudo -n $H version" 2>/dev/null | grep -qx 6 && HELPER_OK=1 || fail helper
   "${SSH[@]}" "sudo -n -l" 2>/dev/null | grep -q "$H" || fail sudo-l
   # a root timer puts the grant back after 10 minutes whatever happens to this script
   "${SSH[@]}" "sudo -n systemd-run --unit=maipai-grant-backstop --on-active=600 /bin/mv $G.aside $G" >/dev/null 2>&1 || fail backstop

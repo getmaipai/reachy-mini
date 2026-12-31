@@ -8,7 +8,7 @@ The purpose of every script is in `scripts/INDEX.md` (generated from each script
 - `scripts/duplex/live/` (4 files, .py): Thin Reachy client for Home duplex voice: robot audio over ssh, one websocket to Home, played position reporte (first: `bridge.py`)
 - `scripts/lib/` (1 files, .sh): the one SSH setup for the scripts that talk to a robot. Sourced, never run. (first: `ssh.sh`)
 - `scripts/place-proof/` (5 files, .py, .sh): Record a sweep of head positions and save one picture per view. (first: `record.py`)
-- `scripts/robot-conf/` (2 files, .nft, .sh): data files (first: `configure.sh`)
+- `scripts/robot-conf/` (2 files, .nft, .sh): configure.sh render <same arguments> prints the firewall files it would write and changes nothing. (first: `configure.sh`)
 - `scripts/robot/` (17 files, .py, .sh): List the outside-the-home connections of the model processes on this computer (macOS and Linux, through lsof). (first: `brain_egress.py`)
 - `scripts/robot/tests/fixtures/` (3 files, .log, .txt): data files (first: `illusion-agent.log`)
 - `scripts/robot/tests/` (2 files, .py): Tests for illusion_check.py with log excerpts recorded from the robot on 2026-12-25 (spoken words never appear (first: `test_illusion_check.py`)

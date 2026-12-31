@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# configure.sh render <same arguments> prints the firewall files it would write and changes nothing.
+RENDER=0
+if [ "${1:-}" = render ]; then RENDER=1; shift; fi
 if [ "$#" -lt 3 ] || [ "$#" -gt 5 ]; then
   echo "usage: configure.sh <hub-ipv4> <router-ipv4> <robot-subnet> [tailnet-enabled] [nft-template]" >&2
   exit 2
@@ -23,6 +26,18 @@ ipaddress.IPv4Network(sys.argv[3], strict=False)
 PY
 [[ "$MAIPAI_TAILNET_ENABLED" = 0 || "$MAIPAI_TAILNET_ENABLED" = 1 ]] || { echo "tailnet flag must be 0 or 1" >&2; exit 2; }
 
+TAILNET_RULE='# tailnet is disabled'
+if [ "$MAIPAI_TAILNET_ENABLED" = 1 ]; then
+  TAILNET_RULE='oifname "tailscale0" accept'
+fi
+rules() { sed -e "s/HUB_ADDRESS/$HUB/g" -e "s/ROUTER_ADDRESS/$ROUTER/g" -e "s|TAILNET_RULE|$TAILNET_RULE|" "$NFT_TEMPLATE"; }
+conf() { printf '%s\n' '#!/usr/sbin/nft -f' 'include "/etc/nftables.d/*.nft"'; }
+if [ "$RENDER" = 1 ]; then
+  echo "# /etc/nftables.conf"; conf
+  echo "# /etc/nftables.d/maipai.nft"; rules
+  exit 0
+fi
+
 UNIT=/etc/systemd/system/reachy-mini-daemon.service.d/maipai.conf
 install -d -m 0755 "$(dirname "$UNIT")"
 cat > "$UNIT" <<'UNITFILE'
@@ -40,15 +55,8 @@ chmod 0440 "$SUDOERS.tmp"
 visudo -cf "$SUDOERS.tmp" >/dev/null
 mv "$SUDOERS.tmp" "$SUDOERS"
 install -d -m 0755 /etc/nftables.d
-TAILNET_RULE='# tailnet is disabled'
-if [ "$MAIPAI_TAILNET_ENABLED" = 1 ]; then
-  TAILNET_RULE='oifname "tailscale0" accept'
-fi
-sed -e "s/HUB_ADDRESS/$HUB/g" -e "s/ROUTER_ADDRESS/$ROUTER/g" -e "s|TAILNET_RULE|$TAILNET_RULE|" "$NFT_TEMPLATE" > /etc/nftables.d/maipai.nft
-cat > /etc/nftables.conf <<'NFT'
-#!/usr/sbin/nft -f
-include "/etc/nftables.d/*.nft"
-NFT
+rules > /etc/nftables.d/maipai.nft
+conf > /etc/nftables.conf
 systemctl mask --now systemd-timesyncd.service apt-daily.timer apt-daily-upgrade.timer
 systemctl enable --now nftables.service
 systemctl daemon-reload

@@ -70,10 +70,10 @@ def test_helper_undo_removes_it_and_reloads(tmp_path):
     assert calls[-1] == "systemctl reload ssh"
 
 
-def test_helper_takes_no_other_argument_and_is_version_5(tmp_path):
+def test_helper_takes_no_other_argument_and_is_version_6(tmp_path):
     assert helper(tmp_path, "ssh-keys-only")[0].returncode == 2
     assert helper(tmp_path, "ssh-keys-only", "apply; rm -rf /")[0].returncode == 2
-    assert helper(tmp_path, "version")[0].stdout.strip() == "5"
+    assert helper(tmp_path, "version")[0].stdout.strip() == "6"
     dry = subprocess.run(["bash", str(SYSTEM / "maipai-system"), "ssh-keys-only", "apply"], capture_output=True, text=True, env=dict(os.environ, MAIPAI_SYSTEM_DRY="1"))
     assert dry.returncode == 0 and "would write" in dry.stdout and "00-maipai-keys-only.conf" in dry.stdout
 

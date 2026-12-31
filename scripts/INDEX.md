@@ -37,7 +37,7 @@ One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). R
 - `scripts/repo-map.py`: Writes the repo index: docs/design/INDEX.md (a short front page) and one file per area in docs/design/index/ (host, tests, docs, scripts, ot
 - `scripts/repo-map.sh`: regenerate the repo index (docs/design/INDEX.md front page and docs/design/index/<area>.md); `--check` exits 1 when any file is stale. Zero 
 - `scripts/robot/`: folder; brain_egress.py: List the outside-the-home connections of the model processes on this computer (macOS and Linux, through lsof).
-- `scripts/robot-conf/`: folder; maipai.nft: Base Reachy egress policy. Values are substituted by configure.sh.
+- `scripts/robot-conf/`: folder; configure.sh: configure.sh render <same arguments> prints the firewall files it would write and changes nothing.
 - `scripts/robot-drift.sh`: Say whether the kit files on the robot match agent/ in this repo.
 - `scripts/robot-motion-measure.py`: measure how the robot really moves. Plays wake_up, four head-and-body turns and goto_sleep through the daemon, samples the
 - `scripts/robot-postmortem.sh`: read-only checks to run first when the robot comes back after dropping off the network. It changes nothing on the robot.

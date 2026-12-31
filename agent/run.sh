@@ -15,4 +15,5 @@ set -a
 set +a
 # The motion governor goes in first: a daemon update removes it, and the kit moves nothing without it.
 bash "$KIT/governor.sh" apply >> "$KIT/agent.log" 2>&1 || true
-exec flock -w 30 /tmp/maipai-agent.lock "$KIT/.venv/bin/python" "$KIT/agent_service.py" >> "$KIT/agent.log" 2>&1
+# hang-guard.py ends a service that stops responding or passes its memory cap; the job above (every 5 minutes) starts it again.
+exec flock -w 30 /tmp/maipai-agent.lock "$KIT/.venv/bin/python" "$KIT/system/hang-guard.py" "$KIT/agent_service.py" >> "$KIT/agent.log" 2>&1

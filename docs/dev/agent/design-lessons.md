@@ -976,3 +976,9 @@ The face widths behind the came close and left notes (`AGENT_APPROACH`) are gues
 - **Chirps:** only `woke` and `petted` have a trigger here. `done`, `refused` and `face_found` do not: the first two already get spoken lines, and the robot does not chirp at things it noticed by itself. A chirp plays through `play()`, so it takes the speaker lease and is marked as the robot's own sound.
 - **Antenna gestures:** the daemon lists antennas as `[right, left]`, and `target_antennas_position` is the command to compare with. The thresholds in commons `antenna_gestures` and the daemon's real lag are unmeasured; measure both before turning this on by default.
 - **Surroundings mood:** it is separate from the care mood and is stored in `surroundings-mood.json`. It stays sleepy for a while after the lights come back, because a mood fades over hours.
+
+## Supervision and boot (not yet proven on a robot)
+
+- `system/hang-guard.py` wraps the service: each main-thread sleep re-arms a `faulthandler` timer (C level, so it fires even when Python is stuck), and checks the process's resident memory. The 180 s and 1024 MB defaults are not measured on a robot; check `agent.log` for false ends.
+- The service's children no longer inherit the kit lock, so a left-behind wake listener cannot block the next start.
+- Port rules load before the network through `maipai-boot-rules.service`, which needs root helper version 6 and `.ports-confirmed`; the unit is written at the next `20-ports.sh apply` after both. The egress rules stay on the boot job: they name the tailscale cgroup, which does not exist that early.
