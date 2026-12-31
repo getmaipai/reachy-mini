@@ -19,6 +19,9 @@ STARTLE_S = 0.25              # quick up
 STARTLE_HOLD_S = 0.5          # held a moment, then eased back twice as slowly
 SMILE_TILT_DEG = (6.0, 12.0)  # the smile back is a tilt between these; never more than a wave's. Unmeasured
 SMILE_DIFFER_DEG = 2.0        # and at least this unlike the last one
+THINK_AWAY_UP_DEG = 3.0       # the thinking glance also lifts a little; unmeasured
+THINK_AWAY_S = 0.6            # each way
+THINK_HOLD_S = 1.2            # how long the glance rests aside
 
 
 def bearing_yaw_deg(bearing_rad):
@@ -62,6 +65,21 @@ class CueRunner(_cues.CueRunner):
         self.smiled = tilt
         (out_at, out), back = self.steps
         self.steps = [(out_at, (out[0], out[1], out[2], tilt, out[4])), back]
+        return None
+
+    def think(self, aim, now, away_deg, blocked=None):
+        """A short glance aside and back while the brain works, to either side. None when it started, else why not.
+
+        TODO(commons): bot-neutral, move into bot-host cue_runner so StackChan can switch it on."""
+        if blocked is not None:
+            return blocked
+        if self.active():
+            return "busy"
+        self.kind, self.why, self.announced = "think", None, False
+        aside = aim[0] + self.rng.choice((-away_deg, away_deg))
+        self.steps = [(now, ("head", aside, aim[1] - THINK_AWAY_UP_DEG, 0.0, THINK_AWAY_S)),
+                      (now + THINK_AWAY_S + THINK_HOLD_S, ("head", aim[0], aim[1], 0.0, THINK_AWAY_S))]
+        self.busy_until = now + 2 * THINK_AWAY_S + THINK_HOLD_S + 0.5
         return None
 
     def nod(self, aim, now, blocked=None):

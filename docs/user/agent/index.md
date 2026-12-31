@@ -17,6 +17,7 @@ Choosing Stock on the brain page restores Pollen's behavior and turns off MaiPai
 - **Wakes when you say "Hey Reachy".** You can also touch an antenna. With MaiPai Home it hears you well under a second later, so keep talking.
 - **Tells you when it is ready.** A faint pulse plays and the eyes breathe very dimly while the robot wakes up, and one soft chime plays when it can hear you, about 8 seconds after you say "Hey Reachy".
 - **Starts quietly.** It does not say its usual hello. It waits for you to speak.
+- **Moves like it is thinking.** While MaiPai Home works out an answer, the robot may glance a little to one side and back. It makes no sound.
 - **Blinks when it finishes talking.** With the LED eyes connected, it blinks once at the end of each answer.
 - **Smiles back.** If it answers a smile, it tilts its head, a little more or less each time. This needs a face reading model that is not included yet.
 

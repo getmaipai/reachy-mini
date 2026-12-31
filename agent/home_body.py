@@ -49,6 +49,8 @@ HEAD_ABOVE_TOP = 0.02              # a person box starting this close to the top
 LOOK_UP_GAP_S = 20.0              # at most one look_up command per this many seconds
 LOOK_UP_RETURN_S = 4.0            # a look up that has found nobody for this long comes back to the level resting gaze
 LOOK_UP_MAX_RUN = 3               # ... and at most this many in a row until a face is seen or person goes false
+THINK_AWAY_DEG = float(os.environ.get("AGENT_THINK_AWAY_DEG", "8") or 0)    # the glance aside while Home thinks; 0 turns it off
+THINK_AWAY_AFTER_S = 0.8            # ... this long after Home starts thinking, once any turn has ended
 TURN_GAP_S = 1.5                  # at least this long between two turns toward a speaker
 TURN_MIN_DEG = 3.0                # ignore a turn smaller than this; small moves only add noise
 # The daemon finds faces; we do the steering. Its own steering returns to straight ahead after losing a face and
@@ -1837,6 +1839,7 @@ def main():
         voice_yaw = scan_since = None
         scan_explicit = False
         cues = home_gestures.CueRunner()
+        think_at = None           # when the thinking glance is due
         smile_events = queue.SimpleQueue()
         smile_reflex = None
         smile_reader = None     # the smile read's helper, made with the reflex; its reads run beside the loop
@@ -2054,7 +2057,16 @@ def main():
                     continue
                 if name not in ("look_up", "turn_to"):
                     apply_state(manager, name)
+                if name == "thinking" and last_command != "thinking" and THINK_AWAY_DEG > 0:
+                    think_at = time.monotonic() + THINK_AWAY_AFTER_S
                 last_command = name
+            if think_at is not None and last_command != "thinking":
+                think_at = None               # the answer is here
+            if (think_at is not None and manager is not None and time.monotonic() >= max(think_at, busy_until)):
+                think_at = None
+                if (scan is None and not search.steps and not searching.is_set() and not spoken.busy()
+                        and not spoken.holding(time.monotonic()) and _liveliness != "still" and not thermal_shed.SHED.idle_still):
+                    cues.think(aim, time.monotonic(), THINK_AWAY_DEG, warm_block("think", None))
             if manager is not None:
                 moved = run_due_cues(cues, head_owner, robot, manager, time.monotonic())
                 if moved is not None:

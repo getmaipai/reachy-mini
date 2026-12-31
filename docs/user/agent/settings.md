@@ -16,6 +16,7 @@ The settings are in one file on the robot: `~/maipai-agent/agent.env`. Edit it o
 | `AGENT_BOOT_TO_CHAT` | 1 starts chat when the robot turns on. 0 leaves it asleep. | 0 |
 | `AGENT_HANDLING` | 1 turns the motors off while the robot is picked up or lying down, says a line when it is picked up, and calls for help after a fall. 0 does not. | 1 |
 | `AGENT_SURVEY` | 1 lets the robot look around the room after you set it down, with the `home` choice. It needs `AGENT_HANDLING` 1. 0 does not. | 1 |
+| `AGENT_THINK_AWAY_DEG` | How far it glances aside, in degrees, while MaiPai Home works out an answer. 0 turns the glance off. | 8 |
 | `AGENT_AUTO_SLEEP_MIN` | Quiet minutes before it sleeps. 0 turns sleep off. | 10 |
 | `AGENT_WAKE_WORD` | 1 listens for "Hey Reachy" while asleep. 0 does not. | 1 |
 | `AGENT_WAKE_THRESHOLD` | How sure it must be, from 0 to 1. Raise it if it wakes by mistake. Lower it if it misses you. | 0.7 |
