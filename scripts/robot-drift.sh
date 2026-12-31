@@ -14,7 +14,7 @@ if ! "${SSH[@]}" "pollen@$HOST" true 2>/dev/null; then
   exit 1
 fi
 # The system hooks reach the robot through scripts/agent-deploy.sh, not install.sh, so they are checked here too.
-for f in $(cd "$ROOT/agent" && ls system/*.sh system/*.nft 2>/dev/null); do
+for f in $(cd "$ROOT/agent" && ls system/*.sh system/*.nft system/*.py 2>/dev/null); do
   if "${SSH[@]}" "pollen@$HOST" "cat ~/maipai-agent/$f" 2>/dev/null | cmp -s - "$ROOT/agent/$f"; then
     echo "same  $f"
   else
