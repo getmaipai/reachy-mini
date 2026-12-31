@@ -969,3 +969,10 @@ All three are off by default. Still to measure:
 
 The face widths behind the came close and left notes (`AGENT_APPROACH`) are guesses too.
 
+## Chirps, antenna gestures and surroundings mood (not yet proven on a robot)
+
+`lively_extras.py` holds this robot's side of three shared rules. Each is off unless `agent.env` sets it to 1.
+
+- **Chirps:** only `woke` and `petted` have a trigger here. `done`, `refused` and `face_found` do not: the first two already get spoken lines, and the robot does not chirp at things it noticed by itself. A chirp plays through `play()`, so it takes the speaker lease and is marked as the robot's own sound.
+- **Antenna gestures:** the daemon lists antennas as `[right, left]`, and `target_antennas_position` is the command to compare with. The thresholds in commons `antenna_gestures` and the daemon's real lag are unmeasured; measure both before turning this on by default.
+- **Surroundings mood:** it is separate from the care mood and is stored in `surroundings-mood.json`. It stays sleepy for a while after the lights come back, because a mood fades over hours.

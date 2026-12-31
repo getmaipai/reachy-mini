@@ -177,6 +177,10 @@ IDLE_HAPPY = L("AMBER", 0.8, 0.15)
 IDLE_SAD = L("BLUE", 0.35, 0.2)
 
 
+IDLE_SLEEPY = dict(IDLE, i=IDLE["i"] * 0.6)    # AGENT_SURROUNDINGS_MOOD: a sleepy mood rests with dimmer eyes
+SURROUNDINGS = None                           # lively_extras.Surroundings, made in main() when the setting is on
+
+
 class _MoodLook:
     at, look = -1e9, None
 
@@ -194,6 +198,11 @@ def idle_look(now):
         except Exception:
             level = None
         MOOD_LOOK.look = {"happy": IDLE_HAPPY, "sad": IDLE_SAD}.get(level, IDLE)
+        try:
+            if MOOD_LOOK.look is IDLE and SURROUNDINGS is not None and SURROUNDINGS.sleepy():
+                MOOD_LOOK.look = IDLE_SLEEPY
+        except Exception as exc:
+            log(f"surroundings mood: could not read it: {exc}")
     return MOOD_LOOK.look
 
 
@@ -969,12 +978,12 @@ class Cue:
             time.sleep(0.3)
             play("ready.wav")
 
-    def home_chime(self):
+    def home_chime(self, name="ready.wav"):
         """Home brain option: one soft chime when Home hears you. No connecting cue runs here."""
         self.until = 0.0
         if not SOFT_WAKE:
             return False
-        play("ready.wav")
+        play(name)
         return True
 
 
@@ -1671,7 +1680,8 @@ class Companion:
             self.wake_waiting = "listening"
         if self.quiet_ready:
             return False
-        return CUE.home_chime()
+        hello = self.chirp_wav("woke") if SOFT_WAKE else None
+        return CUE.home_chime(hello) if hello else CUE.home_chime()
 
     def talking(self):
         """True while something holds the conversation: Pollen's chat app or a Home session."""
@@ -2462,6 +2472,34 @@ class Companion:
             self.return_at = time.monotonic() + 15
             log(f"could not give the microphone back: {ex}. Retrying in 15 s.")
 
+    chirps = None                  # lively_extras.Chirps when AGENT_CHIRPS=1
+
+    def chirp_wav(self, event):
+        """The chirp file for an event, or None: off, quiet hours, a dark room, or too soon after the last one."""
+        if self.chirps is None:
+            return None
+        try:
+            import shared_look_runner
+
+            quiet = bool(self.quiet_values and shared_look_runner.quiet_now(self.quiet_values))
+            return self.chirps.wav(event, quiet=quiet, night=self.room_dark)
+        except Exception as exc:        # a chirp is extra: it never stops a wake or a touch
+            log(f"chirps: could not make the {event} sound: {exc}")
+            return None
+
+    def chirp(self, event):
+        name = self.chirp_wav(event)
+        if name:
+            play_async(name)
+
+    room_dark = False              # the last camera reading said night (presence/ambient_light)
+
+    def antenna_gesture(self, gesture):
+        """A push on an antenna while awake: it counts as a pat."""
+        log(f"antenna gesture: {gesture.kind} ({gesture.side})")
+        note_pat()
+        self.chirp("petted")
+
     def antenna(self):
         """An antenna touch is waking the robot: hand the microphone back now."""
         self.stop_listener()
@@ -2620,6 +2658,8 @@ class Companion:
     def rest_sound(self, line, now):
         """A SHORT <seconds> <peak> line from the wake listener: a clap or a door. Log only (AGENT_REST_SOUND_LOG=1), outside a session and
         awake, one line per 5 s. Nothing moves: whether to startle comes after the owner has read a day of these lines."""
+        if SURROUNDINGS is not None and not (self.home is not None and self.home.active) and not speaker.DEFAULT.busy():   # not its own sound
+            SURROUNDINGS.loud(now)
         if not REST_SOUND_LOG or AGENT_STATE.get("asleep") or (self.home is not None and self.home.active):
             return
         try:
@@ -2921,6 +2961,13 @@ def heat_line(comp, asleep):
 def touch_watch(comp):
     """Home mode: wake from an antenna touch without the daemon's own touch watcher, which is switched off with its startup app."""
     next_lock = 0.0
+    gestures = None
+    if setting("AGENT_ANTENNA_GESTURES", 0):
+        try:
+            import lively_extras
+            gestures = lively_extras.Gestures()
+        except Exception as ex:
+            log(f"antenna gestures are off: {ex}")
     while True:
         now = time.monotonic()
         if now >= next_lock:
@@ -2928,8 +2975,22 @@ def touch_watch(comp):
             lock_out_stock_startup()
         if not AGENT_STATE.get("asleep"):
             TOUCH.update(None, False)
-            time.sleep(1.0)
+            if gestures is None:
+                time.sleep(1.0)
+                continue
+            try:
+                if GUARD.faulted or comp.handled:     # a stuck antenna, or a robot in the hand, is not a pat
+                    gestures.reset()
+                else:
+                    seen = gestures.update(get_json(lively_extras.GESTURE_PATH, timeout=1) or {}, time.monotonic())
+                    if seen:
+                        comp.antenna_gesture(seen)
+            except Exception:
+                gestures.reset()
+            time.sleep(lively_extras.GESTURE_POLL_S)
             continue
+        if gestures is not None:
+            gestures.reset()
         if not poll_due("touch", TOUCH_POLL_S):
             time.sleep(0.02)          # the main loop just read: wait for the shared budget instead of skipping a reading
             continue
@@ -2944,6 +3005,7 @@ def touch_watch(comp):
             log("antenna touch: waking up (read by the kit, the daemon's chat app start is off)")
             READY.note("antenna")
             note_pat()
+            comp.chirp("petted")
             comp.cue_begin()
             comp.antenna_at = time.monotonic()
             comp._run(comp._antenna_home)
@@ -3072,6 +3134,35 @@ def home_state(comp, eyes, state, now):
     return {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
 
 
+def start_extras(comp):
+    """The opt-in chirps and surroundings mood (lively_extras.py). Both are off unless agent.env turns them on."""
+    global SURROUNDINGS
+    if setting("AGENT_CHIRPS", 0):
+        try:
+            import lively_extras
+            comp.chirps = lively_extras.Chirps(SOUNDS, _write_wav)
+        except Exception as ex:
+            log(f"chirps are off: {ex}")
+    if setting("AGENT_SURROUNDINGS_MOOD", 0):
+        try:
+            import lively_extras
+            SURROUNDINGS = lively_extras.Surroundings(os.path.join(KIT, "surroundings-mood.json"))
+        except Exception as ex:
+            log(f"the surroundings mood is off: {ex}")
+
+
+def surroundings_tick(comp, now, room_ev):
+    """The 10 second report: how dark the room is (None when the camera is off) and whether the battery is low."""
+    from maipai_bot_host.companion_state.mood import DARK_EV
+
+    comp.room_dark = room_ev is not None and room_ev >= DARK_EV
+    if SURROUNDINGS is not None:
+        try:
+            SURROUNDINGS.tick(now, room_ev, comp.power_state == "low")
+        except Exception as exc:
+            log(f"surroundings mood: could not keep it: {exc}")
+
+
 def main():
     if setting("AGENT_BRAIN_MODE", "agent") == "stock":
         log("Stock is selected; agent behavior is disabled")
@@ -3112,6 +3203,7 @@ def main():
     eyes = Eyes()
     EYES_DEVICE[:] = [eyes]
     comp = Companion()
+    start_extras(comp)
 
     def live_handling_line(event):
         """Home's own recording for this moment of being handled, when the voice client is up; None when it is not."""
@@ -3237,13 +3329,16 @@ def main():
                 eyes.raw(look)
 
         # --- room brightness every 10 s, only while the camera is streaming ---
-        if sensor and now >= next_room:
+        if now >= next_room:
             next_room = now + 10
-            if media_on:
+            ev = None
+            if sensor and media_on:
                 lvl, ev = room_level(sensor)
                 if lvl is not None and abs(lvl - room_target) > 0.03:
                     log(f"room light ev {ev} -> eye level {lvl * 0.87:.2f}")
                     room_target = lvl
+            if comp.chirps is not None or SURROUNDINGS is not None:
+                surroundings_tick(comp, now, ev)
         # glide toward the target over about 30 s, but not mid-sentence
         if not (convo and convo[0] == "speak"):
             room += (room_target - room) * 0.0033
