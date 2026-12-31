@@ -1,0 +1,17 @@
+# Modules that no entry point reaches yet (built ahead, or kept for a later slice). Format: module, then the reason.
+# host/tests/test_not_wired_allow.py fails on a new unreached module and on a row that is wired in or gone.
+maipai_body.bodies.reachy_mini.budget_gate    proof gate for stock and proposed profiles; only its tests run it
+maipai_body.bodies.reachy_mini.duck_controller    ducking state machine; no playback path calls it yet
+maipai_body.bodies.reachy_mini.environment_checks    proof checks over recorded events; only its tests run them
+maipai_body.bodies.reachy_mini.journal_transcript    parser for daemon journal transcripts; no reader calls it yet
+maipai_body.bodies.reachy_mini.offline_checks    proof checks over recorded events; only its tests run them
+maipai_body.bodies.reachy_mini.parity_checks    proof checks over recorded events; only its tests run them
+maipai_body.bodies.reachy_mini.phone_checks    proof checks over recorded events; only its tests run them
+maipai_body.bodies.reachy_mini.pollen_panel    Pollen dashboard panel; no dashboard route serves it yet
+maipai_body.bodies.reachy_mini.stop_phrase    closed stop-phrase matcher; no listener calls it yet
+maipai_body.bodies.reachy_mini.vitals    health observations; only the two vitals modules below use it
+maipai_body.bodies.reachy_mini.vitals_alerts    health alerts; nothing raises them yet
+maipai_body.bodies.reachy_mini.vitals_reader    parser for the health poll; nothing polls with it yet
+maipai_body.bodies.reachy_mini.voice_views    voice list adapter for the settings page; no page uses it yet
+maipai_body.link    brain link helpers; nothing imports them
+maipai_body.own_probe    Own mode part probe; the setup page and status do not call it yet
