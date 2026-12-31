@@ -23,6 +23,7 @@ One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). R
 - `scripts/install-hooks.sh`: point this clone at the tracked hooks (repo-local config only, never global). Run once per clone.
 - `scripts/install-reachy.sh`: Install MaiPai for Reachy Mini on a Reachy Mini unit over SSH: copy the wheel, pip
 - `scripts/land.sh`: ONE landing command. From your worktree branch with everything committed: fetch origin, rebase onto origin/main, push the branch to origin m
+- `scripts/lib/`: folder; ssh.sh: the one SSH setup for the scripts that talk to a robot. Sourced, never run.
 - `scripts/lint-check.py`: Lint gate for the host: ruff correctness rules (F, E9: unused imports and variables, undefined names, syntax errors) with a baseline of the 
 - `scripts/make-script-index.py`: Writes scripts/INDEX.md: one line per top-level entry of scripts/ (file or folder) with its purpose, so a session reads one page instead of 
 - `scripts/parity-count.sh`: count the parity scoreboard per option and check it (interim until commons C1; removed in slice 41).
