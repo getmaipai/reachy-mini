@@ -14,7 +14,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/decisions/how-it-works.md` (23): The body half
 - `docs/decisions/index.md` (22): Records
 - `docs/design/behavior*` (2 files, .md, .txt): count: 0 (first: `behavior-debt.txt`)
-- `docs/design/body-seams.txt` (14): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
+- `docs/design/body-seams.txt` (15): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
 - `docs/design/boundary*` (2 files, .txt): no header (first: `boundary-debt.txt`)
 - `docs/design/dashboard-review-2026-12-16.md` (20): Dashboard review, 2026-12-16
 - `docs/design/decisions.md` (40): Design decisions
@@ -59,7 +59,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/reachy-experience/prior-art/07-security-and-reverse-engineering.md` (194): Projects reviewed
 - `docs/design/results/robot-detect-bench.json` (9): no header
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
-- `docs/dev/agent/design-lessons.md` (956): the agent design lessons
+- `docs/dev/agent/design-lessons.md` (960): the agent design lessons
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
 - `docs/dev/agent/index.md` (67): MaiPai Agent: developer notes
 - `docs/dev/agent/name-head.md` (57): Train and ship the Reachy name head
@@ -114,7 +114,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/site/src/lib/shared.ts` (10): no header
 - `docs/site/src/lib/site.ts` (19): no header
 - `docs/site/src/lib/source.ts` (30): See https://fumadocs.dev/docs/headless/source-api for more info
-- `docs/user/agent/commands.md` (19): Voice commands in Home mode
+- `docs/user/agent/commands.md` (37): Voice commands in Home mode
 - `docs/user/agent/dashboard.md` (42): Use the dashboard
 - `docs/user/agent/illusion-scenes.md` (43): Try ten scenes to see if the robot feels like a person
 - `docs/user/agent/index.md` (107): What MaiPai does on Reachy Mini

@@ -12,3 +12,4 @@ wake_stats.py  # hourly counters for this robot's arecord wake listener process 
 joint_limits.py  # this robot's joint table: Reachy Mini's own top speed, acceleration and follow gap per motor, read by governed_daemon.py; the governor that applies them is commons motion_governor
 daemon_link.py  # this robot's link to Pollen's daemon (kept-open reads; where the daemon and its Pythons are): Pollen and this robot's image only
 body_features.py  # the last value Home sent for this robot's own camera and motion switches, kept outside the voice client so the supervisor stays small; the switches' definitions are commons and Home
+posture.py  # the muted, quiet and liveliness values Home last sent this robot, kept beside the kit; no shared definition yet, move to commons bot-host with the next pin bump so StackChan can switch it on
