@@ -16,7 +16,7 @@ The Reachy body app and host use Python. Keep the robot adapter behind the body'
 
 ## 2026-12-09: Ship an interim companion kit outside the host
 
-Our goal is a robot that runs on 100% local AI. Until the MaiPai brain runs on the robot, `spark/` is the script we use. It starts Pollen's chat app at boot. It puts the robot to sleep after 10 quiet minutes and wakes it on "Hey Reachy". It also drives the Reachy Eyes board and sets the speaker volume at boot and after each wake. It lives outside `host/` because it is not clean-room (it imports the eyes creator's library) and its chat is cloud-based. It changes none of Pollen's software. The wake word model is non-commercial (CC BY-NC-SA 4.0) and is downloaded at install, never committed. The eye behavior it uses is recorded in [the eye behavior map](../dev/agent/eyes-behavior-map.md), which the host's own eyes client should match. Delete the kit when the local brain replaces it.
+Our goal is a robot that runs on 100% local AI. Until the MaiPai brain runs on the robot, `agent/` is the script we use. It starts Pollen's chat app at boot. It puts the robot to sleep after 10 quiet minutes and wakes it on "Hey Reachy". It also drives the Reachy Eyes board and sets the speaker volume at boot and after each wake. It lives outside `host/` because it is not clean-room (it imports the eyes creator's library) and its chat is cloud-based. It changes none of Pollen's software. The wake word model is non-commercial (CC BY-NC-SA 4.0) and is downloaded at install, never committed. The eye behavior it uses is recorded in [the eye behavior map](../dev/agent/eyes-behavior-map.md), which the host's own eyes client should match. Delete the kit when the local brain replaces it.
 
 ## Body and brain scope
 
@@ -24,7 +24,7 @@ The body half includes Reachy hardware access and the host-to-robot path. The br
 
 ## 2026-12-09: name the parts and hold the full release
 
-The repo has two named parts: MaiPai Spark (`spark/`, the interim kit, works today) and Mini AI and your own AI (`host/`, the full local AI, not available yet). Every page about these options carries a "Not available yet" notice. No host release is published until the owner has seen it work and added the tag to `release-approval.txt`; `scripts/publish-release.sh` enforces it. Developer docs are split into the stock robot, the MaiPai Agent and local AI. See [decision 0005](../decisions/0005-name-the-parts-and-hold-the-full-release.md).
+The repo has two named parts: MaiPai Agent (`agent/`, the interim kit, works today) and Mini AI and your own AI (`host/`, the full local AI, not available yet). Every page about these options carries a "Not available yet" notice. No host release is published until the owner has seen it work and added the tag to `release-approval.txt`; `scripts/publish-release.sh` enforces it. Developer docs are split into the stock robot, the MaiPai Agent and local AI. See [decision 0005](../decisions/0005-name-the-parts-and-hold-the-full-release.md).
 
 ## 2026-12-10: Commons first
 
