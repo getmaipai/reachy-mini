@@ -954,3 +954,7 @@ When awake idle is quiet, thermal shedding now halves the auto-sleep quiet windo
 - Noise perks the antennas only. Speech turns the head, and the body follows a turn past the neck's reach. Sounds that Home names still get the glance.
 - The antennas hold still while the client reports speech, listening or not; breathing goes on.
 - Not checked on the robot: the thresholds, whether a still speaker's angle stays identical for 8 s, and whether the perk shows after a move that left a plain hold queued.
+
+## Posture settings from Home (not yet proven on a robot)
+
+`posture.py` keeps `robot.muted`, `robot.quiet_until` and `robot.liveliness` in `posture.json` beside the kit, so a restart keeps them. A mute that cannot be read stays on. Muting waits a few seconds for the reply that confirms it, then lies the robot down. Quiet refuses only non-urgent `announce` commands on the robot: offers and notices carry no urgency, so Home holds those back. The body helper reads liveliness when it starts and takes changes live.
