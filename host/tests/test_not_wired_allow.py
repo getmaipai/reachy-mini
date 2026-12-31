@@ -81,3 +81,8 @@ def test_plan_hc7_td7_own_probe_is_listed():
     assert "do not call it yet" in listed()["maipai_body.own_probe"]
     index = (REPO / "docs" / "design" / "index" / "host.md").read_text(encoding="utf-8")
     assert "own_probe.py` (" in index and "Not called yet" in index
+
+
+def test_plan_hc8_brain_page_is_listed():
+    """The hidden page is written down, so nobody takes it for a page people can open."""
+    assert any(line.startswith("# Page, not a module:") and "brain_page" in line for line in ALLOW.read_text().splitlines())

@@ -1,5 +1,6 @@
 # Modules that no entry point reaches yet (built ahead, or kept for a later slice). Format: module, then the reason.
 # host/tests/test_not_wired_allow.py fails on a new unreached module and on a row that is wired in or gone.
+# Page, not a module: reachy_dashboard.pages.brain_page (static/brain.html) is hidden; /brain shows the robot page until a local brain exists.
 maipai_body.bodies.reachy_mini.budget_gate    proof gate for stock and proposed profiles; only its tests run it
 maipai_body.bodies.reachy_mini.duck_controller    ducking state machine; no playback path calls it yet
 maipai_body.bodies.reachy_mini.environment_checks    proof checks over recorded events; only its tests run them
