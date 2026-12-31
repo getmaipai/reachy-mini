@@ -55,7 +55,8 @@ def test_plan_c9_child_log_handles_are_closed_in_the_agent(monkeypatch, tmp_path
     monkeypatch.setattr(agent_service.subprocess, "Popen", popen)
     voice = types.SimpleNamespace(proc=None, settings=None, _read=lambda proc: None)
     agent_service.HomeVoice.start(voice)
-    listener = types.SimpleNamespace(listener=None, listener_retry_at=0.0, _read_listener=lambda proc: None)
+    listener = types.SimpleNamespace(listener=None, listener_retry_at=0.0, _read_listener=lambda proc: None,
+                                     posture=types.SimpleNamespace(muted=False))
     agent_service.Companion.start_listener(listener, borrow=False)
     assert len(handles) == 2 and all(handle.closed for handle in handles)
 
