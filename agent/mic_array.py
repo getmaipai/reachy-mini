@@ -37,9 +37,6 @@ class MicArray:
         self._cache[name] = (now, value)
         return value
 
-    def _read_state(self):
-        return self._read("__doa__"), self._read("__full__")
-
     def _state_value(self, name):
         now = time.monotonic()
         cached = self._cache.get(name)
@@ -60,7 +57,7 @@ class MicArray:
     def beams(self) -> list[dict] | None:
         angles = self._read("AEC_AZIMUTH_VALUES")
         energies = self._read("AEC_SPENERGY_VALUES")
-        doa, full = self._read_state()
+        _, full = self._read_state()
         try:
             av, ev = angles["values"], energies["values"]
             if len(av) != 4 or len(ev) != 4 or not all(_number(x) for x in av + ev):
@@ -70,8 +67,8 @@ class MicArray:
             for angle, energy, kind in zip(av, ev, BEAM_KINDS):
                 bearing = room_direction({"angle": float(angle), "speech_detected": True}, full)
                 if bearing is None:
-                    return None
-                result.append({"bearing_deg": math.degrees(bearing), "speech_energy": float(energy), "kind": kind})
+                    continue   # a beam pinned at the end of the array (0 or pi) has no usable direction; the other beams still count
+                result.append({"bearing_deg": (math.degrees(bearing) + 180.0) % 360.0 - 180.0, "speech_energy": float(energy), "kind": kind})   # wrapped to -180..180, the range the shared record accepts
             return result
         except (KeyError, TypeError, ValueError, OverflowError):
             return None

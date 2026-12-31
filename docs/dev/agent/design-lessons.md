@@ -42,6 +42,14 @@ On a Mac (arm64, onnxruntime 1.30.0 from PyPI), creating one `InferenceSession` 
 
 The daemon exposes four beam angles through `AEC_AZIMUTH_VALUES` and four per-beam speech energies through `AEC_SPENERGY_VALUES`. The sound card captures six channels at 16 kHz, S16_LE. The agent seam reports levels for channels 2 to 5, assuming channels 0 and 1 are processed outputs; the mapping still needs a tap test. The chip also exposes two fixed-beam angles plus fixed-beam enable and gating parameters as writable, but writing them is untested. `agent/mic_array.py` reads values only and does not change chip settings.
 
+Measured on a robot (2026-12-31), `agent/measure_mic_array.py --seconds 12`: `near-far-telemetry: PASS doa_hz=5.0 beam_reads=12 beam_values=4 speech_reads=4 energy_reads=1 raw_channels=not_measured`. Per-beam speech energy is 0.0 in silence and in the hundreds of thousands to millions while someone speaks.
+
+Three things the robot run taught us:
+
+- A beam can read exactly 0 or pi (the end of the line array). That reading has no usable direction, so `beams()` leaves that beam out and keeps the others. The first version dropped all four.
+- The shared capture alias `reachymini_audio_src` carries only the two processed channels. The four raw microphones are on a second alias, `reachymini_audio_raw`, written by `mic-firmware.sh`. The agent records from the first, so `mic_levels_dbfs()` has no data until the agent's own capture also reads the raw alias.
+- Do not open the capture device from a second process to "just look". An `arecord` on the raw alias from an SSH session failed with "Channels count non available" and the agent restarted within seconds. Raw levels are to be measured inside the agent's own capture path.
+
 ## 1. The volume resets to 62 at unpredictable times
 
 - **Symptom:** the speaker sat at Pollen's default of 62 percent after a boot or a wake, even after the kit set it.

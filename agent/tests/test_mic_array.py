@@ -48,3 +48,18 @@ def test_raw_channel_levels_and_selected_beam_are_reported():
     assert obj.mic_levels_dbfs() == [-120.0] * 4
     obj.feed(np.zeros((100, 2), dtype=np.int16))
     assert obj.mic_levels_dbfs() is None
+
+
+def test_a_beam_at_the_end_of_the_array_is_left_out_and_bearings_stay_in_range(monkeypatch):
+    """Seen on the robot: one focused beam read 3.1415927 (the end of the line array) and every beam was lost with it."""
+    import home_client
+    answers = {
+        "AEC_AZIMUTH_VALUES": {"values": [1.92, 3.1415927410125732, 0.69, 3.0]},
+        "AEC_SPENERGY_VALUES": {"values": [0.1, 0.2, 0.3, 0.4]},
+    }
+    monkeypatch.setattr(mic_array.MicArray, "_read", lambda self, name: answers[name])
+    monkeypatch.setattr(mic_array.MicArray, "_read_state", lambda self: (None, {"head_pose": {"yaw": -0.6}}))
+    monkeypatch.setitem(sys.modules, "home_client", home_client)
+    got = mic_array.MicArray().beams()
+    assert [x["kind"] for x in got] == ["focused", "free", "selected"]
+    assert all(-180.0 <= x["bearing_deg"] <= 180.0 for x in got)
