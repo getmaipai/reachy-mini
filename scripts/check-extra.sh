@@ -11,7 +11,13 @@ $PY -m maipai_bot_host.behavior_guard agent --debt docs/design/behavior-debt.txt
 # before the robot does. Add a name after a proof on the robot. Point AGENT_APP_IMPORT_DIR elsewhere to check another copy.
 APP_DIR="${AGENT_APP_IMPORT_DIR-$PWD/agent}"
 PINNED_APP_MODULES="moves dance_emotion_moves"
-used="$(grep -hoE 'reachy_mini_conversation_app\.[A-Za-z_][A-Za-z0-9_]*' "$APP_DIR"/*.py | sed 's/.*conversation_app\.//' | sort -u)"
+# `from reachy_mini_conversation_app import x` carries no dot for the grep to see, and may span lines, so those names are read from the syntax tree.
+from_names="$($PY -c 'import ast, sys
+for path in sys.argv[1:]:
+    for node in ast.walk(ast.parse(open(path, encoding="utf-8").read(), path)):
+        if isinstance(node, ast.ImportFrom) and node.module == "reachy_mini_conversation_app":
+            print(*(a.name for a in node.names), sep="\n")' "$APP_DIR"/*.py)"
+used="$( { grep -hoE 'reachy_mini_conversation_app\.[A-Za-z_][A-Za-z0-9_]*' "$APP_DIR"/*.py | sed 's/.*conversation_app\.//'; printf '%s\n' "$from_names"; } | grep . | sort -u)"
 extra="$(comm -13 <(printf '%s\n' $PINNED_APP_MODULES | sort -u) <(printf '%s\n' "$used" | grep .))"
 [ -z "$extra" ] || { echo "conversation-app: $(echo $extra | tr '\n' ' ')is imported from agent but not pinned in scripts/check-extra.sh. Prove it on the robot, add the name to PINNED_APP_MODULES, then run again."; exit 1; }
 echo "conversation-app: ok ($(printf '%s\n' "$used" | grep . | wc -l | tr -d ' ') modules pinned)"

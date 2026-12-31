@@ -6,6 +6,7 @@ import shutil
 import subprocess
 
 import fake_daemon
+import pytest
 
 AGENT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = AGENT / "governor.sh"
@@ -109,3 +110,14 @@ def test_governor_the_rust_daemon_is_not_wired_into_the_kit():
     assert "reachy_mini/daemon/backend/robot/backend.py" in governor
     assert "systemctl restart reachy-mini-daemon" in governor
     assert "daemon_rs" not in governor and "daemon-rs" not in (AGENT / "install.sh").read_text()
+
+@pytest.mark.parametrize("statement", [
+    "from reachy_mini_conversation_app import new_face_tracker",
+    "from reachy_mini_conversation_app import (\n    moves,\n    new_face_tracker as tracker,\n)",
+])
+def test_plan_c11_the_gate_rejects_an_unpinned_from_import(tmp_path, statement):
+    (tmp_path / "body.py").write_text(statement + "\n")
+    env = {**os.environ, "AGENT_APP_IMPORT_DIR": str(tmp_path)}
+    result = subprocess.run(["bash", str(CHECK_EXTRA)], capture_output=True, text=True, env=env, timeout=60)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "new_face_tracker" in result.stdout + result.stderr
