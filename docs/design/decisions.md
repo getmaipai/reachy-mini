@@ -24,7 +24,7 @@ The body half includes Reachy hardware access and the host-to-robot path. The br
 
 ## 2026-12-09: name the parts and hold the full release
 
-The repo has two named parts: MaiPai Spark (`spark/`, the interim kit, works today) and MaiPai Local (`host/`, the full local AI, not available yet). Every Local page carries a "Not available yet" notice. No Local release is published until the owner has seen it work and added the tag to `release-approval.txt`; `scripts/publish-release.sh` enforces it. Developer docs are split into the stock robot, Spark and Local. See [decision 0005](../decisions/0005-name-the-parts-and-hold-the-full-release.md).
+The repo has two named parts: MaiPai Spark (`spark/`, the interim kit, works today) and Mini AI and your own AI (`host/`, the full local AI, not available yet). Every page about these options carries a "Not available yet" notice. No host release is published until the owner has seen it work and added the tag to `release-approval.txt`; `scripts/publish-release.sh` enforces it. Developer docs are split into the stock robot, the MaiPai Agent and local AI. See [decision 0005](../decisions/0005-name-the-parts-and-hold-the-full-release.md).
 
 ## 2026-12-10: Commons first
 
@@ -34,7 +34,7 @@ Owner rule: every bot follows one design, one set of standards and one machinery
 
 The template now pins `maipai-bot-host` to the 40-character commit of a tag with the tag named in a comment on the same line (this repo already did), and `boundary-check.sh` refuses a bare tag URL. New `scripts/cloud-label-check.sh` (called from `scripts/check.sh`) fails when "Cloud" is a brain-option label; it passes here. The 0.17.0 modules that duplicate commons are on `docs/design/boundary-debt.txt` until the pin moves.
 
-## 2026-12-15: MaiPai Local reads the shared handling report (bot-host 0.27.0)
+## 2026-12-15: Mini AI and your own AI reads the shared handling report (bot-host 0.27.0)
 
-Fall, posture and fast-movement handling is one definition in commons (`maipai_bot_host.presence.handling`), and the shared run loop now reads it in place of the bare motion state machine, so `host/` carries no copy and no local threshold. A fallen body stops tracking, goes limp (`HeadActuator.disable()`), comes back on `enable()` when upright, and says one help line per fall. A carried body keeps the existing lift hold. No head angles are passed: whether the Reachy IMU sits in the body or the head is not confirmed on a unit, and that check is open. A robot with the sensor in a moving head gives `head_rpy` to the loop. The help clip `line.help` is not in the offline bundle yet, so the line goes through the hub voice and is silent when the hub is out of reach. Thresholds are unmeasured defaults. MaiPai Local is still not available; nothing here was run on a robot.
+Fall, posture and fast-movement handling is one definition in commons (`maipai_bot_host.presence.handling`), and the shared run loop now reads it in place of the bare motion state machine, so `host/` carries no copy and no local threshold. A fallen body stops tracking, goes limp (`HeadActuator.disable()`), comes back on `enable()` when upright, and says one help line per fall. A carried body keeps the existing lift hold. No head angles are passed: whether the Reachy IMU sits in the body or the head is not confirmed on a unit, and that check is open. A robot with the sensor in a moving head gives `head_rpy` to the loop. The help clip `line.help` is not in the offline bundle yet, so the line goes through the hub voice and is silent when the hub is out of reach. Thresholds are unmeasured defaults. Mini AI and your own AI is still not available; nothing here was run on a robot.
 
