@@ -3035,6 +3035,16 @@ def check_app_version():
             f"and move timing may be wrong. Install {SUPPORTED_APP}, or update data/pollen.json after proving the new version on a robot.")
 
 
+def home_state(comp, eyes, state, now):
+    """Home's listening, thinking or speaking: note it, blink once when the robot stops talking, and return the eyes' talk state."""
+    if comp.voice_state == "speaking" and state != "speaking":
+        eyes.raw("BLINK")
+    comp.voice_state = state
+    if state == "speaking":
+        comp.activity(now)
+    return {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
+
+
 def main():
     if setting("AGENT_BRAIN_MODE", "agent") == "stock":
         log("Stock is selected; agent behavior is disabled")
@@ -3262,10 +3272,7 @@ def main():
                     comp.reconnected()
                     eyes.raw("ACK")
                 elif word == "STATE":
-                    comp.voice_state = rest
-                    convo = {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(rest)
-                    if rest == "speaking":
-                        comp.activity(now)
+                    convo = home_state(comp, eyes, rest, now)
                 elif word == "LISTEN":
                     comp.reply_expected(rest)
                 elif word == "TRACE":
