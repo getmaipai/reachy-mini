@@ -508,6 +508,7 @@ class BodyFeatures(body_features.BodyFeatures):
                     if heard is None:
                         heard = getattr(self, "_said_bearing", None)
                     self._enqueue(json.dumps({"command": "scan"} if heard is None else {"command": "scan", "yaw": round(heard, 1)}) + "\n")
+                    self.turned = False      # a search is under way: the next voice may turn the head and end it
             self._command(value)
         # The antennas show one thing: the robot is listening to you. Off while Home thinks or speaks; on again when it has
         # answered and waits for more. A thought that ended in no answer (a TV, talk meant for someone else) does not raise
