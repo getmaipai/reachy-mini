@@ -772,6 +772,11 @@ class BodyFeatures(body_features.BodyFeatures):
         self._enqueue(json.dumps(item) + "\n")
         return True
 
+    def sign(self, state):
+        """Show (or with None, end) an antenna sign for what the robot is doing. It moves no head, so readings are kept."""
+        if self.proc and self.proc.poll() is None:
+            self._enqueue(json.dumps({"command": "sign", "state": state}) + "\n")
+
     def cue(self, name, bearing_rad, now):
         """Pass a silent body cue from Home to the body helper. True when it was sent."""
         mind_tap.event("do", "cue", "cue received from Home")
@@ -1129,8 +1134,19 @@ def idle_seconds():
 class ClipCapture(source_feed.ClipCapture):
     """The shared clip-on-request (commons presence/source_feed) with this robot's microphone block length."""
 
-    def __init__(self, post):
+    def __init__(self, post, on_sign=lambda state: None):
+        self.on_sign = on_sign            # "recording" while a clip is being taken, None once it is over
         super().__init__(post, block_ms=BLOCK_MS)
+
+    def ask(self, payload):
+        asked = super().ask(payload)
+        if asked:
+            self.on_sign("recording")
+        return asked
+
+    def reset_request(self):
+        super().reset_request()
+        self.on_sign(None)
 
 
 class HomeVoice:
@@ -1154,7 +1170,7 @@ class HomeVoice:
         self.engagement = None          # commons presence/soft_word.Engagement while a soft wake waits for Home to take it up
         self.session_running = False      # awake while a conversation runs, asleep between them
         self.clip = ClipCapture(lambda request_id, pcm: threading.Thread(
-            target=self._post_clip, args=(request_id, pcm), daemon=True).start())
+            target=self._post_clip, args=(request_id, pcm), daemon=True).start(), lambda state: self._sign(state))
         self.evidence_on = os.environ.get("AGENT_HOME_EVIDENCE", "0").strip() == "1"
         self.evidence = SourceEvidence()
 
@@ -1230,6 +1246,11 @@ class HomeVoice:
         request = urllib.request.Request(target + path, method="GET", headers={"Origin": target, "Cookie": self.cookie or self.sign_in()})
         with urllib.request.urlopen(request, timeout=20, context=home_pair.ssl_context()) as response:
             return response.read()
+
+    def _sign(self, state):
+        body = getattr(self, "body", None)      # the clip is made before the body in a new HomeVoice
+        if body is not None:
+            body.sign(state)
 
     def _post_clip(self, request_id, pcm):
         """Send one asked-for clip to Home (blocking). A failure is said in the log and the clip is gone."""

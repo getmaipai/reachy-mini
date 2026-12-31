@@ -23,6 +23,7 @@ import home_hold
 import head_control
 import gaze as gaze_mod
 from maipai_bot_host.presence import idle_gaze
+from maipai_bot_host.presence.antenna_signs import REST as SIGN_REST, AntennaSigns
 import posture
 from maipai_bot_host.aim import AimLimits, Pose, parse_aim, picture_query
 import humane_move
@@ -895,6 +896,28 @@ def perk_antennas():
     _noise_at = time.monotonic()
 
 
+SIGN_MAX_S = 10.0           # a clip is 8 s at most: a sign whose "over" was lost ends by itself
+_sign_pose = np.zeros(2)    # radians, right then left, as the antennas are sent
+_sign_until = -math.inf
+
+
+def _sign_move(left_deg, right_deg):
+    global _sign_pose, _sign_until
+    if (left_deg, right_deg) == SIGN_REST:
+        _sign_until = -math.inf
+    else:
+        _sign_pose, _sign_until = np.radians([right_deg, left_deg]), time.monotonic() + SIGN_MAX_S
+
+
+_signs = AntennaSigns(_sign_move)
+
+
+def show_sign(state):
+    """The shared antenna sign for this state (commons presence/antenna_signs); the idle move eases to it and back."""
+    _signs.show(None)        # so a sign that ran out by time can be shown again
+    _signs.show(state)
+
+
 SPEECH_HOLD_S = 0.8         # the antennas stay put this long after the last "hearing" (one comes every 0.4 s)
 SWAY_CATCH_RAD_S = 0.2      # how fast the sway picks up again afterwards, so it never jumps
 _speech_until = -math.inf
@@ -957,6 +980,7 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             self._ticked = None
             self._listen = 0.0                          # 0 at rest, 1 in the listening pose
             self._sway = None                           # the antenna sway as shown: held while someone speaks
+            self._signed = 0.0                          # 0 at rest, 1 showing the antenna sign
 
         def _envelope(self, t):
             """0 between bursts, rising and falling smoothly (no jump, no speed at either end) inside one."""
@@ -1014,6 +1038,9 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             if 0.0 < u < 1.0 and not hot_still:
                 antennas = antennas + math.sin(math.pi * u) ** 2 * (np.array([PERK_ANTENNA, -PERK_ANTENNA]) - antennas)
             antennas = antennas + hear * (np.array([HEARD_ANTENNA, -HEARD_ANTENNA]) - antennas)
+            want = 1.0 if time.monotonic() < _sign_until and not hot_still else 0.0
+            self._signed += max(-dt / HEARD_EASE_S, min(dt / HEARD_EASE_S, want - self._signed))
+            antennas = antennas + humane_move.min_jerk(self._signed) * (_sign_pose - antennas)
             return pose, antennas, math.radians(look_body)
 
     return Idle
@@ -1677,6 +1704,8 @@ def main():
                         commands.put(queued)
                 elif item.get("command") == "noise":
                     perk_antennas()
+                elif item.get("command") == "sign":
+                    show_sign(item.get("state"))
                 elif item.get("command") == "scan":
                     commands.put(("scan", item.get("yaw"), item.get("explicit") is True))
                 elif item.get("command") in ("listen_on", "listen_off"):
