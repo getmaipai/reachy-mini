@@ -267,9 +267,9 @@ def _run_check_sh(home, kit, fakebin, volume):
 
 def test_plan_ah3_check_sh_volume_default_and_quotes(tmp_path):
     home, kit, fakebin = _robot_home(tmp_path, "unset", "AGENT_BRAIN_MODE=agent\n")
-    assert _run_check_sh(home, kit, fakebin, 100) == ["PASS volume: speaker is at 100 (AGENT_VOLUME)"]
+    assert _run_check_sh(home, kit, fakebin, 90) == ["PASS volume: speaker is at 90 (AGENT_VOLUME)"]
     assert _run_check_sh(home, kit, fakebin, 62) == [
-        "FAIL volume: speaker is at 62, expected 100; run ~/maipai-agent/default-volume.sh or set AGENT_VOLUME in agent.env"]
+        "FAIL volume: speaker is at 62, expected 90; run ~/maipai-agent/default-volume.sh or set AGENT_VOLUME in agent.env"]
 
     home, kit, fakebin = _robot_home(tmp_path, "quoted", 'AGENT_BRAIN_MODE=agent\nAGENT_VOLUME="70"\n')
     assert _run_check_sh(home, kit, fakebin, 70) == ["PASS volume: speaker is at 70 (AGENT_VOLUME)"]
@@ -278,7 +278,7 @@ def test_plan_ah3_check_sh_volume_default_and_quotes(tmp_path):
     home, kit, fakebin = _robot_home(tmp_path, "post", "AGENT_BRAIN_MODE=agent\n")
     (fakebin / "curl").write_text(
         '#!/bin/bash\nurl=""; body=""\nfor a in "$@"; do case "$a" in http*) url="$a" ;; *) body="$a" ;; esac; done\n'
-        'case "$url" in */api/volume/set) echo "$body" ;; *) echo \'{"volume": 100}\' ;; esac\n')
+        'case "$url" in */api/volume/set) echo "$body" ;; *) echo \'{"volume": 90}\' ;; esac\n')
     r = subprocess.run(["bash", str(kit / "default-volume.sh")], capture_output=True, text=True,
                        env=dict(os.environ, HOME=str(home), PATH=f"{fakebin}:{os.environ['PATH']}"))
-    assert '{"volume": 100}' in r.stdout, r.stdout + r.stderr
+    assert '{"volume": 90}' in r.stdout, r.stdout + r.stderr
