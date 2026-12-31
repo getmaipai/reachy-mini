@@ -64,12 +64,13 @@ def main():
     if owned and capture:
         capture.terminate()
         capture.wait(timeout=2)
-    ok = doa_count >= max(1, args.seconds * 5) and beam_count > 0 and (not owned or raw_count > 0)
+    ok = doa_count >= max(1, args.seconds * 5) and beam_count > 0 and owned and raw_count > 0
     if ok:
         print("near-far-telemetry: PASS doa_hz>=5 raw_channels=4 beam_values=4")
     else:
         reason = f"valid doa samples={doa_count}, beam samples={beam_count}, raw samples={raw_count}"
-        print(f"near-far-telemetry: FAIL {reason}; check the daemon and six-channel capture device, then rerun")
+        action = "wait until the other capture process releases the device, then rerun" if busy else "check the daemon and six-channel capture device, then rerun"
+        print(f"near-far-telemetry: FAIL {reason}; {action}")
     return 0 if ok else 1
 
 
