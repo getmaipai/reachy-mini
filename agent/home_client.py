@@ -44,6 +44,7 @@ from maipai_bot_host.speech.duplex import DuplexClient, DuplexFault, DuplexHandl
 from maipai_bot_host.presence.overheard_wire import OverheardClip, send as send_overheard
 
 from maipai_bot_host.presence import source_feed
+from maipai_bot_host.presence.handling_reaction import OwnMotion
 from maipai_bot_host.speech import duplex_wire
 from maipai_bot_host.presence.source_feed import CLIP_MAX_S, CLIPS_PER_SESSION  # noqa: F401  (the tests read them here)
 
@@ -326,6 +327,7 @@ class BodyFeatures(body_features.BodyFeatures):
         self.home_listening = False
         self.listening_speech_pose = False
         self.head_deg = None            # where the head pointed at the last poll
+        self.antenna_motion = OwnMotion(ANTENNA_MOVING_RAD_S, OWN_NOISE_TAIL_S)
         self.turn_log = []              # (time, offset of the target from the head) of the turns sent, for the follows-the-head check
         self.ignore_until = 0.0         # no voice turn until then: the reading followed the head
         self.last_angle = None          # the daemon's last raw angle, to tell a held value from a new reading
@@ -363,11 +365,14 @@ class BodyFeatures(body_features.BodyFeatures):
             self.head_deg = head
         except (KeyError, TypeError, ValueError):
             pass
+        if self.antenna_motion.update(None, _angles(full, "antennas_position"), None, now):
+            self.turning_until = max(self.turning_until, self.antenna_motion.until)
         if own_voice:                   # the robot's own voice is not a direction
             self.turning_until = max(self.turning_until, now + OWN_NOISE_TAIL_S)
             self.last_angle = angle
             return
-        bearing = doa if self.bearing_live(now) else None      # a stuck register says nothing about where the sound is
+        # A stuck register says nothing about where the sound is, and neither does a reading taken over the motors.
+        bearing = doa if self.bearing_live(now) and now >= self.turning_until else None
         target = head_target_deg(bearing, full, mic_active)
         if target is not None:
             self.note_direction(now, target, angle=angle, daemon=daemon)
@@ -939,6 +944,7 @@ FOLLOW_SIMILAR_DEG = 8.0      # two turns this alike in offset, same way: the re
 FOLLOW_WINDOW_S = 120.0       # ... when both happened within this long
 FOLLOW_IGNORE_S = 30.0        # and the voice is ignored this long
 VOICE_ONLY_MAX_DEG = 90.0     # a voice reading alone never takes the head past this; a clear speaker may
+ANTENNA_MOVING_RAD_S = 0.3    # antennas faster than this are a move (the idle sway peaks near 0.13, a commanded move near 1)
 HEAD_MOVING_DEG = 1.0         # the head moved more than this between two polls: its motors are noise
 BURST_LOG_GAP_S = 2.0         # at most one burst line this often, so a noisy room cannot flood the log
 SOUND_REFLEX_GAP_S = 6.0      # one glance toward a sound, then no other for this long
@@ -1000,6 +1006,15 @@ def head_target_deg(doa, full, mic_active=False):
         return None
     target = math.degrees(yaw + (math.pi / 2 - angle))
     return max(-TURN_LIMIT_DEG, min(TURN_LIMIT_DEG, target))
+
+
+def _angles(full, key):
+    """The joint angles (radians) a daemon state gives under key, or None when it gives none that can be used."""
+    try:
+        values = tuple(float(value) for value in full[key])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return values if values and all(math.isfinite(value) for value in values) else None
 
 
 def on_rail(angle):
