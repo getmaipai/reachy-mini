@@ -66,11 +66,11 @@ def test_a_face_reading_that_never_changes_is_not_a_face_in_view():
 def test_the_voice_that_woke_it_turns_the_head():
     body = home_client.BodyFeatures(enabled=True)
     body.proc = type("P", (), {"poll": lambda self: None})()
-    body.turn_to_wake({"angle": 0.0, "speech_detected": False}, {"head_pose": {"yaw": 0.0}}, 100.0)
+    body.turn_to_wake({"angle": 0.07, "speech_detected": False}, {"head_pose": {"yaw": 0.0}}, 100.0)
     sent = []
     while not body.lines.empty():
         sent.append(body.lines.get_nowait())
-    assert any('"turn_to"' in line and '"yaw": 90' in line for line in sent)
+    assert any('"turn_to"' in line and '"yaw": 85.9' in line for line in sent)
 
 
 def test_only_the_controller_moves_the_head():
