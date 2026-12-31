@@ -367,12 +367,13 @@ class BodyFeatures(body_features.BodyFeatures):
             self.turning_until = max(self.turning_until, now + OWN_NOISE_TAIL_S)
             self.last_angle = angle
             return
-        target = head_target_deg(doa, full, mic_active)
+        bearing = doa if self.bearing_live(now) else None      # a stuck register says nothing about where the sound is
+        target = head_target_deg(bearing, full, mic_active)
         if target is not None:
             self.note_direction(now, target, angle=angle, daemon=daemon)
             self.turn_early(now)
         elif loud:                      # a loud sound that is not (yet) speech: remember where it came from, and glance toward it at once
-            heard = head_target_deg(doa, full, True)
+            heard = head_target_deg(bearing, full, True)
             if heard is not None:
                 self.sound_direction = (now, heard)
                 if (not self.reflex_done and now >= self.turning_until and now - self.last_reflex >= SOUND_REFLEX_GAP_S
@@ -395,6 +396,10 @@ class BodyFeatures(body_features.BodyFeatures):
         if not loud:
             self.loud_onset, self.reflex_done = None, False
         self.last_angle = angle
+
+    def bearing_live(self, now):
+        """False once the daemon has given the same angle for STUCK_ANGLE_S: it is holding an old value, not hearing one."""
+        return self.angle_changed_at is None or now - self.angle_changed_at < STUCK_ANGLE_S
 
     def _sound_cue(self, item, now):
         """Send a silent sound reaction to the body and treat the next readings as motor noise, as a cue does."""
@@ -951,6 +956,7 @@ TURN_LIMIT_DEG = motion_gate.YAW_LIMIT_DEG   # body plus head reach about 225 de
 
 
 RAIL_MARGIN_RAD = math.radians(3)  # an angle this close to either end of the sensor's 0 to pi range is the end stop, not a voice
+STUCK_ANGLE_S = 8.0                # the same angle for this long is a held value (design-lessons.md)
 
 TRACE_MAX_BYTES = 4_000_000
 FACE_URL = DAEMON_API + "/api/media/tracking/face"
@@ -1722,7 +1728,7 @@ class HomeVoice:
                 burst = self.body.mic.take_burst(time.monotonic())
                 self.body.on_poll(time.monotonic(), doa, full, mic_active, player.ahead_s() > 0, loud=self.body.mic.active(time.monotonic()),
                                    impulse=bool(burst and burst["impulse"]), burst=burst)
-                direction = room_direction(doa, full)
+                direction = room_direction(doa, full) if self.body.bearing_live(time.monotonic()) else None
                 own = self.body.voice_guard.active(time.monotonic())
                 if own and not getattr(self, "_mind_self_voice", False):
                     self._mind_self_voice = True

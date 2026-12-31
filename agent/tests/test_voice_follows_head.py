@@ -74,7 +74,7 @@ def test_a_reading_that_follows_the_head_turns_it_at_most_twice_then_is_ignored(
     head, now, count = 0.0, 100.0, 0
     for _ in range(12):                                         # a reading 35 degrees ahead of the head every time
         for i in range(8):
-            poll(body, now + i * 0.25, head + 35.0, head)
+            poll(body, now + i * 0.25, head + 35.0 + (i % 3) * 0.5, head)
         now += 10.0
         sent = turns(body)
         count += len(sent)
