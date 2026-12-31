@@ -6,6 +6,7 @@ duplex_voice
 hand_gestures
 link_watchdog
 overheard
+playout_buffer
 pulse
 self_voice_guard
 shared_look

@@ -88,7 +88,7 @@ CAMERA_HFOV_DEG = 75.0  # measured from real frames at 1280x720; see design-less
 CAMERA_VFOV_DEG = 44.0  # measured; see design-lessons
 
 
-HELLO_CAPABILITIES = ("go_on_cue",)     # optional wire messages this robot understands; Home sends none it did not ask for
+HELLO_CAPABILITIES = ("go_on_cue", "playout_buffer")     # what this robot understands or does; Home changes nothing it did not ask for
 
 
 def geometry_hello_for_robot():
@@ -1340,7 +1340,7 @@ class HomeVoice:
         self.clip.reset()
         self.trace_id = self.reply_trace = None
         emit("TRACE idle")
-        player = Player()
+        player = Player(buffered="playout_buffer" in HELLO_CAPABILITIES)   # hold a little reply audio so a late block is not heard
         stop = threading.Event()
         idle = IdleClock(self.idle_seconds)
         try:

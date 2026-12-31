@@ -10,6 +10,10 @@ summary: "Lessons from testing the MaiPai Agent on Reachy Mini, including reliab
 
 This page records reliability findings from testing the MaiPai Agent on Reachy Mini.
 
+## Reply audio is buffered before it plays (not yet proven on a robot)
+
+With 200 ms sent ahead and about 160 ms in the robot, any longer stall was heard as a chop. The robot now declares `playout_buffer`: Home sends up to 1 to 1.5 s ahead, and `DuplexPlayer` starts a reply when 400 ms waits or nothing more arrives for 150 ms. After a gap it fills again once and raises the target to 600, then 800 ms, stepping down after five replies with no gap. A cut drops what waits, so barge-in is as before. With a Home that does not know the capability, a reply starts about 0.2 s later.
+
 ## Thermal load shedding is not yet proven on the robot
 
 The agent uses the shared thermal governor to slow background vision, pause gestures, and stop idle looks as the computer heats up. Offline tests cover the hooks and cooling recovery. This behavior has not yet been proven on a Reachy Mini robot. Proof on the robot waits until the robot is free for testing.
