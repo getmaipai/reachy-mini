@@ -1,4 +1,4 @@
-"""Interpreter (docs/plan/language-coach-and-interpreter.md, part A): you speak, the robot shows the translation as captions in the language you pick
+"""Interpreter: you speak, the robot shows the translation as captions in the language you pick
 and says it aloud. One toggle and one language on the dashboard (More, Interpreter). Off by default; imported only when switched on in robot.toml
 (`[packages.interpreter]`). The sentence goes to the model the person chose and nowhere else. Nothing is stored.
 

@@ -1,4 +1,4 @@
-"""Language coach (docs/plan/language-coach-and-interpreter.md, part B): a lesson, flash cards and a five question quiz for Spanish, French, German, Portuguese and Italian.
+"""Language coach: a lesson, flash cards and a five question quiz for Spanish, French, German, Portuguese and Italian.
 
 Off by default; imported only when switched on in robot.toml (``[packages.language_coach]``). Everything works offline from the seed packs. Progress is one small file
 per person and language in the coach folder. Your own model may add extra cards, each marked model-made; on the stock route nothing is ever sent, so only the seed shows.

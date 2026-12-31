@@ -1,4 +1,4 @@
-"""Content pantry (docs/design/content-pantry.md): jokes, riddles, trivia and stories the host generates with the owner's model, filters, dedupes and keeps,
+"""Content pantry: jokes, riddles, trivia and stories the host generates with the owner's model, filters, dedupes and keeps,
 and the unit keeps a small shelf of. Off by default; imported only when switched on in robot.toml (`[packages.pantry]`).
 
 The host never imports Home code; with MaiPai Home paired, Home's version takes over and this package steps aside."""
