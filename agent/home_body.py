@@ -892,6 +892,17 @@ def perk_antennas():
     _noise_at = time.monotonic()
 
 
+SPEECH_HOLD_S = 0.8         # the antennas stay put this long after the last "hearing" (one comes every 0.4 s)
+SWAY_CATCH_RAD_S = 0.2      # how fast the sway picks up again afterwards, so it never jumps
+_speech_until = -math.inf
+
+
+def note_speech():
+    """Someone is speaking: the antennas hold still, listening or not."""
+    global _speech_until
+    _speech_until = time.monotonic() + SPEECH_HOLD_S
+
+
 _goal = None                 # (yaw, pitch) the playing idle move glides toward
 _followed_at = -math.inf     # when an idle move last played, so a goal is never set where nothing reads it
 FOLLOW_FRESH_S = 0.5
@@ -931,6 +942,7 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             self._body = humane_move.Glider(body_target_deg(yaw), humane_move.BODY_FOLLOW_RATE)
             self._ticked = None
             self._listen = 0.0                          # 0 at rest, 1 in the listening pose
+            self._sway = None                           # the antenna sway as shown: held while someone speaks
 
         def _envelope(self, t):
             """0 between bursts, rising and falling smoothly (no jump, no speed at either end) inside one."""
@@ -960,6 +972,11 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             import thermal_shed
             hot_still = thermal_shed.SHED.idle_still
             lift, sway = (0.0, 0.0) if hot_still else self._breath.at(t, tired=tiredness())
+            if self._sway is None:
+                self._sway = sway
+            elif time.monotonic() >= _speech_until:
+                self._sway += max(-dt * SWAY_CATCH_RAD_S, min(dt * SWAY_CATCH_RAD_S, sway - self._sway))
+            sway = self._sway
             tired = self._breath.tired                  # kept when hot: a jump to the tired pose would be a sudden droop
             env *= 0.0 if hot_still else 1.0 - tired    # the small shifts die down as it tires, and stop when hot
             ramp = max(0.0, min(1.0, t / 3.0))          # antennas glide from where the last move left them to the rest angle
@@ -2015,6 +2032,7 @@ def main():
                     spoken.release_aim_hold(time.monotonic())
                     note_presence()
                     keep_listening_pose()
+                    note_speech()
                     continue
                 if name not in ("look_up", "turn_to"):
                     apply_state(manager, name)
