@@ -14,3 +14,5 @@ daemon_link.py  # this robot's link to Pollen's daemon (kept-open reads; where t
 body_features.py  # the last value Home sent for this robot's own camera and motion switches, kept outside the voice client so the supervisor stays small; the switches' definitions are commons and Home
 posture.py  # the muted, quiet and liveliness values Home last sent this robot, kept beside the kit; no shared definition yet, move to commons bot-host with the next pin bump so StackChan can switch it on
 system/hang-guard.py  # wraps this robot's cron-started kit process (hang timer and memory cap) under its flock lock; no shared definition yet, move to commons bot-host with the next pin bump so StackChan can switch it on
+mic_array.py  # reads this robot's microphone chip through its daemon (beam angles, beam speech energy, raw microphone levels); numbers only, no decision
+measure_mic_array.py  # a measurement command for this robot's microphone chip; prints daemon readings, changes nothing
