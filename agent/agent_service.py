@@ -170,11 +170,8 @@ ERROR = L("RED", 0.7, 0.8)
 ALARM = L("AMBER", 0.95, 0.8)        # the safety alarm: a strong amber pulse (red stays the fault look)
 OFF = L("OFF", 0.0)
 
-# Resting mood (care_mood_unit.py, the shared care rule): the idle eyes show it. Plain is the usual white; a cared-for robot rests warm,
-# a neglected one rests blue and dim, the same look as the sad emotion family. Only the idle look changes: listening, thinking,
-# speaking, emotions and errors stay as they are. Everything else about the mood is Home's: it explains the reason from the check-in.
-IDLE_HAPPY = L("AMBER", 0.8, 0.15)
-IDLE_SAD = L("BLUE", 0.35, 0.2)
+# The idle eyes are always white (owner, 2026-12-31: a colored resting look is scary). The care mood still counts and Home still
+# explains it in the check-in; it never colors the eyes. Color is for listening, emotions, getting sleepy and faults.
 
 
 IDLE_SLEEPY = dict(IDLE, i=IDLE["i"] * 0.6)    # AGENT_SURROUNDINGS_MOOD: a sleepy mood rests with dimmer eyes
@@ -190,16 +187,12 @@ MOOD_READ_S = 5.0           # the record is a small file read; the loop asks eve
 
 
 def idle_look(now):
-    """The resting look for the care mood, read at most every MOOD_READ_S seconds. Any trouble reading it: the plain look."""
+    """The resting look: white, dimmer when the surroundings mood is sleepy, read at most every MOOD_READ_S seconds."""
     if now - MOOD_LOOK.at >= MOOD_READ_S or MOOD_LOOK.look is None:
         MOOD_LOOK.at = now
+        MOOD_LOOK.look = IDLE
         try:
-            level = care_mood_unit.DEFAULT.record().get("level")
-        except Exception:
-            level = None
-        MOOD_LOOK.look = {"happy": IDLE_HAPPY, "sad": IDLE_SAD}.get(level, IDLE)
-        try:
-            if MOOD_LOOK.look is IDLE and SURROUNDINGS is not None and SURROUNDINGS.sleepy():
+            if SURROUNDINGS is not None and SURROUNDINGS.sleepy():
                 MOOD_LOOK.look = IDLE_SLEEPY
         except Exception as exc:
             log(f"surroundings mood: could not read it: {exc}")

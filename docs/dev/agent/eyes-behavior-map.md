@@ -16,9 +16,7 @@ Everything else plays on top of these and returns to them.
 | Asleep | Head down in the sleep pose | Off |
 | Getting sleepy | Sleep move or sleep tool started | Amber, fading down |
 | Waking | Head leaves the sleep pose | White fading up, two blinks |
-| Idle | Awake, nothing happening, care mood plain | White, gentle breathing |
-| Idle, cared for | Awake and idle, the care mood is happy (a pat or a conversation today) | Amber, a little dimmer, gentle breathing |
-| Idle, neglected | Awake and idle, no care for as many days as Home's rule says (7 by default) | Blue, dim, gentle breathing |
+| Idle | Awake, nothing happening | White, gentle breathing. Always white, whatever the care mood (owner, 2026-12-31) |
 | Listening | Home is listening for you (the antennas are up), for up to 10 s | Cyan, steady |
 | Thinking | The person finished, before the reply | White, uneven eyes, shimmer |
 | Speaking | The robot is talking | White, slightly deeper breathing |

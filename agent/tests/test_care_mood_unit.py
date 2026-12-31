@@ -90,29 +90,23 @@ def test_a_pat_and_a_settings_push_reach_the_mood(monkeypatch, tmp_path):
     assert mood.rule.sad_after_days == 4
 
 
-def test_the_resting_eyes_follow_the_mood(monkeypatch, tmp_path):
+def test_the_resting_eyes_stay_white_whatever_the_mood(monkeypatch, tmp_path):
     import agent_service
 
     mood, clock = make(tmp_path)
     monkeypatch.setattr(care_mood_unit, "DEFAULT", mood)
-    agent_service.MOOD_LOOK.at = -1e9                                   # drop the cached reading
-    assert agent_service.idle_look(0.0) == agent_service.IDLE            # never cared for: plain, the usual white
-    mood.care("pet")
-    assert agent_service.idle_look(100.0)["c"] == "AMBER"                # cared for today: happy, warm
-    clock["day"] = datetime.date(2026, 12, 9)                            # eight days with no care
-    sad = agent_service.idle_look(200.0)
-    assert sad["c"] == "BLUE" and sad["i"] < agent_service.IDLE["i"]
-    mood.settings({"robot.mood.care": False})                            # Home turned the rule off: plain again
-    assert agent_service.idle_look(300.0) == agent_service.IDLE
+    assert agent_service.IDLE["c"] == "WHITE"
+    for t, step in ((0.0, lambda: None), (100.0, lambda: mood.care("pet")), (200.0, lambda: clock.update(day=datetime.date(2026, 12, 9)))):
+        step()                                                          # never cared for, cared for today, neglected
+        agent_service.MOOD_LOOK.at = -1e9
+        assert agent_service.idle_look(t) == agent_service.IDLE
 
 
-def test_the_mood_is_read_at_most_every_few_seconds(monkeypatch, tmp_path):
+def test_the_resting_look_is_read_at_most_every_few_seconds(monkeypatch):
     import agent_service
 
-    mood, _ = make(tmp_path)
     reads = []
-    monkeypatch.setattr(care_mood_unit, "DEFAULT", mood)
-    monkeypatch.setattr(mood, "record", lambda: reads.append(1) or {"level": "plain"})
+    monkeypatch.setattr(agent_service, "SURROUNDINGS", type("S", (), {"sleepy": lambda self: reads.append(1) and False})())
     agent_service.MOOD_LOOK.at = -1e9
     for t in (0.0, 0.5, 1.0, 2.0):
         agent_service.idle_look(t)

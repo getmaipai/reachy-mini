@@ -670,7 +670,7 @@ Change the rule in commons, tag, bump the pin. Never edit the policy here.
 
 ## Care mood (2026-12-24)
 
-The rule and the record are commons `care_mood` (Home sets `robot.mood.*`). `agent/care_mood_unit.py` only counts: an antenna touch is a pat, a started conversation is care when the rule says so. It keeps the day of the last care and the rule in `~/maipai-agent/mood.json` (`AGENT_MOOD_FILE`), because the touch is read by the agent and the conversation by the voice client, two processes. The check-in carries `mood`; Home adds the `care_mood` capability when it sees one. The idle eyes show it (`agent_service.idle_look`: amber when happy, dim blue when sad, white when plain; read from the file every 5 s); the other looks are unchanged. Home explains the reason from the reported record.
+The rule and the record are commons `care_mood` (Home sets `robot.mood.*`). `agent/care_mood_unit.py` only counts: an antenna touch is a pat, a started conversation is care when the rule says so. It keeps the day of the last care and the rule in `~/maipai-agent/mood.json` (`AGENT_MOOD_FILE`), because the touch is read by the agent and the conversation by the voice client, two processes. The check-in carries `mood`; Home adds the `care_mood` capability when it sees one. The mood never colors the eyes: the idle eyes are always white (owner, 2026-12-31: a colored resting look is scary). Home explains the reason from the reported record.
 
 ## Dashboard address in the check-in (2026-12-25)
 
