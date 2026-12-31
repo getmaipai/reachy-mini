@@ -157,7 +157,7 @@ The camera returned frames every time the chat app was running (about 21 KB each
 
 ## 13. Stock keeps an outbound session while asleep (2026-12-12)
 
-Stock keeps an outbound session to Pollen's hosted service even while the robot sleeps. Only closed mode, used with Mini, Own or Home, blocks outside connections; Stock is designed to reach that service. Usage telemetry stays off, and PostHog is never contacted. `bash scripts/verify.sh robot-egress` checks the telemetry and PostHog facts, then proves the closed-mode block and restoration to Stock.
+Stock keeps an outbound session to Pollen's hosted service even while the robot sleeps. Only closed mode, used with Mini, Own or Home, blocks outside connections; Stock is designed to reach that service. Usage telemetry stays off, and PostHog is never contacted. `bash scripts/verify.sh robot-egress` checks the mode the robot is set to and changes nothing. `EGRESS_PROVE=1` deploys closed rules, proves the block, then puts the robot's own mode back.
 
 ## Echo cancellation, first measurement (2026-12-12)
 
