@@ -55,7 +55,7 @@ def test_a_restarted_client_is_told_again(monkeypatch, tmp_path):
 def test_plan_f21_the_supervisor_does_not_load_numpy():
     """A fresh process: importing the supervisor and applying Home's settings must not pull in numpy (heat and memory)."""
     code = (
-        "import io, sys, types, agent_service\n"
+        "import io, sys, types, conftest, agent_service\n"
         "voice = agent_service.HomeVoice(events=None)\n"
         "voice.proc = types.SimpleNamespace(stdin=io.StringIO(), poll=lambda: None)\n"
         "agent_service.Companion.stare_settings(types.SimpleNamespace(home=voice), {'robot.wake.stare': True})\n"
