@@ -47,7 +47,6 @@ fi
 sed -e "s/HUB_ADDRESS/$HUB/g" -e "s/ROUTER_ADDRESS/$ROUTER/g" -e "s|TAILNET_RULE|$TAILNET_RULE|" "$NFT_TEMPLATE" > /etc/nftables.d/maipai.nft
 cat > /etc/nftables.conf <<'NFT'
 #!/usr/sbin/nft -f
-flush ruleset
 include "/etc/nftables.d/*.nft"
 NFT
 systemctl mask --now systemd-timesyncd.service apt-daily.timer apt-daily-upgrade.timer
@@ -68,4 +67,3 @@ test "$(systemctl is-enabled apt-daily.timer)" = masked
 test "$(systemctl is-enabled apt-daily-upgrade.timer)" = masked
 systemctl is-active --quiet nftables.service
 nft list table inet maipai >/dev/null
-EOF

@@ -1,5 +1,7 @@
 #!/usr/sbin/nft -f
 # Base Reachy egress policy. Values are substituted by configure.sh.
+table inet maipai
+delete table inet maipai
 table inet maipai {
   set hub4 { type ipv4_addr; elements = { HUB_ADDRESS } }
   set router4 { type ipv4_addr; elements = { ROUTER_ADDRESS } }
