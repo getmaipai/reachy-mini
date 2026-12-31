@@ -69,7 +69,7 @@ BRAIN_MODE = setting("AGENT_BRAIN_MODE", "agent")      # stock, agent, or home (
 # A robot whose agent.env still says spark runs the same agent mode.
 BRAIN_MODE = "agent" if BRAIN_MODE == "spark" else BRAIN_MODE
 SLEEP_SOUND_VOLUME = setting("AGENT_SLEEP_SOUND_VOLUME", 0.5)   # Home mode only: the sleep sound at this share of the volume (robot.sleep_sound_volume); 1 leaves it unchanged
-VOLUME = setting("AGENT_VOLUME", 100)                     # speaker volume, set at start and after each wake
+VOLUME = setting("AGENT_VOLUME", 90)                      # speaker volume, set at start and after each wake
 SURVEY = setting("AGENT_SURVEY", 1)                       # 1 looks around after being set down and sends the pictures to Home's place memory
 ANTENNA_APPSTART_WINDOW = 30.0                          # seconds an antenna touch still owns the appstart that follows it
 
@@ -3164,6 +3164,9 @@ def check_app_version():
             f"and move timing may be wrong. Install {SUPPORTED_APP}, or update data/pollen.json after proving the new version on a robot.")
 
 
+LISTEN_EYES_S = 10.0          # about as long as the antennas hold the listening pose when nobody speaks
+
+
 def home_state(comp, eyes, state, now):
     """Home's listening, thinking or speaking: note it, blink once when the robot stops talking, and return the eyes' talk state."""
     if comp.voice_state == "speaking" and state != "speaking":
@@ -3171,7 +3174,7 @@ def home_state(comp, eyes, state, now):
     comp.voice_state = state
     if state == "speaking":
         comp.activity(now)
-    return {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
+    return {"listening": ("listen", now + LISTEN_EYES_S), "thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
 
 
 def start_extras(comp):
@@ -3456,6 +3459,7 @@ def main():
                 elif word == "LOOK":
                     log("a held look in the conversation: listening pose on, MaiPai Home told (look)")
                     comp.activity(now)
+                    convo = ("listen", now + LISTEN_EYES_S)     # the antennas are up: the eyes say the same
                 elif word == "UP":
                     log(f"Home voice client is up ({rest})")
                 elif word == "HOME":

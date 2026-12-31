@@ -9,7 +9,7 @@ HOST="${1:-reachy-mini.local}"
 . scripts/lib/ssh.sh; robot_ssh 10
 r() { "${SSH[@]}" "pollen@$HOST" "$1"; }
 WORK="$(mktemp -d)"; trap 'rm -rf "${WORK:?}"' EXIT
-SETTING="$(r '. ~/maipai-agent/agent.env 2>/dev/null; echo ${AGENT_VOLUME:-85}')"
+SETTING="$(r '. ~/maipai-agent/agent.env 2>/dev/null; echo ${AGENT_VOLUME:-90}')"
 asleep() { r 'curl -s -m5 localhost:8000/api/state/full' | python3 -c 'import json,sys; h=json.load(sys.stdin)["head_pose"]; print("1" if h["pitch"]>0.3 and h["z"]<-0.03 else "0")'; }
 [ "$(asleep)" = 1 ] || { r 'curl -s -m10 -X POST localhost:8000/api/move/play/goto_sleep >/dev/null'; for _ in $(seq 30); do [ "$(asleep)" = 1 ] && break; /bin/sleep 2; done; }
 [ "$(asleep)" = 1 ] || { echo "FAIL robot-volume: the robot did not go to sleep first. Check it with scripts/verify.sh robot."; exit 1; }

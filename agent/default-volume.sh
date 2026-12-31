@@ -1,9 +1,9 @@
 #!/bin/bash
 # Set the speaker volume once the Reachy daemon is up after boot.
-# The level comes from AGENT_VOLUME in agent.env (100 if unset, the same default as the kit).
+# The level comes from AGENT_VOLUME in agent.env (90 if unset, the same default as the kit).
 KIT="$HOME/maipai-agent"
 [ -f "$KIT/agent.env" ] && . "$KIT/agent.env"
-VOLUME="${AGENT_VOLUME:-100}"
+VOLUME="${AGENT_VOLUME:-90}"
 for _ in $(seq 1 90); do
   curl -s -m2 http://127.0.0.1:8000/api/volume/current >/dev/null && break
   sleep 2

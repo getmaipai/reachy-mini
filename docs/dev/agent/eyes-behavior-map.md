@@ -19,7 +19,7 @@ Everything else plays on top of these and returns to them.
 | Idle | Awake, nothing happening, care mood plain | White, gentle breathing |
 | Idle, cared for | Awake and idle, the care mood is happy (a pat or a conversation today) | Amber, a little dimmer, gentle breathing |
 | Idle, neglected | Awake and idle, no care for as many days as Home's rule says (7 by default) | Blue, dim, gentle breathing |
-| Listening | The person starts talking | Cyan, steady |
+| Listening | Home is listening for you (the antennas are up), for up to 10 s | Cyan, steady |
 | Thinking | The person finished, before the reply | White, uneven eyes, shimmer |
 | Speaking | The robot is talking | White, slightly deeper breathing |
 | Error | The robot's daemon is not answering | Red, slow pulse |

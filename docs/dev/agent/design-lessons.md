@@ -38,7 +38,7 @@ On a Mac (arm64, onnxruntime 1.30.0 from PyPI), creating one `InferenceSession` 
 
 - **Symptom:** the speaker sat at Pollen's default of 62 percent after a boot or a wake, even after the kit set it.
 - **Cause:** the chat app resets the volume while it connects, and starting the app by hand does it too. A once-at-boot script cannot win.
-- **Kit:** sets `AGENT_VOLUME` (default 100) before the app starts, after every wake however it started, then for two minutes checks every 3 seconds and sets it again whenever it reads 62. A volume the user changes by voice is left alone.
+- **Kit:** sets `AGENT_VOLUME` (default 90, owner 2026-12-31) before the app starts, after every wake however it started, then for two minutes checks every 3 seconds and sets it again whenever it reads 62. A volume the user changes by voice is left alone.
 - **Local:** own the volume setting and apply it after every audio start. Never assume a set value survives an app start.
 
 ## 2. The clock can jump forward at boot

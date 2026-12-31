@@ -37,7 +37,7 @@ The settings are in one file on the robot: `~/maipai-agent/agent.env`. Edit it o
 | `AGENT_HEAD_PAT` | With the `home` choice, 1 counts a stroke on the head as a pat while the robot is awake and at rest. Stroke at least twice. Nothing counts while it moves, talks or is in a conversation. It reads the head ten times a second, and that load is not measured. Not yet tried on a robot. | 0 |
 | `AGENT_FIND_PHONE` | With the `home` choice and the wake word on, 1 writes a line in the log when a phone rings on a steady beat for three rings, with the sound direction when known. It does not move or speak, and you cannot ask it to find your phone yet. Not yet tried on a robot. | 0 |
 | `AGENT_SURROUNDINGS_MOOD` | 1 lets a dark room, a loud noise or a low battery change the robot's own mood, which fades over a few hours. When it is sleepy, the resting eyes are dimmer. Light is read only while the camera is on. Not yet tried on a robot. | 0 |
-| `AGENT_VOLUME` | Speaker volume from 0 to 100. | 100 |
+| `AGENT_VOLUME` | Speaker volume from 0 to 100. | 90 |
 | `AGENT_SOFT_WAKE` | 1 plays the faint pulse and the ready chime. Pollen's wake tone always plays as shipped. | 1 |
 | `AGENT_CLIPS` | 1 says a short recorded line when the robot loses Local Mini, and again when it is back (at most once every 5 minutes, never during a conversation). The lines come with the kit in one fixed voice until MaiPai Home sends its own (see below). | 0 |
 | `AGENT_SAY_CANT_SEE` | 1 makes the robot say "I can't see you. Step in front of me." after it looks all the way round and finds no one (at most once a minute). Off by default: the robot stays quiet and faces the front. | 0 |
