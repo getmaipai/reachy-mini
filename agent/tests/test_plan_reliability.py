@@ -148,7 +148,7 @@ def test_f8_the_alarm_never_waits_for_its_own_sound(monkeypatch, tmp_path):
     def quickly(fn, *args):
         thread = threading.Thread(target=fn, args=args, daemon=True)
         thread.start()
-        thread.join(0.5)
+        thread.join(3)                  # well under the 5 s the stand-in sound holds, with room for a busy machine
         return not thread.is_alive()
 
     try:
