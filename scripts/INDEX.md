@@ -57,7 +57,8 @@ One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). R
 - `scripts/test-changed.sh`: run only the host tests the change can affect (see scripts/test-changed.py). Usage: bash scripts/test-changed.sh [--list] [paths...]
 - `scripts/tests/`: folder; test_cut_release.py: cut-release.sh refuses a missing changelog section before it builds or signs anything.
 - `scripts/timeout.sh`: `timeout` for shells that do not have it. Usage: bash scripts/timeout.sh SECONDS command args... Exit 124 on a timeout, like GNU timeout; a 
-- `scripts/typecheck.py`: Type check (mypy) of the files listed in scripts/typecheck-files.txt (bot-owned; a missing or empty list checks nothing). Imported modules a
+- `scripts/typecheck-files.txt`: Reachy hardware contracts and configuration. Expand as host modules are qualified.
+- `scripts/typecheck.py`: Type check (mypy) of the files listed in scripts/typecheck-files.txt (bot-owned; a missing or empty list is an error). Imported modules are 
 - `scripts/udev/`: folder; reachy-eyes-setup.sh: Give the daemon's service user serial access to the Reachy Eyes LED
 - `scripts/verify-agent-deploy.sh`: prove on the real robot that a deploy is stamped and hashed, the kit runs, and one command undoes it.
 - `scripts/verify-agent.sh`: the MaiPai Agent's offline tests (journal patterns, deploy and rollback against a scratch home). No robot needed.
