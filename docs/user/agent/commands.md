@@ -17,3 +17,7 @@ When MaiPai Home is answering, you can say a few movement and volume phrases and
 | "Hold still" | Stops idle moves, tracking and turning toward voices for up to 2 minutes, or until your next movement command. |
 
 Nothing here is faster than 120 degrees a second (the antennas, 60), and every move passes the robot's motion limits. A phrase the robot does not know is ignored. Sleep has its own phrase.
+
+## While you are still talking
+
+If you pause in the middle of a thought, the robot gives one small, silent nod to show it is still with you. This needs a version of MaiPai Home that asks for it. An older Home sends nothing, and the robot does not nod.

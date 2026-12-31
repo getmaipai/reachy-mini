@@ -86,6 +86,9 @@ CAMERA_HFOV_DEG = 75.0  # measured from real frames at 1280x720; see design-less
 CAMERA_VFOV_DEG = 44.0  # measured; see design-lessons
 
 
+HELLO_CAPABILITIES = ("go_on_cue",)     # optional wire messages this robot understands; Home sends none it did not ask for
+
+
 def geometry_hello_for_robot():
     return geometry_hello(CAMERA_HFOV_DEG, CAMERA_VFOV_DEG, AimLimits(
         -motion_gate.YAW_LIMIT_DEG, motion_gate.YAW_LIMIT_DEG,
@@ -962,7 +965,7 @@ REVERSE_WINDOW_S = 30.0       # a turn the other way inside this window must cle
 REVERSE_MIN_DEG = 60.0
 REVERSE_READINGS = 5
 TURN_SETTLE_S = 1.5           # ignore readings this long after a turn starts
-CUE_NAMES = ("notice", "offer", "relax")
+CUE_NAMES = ("notice", "offer", "relax", "go_on")     # go_on: a silent nod at an unfinished pause
 CUE_SETTLE_S = 4.0            # direction readings taken while a cue moves the head are motor noise
 TURN_LIMIT_DEG = motion_gate.YAW_LIMIT_DEG   # body plus head reach about 225 degrees; a head angle wraps past 180, less the margin
 
@@ -1399,7 +1402,7 @@ class HomeVoice:
             hello = {"woke": self.woke} if self.woke else None
             if self.said and time.monotonic() - self.said_at <= reply_listen.SAID_FRESH_S:
                 hello = dict(hello or {}, said=self.said)       # only a line said just now: an old one is nothing to answer
-            hello = dict(hello or {}, **geometry_hello_for_robot())
+            hello = dict(hello or {}, **geometry_hello_for_robot(), capabilities=list(HELLO_CAPABILITIES))
             self.said = None
             try:
                 outcome = await client.run(held, handler, player, hello=hello, on_open=opened, tasks=extra,
@@ -1628,7 +1631,8 @@ class HomeVoice:
                 voice.body.look_now()          # you finished asking: the picture that goes with it, taken now
 
             async def cue(self, payload):
-                voice.engage(payload)
+                if payload.get("cue") != "go_on":     # a nod along is not Home taking up a quiet wake
+                    voice.engage(payload)
                 voice.body.cue(payload.get("cue"), payload.get("bearing_rad"), time.monotonic())
                 await voice._trace(self._socket(), "robot_action", payload.get("cue"))
 

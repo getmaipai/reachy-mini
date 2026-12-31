@@ -141,7 +141,7 @@ def face_poll_s():
 
 def warm_block(name, blocked):
     """`blocked`, or "too warm" for a gesture while the thermal ladder has gestures off (75 C)."""
-    if blocked is None and name in GESTURE_CUES:
+    if blocked is None and name in GESTURE_CUES + ("go_on",):
         import thermal_shed
         if thermal_shed.SHED.gestures_suspended:
             return "too warm"
@@ -1998,7 +1998,7 @@ def main():
                     blocked = warm_block(command[1], blocked)
                     if command[1] == "startle":
                         reason = cues.startle(aim, time.monotonic(), blocked)
-                    elif command[1] == "nod":
+                    elif command[1] in ("nod", "go_on"):
                         reason = cues.nod(aim, time.monotonic(), blocked)
                     elif command[1] == "perk":
                         reason = cues.greet(aim, time.monotonic(), blocked, why="perk")
