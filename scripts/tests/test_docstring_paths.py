@@ -48,3 +48,12 @@ def test_plan_hb12_expression_docstrings_not_stale():
 
 
 test_expression_docstrings_not_stale = test_plan_hb12_expression_docstrings_not_stale
+
+def test_plan_hp12_no_missing_design_doc_pointers():
+    files = ["maipai_packages/web_search/search.py", "maipai_packages/pantry/__init__.py", "maipai_packages/language_coach/__init__.py",
+             "maipai_packages/interpreter/__init__.py", "scripts/measure_expr01.py"]
+    for name in files:
+        text = (HOST / name).read_text()
+        gone = [p for p in re.findall(r"\b(?:docs|body)/[\w./-]*\w", text) if not any((root / p).exists() for root in (REPO, HOST))]
+        assert not gone, f"{name} points at paths that are gone: {gone}"
+        assert "M-R2" not in (ast.get_docstring(ast.parse(text)) or ""), f"{name} names a plan item nobody can look up"

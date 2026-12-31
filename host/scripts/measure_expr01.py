@@ -1,4 +1,4 @@
-"""M-R2's simulator rows: cue to first state-feed delta, amplitude, peak velocity,
+"""The expression simulator rows: cue to first state-feed delta, amplitude, peak velocity,
 settling time, per primitive, on the Reachy Mini profile's expression column.
 
 Usage (against a running `reachy-mini-daemon --sim`, from host/)::

@@ -69,8 +69,7 @@ def should_search(text: str) -> bool:
     return bool(_EXPLICIT.search(text) or _RECENT.search(text) or _ROLE.search(text) or _CHANGING.search(text) or _YEAR_QUESTION.search(text))
 
 
-# Engines asked through the ddgs library, in tiers (owner decision 2026-12-08, from the research in
-# docs/design/web-search-engines.md). A question goes to the next healthy engine of the FIRST tier that has one, round-robin
+# Engines asked through the ddgs library, in tiers (owner decision 2026-12-08). A question goes to the next healthy engine of the FIRST tier that has one, round-robin
 # inside the tier, so Yahoo and Brave share the traffic; a lower tier is asked only while every engine above it is blocked or
 # used up for this question. Every ddgs engine is scraped and its parsers drift, so each attempt asks ONE named backend on a
 # FRESH DDGS instance and never "auto". Only names the installed ddgs registers are ever passed (an unregistered name makes
