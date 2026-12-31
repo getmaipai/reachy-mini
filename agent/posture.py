@@ -4,17 +4,19 @@ They are stored beside the kit (posture.json), so a robot that restarts, or star
 A setting Home never sent keeps its default, so an older Home changes nothing. A stored or sent mute that cannot be read
 counts as muted: the robot never opens its microphone on a guess.
 """
+import datetime
 import json
 import os
 
 MUTED_KEY = "robot.muted"
+QUIET_KEY = "robot.quiet_until"
 FILE = "posture.json"
 
 
 class Posture:
     def __init__(self, path, log=print):
         self.path, self.log = path, log
-        self.muted = False
+        self.muted, self.quiet_until = False, ""
         try:
             with open(path, encoding="utf-8") as handle:
                 stored = json.load(handle)
@@ -23,7 +25,7 @@ class Posture:
         except FileNotFoundError:
             return
         except (OSError, ValueError) as ex:
-            self.muted = True
+            self.muted, self.quiet_until = True, "unreadable"
             log(f"cannot read {path} ({type(ex).__name__}), so the robot stays muted. Turn Muted off in the robot's settings in MaiPai Home.")
             return
         self._take(stored)
@@ -31,9 +33,22 @@ class Posture:
     def _take(self, values):
         if MUTED_KEY in values:
             self.muted = values[MUTED_KEY] is not False
+        if QUIET_KEY in values:
+            until = values[QUIET_KEY]
+            self.quiet_until = until if isinstance(until, str) else "unreadable"
 
     def _stored(self):
-        return {MUTED_KEY: self.muted}
+        return {MUTED_KEY: self.muted, QUIET_KEY: self.quiet_until}
+
+    def quiet(self, now=None):
+        """True while the robot was told not to speak first. A time it cannot read counts as quiet, never as free to talk."""
+        if not self.quiet_until:
+            return False
+        try:
+            end = datetime.datetime.fromisoformat(self.quiet_until.replace("Z", "+00:00"))
+            return (now or datetime.datetime.now(datetime.timezone.utc)) < end
+        except (ValueError, TypeError):
+            return True
 
     def apply(self, values):
         """Take the settings Home sent and keep them. A key that is not there stays as it was. The names that changed."""

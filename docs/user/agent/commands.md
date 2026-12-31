@@ -27,3 +27,7 @@ If you pause in the middle of a thought, the robot gives one small, silent nod t
 Turn **Muted** on in the robot's settings in MaiPai Home, or say "mute yourself". The robot ends the conversation, lies down with its head lowered, and stops listening and looking: no wake word, no antenna touch and no look wakes it. Alarms and timers still sound, and a line you send it is spoken while it stays down.
 
 There is no spoken way back, because a muted robot hears nothing. Turn **Muted** off in MaiPai Home. The mute survives a restart, even with Home off. If the robot cannot read its saved state, it stays muted until you turn **Muted** off in MaiPai Home.
+
+## Asking for quiet
+
+Say "be quiet for 20 minutes". Until that time the robot does not speak first: it skips ordinary announcements and does not say that Home is back. You can still talk to it. Alarms, timers, safety alerts and urgent announcements still sound. "You can talk again" ends it early. The quiet time survives a restart. It needs a version of MaiPai Home that offers it.

@@ -1973,7 +1973,7 @@ class Companion:
             self.local.warm() if self.home_gone else self.local.close()
         if word == "back" and self.told_away:
             self.told_away = False
-            if not self.last_asleep:        # head down, it says nothing (owner, 2026-12-20: "I'm back" with its head down)
+            if not self.last_asleep and not self.posture.quiet():        # head down, it says nothing (owner, 2026-12-20: "I'm back" with its head down)
                 self.say_clip("brain.back")
 
     def reconnected(self):
@@ -1981,7 +1981,7 @@ class Companion:
             log("Home is back")
         if self.told_away:
             self.told_away = False
-            if not self.asked and not self.last_asleep:     # never over the person who just woke it, nor asleep
+            if not self.asked and not self.last_asleep and not self.posture.quiet():     # never over the person who just woke it, nor asleep
                 self.say_clip("brain.back")
         self.asked = False
         self.home_gone = False
@@ -2075,6 +2075,8 @@ class Companion:
             said = payload.get("text") if isinstance(payload, dict) else None
             if not (isinstance(said, str) and said.strip()):
                 return {"result": "refused:empty"}
+            if payload.get("urgent") is not True and self.posture.quiet():     # alarms have their own command and never ask
+                return {"result": "refused:quiet"}
             return self.announce(said.strip(), payload.get("urgent") is True)
         if kind == "notify_gesture":
             import notify_gesture
