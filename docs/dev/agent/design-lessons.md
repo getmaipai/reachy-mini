@@ -872,6 +872,7 @@ The robot spoke without being asked between 06:49Z and 06:55Z. The robot-side ch
 - 06:51:40Z and 06:52:21Z: Home reconnects, not wake words. Home closed the voice connection ("Home voice stopped"), the agent reconnected, and "Home is back" reopened the mic with no one speaking. Home was restarting twice in a minute.
 - Separate, still open: "awake but not moving for 10 s: restarting the conversation" (revive) reopens the mic with no wake word. It fired at 06:53:28 and again at 16:53:19 and 16:56:33Z with the robot idle.
 - So the robot-side causes are soft wakes (held 30 s after a close by `65cfa602`), Home reconnects, and revive. Home's follow-up listening was not seen in this window.
+- **Why a resting robot was "not moving" (2026-12-31, not yet proven on a robot).** A quiet wake ends the head-up rest. When Home said the words were not for the robot, the rest was not given back, so the head stopped swaying and `watch_motion` read a resting robot as frozen: it reopened the conversation with no wake word, and every third time lay down. That order (rest, quiet wake, drop) comes before about 112 of the 138 lines since 2026-12-28; about 20 are the intended resume after a restart. `soft_dropped` now gives the rest back with its first start time, so its 30 minute limit holds. Test: `test_soft_drop_keeps_rest.py`. Anything that ends a state for a trial must put that state back when the trial fails.
 
 ### Search, listening pose and speaker turns (2026-12-26)
 

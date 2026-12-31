@@ -1513,6 +1513,7 @@ class Companion:
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
         if self.posture.muted:
             return log(f"muted: not waking ({why}). Turn Muted off in the robot's settings in MaiPai Home.")
+        self.rest_before_soft = self.resting if why == "soft word" else None    # a dropped quiet wake goes back to it
         self._end_rest()
         mind_tap.event("sense", "wake", why)
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
@@ -1685,6 +1686,7 @@ class Companion:
         return self._app_state() in ("running", "starting")
 
     resting = None                # when rest began (time.monotonic): head up, conversation closed, watching for a look
+    rest_before_soft = None       # the rest a quiet wake interrupted, given back when Home says the words were not for the robot
     watcher = None                # stare_watch.py, running only while resting
     watcher_retry_at = 0.0
     rest_sway_at = 0.0
@@ -1884,6 +1886,8 @@ class Companion:
         log("the words were not for the robot: back to sleep, quietly")
         self.home.sleep()
         self.app_running = False
+        # Rest again from when it first began, or watch_motion takes the still head for a frozen robot and reopens the conversation.
+        self.resting, self.rest_before_soft = self.rest_before_soft, None
         self.cooldown = time.monotonic() + 2
         self._soft().quiet_until = 0.0      # the spotter's own 10 s quiet would ignore the next "Reachy" silently; the 2 s above covers echo
 
