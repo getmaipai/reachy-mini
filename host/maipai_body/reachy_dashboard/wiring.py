@@ -31,7 +31,7 @@ def wire_settings_backend(
 
     def service_state() -> dict[str, bool]:
         probe = Service(say=lambda _text: None)
-        # the dashboard is started by scripts/dashboard-run.sh, not by the MaiPai Local host's service, so it offers no install
+        # the dashboard is started by scripts/dashboard-run.sh, not by the own-AI host's service, so it offers no install
         return {"can_install": service and probe.system in ("mac", "linux") and not probe.file().exists()}
 
     backend.robot = robot  # the Home card of the settings page reads the robot from here

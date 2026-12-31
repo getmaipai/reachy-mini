@@ -21,7 +21,7 @@ FRONT = {
     "ai": {
         "title": "AI",
         "help": "Where should your robot do its thinking?",
-        "rows": [],  # the kit's mode card only: interpreter, language coach and web search need MaiPai Local, which is not available yet
+        "rows": [],  # the kit's mode card only: interpreter, language coach and web search need the Mini AI host, which is not available yet
         "controls": [],
     },
     "voice": {

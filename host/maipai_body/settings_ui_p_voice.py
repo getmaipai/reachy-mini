@@ -18,8 +18,8 @@ SET.push({id:'voice',page:'voice',label:'Voice',words:'voice speech speak talk l
 SET.push({id:'listening',page:'voice',label:'Listening engine',words:'listening hearing speech to text stt',x:['kit'],row:c=>vrow(T('Listening engine'),'mic',vEng(c.x.kit),()=>nav('ai',''),T('Not set'))});
 SET.push({id:'speaking',page:'voice',label:'Speaking engine',words:'speaking voice text to speech tts speaker',x:['kit'],row:c=>vrow(T('Speaking engine'),'vol',vEng(c.x.kit),()=>nav('ai',''),T('Not set'))});
 SET.push({id:'wakeword',page:'voice',label:'Wake word',words:'wake word phrase hey reachy name call listen',x:['kit'],row:c=>vrow(T('Wake word'),'mic',c.x.kit&&c.x.kit.brain&&c.x.kit.brain.mode?'Hey Reachy':(c.x.kit&&c.x.kit.brain?T(c.x.kit.brain.label):''),()=>nav('voice',''),T('Not set'))});
-/* the page is the kit's card: what listens, what speaks and where the wake word comes from in the robot's real mode. The voice list and the wake word maker below belong to MaiPai Local (not available yet) and are not reached from here. */
+/* the page is the kit's card: what listens, what speaks and where the wake word comes from in the robot's real mode. The voice list and the wake word maker below belong to the Mini AI host (not available yet) and are not reached from here. */
 PAGE2.voice=async v=>{const f=FRONT.voice;add(v,...lt(T(f.title),T(f.help)));await kitCard(v,'voice');const r=await api('/api/home'),k=r.ok&&r.d&&r.d.brain;if(k&&k.card)add(v,grp(null,rowEl({label:T('Wake word'),icon:'mic'})),h('p',{class:'sub'},T(k.card.wake)))};
-/* the wake word maker is the shared one (commons settings_ui/p_voice.py), for MaiPai Local when it is available */
+/* the wake word maker is the shared one (commons settings_ui/p_voice.py), for the Mini AI host when it is available */
 DETAIL['voice/wakeword']=wakeMakerView('voice');
 """

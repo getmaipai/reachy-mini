@@ -225,7 +225,7 @@ def _get_route(handler, path: str) -> bool:
         handler._send(200, pages.control_page(), "text/html; charset=utf-8")  # noqa: SLF001
         return True
     if path == "/brain":
-        # The Stock or Local Mini page needs MaiPai Local, which is not available yet; the mode is chosen on the Robot page.
+        # The Stock or Local Mini page needs the Mini AI host, which is not available yet; the mode is chosen on the Robot page.
         handler._send(200, pages.robot_page(), "text/html; charset=utf-8")  # noqa: SLF001
         return True
     if path == "/robot":

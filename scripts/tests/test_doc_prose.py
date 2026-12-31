@@ -11,5 +11,13 @@ class NoPlaceholders(unittest.TestCase):
         self.assertNotIn("name the files here", text)
 
 
+class NoLocalProduct(unittest.TestCase):
+    def test_plan_dc4_no_maipai_local_product_name(self):
+        files = [REPO / "docs/decisions/0005-name-the-parts-and-hold-the-full-release.md", REPO / "docs/design/decisions.md",
+                 *sorted((REPO / "host/maipai_body").rglob("*.py"))]
+        named = [p.relative_to(REPO).as_posix() for p in files if "MaiPai Local" in p.read_text()]
+        self.assertEqual(named, [])
+
+
 if __name__ == "__main__":
     unittest.main()
