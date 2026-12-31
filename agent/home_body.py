@@ -24,6 +24,7 @@ import head_control
 import gaze as gaze_mod
 from maipai_bot_host.presence import idle_gaze
 from maipai_bot_host.presence.approach import ApproachDetector
+from maipai_bot_host.presence.enter_leave import EnterLeave
 from maipai_bot_host.presence.antenna_signs import REST as SIGN_REST, AntennaSigns
 import posture
 from maipai_bot_host.aim import AimLimits, Pose, parse_aim, picture_query
@@ -217,6 +218,7 @@ class SmileReader:
 
 
 APPROACH_READ_S = 1.0      # robot setting AGENT_APPROACH: one face read this often, never faster
+ENTER_WIDTH, LEAVE_WIDTH = 0.12, 0.07   # face width as a share of the picture: in at the first, out under the second (unmeasured)
 
 
 def face_width(detector, frame):
@@ -230,9 +232,18 @@ def approach_watch(read_width, stopping):
     Reads stop while the computer is warm. A picture that cannot be read is skipped."""
     import thermal_shed
     detector = ApproachDetector()
+    # One over the width stands in for distance: a face half as wide is about twice as far.
+    visit = EnterLeave(near_m=1.0 / ENTER_WIDTH, far_m=1.0 / LEAVE_WIDTH)
     while not stopping.wait(APPROACH_READ_S):
         try:
-            if thermal_shed.SHED.vision_hz >= 5.0 and detector.update(time.monotonic(), read_width()):
+            if thermal_shed.SHED.vision_hz < 5.0:
+                continue
+            width, now = read_width(), time.monotonic()
+            for edge in visit.update(now, 1.0 / width if width else None):
+                print(f"{time.strftime('%H:%M:%S')} approach: somebody {'came close' if edge == 'enter' else 'left'}", file=sys.stderr, flush=True)
+                if edge == "leave":
+                    detector.reset()    # the next person needs their own growth
+            if detector.update(now, width):
                 print(f"{time.strftime('%H:%M:%S')} approach: somebody is walking up", file=sys.stderr, flush=True)
                 perk_antennas()
         except Exception as exc:
@@ -1901,7 +1912,7 @@ def main():
         look_reads = None         # ... with the thread that reads the faces for it
         gaze = gaze_mod.Gaze(now=time.monotonic() * TIME_SCALE)      # slow looks about while awake and idle
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
-        head_owner = head_control.HeadController(hold, move_head, aim)    # every head move is asked of it
+        head_owner = head_control.HeadController(hold, move_head, aim, arbiter=head_control.arbiter())    # every head move is asked of it
         heard_yaw = None          # where the last voice came from, until we have looked for its owner
         next_face_at = 0.0
         scan_from = time.monotonic() + SCAN_AFTER_WAKE_S

@@ -958,3 +958,14 @@ When awake idle is quiet, thermal shedding now halves the auto-sleep quiet windo
 ## Posture settings from Home (not yet proven on a robot)
 
 `posture.py` keeps `robot.muted`, `robot.quiet_until` and `robot.liveliness` in `posture.json` beside the kit, so a restart keeps them. A mute that cannot be read stays on. Muting waits a few seconds for the reply that confirms it, then lies the robot down. Quiet refuses only non-urgent `announce` commands on the robot: offers and notices carry no urgency, so Home holds those back. The body helper reads liveliness when it starts and takes changes live.
+
+## Three motion rules wired but not proven on a robot (2026-12-31)
+
+All three are off by default. Still to measure:
+
+- `AGENT_MOTION_ORDER`: the 2 second hold, and which moves get refused in a real conversation. The daemon's recorded moves skip the order, and the agent and the body helper each keep their own.
+- `AGENT_LEARNED_UP`: false holds while the robot's own head moves. A still reading away from the rest becomes the new rest only after 3 seconds, so a steady hand is not learned at once.
+- `AGENT_STALL_RELEASE`: whether 25 degrees and 5 seconds fit this head, and what `enable_motors` does after the head sagged. Nothing turns torque back on until the head reads within 0.1 rad of its command.
+
+The face widths behind the came close and left notes (`AGENT_APPROACH`) are guesses too.
+

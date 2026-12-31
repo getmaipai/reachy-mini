@@ -206,9 +206,25 @@ class Watch(_shared.HandlingWatch):
                          quiet_until=lambda: _quiet_until, quiet=lambda seconds, now: quiet(seconds, now), log=log, loud=loud,
                          feel_s=FEEL_S, wake_quiet_s=WAKE_QUIET_S, rate_s=RATE_S)
         self.own = own or OwnMotion()
+        self.rest_axis = None       # AGENT_LEARNED_UP=1: which way is up as this robot sits, learned while still
+        if os.environ.get("AGENT_LEARNED_UP", "").strip() == "1":
+            from maipai_bot_host.presence.rest_axis import RestAxis
+            self.rest_axis = RestAxis()
 
     def step(self, state, reading, rpy, now):
-        return self.observe(reading, rpy, now, own=self.own.update(state, rpy, now), motors=_motors(state))
+        own = self.own.update(state, rpy, now)
+        if self.rest_axis is not None:
+            self._learned_lift(reading, rpy, now, own)
+        return self.observe(reading, rpy, now, own=own, motors=_motors(state))
+
+    def _learned_lift(self, reading, rpy, now, own):
+        """A pull away from the learned rest holds the body still, like a first sign. It never turns a motor off or on."""
+        if reading is None or rpy is None or None in rpy:
+            return
+        lifting = self.rest_axis.observe(self.to_body(reading, rpy), now).lifting
+        if lifting and not own and not self._held() and now >= self._quiet_until():
+            self._feel_until = now + self.feel_s      # the shared watch clears the flag when this runs out
+            self._set_feel(True)
 
 
 def start(get_json, post, play, log, clips_dir="", busy=lambda: False, loud=lambda: False, home_dir="", live=None,

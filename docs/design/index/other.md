@@ -43,8 +43,8 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/governed_daemon.py` (788): The one place every Reachy motor command passes, inside Pollen's daemon. governor.sh installs it.
 - `agent/governor.sh` (99): put the one motion governor (governed_daemon.py) inside Pollen's daemon, where every motor command ends, so no
 - `agent/hand_gestures.py` (23): HUM-95: a wave greets back and an open palm holds the robot still. Off until Home turns on robot.hand_gestures
-- `agent/handling_watch.py` (322): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
-- `agent/head_control.py` (11): The one owner of the head: commons `maipai_bot_host.presence.head_owner` (capability humane_motion). Re-export
+- `agent/handling_watch.py` (338): Fallen or carried: read the IMU ten times a second, take the torque off when someone picks the robot up, and p
+- `agent/head_control.py` (19): The one owner of the head: commons `maipai_bot_host.presence.head_owner` (capability humane_motion). Re-export
 - `agent/home*` (11 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (18): The shape of this robot's moves: only the seam. Head leads, body follows, eased curves, the dip and the antenn
 - `agent/install.sh` (151): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
@@ -73,6 +73,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/smile_reflex.py` (25): HUM-72 smile gate, Reachy's body seam. The gate and the settings rule are commons (maipai_bot_host.presence.sm
 - `agent/sound_out.py` (102): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
 - `agent/speaker.py` (28): The one owner of the speaker on this robot: only the lease file and the sink. The priority policy (safety line
+- `agent/stall_watch.py` (46): Torque release for a head that stands far from its command (commons presence/stall_release). AGENT_STALL_RELEA
 - `agent/stare*` (4 files, .py, .sh): Set up look to wake on the robot: a small Python venv with mediapipe and the face landmarker model. (first: `stare-setup.sh`)
 - `agent/startup_lockout.py` (29): Keep Pollen's chat app from ever starting in a MaiPai mode (Home, Mini, your own AI).
 - `agent/survey.py` (16): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
@@ -121,7 +122,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
 - `agent/tests/stand_ins.py` (19): A stand-in Home must not sit on a port the robot reads as leased.
-- `agent/tests/test*` (190 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (191 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header

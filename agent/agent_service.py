@@ -453,6 +453,33 @@ def note_bearing(now, state):
     wake_bearing.sample(wake_bearing.ReachyDoa(lambda: state), BEARINGS, now, tries=1)
 
 
+def motor_torque(ids, on):
+    """Torque on or off for the named motors, through the robot SDK (the daemon has no per-motor call)."""
+    code = ("from reachy_mini import ReachyMini\n"
+            "with ReachyMini(connection_mode='localhost_only', media_backend='no_media', log_level='ERROR') as r:\n"
+            f"    r.{'enable' if on else 'disable'}_motors(ids={list(ids)!r})\n")
+    subprocess.Popen([daemon_link.apps_python(), "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def state_hook():
+    """What each daemon state reading feeds: the bearing history, and the stall release when AGENT_STALL_RELEASE=1."""
+    if os.environ.get("AGENT_STALL_RELEASE", "").strip() != "1":
+        return note_bearing
+    import stall_watch
+
+    def change(ids, on):
+        log(f"stall release: torque {'back on' if on else 'off'} for {', '.join(ids)}")
+        motor_torque(ids, on)
+
+    watch = stall_watch.StallWatch(lambda ids: change(ids, False), lambda ids: change(ids, True), handling_watch.blocked)
+
+    def use(now, state):
+        note_bearing(now, state)
+        watch.observe(state)
+
+    return use
+
+
 TOUCH = startup_lockout.TouchDetector()    # the kit's own antenna-touch reading, used in Home mode where the daemon's is switched off
 
 
@@ -1222,7 +1249,7 @@ class Companion:
     home_gone = False                 # the last thing known about Home: not answering
     check_away = False                # the check-in itself found Home gone, so it will also say when it is back
     swayed_until = 0.0                # monotonic time the last sway move ends
-    head = head_control.HeadController(head_control.NeverHolding, None, (0.0, 0.0))    # the head's one owner, asked for the sway
+    head = head_control.HeadController(head_control.NeverHolding, None, (0.0, 0.0), arbiter=head_control.arbiter())    # the head's one owner, asked for the sway
     looking = False                   # True while a look-around runs: the wake listener keeps listening then
     soft_check_open = False
     _worker_lock = threading.Lock()
@@ -3095,7 +3122,7 @@ def main():
 
     comp.handling = handling_watch.start(get_json, post, play_async, log, os.path.join(KIT, "clips"), busy=lambda: carry_line_must_wait(comp), loud=speaker.DEFAULT.busy,
                                         home_dir=os.path.join(KIT, "home-clips"), live=live_handling_line,
-                                        speaking=lambda: speaker.DEFAULT.holder_prio() is not None, on_state=note_bearing,
+                                        speaking=lambda: speaker.DEFAULT.holder_prio() is not None, on_state=state_hook(),
                                         sleeping=lambda: bool(AGENT_STATE.get("asleep")))
     preload_lines(os.path.join(KIT, "clips", clip) for clip in handling_watch.CLIPS["carry"] + handling_watch.CLIPS["help"])
     clips = None
