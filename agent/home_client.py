@@ -44,6 +44,7 @@ from maipai_bot_host.speech.duplex import DuplexClient, DuplexFault, DuplexHandl
 from maipai_bot_host.presence.overheard_wire import OverheardClip, send as send_overheard
 
 from maipai_bot_host.presence import source_feed
+from maipai_bot_host.presence.habituation import SoundHabituation
 from maipai_bot_host.presence.handling_reaction import OwnMotion
 from maipai_bot_host.speech import duplex_wire
 from maipai_bot_host.presence.source_feed import CLIP_MAX_S, CLIPS_PER_SESSION  # noqa: F401  (the tests read them here)
@@ -345,6 +346,8 @@ class BodyFeatures(body_features.BodyFeatures):
         self.reflex_done = False        # this loud stretch already earned its glance (or could not)
         self.last_burst_log = -1e9      # when the last burst line was printed
         self.last_reflex = -1e9         # when the last glance toward a sound was sent
+        self.habituation = SoundHabituation()   # a side that keeps making noise stops being news
+        self.stale_side = False         # the current loud stretch comes from such a side
 
     def on_poll(self, now, doa, full, mic_active, own_voice, loud=False, impulse=False, burst=None):
         """One direction poll: re-arm on silence, record a fresh reading, maybe turn early. Pure of the clock."""
@@ -367,6 +370,7 @@ class BodyFeatures(body_features.BodyFeatures):
         if loud and self.loud_onset is None:
             self.loud_onset = now
             self.stretch_onset, self.stretch_reacted = now, False
+            self.stale_side = False
         try:
             self.head_deg = math.degrees(float(full["head_pose"]["yaw"]))
         except (KeyError, TypeError, ValueError):
@@ -386,7 +390,8 @@ class BodyFeatures(body_features.BodyFeatures):
             heard = head_target_deg(bearing, full, True)
             if heard is not None:
                 self.sound_direction = (now, heard)
-            if not self.reflex_done and now >= self.turning_until and now - self.last_reflex >= SOUND_REFLEX_GAP_S:
+                self.stale_side = not self.habituation.note(now, math.radians(heard))
+            if not self.stale_side and not self.reflex_done and now >= self.turning_until and now - self.last_reflex >= SOUND_REFLEX_GAP_S:
                 self.reflex_done = True
                 self.stretch_reacted = True
                 self.last_reflex = now
@@ -431,7 +436,9 @@ class BodyFeatures(body_features.BodyFeatures):
         """A clap, a door or a laugh just ended. The antennas answered it at its onset, or answer it now."""
         if getattr(self, "stretch_reacted", False):
             return "answered at its onset"
-        if now - self.last_reflex < SOUND_REFLEX_GAP_S:
+        if getattr(self, "stale_side", False):
+            why = "this side keeps making noise"
+        elif now - self.last_reflex < SOUND_REFLEX_GAP_S:
             why = "too soon after the last one"
         elif self.turning_until > getattr(self, "stretch_onset", now):
             why = "the body was moving"
