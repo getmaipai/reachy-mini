@@ -12,7 +12,8 @@ import sys
 import threading
 import time
 import urllib.error
-import urllib.request
+
+from maipai_bot_host.link.signed_request import signed_request
 
 KIT = os.path.expanduser("~/maipai-agent")
 ON_FLAG = os.path.join(KIT, "follow-reactions")
@@ -56,17 +57,10 @@ class Home:
 
     def call(self, wav=None):
         """(status, body). wav=None asks whether to listen; otherwise it sends one clip."""
-        base = self.voice.base
-        headers = {"Origin": base, "Cookie": self.voice.sign_in()}
-        if wav is not None:
-            headers["Content-Type"] = "audio/wav"
-        request = urllib.request.Request(base + PATH, data=wav, method="GET" if wav is None else "POST", headers=headers)
         try:
-            with urllib.request.urlopen(request, timeout=5, context=self.pair.ssl_context()) as response:
-                return response.status, response.read()
+            return signed_request(self.voice, self.voice.base, PATH, data=wav, method="GET" if wav is None else "POST",
+                                  content_type=None if wav is None else "audio/wav", timeout=5, context=self.pair.ssl_context())
         except urllib.error.HTTPError as exc:
-            if exc.code == 401:
-                self.voice.cookie = None      # the sign-in ran out: the next call signs in again
             return exc.code, b""
 
 

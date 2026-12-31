@@ -13,6 +13,7 @@ from pathlib import Path
 
 import home_ports
 from maipai_bot_host.link import pairing_flow, plain_sender
+from maipai_bot_host.private_file import keep_backup, write_private
 
 URL_ENV = 'AGENT_HOME_URL'   # agent.env on the robot; HOME_URL is still read for the Mac bridge
 OLD_URL_ENV = 'HOME_URL'
@@ -131,21 +132,7 @@ def session_cookie(base: str | None = None, device_token: str = '') -> str:
 
 def save_token(device_token: str, path: Path | None = None) -> Path:
     """Write the device token to the config folder, readable by this user only."""
-    target = path or token_path()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(device_token)
-    target.chmod(0o600)
-    return target
-
-
-def keep_backup(path: Path) -> Path | None:
-    """Copy a file that is about to be replaced to <name>.bak (same mode, this user only); None when there is nothing to keep."""
-    if not path.is_file():
-        return None
-    backup = path.with_name(path.name + '.bak')
-    backup.write_bytes(path.read_bytes())
-    backup.chmod(0o600)
-    return backup
+    return write_private(path or token_path(), device_token)
 
 
 def pending_path() -> Path:

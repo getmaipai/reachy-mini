@@ -4,29 +4,18 @@ Waiting for the floor, urgent cut-in and the wav length are commons (maipai_bot_
 announce_speech). This file holds what is Reachy's: fetching the speech from Home signed in as this robot, and the speaker.
 """
 import json
-import urllib.error
-import urllib.request
 
 import home_pair
 import speaker
 from maipai_bot_host.link import announce_speech as _shared
+from maipai_bot_host.link.signed_request import signed_request
 from maipai_bot_host.link.announce_speech import ACK_WAIT_S, MAX_S, TRY_S, WAIT_S, seconds_of  # noqa: F401  (the tests read these here)
 
 
 def fetch(session, text):
     """The wav for a line, from Home, signed in as this robot (blocking). A lapsed sign-in is renewed once."""
-    for attempt in (1, 2):
-        cookie = session.cookie or session.sign_in()
-        target = session.ports.base_for("voice")
-        request = urllib.request.Request(f"{target}/api/tts", data=json.dumps({"text": text}).encode(), method="POST",
-                                         headers={"Content-Type": "application/json", "Origin": target, "Cookie": cookie})
-        try:
-            with urllib.request.urlopen(request, timeout=30, context=home_pair.ssl_context()) as response:
-                return response.read()
-        except urllib.error.HTTPError as exc:
-            if exc.code != 401 or attempt == 2:
-                raise
-            session.cookie = None
+    return signed_request(session, session.ports.base_for("voice"), "/api/tts", data=json.dumps({"text": text}).encode(), method="POST",
+                          content_type="application/json", timeout=30, context=home_pair.ssl_context())[1]
 
 
 def say(text, urgent, fetch, sound, spk=None, **kw):

@@ -9,13 +9,13 @@ the voltage and is marked estimated.
 import os
 from maipai_bot_host import mind_tap
 import threading
-import urllib.request
 import time
 
 from maipai_bot_host import health_record as _health
 from maipai_bot_host import identity
 from maipai_bot_host import power_panel
 from maipai_bot_host.link import state_frame
+from maipai_bot_host.link.signed_request import signed_request
 from maipai_bot_host.link.state import StateReporter
 from maipai_bot_host.system_reading import System  # noqa: F401  (agent_service reads it here)
 
@@ -175,8 +175,5 @@ class Reporter:
 
     def _put(self, body):
         import home_pair
-        cookie = self.session.cookie or self.session.sign_in()
-        target = self.session.ports.base_for("control")
-        request = urllib.request.Request(f"{target}/api/devices/me/state", data=body, method="PUT", headers={
-            "Content-Type": "application/json", "Origin": target, "Cookie": cookie})
-        urllib.request.urlopen(request, timeout=8, context=home_pair.ssl_context()).close()
+        signed_request(self.session, self.session.ports.base_for("control"), "/api/devices/me/state", data=body, method="PUT",
+                       content_type="application/json", timeout=8, context=home_pair.ssl_context())
