@@ -2571,6 +2571,9 @@ class Companion:
                     pass
             elif line.startswith("BUSY"):
                 self.stats().busy_open()
+            elif line.startswith("RING"):
+                heard = BEARINGS.samples[-1] if BEARINGS.samples else None      # (when, degrees to face, speech flag)
+                log("a phone seems to be ringing" + (f", sound at {heard[1]:.0f} degrees" if heard else ""))
 
     def take_names(self, now, waiting):
         """Soft wake word lines from the listener (NAME <score>): act on one when the robot waits, and count and log each one it drops.
@@ -3012,6 +3015,43 @@ def touch_watch(comp):
         time.sleep(TOUCH_POLL_S)
 
 
+def head_pat_step(comp, pats, path):
+    """One head pose reading while awake. Speech wobble, face tracking and a conversation all move the head, so they hold the rule."""
+    if AGENT_STATE.get("asleep"):
+        pats.forget()
+        return None
+    held = bool(GUARD.faulted or comp.handled or (comp.home is not None and comp.home.active) or speaker.DEFAULT.holder_prio() is not None)
+    verdict = pats.update(get_json(path, timeout=1) or {}, held)
+    if verdict is None:
+        return None
+    log(f"head pat: {verdict}")
+    if verdict != "enough":
+        note_pat()
+    if verdict == "content":
+        comp.chirp("petted")
+    return verdict
+
+
+def head_pat_watch(comp):
+    """AGENT_HEAD_PAT=1: a stroke on the head counts as care, like an antenna push."""
+    try:
+        import head_pats
+        pats = head_pats.HeadPats()
+    except Exception as ex:      # an older shared package has no rule: the robot runs without head pats
+        return log(f"head pats are off: {ex}. Run install.sh again to update the shared package.")
+    failing = False
+    while True:
+        try:
+            head_pat_step(comp, pats, head_pats.PATH)
+            failing = False
+        except Exception as ex:      # a pat is extra and never stops the robot
+            if not failing:
+                log(f"head pats: could not read the head: {type(ex).__name__}: {ex}")
+            failing = True
+            time.sleep(5)
+        time.sleep(head_pats.POLL_S)
+
+
 class ReadyGate:
     """Says once per app start that the robot can hear you.
 
@@ -3239,6 +3279,8 @@ def main():
         comp.start_home_channel()
         comp.start_home_report()
         threading.Thread(target=touch_watch, args=(comp,), name="touch-watch", daemon=True).start()
+        if setting("AGENT_HEAD_PAT", 0):
+            threading.Thread(target=head_pat_watch, args=(comp,), name="head-pat", daemon=True).start()
         if setting("AGENT_LOCAL_COMMANDS", 0):
             try:
                 import local_commands

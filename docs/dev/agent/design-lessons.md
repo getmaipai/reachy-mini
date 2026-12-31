@@ -982,3 +982,10 @@ The face widths behind the came close and left notes (`AGENT_APPROACH`) are gues
 - `system/hang-guard.py` wraps the service: each main-thread sleep re-arms a `faulthandler` timer (C level, so it fires even when Python is stuck), and checks the process's resident memory. The 180 s and 1024 MB defaults are not measured on a robot; check `agent.log` for false ends.
 - The service's children no longer inherit the kit lock, so a left-behind wake listener cannot block the next start.
 - Port rules load before the network through `maipai-boot-rules.service`, which needs root helper version 6 and `.ports-confirmed`; the unit is written at the next `20-ports.sh apply` after both. The egress rules stay on the boot job: they name the tailscale cgroup, which does not exist that early.
+
+## Head pats and a ringing phone (2026-12-31, off by default, not tried on a robot)
+
+`AGENT_HEAD_PAT=1` polls `head_pose` against `target_head_pose` ten times a second (`head_pats.py`, rule in commons `presence.head_pat`). The daemon adds speech wobble and face tracking after the target, so the rule is held while the speaker is leased or a conversation is open. Unknown until a robot run: how far the head sags from its target at rest (a steady sag of 0.05 rad or more means no stroke ever releases) and what the polling costs.
+
+`AGENT_FIND_PHONE=1` runs `speech.ringing_phone` inside `wake_listener.py`, the microphone's owner while the robot waits, so nothing is heard during a conversation or with the wake word off. It only logs. Still to build: a spoken request and turning to the sound. Count hits and false alarms in real rooms first.
+

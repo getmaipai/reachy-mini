@@ -143,6 +143,13 @@ def main():
     stats = os.environ.get("AGENT_LISTENER_STATS") == "1"
     blocks, stats_at, name_at = 0, time.monotonic(), 0.0
     words = media_words.Words()      # HUM-97, off unless Home turned it on
+    phone = None
+    if os.environ.get("AGENT_FIND_PHONE") == "1":
+        try:
+            from maipai_bot_host.speech.ringing_phone import RingingPhoneDetector
+            phone = RingingPhoneDetector()
+        except Exception as exc:       # an extra: it never costs the wake word
+            print(f"phone finding is off: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
     voiced, bursts = None, wake_stats.Bursts()      # counts speech-like bursts for the hourly stats; keeps no audio
     try:
         import overheard_keeper as _ok
@@ -188,6 +195,13 @@ def main():
                 except Exception as exc:
                     voiced = None
                     print(f"speech counters are off: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+            if phone is not None:
+                try:
+                    if phone.accept(block):
+                        print("RING", flush=True)
+                except Exception as exc:
+                    phone = None
+                    print(f"phone finding is off: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
             if keeper is not None:
                 try:
                     keeper.add(block, time.monotonic())
