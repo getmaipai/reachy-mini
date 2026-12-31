@@ -228,6 +228,11 @@ class BodyFeatures(body_features.BodyFeatures):
         if self.proc and self.proc.poll() is None:
             self._enqueue(json.dumps(line) + "\n")
 
+    def set_liveliness(self, level):
+        """The body helper reads the saved level when it starts, so only a running one is told."""
+        if self.proc and self.proc.poll() is None:
+            self._enqueue(json.dumps({"command": "liveliness", "level": level}) + "\n")
+
     def set_smile_reflex(self, on):
         type(self).smile_reflex = bool(on)
         if self.proc and self.proc.poll() is None:
@@ -1858,7 +1863,7 @@ def apply_features(body, data):
     if "stare" in data:
         on, sensitivity = data["stare"]
         body.set_stare(on and not type(body).camera_off, sensitivity)
-    for name in ("hand_gestures", "gaze_interest", "smile_reflex", "follow_gaze"):
+    for name in ("hand_gestures", "gaze_interest", "smile_reflex", "follow_gaze", "liveliness"):
         if name in data:
             getattr(body, "set_" + name)(data[name])
 

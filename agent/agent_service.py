@@ -1273,6 +1273,8 @@ class Companion:
     def posture_settings(self, values):
         """What Home says about how to sit (posture.py), kept across a restart."""
         changed = self.posture.apply(values)
+        if posture_store.LIVELINESS_KEY in changed and self.home is not None:
+            self.home.features({"liveliness": self.posture.liveliness})
         if posture_store.MUTED_KEY in changed:
             self.muted_at, self.mute_retry_at = time.monotonic() if self.posture.muted else None, 0.0
             log("muted: lying down, microphone and camera off" if self.posture.muted else "unmuted: listening again")
@@ -2307,7 +2309,7 @@ class Companion:
     def _sway(self):
         """A slow look to one side and then the other while waiting: never sitting up frozen."""
         import thermal_shed
-        if self.handled or thermal_shed.SHED.idle_still:
+        if self.handled or thermal_shed.SHED.idle_still or self.posture.liveliness == "still":
             return
         try:
             if self.sway is None:

@@ -10,13 +10,15 @@ import os
 
 MUTED_KEY = "robot.muted"
 QUIET_KEY = "robot.quiet_until"
+LIVELINESS_KEY = "robot.liveliness"
+LEVELS = ("still", "calm", "lively")     # how much it moves on its own; calm is how it moves without the setting
 FILE = "posture.json"
 
 
 class Posture:
     def __init__(self, path, log=print):
         self.path, self.log = path, log
-        self.muted, self.quiet_until = False, ""
+        self.muted, self.quiet_until, self.liveliness = False, "", "calm"
         try:
             with open(path, encoding="utf-8") as handle:
                 stored = json.load(handle)
@@ -36,9 +38,12 @@ class Posture:
         if QUIET_KEY in values:
             until = values[QUIET_KEY]
             self.quiet_until = until if isinstance(until, str) else "unreadable"
+        if LIVELINESS_KEY in values:
+            level = values[LIVELINESS_KEY]
+            self.liveliness = level if level in LEVELS else "calm"
 
     def _stored(self):
-        return {MUTED_KEY: self.muted, QUIET_KEY: self.quiet_until}
+        return {MUTED_KEY: self.muted, QUIET_KEY: self.quiet_until, LIVELINESS_KEY: self.liveliness}
 
     def quiet(self, now=None):
         """True while the robot was told not to speak first. A time it cannot read counts as quiet, never as free to talk."""

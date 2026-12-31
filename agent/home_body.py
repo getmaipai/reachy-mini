@@ -23,6 +23,7 @@ import home_hold
 import head_control
 import gaze as gaze_mod
 from maipai_bot_host.presence import idle_gaze
+import posture
 from maipai_bot_host.aim import AimLimits, Pose, parse_aim, picture_query
 import humane_move
 import motion_gate
@@ -917,6 +918,17 @@ def follow(yaw, pitch):
     return True
 
 
+POSTURE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), posture.FILE)
+_liveliness = "calm"       # robot.liveliness: still (breathe only), calm, or lively (wider moves, twice as often)
+LIVELY_SIZE, LIVELY_PACE = 1.5, 2.0      # the shared idle layer's steps from calm to lively (bot-host expression/idle)
+
+
+def set_liveliness(level):
+    global _liveliness
+    if level in posture.LEVELS:
+        _liveliness = level
+
+
 def idle_at(move_class, create_head_pose, yaw, pitch):
     """What the robot does between moves, around where it is looking: it breathes, shifts a little, and tires when nothing happens.
 
@@ -948,7 +960,8 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             """0 between bursts, rising and falling smoothly (no jump, no speed at either end) inside one."""
             while self._cursor < t + IDLE_BURST_S:
                 self._bursts.append((self._cursor, self._cursor + IDLE_BURST_S))
-                self._cursor += IDLE_BURST_S + random.uniform(*IDLE_REST_S) / TIME_SCALE
+                pace = LIVELY_PACE if _liveliness == "lively" else 1.0
+                self._cursor += IDLE_BURST_S + random.uniform(*IDLE_REST_S) / pace / TIME_SCALE
             self._bursts = [b for b in self._bursts if b[1] > t - 1.0]
             for start, end in self._bursts:
                 if start <= t < end:
@@ -972,13 +985,15 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             import thermal_shed
             hot_still = thermal_shed.SHED.idle_still
             lift, sway = (0.0, 0.0) if hot_still else self._breath.at(t, tired=tiredness())
+            size = {"still": 0.0, "lively": LIVELY_SIZE}.get(_liveliness, 1.0)
+            sway *= size
             if self._sway is None:
                 self._sway = sway
             elif time.monotonic() >= _speech_until:
                 self._sway += max(-dt * SWAY_CATCH_RAD_S, min(dt * SWAY_CATCH_RAD_S, sway - self._sway))
             sway = self._sway
             tired = self._breath.tired                  # kept when hot: a jump to the tired pose would be a sudden droop
-            env *= 0.0 if hot_still else 1.0 - tired    # the small shifts die down as it tires, and stop when hot
+            env *= 0.0 if hot_still else size * (1.0 - tired)    # the small shifts die down as it tires, and stop when hot
             ramp = max(0.0, min(1.0, t / 3.0))          # antennas glide from where the last move left them to the rest angle
             wave = lambda hz, phase=0.0: math.sin(2 * math.pi * hz * u + phase)
             pose = create_head_pose(
@@ -1570,7 +1585,7 @@ TIME_SCALE = float(os.environ.get("AGENT_TIME_SCALE", "1") or 1)    # tests only
 
 def idle_gaze_step(gaze, cues, hold, aim, now, busy, interest_on=False, idle_still=False):
     """Start a slow look about when the robot is awake and idle: no face held, nothing under way. True when one started."""
-    if idle_still or interest_on or busy or cues.active() or hold.holding(now) or room_is_empty():        # interest_on (robot.gaze_interest, HUM-95): no random look about or look back to an empty place
+    if idle_still or _liveliness == "still" or interest_on or busy or cues.active() or hold.holding(now) or room_is_empty():        # interest_on (robot.gaze_interest, HUM-95): no random look about or look back to an empty place
         return False
     started = []
     seam = gaze_mod.ReachyGaze(lambda _kind, yaw, seconds: started.append(cues.start("about", yaw, aim, now, hold=seconds) is None))
@@ -1604,6 +1619,7 @@ def main():
     if os.environ.get("AGENT_WAKE_STARE") == "1":
         stare_on.set()
         stare_level[0] = os.environ.get("AGENT_WAKE_STARE_SENSITIVITY") or "medium"
+    set_liveliness(posture.Posture(POSTURE_PATH, log=lambda line: print(line, file=sys.stderr, flush=True)).liveliness)
     follow_on = threading.Event()     # robot.follow_gaze (HUM-84), off unless Home turned it on
     follow = {"picture": False, "quiet": {}}
     if os.environ.get("AGENT_FOLLOW_GAZE"):
@@ -1648,6 +1664,8 @@ def main():
                     quiet = item.get("quiet")
                     follow["quiet"] = quiet if isinstance(quiet, dict) else {}
                     (follow_on.set if item.get("on") is True else follow_on.clear)()
+                elif item.get("command") == "liveliness":
+                    set_liveliness(item.get("level"))
                 elif item.get("command") == "look_now":
                     turned.set()
                     look_now.set()

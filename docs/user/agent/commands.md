@@ -31,3 +31,7 @@ There is no spoken way back, because a muted robot hears nothing. Turn **Muted**
 ## Asking for quiet
 
 Say "be quiet for 20 minutes". Until that time the robot does not speak first: it skips ordinary announcements and does not say that Home is back. You can still talk to it. Alarms, timers, safety alerts and urgent announcements still sound. "You can talk again" ends it early. The quiet time survives a restart. It needs a version of MaiPai Home that offers it.
+
+## How much the robot moves
+
+Choose **How much the robot moves** on the robot's page in MaiPai Home. **Calm** is the default and is how the robot moves without the setting. **Still** stops the small glances and the antenna sway; it still breathes, and it still turns to you when you speak. **Lively** makes the small moves wider and twice as frequent. The choice survives a restart.
