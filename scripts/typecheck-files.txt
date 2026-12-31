@@ -1,0 +1,4 @@
+# Reachy hardware contracts and configuration. Expand as host modules are qualified.
+host/maipai_body/bodies/reachy_mini/profile.py
+host/maipai_body/bodies/reachy_mini/audio_config.py
+host/maipai_body/bodies/reachy_mini/envelope.py
