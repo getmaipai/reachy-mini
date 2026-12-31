@@ -45,7 +45,7 @@ Reachy also watches how warm each motor is. When a motor reaches 60 C, every mot
 
 Here is what a person sees and hears as the computer warms up. At about 70 C it says one short line that it is getting warm, and it does not repeat that line while it stays warm; it can say it again after it has cooled. Its eyes stay as they are. At about 85 C, or whenever the computer's own firmware starts slowing the processor for heat, its eyes turn red and pulse, the same look it uses for a stuck motor. With MaiPai Home answering, the robot's card shows the heat level, the temperature and whether it is in that red fault state.
 
-- **Lights the Reachy Eyes.** White when idle, blue-green when listening, a color for each feeling. The eyes dim in a dark room.
+- **Lights the Reachy Eyes.** White when idle, blue-green when listening, a color for each feeling. As it wakes it blinks until its camera can see (about 15 seconds at most, in a dark room). The eyes dim in a dark room.
 
 ## Tells you when something is wrong
 

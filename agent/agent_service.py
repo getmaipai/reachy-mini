@@ -81,6 +81,7 @@ import safety_alarm
 import wake_first
 import camera_light
 import care_mood_unit
+import vision_ready
 import thermal_shed
 import home_report
 SOFT_WORD_MODE = home_report.soft_word_mode(setting("AGENT_SOFT_WORD_MODE", ""), SOFT_WORD_HEAD, os.path.join(KIT, "models"))
@@ -3302,6 +3303,7 @@ def main():
     media_on = False
 
     overlay = None          # dict(look, until, ops, t0, fam)
+    waking = None           # vision_ready.Waking: blinking until the camera sees
     convo = None            # ("listen"|"think"|"speak", until)
     next_blink = time.monotonic() + random.uniform(1, 12)
     party_step = 0.0
@@ -3341,10 +3343,11 @@ def main():
                     log(f"{'ASLEEP' if now_asleep else 'AWAKE'} (pitch {pitch:.2f}, z {z:.3f})")
                     if not now_asleep:
                         set_volume_later()   # any wake, however it started: the app resets it to 62
-                        # Waking: fade up from off, then two blinks.
+                        # Waking: fade up from off, and blink until the camera sees clearly.
                         eyes.apply(dict(IDLE, i=0.0), room)
                         ramp = (0.0, IDLE["i"], now, 2.0, IDLE)
-                        overlay = dict(look=IDLE, until=now + 3.2, ops=[(2.5, "BLINK"), (2.8, "BLINK")], t0=now, fam="wake")
+                        overlay = dict(look=IDLE, until=now + 3.2, ops=[], t0=now, fam="wake")
+                        waking = vision_ready.Waking(now)
                     sleepy_until = 0.0
                 asleep = now_asleep
                 if now >= next_room - 9:  # media state, checked with the room reading
@@ -3599,6 +3602,11 @@ def main():
                             ramp = (0.0, overlay["look"]["i"], now, 0.6, overlay["look"])
                         elif op == "RESTORE":
                             eyes.sent["i"] = None
+                if waking:
+                    if waking.done(now):
+                        waking = None
+                    elif waking.blink(now):
+                        eyes.raw("BLINK")
                 # natural blinking, not while listening, asleep or partying
                 quiet = (convo and convo[0] == "listen") or (overlay and overlay["fam"] in ("curious", "party", "electric", "sweep"))
                 if now >= next_blink:

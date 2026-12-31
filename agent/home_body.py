@@ -1778,6 +1778,9 @@ def main():
         except Exception as exc:
             report("camera", exc)
             camera = None
+        if camera is not None and hasattr(camera, "get_frame"):
+            import vision_ready
+            threading.Thread(target=vision_ready.watch, args=(camera.get_frame, stopping, DARK_MEAN), daemon=True).start()
         if camera is not None:
             def mind_camera_feed():
                 try:
