@@ -29,7 +29,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/body_features.py` (18): The body helper's switches, as Home last set them.
 - `agent/brain-mode.sh` (132): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
 - `agent/camera*` (2 files, .py, .sh): put the camera focus, exposure and white balance into Pollen's media server so pictures stop being blurry and  (first: `camera-color.sh`)
-- `agent/capabilities.txt` (28): What this robot has and runs (capability names in maipai_bot_host.capabilities.KNOWN). One name per line.
+- `agent/capabilities.txt` (29): What this robot has and runs (capability names in maipai_bot_host.capabilities.KNOWN). One name per line.
 - `agent/care_mood_unit.py` (73): Care mood on this robot: only the counting. The rule and the record are commons `maipai_bot_host.care_mood` (c
 - `agent/check.sh` (77): Read-only status checks for a Reachy Mini robot. Every check prints one verdict line.
 - `agent/clip_rules.py` (25): Canned clips for the moments the brain is down. The rules are shared by every bot: maipai_bot_host.speech.offl
@@ -125,7 +125,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
 - `agent/tests/stand_ins.py` (19): A stand-in Home must not sit on a port the robot reads as leased.
-- `agent/tests/test*` (197 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (198 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header
