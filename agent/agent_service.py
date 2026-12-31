@@ -1333,8 +1333,22 @@ class Companion:
         log(f"the robot asked a question: listening for the answer for {seconds:g} s, no wake word needed")
         return True
 
+    wake_waiting = None               # "woken", then "listening": a "Hey Reachy" nobody has followed with a word yet
+    wake_history = ()                 # (kind, monotonic): how recent wakes ended, "s" silent or "h" heard, for the wake bar
+
+    def note_wake(self, why):
+        self.wake_waiting = "woken" if why == "wake word" else None
+
+    def _note_wake_end(self, kind):
+        self.wake_waiting = None
+        if not self.wake_history:
+            self.wake_history = deque(maxlen=20)
+        self.wake_history.append((kind, time.monotonic()))
+
     def reply_answered(self):
         """The person spoke: the wait for an answer is over."""
+        if self.wake_waiting:
+            self._note_wake_end("h")
         if self.reply_window is not None:
             self.reply_window.close()
 
@@ -1477,6 +1491,7 @@ class Companion:
         else:
             log(f"waking up ({why}), " + ("MaiPai Home is away: local commands" if offline else "MaiPai Home answers"))
         self.asked = not offline and why not in NOBODY_ASKED
+        self.note_wake(None if offline else why)
         move = not (GUARD.faulted or self.handled or why == "soft word")   # stuck, held or fallen: it still hears and answers, without moving; a soft word lifts the head only once Home takes it up
         if why != "soft word":
             with self._quiet_check_lock():
@@ -1625,6 +1640,8 @@ class Companion:
 
     def home_hearing(self):
         """Home hears you: one soft chime for a person's wake. A reconnect or a restart is silent."""
+        if self.wake_waiting == "woken":
+            self.wake_waiting = "listening"
         if self.quiet_ready:
             return False
         return CUE.home_chime()
@@ -1645,6 +1662,8 @@ class Companion:
 
     def _quiet(self, why, settle=0.3):
         """A quiet spell ended the conversation. With look to wake on, rest head up and watch; otherwise sleep."""
+        if self.wake_waiting == "listening":   # woken, Home heard the room, and nothing was said: likely a false wake
+            self._note_wake_end("s")
 
         on = body_features.BodyFeatures.stare[0] and not body_features.BodyFeatures.camera_off
         if not on or self.home is None or self.handled or GUARD.faulted or self.reconnecting():
@@ -2451,7 +2470,8 @@ class Companion:
         with open(os.path.join(KIT, "wake.log"), "a") as err:      # the child keeps its own copy of the handle
             self.listener = subprocess.Popen(
                 [sys.executable, os.path.join(here, "wake_listener.py"), "--models", os.path.join(KIT, "models"),
-                 "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_RUNS else []),
+                 "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_RUNS else [])
+                + (["--wake-history", history] if (history := ",".join(f"{k}:{at:.1f}" for k, at in getattr(self, "wake_history", ()))) else []),
                 stdout=subprocess.PIPE, stderr=err, text=True, cwd=KIT,
                 start_new_session=True)   # its own process group, so arecord stops with it
         self.listener_began = time.monotonic()

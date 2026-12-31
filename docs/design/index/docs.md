@@ -118,7 +118,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/agent/commands.md` (37): Voice commands in Home mode
 - `docs/user/agent/dashboard.md` (42): Use the dashboard
 - `docs/user/agent/illusion-scenes.md` (43): Try ten scenes to see if the robot feels like a person
-- `docs/user/agent/index.md` (107): What MaiPai does on Reachy Mini
+- `docs/user/agent/index.md` (109): What MaiPai does on Reachy Mini
 - `docs/user/agent/install.md` (66): Install the MaiPai Agent
 - `docs/user/agent/local.md` (14): MaiPai Mini AI and your own AI: not available yet
 - `docs/user/agent/lock-on.md` (5): Stays with you

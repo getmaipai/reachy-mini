@@ -88,6 +88,27 @@ def wake_due(now, last, gap=3.0):
     return now - last > gap
 
 
+def wake_bar(base, history):
+    """The shared wake bar (commons speech/wake.WakeBar), replayed from the agent's "s:<monotonic>,h:<monotonic>" history of how
+    recent wakes ended (s: nothing was said). This process restarts after each conversation, so the agent keeps the history.
+    Returns a function giving the threshold in use. Any trouble: the configured threshold, never a lost wake word."""
+    try:
+        from maipai_bot_host.speech.wake import WakeBar
+        replay = [None]
+        bar = WakeBar(base, clock=lambda: time.monotonic() if replay[0] is None else replay[0])
+        for item in filter(None, history.split(",")):
+            kind, at = item.split(":")
+            replay[0] = float(at)
+            bar.silent_session() if kind == "s" else bar.heard_speech()
+        replay[0] = None
+        if bar.threshold() > base:
+            print(f"wake bar raised to {bar.threshold():.2f}: recent wakes were followed by no words", file=sys.stderr, flush=True)
+        return bar.threshold
+    except Exception as exc:
+        print(f"the wake bar is off: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+        return lambda: base
+
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -95,6 +116,7 @@ def main():
     ap.add_argument("--threshold", type=float, default=0.7)
     ap.add_argument("--device", default="plug:reachymini_audio_src")
     ap.add_argument("--name-head", action="store_true", help="also listen for the robot's name (models/reachy_name.onnx)")
+    ap.add_argument("--wake-history", default="", help="how recent wakes ended (see wake_bar)")
     args = ap.parse_args()
 
     for name in ("melspectrogram.onnx", "embedding_model.onnx", "hey_reachy.onnx"):
@@ -111,6 +133,7 @@ def main():
         keeper = None
         print(f"overheard is off: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
     det = Detector(args.models)
+    threshold = wake_bar(args.threshold, args.wake_history)
     name = None
     if args.name_head:
         try:
@@ -184,11 +207,11 @@ def main():
                 stats_at = time.monotonic()      # measurement: this process's CPU seconds so far, with or without the name head
                 print(time.strftime("%H:%M:%S"), f"STATS cpu_s={time.process_time():.1f} blocks={blocks} name_head={name is not None}",
                       file=sys.stderr, flush=True)
-            if 0.2 <= score < args.threshold and wake_due(time.monotonic(), near, 10):
+            if 0.2 <= score < threshold() and wake_due(time.monotonic(), near, 10):
                 near = time.monotonic()   # a near miss: logged (at most every 10 s) so the threshold can be tuned
                 print(time.strftime("%H:%M:%S"), f"near miss {score:.2f}", file=sys.stderr, flush=True)
                 print(f"NEAR {score:.2f}", flush=True)         # the service counts it for the hourly wake stats
-            if score >= args.threshold and wake_due(time.monotonic(), last):
+            if score >= threshold() and wake_due(time.monotonic(), last):
                 last = time.monotonic()
                 print(f"WAKE {score:.2f}", flush=True)
                 det.reset()
