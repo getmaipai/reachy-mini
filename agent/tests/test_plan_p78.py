@@ -22,7 +22,7 @@ class Faces:
 
 def start(monkeypatch, on):
     robot = FakeRobot(yaw_deg=0.0)
-    robot.media = types.SimpleNamespace(get_frame=lambda: np.zeros((480, 640, 3), np.uint8), get_frame_jpeg=lambda: None)
+    robot.media = types.SimpleNamespace(get_frame=lambda: np.zeros((480, 640, 3), np.uint8), get_frame_jpeg=lambda: None, close=lambda: None)
     holder = {}
     stub_body_modules(monkeypatch, robot, holder)
     vision = types.ModuleType("reachy_mini.vision.face_detector")
