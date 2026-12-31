@@ -52,8 +52,9 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/link_watchdog.py` (49): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
 - `agent/lively_extras.py` (89): Three opt-in extras, all off unless agent.env sets them to 1: wordless chirps (AGENT_CHIRPS), antenna gestures
 - `agent/local*` (2 files, .py, .sh): what offline commands (time, timer, volume, stop) need on the robot: packages and the keyword model. (first: `local-commands-setup.sh`)
+- `agent/measure_mic_array.py` (61): Print read-only microphone array readings from the robot's daemon for a short measurement.
 - `agent/media_words.py` (142): HUM-97: while a television plays and the robot is not in a conversation, send Home short clips of what a perso
-- `agent/mic-firmware.sh` (181): no header
+- `agent/mic*` (2 files, .py, .sh): no header (first: `mic-firmware.sh`)
 - `agent/migrate.sh` (32): Move a robot installed as ~/maipai-kit to ~/maipai-agent. Runs on the robot; safe to run again.
 - `agent/motion_gate.py` (218): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
 - `agent/motor_guard.py` (72): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
