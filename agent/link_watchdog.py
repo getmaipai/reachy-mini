@@ -13,16 +13,9 @@ import os
 import threading
 import time
 
+from maipai_bot_host.envvars import env_value
 from maipai_bot_host.link.watchdog import LinkWatchdog as _LinkWatchdog
 from maipai_bot_host.link.watchdog import default_gateway, ping_ok, run_command  # noqa: F401  (the agent and its tests read these here)
-
-
-def _setting(name, default, cast=float):
-    raw = os.environ.get(name, "").strip()
-    try:
-        return cast(raw) if raw else default
-    except ValueError:
-        return default
 
 
 class LinkWatchdog(_LinkWatchdog):
@@ -36,12 +29,12 @@ class LinkWatchdog(_LinkWatchdog):
 
 def start(log, env=os.environ):
     """Start the watchdog in a daemon thread (called by agent_service). AGENT_LINK_WATCHDOG=0 turns it off."""
-    if _setting("AGENT_LINK_WATCHDOG", 1, int) == 0:
+    if env_value("AGENT_LINK_WATCHDOG", 1, int, env) == 0:
         return None
     dog = LinkWatchdog(log=log, brain=env.get("AGENT_BRAIN_ADDRESS", "").strip(), fallback=env.get("AGENT_WIFI_FALLBACK", "").strip(),
-                       fail_s=_setting("AGENT_LINK_FAIL_S", 120.0), cooldown_s=_setting("AGENT_LINK_COOLDOWN_S", 600.0),
-                       dry=_setting("AGENT_LINK_DRY", 0, int) == 1)
-    interval = _setting("AGENT_LINK_INTERVAL_S", 30.0)
+                       fail_s=env_value("AGENT_LINK_FAIL_S", 120.0, env=env), cooldown_s=env_value("AGENT_LINK_COOLDOWN_S", 600.0, env=env),
+                       dry=env_value("AGENT_LINK_DRY", 0, int, env) == 1)
+    interval = env_value("AGENT_LINK_INTERVAL_S", 30.0, env=env)
 
     def loop():
         while True:

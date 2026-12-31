@@ -6,9 +6,7 @@
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${1:-reachy-mini.local}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 8
 RAW="$("${SSH[@]}" "pollen@$HOST" 'gw=$(ip route | awk "/default/{print \$3; exit}"); echo "GW $gw"; for n in $(nmcli -t -f NAME,TYPE connection show | awk -F: "\$2==\"802-11-wireless\"{gsub(/ /,\"_\"); print \$1}"); do echo "PROFILE $n $(nmcli -g 802-11-wireless.powersave connection show "${n//_/ }")"; done; ls /etc/NetworkManager/conf.d/zz-maipai-wifi-powersave.conf 2>&1 | sed "s/^/DROPIN /"; ping -c 60 -i 1 "$gw" 2>&1' 2>&1)"
 python3 -I - "$RAW" <<'PY'
 import re

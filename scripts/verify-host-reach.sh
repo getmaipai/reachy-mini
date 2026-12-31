@@ -6,9 +6,7 @@ cd "$(dirname "$0")/.." || exit 2
 BASE="${MAIPAI_HOST_HOME:-$HOME/.local/share/maipai-reachy-host}"
 BIN="$BASE/current/venv/bin/reachy-mini"
 [ -x "$BIN" ] || { echo "FAIL host-reach: the host is not deployed. Run: bash scripts/host-deploy.sh host"; exit 1; }
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 10
 OUT="$("$BIN" status 2>&1)"
 LINE="$(echo "$OUT" | grep '^Robot:' | head -1)"
 VERSION="$(echo "$LINE" | sed -n 's/.*daemon \([0-9][0-9.]*\).*/\1/p')"

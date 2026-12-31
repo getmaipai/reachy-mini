@@ -6,9 +6,7 @@
 # Placement: bot-owned diagnostic. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${1:-reachy-mini.local}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 8
 mkdir -p .runs
 OUT=".runs/postmortem-$(date -u +%Y%m%dT%H%MZ).txt"
 {

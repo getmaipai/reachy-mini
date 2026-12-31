@@ -6,9 +6,7 @@
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${1:-reachy-mini.local}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 10
 r() { "${SSH[@]}" "pollen@$HOST" "$1"; }
 WORK="$(mktemp -d)"; trap 'rm -rf "${WORK:?}"' EXIT
 SETTING="$(r '. ~/maipai-agent/agent.env 2>/dev/null; echo ${AGENT_VOLUME:-85}')"

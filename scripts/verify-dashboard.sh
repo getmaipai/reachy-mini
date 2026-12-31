@@ -6,9 +6,7 @@
 cd "$(dirname "$0")/.." || exit 2
 ADDR="${MAIPAI_DASHBOARD_HOST:-$(ifconfig | awk '/inet (10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/{print $2; exit}')}"
 URL="http://$ADDR:${MAIPAI_DASHBOARD_PORT:-8650}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 8
 HTTP="$(curl -s -m5 -o "${TMPDIR:-/tmp}/dash.html" -w '%{http_code}' "$URL/")"
 for _ in $(seq 20); do   # the state feed needs a few seconds after the dashboard starts
   DASH="$(curl -s -m5 "$URL/api/state")"

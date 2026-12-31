@@ -6,10 +6,8 @@
 # from Home arrived and the head moved with it. Pose rows: .runs/robot-e2e-pose.tsv. Robot log lines: .runs/robot-e2e-log.txt.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 HOST="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 10
 mkdir -p .runs
 ABOUT="${E2E_ABOUT:-I think Reechy is a funny little robot. He just sits there all day.}"
 MAYBE="${E2E_MAYBE:-Could you tell me what the weather is like today?}"

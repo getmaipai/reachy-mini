@@ -5,9 +5,7 @@
 # syntax is checked with `nmcli` help only. Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${1:-reachy-mini.local}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=8 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 8
 LOG="$("${SSH[@]}" "pollen@$HOST" 'bash -s' < scripts/robot/link-proof.sh 2>&1)"
 DEV="$("${SSH[@]}" "pollen@$HOST" 'nmcli device reconnect --help 2>&1 | head -1; sudo -n nft list tables | grep -c maipai_linktest' 2>&1 | tr '\n' ' ')"
 python3 -I - "$LOG" "$DEV" <<'PY'

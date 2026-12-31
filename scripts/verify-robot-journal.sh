@@ -7,9 +7,7 @@
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${1:-reachy-mini.local}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=5 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 5
 r() { "${SSH[@]}" "pollen@$HOST" "$1"; }
 CAP=$((6 * 1024 * 1024))
 r true >/dev/null 2>&1 || { echo "FAIL robot-journal: the robot is not reachable. Check it with scripts/verify.sh robot."; exit 1; }

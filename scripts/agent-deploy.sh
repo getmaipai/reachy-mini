@@ -25,9 +25,7 @@ while [ $# -gt 0 ]; do
 done
 HOST="${HOST:-reachy-mini.local}"
 SRC="${AGENT_SRC:-agent}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 10
 UNREACHABLE="agent-deploy: could not reach the robot. Check power, Wi-Fi and AGENT_SSH_KEY."
 
 rcmd() {  # run a shell command on the robot (or in the scratch home)

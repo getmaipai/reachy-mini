@@ -8,10 +8,8 @@
 # second (.runs/robot-hold-pose.tsv) and one camera frame (.runs/robot-hold-frame.jpg). The voice is the command, not a sound: the microphone is not involved.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 HOST="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 10
 mkdir -p .runs
 RAW=".runs/robot-hold-raw.json"
 IMAGE="${HOLD_FACE_IMAGE:-}"

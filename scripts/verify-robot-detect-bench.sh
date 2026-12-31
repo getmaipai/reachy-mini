@@ -6,10 +6,8 @@
 cd "$(dirname "$0")/.." || exit 2
 RESULT=docs/design/results/robot-detect-bench.json
 if [ "${MAIPAI_ROBOT_BENCH:-}" = 1 ]; then
-  KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
   HOST="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
-  SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
-  [ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+  . scripts/lib/ssh.sh; robot_ssh 10
   D='~/scratch/maipai-weights/percept-detect'
   "${SSH[@]}" "pollen@$HOST" "mkdir -p $D && cat > $D/robot_detect_bench.py" < scripts/bench/robot_detect_bench.py || exit 1
   mkdir -p docs/design/results

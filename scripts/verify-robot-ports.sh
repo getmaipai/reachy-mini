@@ -5,9 +5,7 @@
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${1:-reachy-mini.local}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 10
 r() { "${SSH[@]}" "pollen@$HOST" "$1"; }
 code() { curl -s -o /dev/null -m 5 -w '%{http_code}' "http://$HOST:8000/api/daemon/status" 2>/dev/null; }
 ALLOWED="$(code)"

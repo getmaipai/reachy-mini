@@ -7,10 +7,8 @@
 # Evidence: .runs/robot-doa-frame.tsv (one row per reading). It ends with the head at the front, the robot asleep and the kit running again.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 HOST="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 10
 mkdir -p .runs
 RAW=".runs/robot-doa-frame-raw.json"
 command -v say >/dev/null || { echo "FAIL robot-doa-frame: this machine has no 'say' command to read the text aloud. Run it on a Mac next to the robot."; exit 1; }

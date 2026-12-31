@@ -6,10 +6,8 @@
 # robot to sleep and starts the kit again. The pose rows are kept in .runs/robot-cues-pose.tsv. Home is not involved: the hub to robot leg is proven offline.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
 HOST="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 10
 mkdir -p .runs
 RAW=".runs/robot-cues-raw.json"
 

@@ -4,9 +4,7 @@
 # Steps: deploy this commit; deploy a copy with one changed comment line; roll back; check each stamp and hash. Ends on this commit.
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes)
-[ -f "$KEY" ] && SSH+=(-i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 10
 HOST="${1:-reachy-mini.local}"
 r() { "${SSH[@]}" "pollen@$HOST" "$1"; }
 fail() { python3 -I - "$@" <<'PY'
