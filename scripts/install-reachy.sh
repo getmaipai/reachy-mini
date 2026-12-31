@@ -88,9 +88,6 @@ if [ "$DRY_RUN" = 1 ]; then
   printf 'ssh %q %q\n' "$SSH_USER@$HOST" "$APPS_VENV/bin/pip install --no-index --find-links '$REMOTE_WHEELHOUSE_DIR' --no-deps --force-reinstall '$REMOTE_WHEEL'"
   printf 'ssh %q %q\n' "$SSH_USER@$HOST" "$APPS_VENV/bin/pip install --no-index --find-links '$REMOTE_WHEELHOUSE_DIR' --no-deps --force-reinstall -r '$REMOTE_WHEELHOUSE_DIR/requirements-aarch64-cp312.txt'"
   printf 'ssh %q %q\n' "$SSH_USER@$HOST" "curl -sf -X PUT http://localhost:$DAEMON_PORT/api/apps/startup-app -H 'Content-Type: application/json' -d '{\"startup_app\": \"$APP_NAME\"}'"
-  printf 'ssh %q %q <<'\''REMOVE_VENDOR_APPS'\''\n' "$SSH_USER@$HOST" "python3 - $DAEMON_PORT $APP_NAME"
-  sed 's/^/  /' < <(sed -n '/^import json$/,/^REMOVE_VENDOR_APPS$/p' "$0" | sed '$d')
-  printf 'REMOVE_VENDOR_APPS\n'
   printf 'ssh %q %q < %q\n' "$SSH_USER@$HOST" "sudo bash -s" "$EYES_SETUP"
   printf 'ssh %s "sudo systemctl restart reachy-mini-daemon"\n' "$SSH_USER@$HOST"
   printf 'ssh %q %q\n' "$SSH_USER@$HOST" "rm -f '$REMOTE_WHEEL'"
@@ -149,62 +146,6 @@ ssh "$SSH_USER@$HOST" \
   "curl -sf -X PUT http://localhost:$DAEMON_PORT/api/apps/startup-app \
     -H 'Content-Type: application/json' \
     -d '{\"startup_app\": \"$APP_NAME\"}'"
-
-echo "== removing vendor apps (design record: 'any app the unit ships with is removed by the install step')"
-ssh "$SSH_USER@$HOST" python3 - "$DAEMON_PORT" "$APP_NAME" <<'REMOVE_VENDOR_APPS'
-import json
-import sys
-import time
-import urllib.request
-
-port, keep = sys.argv[1], sys.argv[2]
-base = f"http://localhost:{port}/api/apps"
-
-with urllib.request.urlopen(f"{base}/list-available/installed") as resp:
-    installed = json.load(resp)
-
-# maipai_reachy_mini is already registered as the startup app by the time this
-# runs (the daemon's own "installed" listing is entry points in the
-# shared apps_venv - reachy_mini_apps - which now includes it), so
-# excluding it by name is what keeps this idempotent on a re-run rather
-# than removing and immediately needing to reinstall our own app.
-vendor_apps = [app["name"] for app in installed if app["name"] != keep]
-if not vendor_apps:
-    print("no vendor apps installed")
-    sys.exit(0)
-
-for name in vendor_apps:
-    print(f"removing {name}")
-    req = urllib.request.Request(f"{base}/remove/{name}", method="POST")
-    with urllib.request.urlopen(req) as resp:
-        job_id = json.load(resp)["job_id"]
-
-    for _ in range(30):
-        with urllib.request.urlopen(f"{base}/job-status/{job_id}") as resp:
-            job = json.load(resp)
-        if job["status"] == "done":
-            break
-        if job["status"] == "failed":
-            print(f"failed to remove {name}:\n" + "\n".join(job["logs"]), file=sys.stderr)
-            sys.exit(1)
-        time.sleep(1)
-    else:
-        print(f"timed out removing {name}", file=sys.stderr)
-        sys.exit(1)
-    print(f"removed {name}")
-
-# A code review (2026-09-27) found the daemon's own "done" status is not
-# proof of anything: both pip and uv exit 0 with a "Skipping X as it is
-# not installed" warning when the entry-point name doesn't match the
-# actual distribution name (verified on this machine), so a job can
-# report done while the app survives. Re-list rather than trust the
-# job status.
-with urllib.request.urlopen(f"{base}/list-available/installed") as resp:
-    remaining = [app["name"] for app in json.load(resp) if app["name"] != keep]
-if remaining:
-    print(f"still installed after removal: {', '.join(remaining)}", file=sys.stderr)
-    sys.exit(1)
-REMOVE_VENDOR_APPS
 
 echo "== disabling TURN relay and removing saved Hugging Face tokens"
 ssh "$SSH_USER@$HOST" "sudo python3 -c 'import json,pathlib; p=pathlib.Path(\"/home/pollen/.config/reachy_mini/daemon_config.json\"); d=json.loads(p.read_text()) if p.exists() else {}; d[\"turn_enabled\"]=False; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps(d,indent=2)+\"\\n\"); assert json.loads(p.read_text())[\"turn_enabled\"] is False'"

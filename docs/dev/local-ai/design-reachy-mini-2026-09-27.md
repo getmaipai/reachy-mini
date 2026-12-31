@@ -488,8 +488,8 @@ unreachable-line acceptance until it lands.
 Install runs from Home's Devices page: Add a robot, pick the found
 unit, enter the code, and Home's installer performs the documented
 offline install over SSH (copy the wheel, `pip install` into the
-shared venv, register the app, rotate the password, remove the vendor
-apps, restart the daemon). The person never opens a terminal and never
+shared venv, register the app, rotate the password, restart the daemon;
+other installed apps are left alone). The person never opens a terminal and never
 signs in to Hugging Face. The `pip` install pulls the wheel's pinned
 dependencies from PyPI on the robot, which is the one install-time
 outbound connection and is listed.

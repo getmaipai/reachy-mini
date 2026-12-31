@@ -170,7 +170,7 @@ def test_brain_mode_script_accepts_home(tmp_path):
 
 def test_the_installer_sends_the_home_client_and_keeps_stock_the_default():
     install = (ROOT / "install.sh").read_text()
-    assert "home_client.py" in install and "home_pair.py" in install
+    assert (ROOT / "home_client.py").is_file() and (ROOT / "home_pair.py").is_file() and "--files-only" in install
     assert "AGENT_BRAIN_MODE=stock" in (ROOT / "agent.env.example").read_text()
     assert "websockets==" in (ROOT / "requirements.lock").read_text()
 

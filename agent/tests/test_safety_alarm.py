@@ -126,10 +126,10 @@ def test_the_sync_keeps_homes_alarm_lines(tmp_path):
         "alarm-generic": "A home alarm is on.", "alarm-child": "Go and find a grown-up."}
 
 
-@pytest.mark.parametrize("path", ["agent/install.sh", "scripts/robot-drift.sh"])
-def test_the_new_file_is_installed_and_checked_for_drift(path):
+def test_the_new_file_is_installed_and_checked_for_drift():
     root = os.path.dirname(os.path.dirname(HERE))
-    assert "safety_alarm.py" in open(os.path.join(root, path)).read()
+    assert os.path.isfile(os.path.join(root, "agent", "safety_alarm.py"))   # every file under agent/ ships (test_plan_f10_installer)
+    assert "safety_alarm.py" in open(os.path.join(root, "scripts/robot-drift.sh")).read()
 
 
 class FakeHead:

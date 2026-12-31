@@ -51,6 +51,6 @@ def test_a_changed_pollen_file_is_left_alone(tmp_path):
 
 
 def test_the_kit_installs_runs_and_undoes_it():
-    for name in ("install.sh", "agent_service.py", "brain-mode.sh"):
+    for name in ("agent_service.py", "brain-mode.sh"):
         assert "move-clock.sh" in (AGENT_DIR / name).read_text(), name
     assert "move-clock.sh" in (AGENT_DIR.parent / "scripts" / "robot-drift.sh").read_text()

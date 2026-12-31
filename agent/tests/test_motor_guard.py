@@ -79,8 +79,7 @@ def test_any_other_motor_turns_every_motor_off():
 def test_the_kit_ignores_a_touch_and_does_not_move_while_faulted():
     source = pathlib.Path(__file__).resolve().parents[1].joinpath("agent_service.py").read_text()
     assert "if GUARD.faulted:" in source
-    assert '"motor_guard.py"' in pathlib.Path(__file__).resolve().parents[1].joinpath("install.sh").read_text() \
-        or '"$HERE/motor_guard.py"' in pathlib.Path(__file__).resolve().parents[1].joinpath("install.sh").read_text()
+    assert pathlib.Path(__file__).resolve().parents[1].joinpath("motor_guard.py").is_file()   # every file under agent/ ships
 
 
 def test_a_stopped_motor_loop_is_restarted_and_a_loop_that_keeps_stopping_is_tried_less_often():

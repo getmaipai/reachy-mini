@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
 # Intent: put the MaiPai Agent on the robot with a stamp, a kept copy of what it replaces, hooks and a one-command rollback.
-# Usage: bash scripts/agent-deploy.sh [--rollback | --undo HOOK | --verify | --local DIR] [robot-host]
+# Usage: bash scripts/agent-deploy.sh [--rollback | --undo HOOK | --verify | --files-only | --local DIR] [robot-host]
 #   (no flag)   run the offline tests, send agent/ with SHA-256 hashes, swap it in, restart the kit, say which commit runs
 #   --rollback  put back the files the last deploy replaced
 #   --undo HOOK run one system hook's undo (HOOK is the file name without .sh, for example 20-ports)
 #   --verify    check the files on the robot against the hashes of the last deploy
+#   --files-only send the same files with the same hash check and stamp, then stop: no tests, hooks or restart (agent/install.sh uses it)
 #   --local DIR the same steps against a scratch home directory (offline tests); no robot, no restart
 # Key: AGENT_SSH_KEY, else ~/.ssh/id_reachy_mini. AGENT_SRC overrides the agent/ directory (the deploy proof uses it).
 # agent.env, the venv, models, eyes-lib and logs are never touched. Files in agent/system/NN-name.sh are hooks: apply, undo, pre-deploy, post-deploy.
 # Placement: Reachy-only body tooling. Upstream: none.
 set -u
 cd "$(dirname "$0")/.." || exit 2
-ACTION=deploy; LOCAL=""; HOST=""; HOOK=""
+ACTION=deploy; LOCAL=""; HOST=""; HOOK=""; FILES_ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --rollback) ACTION=rollback ;;
     --verify) ACTION=verify ;;
+    --files-only) FILES_ONLY=1 ;;
     --undo) ACTION=undo; HOOK="${2:-}"; shift ;;
     --local) LOCAL="${2:-}"; shift ;;
     -*) echo "agent-deploy: unknown option $1. See the usage at the top of this script."; exit 2 ;;
@@ -49,7 +51,7 @@ case "$ACTION" in
     ;;
 esac
 
-if [ -z "$LOCAL" ] && [ "${AGENT_SKIP_TESTS:-}" != 1 ]; then
+if [ -z "$LOCAL$FILES_ONLY" ] && [ "${AGENT_SKIP_TESTS:-}" != 1 ]; then
   if ! bash scripts/verify.sh agent >/dev/null; then
     echo "agent-deploy: the offline tests failed:"
     named="$(grep -E '^(FAILED|ERROR) ' .runs/verify-agent.log | cut -c1-240)"
@@ -78,6 +80,20 @@ for k in MAIPAI_REACHY_HUB_ADDRESS MAIPAI_REACHY_ADMIN_ADDRESSES MAIPAI_REACHY_R
 done
 rcmd 'rm -rf ~/maipai-agent/.stage && mkdir -p ~/maipai-agent/.stage' || { echo "$UNREACHABLE"; exit 1; }
 tar -C "$WORK" -cf - files MANIFEST STAMP ENV deploy-remote.sh | rcmd 'tar -C ~/maipai-agent/.stage -xf -' || { echo "agent-deploy: the copy to the robot failed. Run it again."; exit 1; }
+if [ -n "$FILES_ONLY" ]; then   # the installer: place the checked files and the stamp; it sets up and starts the kit itself
+  rcmd 'set -e; K="$HOME/maipai-agent"; cd "$K/.stage/files"
+    if command -v sha256sum >/dev/null 2>&1; then S=sha256sum; else S="shasum -a 256"; fi
+    $S -c ../MANIFEST >/dev/null
+    while read -r sum p; do
+      mkdir -p "$(dirname "$K/$p")"; cp -p "$p" "$K/$p.new"; mv "$K/$p.new" "$K/$p"
+      case "$p" in *.sh) chmod +x "$K/$p" ;; esac
+    done < ../MANIFEST
+    cp ../MANIFEST "$K/MANIFEST"
+    { cat ../STAMP; echo "manifest=$($S ../MANIFEST | cut -d" " -f1)"; } | tr "\n" " " | sed "s/ $//" > "$K/DEPLOYED"; echo >> "$K/DEPLOYED"
+    cd "$K"; rm -rf "$K/.stage" "$K/.prev"   # an older kept copy would roll back to before this install
+  ' || { echo "agent-deploy: the files could not be installed. Check disk space on the robot, then run it again."; exit 1; }
+  exit 0
+fi
 # The shared package is pinned in three Pythons: Pollen's daemon (the motion governor runs inside it), the agent's own venv (home_client imports it) and Pollen's apps venv (the body process home_body imports head_control there).
 PIN="$(sed -n 's/^BOT_HOST_COMMIT="\([0-9a-f]\{40\}\)".*/\1/p' agent/install.sh)"
 [ -n "$PIN" ] || { echo "agent-deploy: agent/install.sh has no BOT_HOST_COMMIT line. Restore it from git."; exit 1; }

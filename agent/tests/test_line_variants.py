@@ -49,8 +49,5 @@ def test_a_home_without_the_variants_still_syncs_and_no_bundled_voice_is_mixed_i
 
 
 def test_the_installer_sends_every_module_and_the_recorded_lines():
-    agent = os.path.dirname(BUNDLED)
-    with open(os.path.join(agent, "install.sh")) as f:
-        script = f.read()
-    missing = [n for n in sorted(os.listdir(agent)) if (n.endswith(".py") or n == "clips") and f'"$HERE/{n}"' not in script]
-    assert missing == []
+    with open(os.path.join(os.path.dirname(BUNDLED), "install.sh")) as f:
+        assert "--files-only" in f.read()   # every file under agent/ ships, clips included (test_plan_f10_installer)

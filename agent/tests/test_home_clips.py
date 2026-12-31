@@ -205,7 +205,7 @@ def test_the_heartbeat_syncs_after_each_check_in():
     assert source.index("voice.check_in") < source.index("voice.sync_clips")
 
 
-@pytest.mark.parametrize("path", ["agent/install.sh", "scripts/robot-drift.sh"])
-def test_the_new_file_is_installed_and_checked_for_drift(path):
+def test_the_new_file_is_installed_and_checked_for_drift():
     root = os.path.dirname(os.path.dirname(HERE))
-    assert "home_clips.py" in open(os.path.join(root, path)).read()
+    assert os.path.isfile(os.path.join(root, "agent", "home_clips.py"))   # every file under agent/ ships (test_plan_f10_installer)
+    assert "home_clips.py" in open(os.path.join(root, "scripts/robot-drift.sh")).read()

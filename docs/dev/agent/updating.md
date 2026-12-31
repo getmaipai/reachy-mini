@@ -9,7 +9,7 @@ Pollen software updates can replace audio settings, and audio firmware can chang
 
 ## Update steps
 
-1. From the computer that manages the robot, run `bash agent/install.sh [robot-host]`. Omit the host to use `reachy-mini.local`. This copies the current kit, preserves `agent.env`, and starts the selected brain mode.
+1. From the computer that manages the robot, run `bash agent/install.sh [robot-host]`. Omit the host to use `reachy-mini.local`. This places the same files as a deploy (same list, same hash check, same stamp; no hooks), preserves `agent.env`, and starts the selected brain mode.
 2. Check the result on the robot: `ssh pollen@reachy-mini.local 'bash ~/maipai-agent/check.sh'`. Every line is a PASS or FAIL with a suggested fix. Resolve each FAIL and run the check again.
 3. If the microphone firmware itself changed, inspect it with `ssh pollen@reachy-mini.local 'bash ~/maipai-agent/mic-firmware.sh status'`. Use `raw` or `standard` only when intentionally selecting firmware. `apply` only detects the installed 2- or 6-channel firmware and repairs `~/.asoundrc` and, for six channels, enables the raw mixer channels.
 
