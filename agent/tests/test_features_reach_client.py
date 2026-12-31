@@ -4,6 +4,9 @@ Found on the robot 2026-12-21: look to wake showed on in Home while the camera h
 """
 import io
 import json
+import os
+import subprocess
+import sys
 import types
 
 import agent_service
@@ -47,3 +50,19 @@ def test_a_restarted_client_is_told_again(monkeypatch, tmp_path):
     voice.proc = None
     voice.start()
     assert started.lines() == ['features {"hand_gestures": true}']
+
+
+def test_plan_f21_the_supervisor_does_not_load_numpy():
+    """A fresh process: importing the supervisor and applying Home's settings must not pull in numpy (heat and memory)."""
+    code = (
+        "import io, sys, types, agent_service\n"
+        "voice = agent_service.HomeVoice(events=None)\n"
+        "voice.proc = types.SimpleNamespace(stdin=io.StringIO(), poll=lambda: None)\n"
+        "agent_service.Companion.stare_settings(types.SimpleNamespace(home=voice), {'robot.wake.stare': True})\n"
+        "assert voice.proc.stdin.getvalue().startswith('features ')\n"
+        "print('numpy' in sys.modules)\n"
+    )
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
+    result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().splitlines()[-1] == "False"

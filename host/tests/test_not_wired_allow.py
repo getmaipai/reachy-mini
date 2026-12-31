@@ -64,3 +64,10 @@ def test_plan_hb8_td2_every_module_is_wired_or_listed():
     assert not missing, f"nothing runs {missing}; wire it in, delete it, or list it with a reason in {ALLOW.name}"
     assert not stale, f"{stale} are wired in or gone; remove them from {ALLOW.name}"
     assert all(rows.values()), "every row in the allow file needs a reason"
+
+
+def test_plan_hc7_td7_own_probe_is_listed():
+    assert "maipai_body.own_probe" in unwired()
+    assert "do not call it yet" in listed()["maipai_body.own_probe"]
+    index = (REPO / "docs" / "design" / "index" / "host.md").read_text(encoding="utf-8")
+    assert "own_probe.py` (" in index and "Not called yet" in index

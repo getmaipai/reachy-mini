@@ -1,6 +1,6 @@
-"""Own mode, honest about the owner's stack: one small request per part says what it can do and what it lacks.
+"""Not called yet; own mode, honest about the owner's stack: one small request per part says what it can do and what it lacks.
 
-Used by the Own setup page's Test button and the status. Never raises: a part that errors counts as lacking.
+Meant for the Own setup page's Test button and the status. Never raises: a part that errors counts as lacking.
 """
 
 from __future__ import annotations
