@@ -668,7 +668,7 @@ def test_camera_frames_are_not_held_during_a_voice_search(monkeypatch):
     assert not thread.is_alive()
 
 
-def test_a_home_requested_picture_is_not_held_during_voice_search(monkeypatch):
+def test_plan_l1_a_home_requested_picture_is_not_held_during_voice_search(monkeypatch):
     import home_body
 
     posted = []
@@ -690,6 +690,7 @@ def test_a_home_requested_picture_is_not_held_during_voice_search(monkeypatch):
         assert posted and posted[0].startswith("ask"), "a Home picture request must get a frame while voice search is held"
     finally:
         stopping.set()
+        look_now.set()          # the camera waits between pictures on this event, not on stopping
         thread.join(2)
     assert not thread.is_alive()
 

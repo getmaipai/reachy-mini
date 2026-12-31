@@ -318,6 +318,10 @@ class Client:
                 return line
         raise AssertionError(f"no line starting {start!r}; saw {seen}; stderr: {self.proc.stderr.read() if self.proc.poll() is not None else ''}")
 
+    def expect_ended(self):
+        """A "sleep" ends the session with "SLEEP" when it finishes on its own, or "CLOSED asleep" when the cancel reaches it first."""
+        return self.expect(("CLOSED", "SLEEP"))
+
     def close(self):
         try:
             self.proc.stdin.close()
@@ -369,7 +373,7 @@ def test_a_wake_streams_the_microphone_and_plays_the_reply(paired_home):
         assert Redeem.seen == [{"token": "tok-123"}]
         assert session["played"] and session["played"][-1]["generation"] == 1
         client.say("sleep")
-        client.expect("CLOSED")
+        client.expect_ended()
         assert wait_until(lambda: session["closed"])
         assert client.proc.poll() is None                          # still resident after the session ends
         assert wait_until(lambda: size_of(played) >= 3200 * 2 * 2), "the reply never reached the player"
@@ -527,7 +531,7 @@ def test_canceling_the_direction_poller_works_when_a_daemon_read_fails_at_the_sa
     asyncio.run(check())
 
 
-def test_home_is_told_only_when_a_person_woke_it(paired_home):
+def test_plan_l1_home_is_told_only_when_a_person_woke_it(paired_home):
     """So the first thing said after the chime is answered without the robot's name (Home bd800d5f0)."""
     tmp_path, home, env, _played = paired_home
     client = Client(tmp_path, env)
@@ -539,7 +543,7 @@ def test_home_is_told_only_when_a_person_woke_it(paired_home):
             assert wait_until(lambda: len(home.sessions) > count and home.sessions[-1]["hello"]), word
             assert home.sessions[-1]["hello"].get("woke") == woke, word
             client.say("sleep")
-            client.expect("CLOSED")
+            client.expect_ended()
     finally:
         client.close()
 
