@@ -16,7 +16,7 @@ Everything else plays on top of these and returns to them.
 | Asleep | Head down in the sleep pose | Off |
 | Getting sleepy | Sleep move or sleep tool started | Amber, fading down |
 | Waking | Head leaves the sleep pose | White fading up, two blinks |
-| Waking | From sleep until the camera sees clearly (a lit picture that has stopped changing), at most 15 s | White fading up, a blink about every second (`vision_ready.py`) |
+| Waking | From sleep until the camera sees clearly (a lit picture that has stopped changing), at most 15 s | White fading up, a blink about every second (commons `presence.wake_blink`) |
 | Idle | Awake, nothing happening | White, gentle breathing. Always white, whatever the care mood (owner, 2026-12-31) |
 | Listening | Home is listening for you (the antennas are up), for up to 10 s | Cyan, steady |
 | Thinking | The person finished, before the reply | White, uneven eyes, shimmer |

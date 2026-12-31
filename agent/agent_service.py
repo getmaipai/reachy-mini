@@ -81,7 +81,7 @@ import safety_alarm
 import wake_first
 import camera_light
 import care_mood_unit
-import vision_ready
+from maipai_bot_host.presence import wake_blink
 import thermal_shed
 import home_report
 SOFT_WORD_MODE = home_report.soft_word_mode(setting("AGENT_SOFT_WORD_MODE", ""), SOFT_WORD_HEAD, os.path.join(KIT, "models"))
@@ -121,6 +121,7 @@ def _append(path, text):
         print(f"could not write {path}: {ex}. Check that this user owns {KIT}.", file=sys.stderr, flush=True)
 
 
+VISION_ASK, VISION_CLEAR = "/tmp/maipai-vision-ask", "/tmp/maipai-vision-clear"   # the wake blink: eyes ask, camera answers
 TURNS_LOG = "/tmp/maipai-turns.log"   # written only while Home's turn trace is on; memory only, gone at the next restart
 TURNS_KEPT = 100
 
@@ -3303,7 +3304,7 @@ def main():
     media_on = False
 
     overlay = None          # dict(look, until, ops, t0, fam)
-    waking = None           # vision_ready.Waking: blinking until the camera sees
+    waking = None           # wake_blink.Waking: blinking until the camera sees
     convo = None            # ("listen"|"think"|"speak", until)
     next_blink = time.monotonic() + random.uniform(1, 12)
     party_step = 0.0
@@ -3347,7 +3348,7 @@ def main():
                         eyes.apply(dict(IDLE, i=0.0), room)
                         ramp = (0.0, IDLE["i"], now, 2.0, IDLE)
                         overlay = dict(look=IDLE, until=now + 3.2, ops=[], t0=now, fam="wake")
-                        waking = vision_ready.Waking(now)
+                        waking = wake_blink.Waking(now, VISION_ASK, VISION_CLEAR)
                     sleepy_until = 0.0
                 asleep = now_asleep
                 if now >= next_room - 9:  # media state, checked with the room reading

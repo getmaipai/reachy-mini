@@ -1779,8 +1779,9 @@ def main():
             report("camera", exc)
             camera = None
         if camera is not None and hasattr(camera, "get_frame"):
-            import vision_ready
-            threading.Thread(target=vision_ready.watch, args=(camera.get_frame, stopping, DARK_MEAN), daemon=True).start()
+            from maipai_bot_host.presence import wake_blink
+            threading.Thread(target=wake_blink.watch, args=(camera.get_frame, stopping, DARK_MEAN, "/tmp/maipai-vision-ask", "/tmp/maipai-vision-clear"),
+                             daemon=True).start()
         if camera is not None:
             def mind_camera_feed():
                 try:
