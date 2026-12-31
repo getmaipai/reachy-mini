@@ -2258,7 +2258,7 @@ def main():
                 smile_events.get_nowait()
                 import handling_watch
                 if not handling_watch.blocked() and last_command != "speak":
-                    cues.greet(aim, now, why="smile")      # the same small tilt and back a wave gets; dropped while another cue runs
+                    cues.smile(aim, now)      # the small tilt and back a wave gets, each a different size; dropped while another cue runs
             if (manager is not None and scan is None and not search.steps and not searching.is_set() and not spoken.busy()
                     and not spoken.holding(now) and last_command != "speak" and now >= busy_until):
                 goal = recenter.update(now, None, aim, False)
