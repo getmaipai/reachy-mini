@@ -21,3 +21,9 @@ Nothing here is faster than 120 degrees a second (the antennas, 60), and every m
 ## While you are still talking
 
 If you pause in the middle of a thought, the robot gives one small, silent nod to show it is still with you. This needs a version of MaiPai Home that asks for it. An older Home sends nothing, and the robot does not nod.
+
+## Muting the robot
+
+Turn **Muted** on in the robot's settings in MaiPai Home, or say "mute yourself". The robot ends the conversation, lies down with its head lowered, and stops listening and looking: no wake word, no antenna touch and no look wakes it. Alarms and timers still sound, and a line you send it is spoken while it stays down.
+
+There is no spoken way back, because a muted robot hears nothing. Turn **Muted** off in MaiPai Home. The mute survives a restart, even with Home off. If the robot cannot read its saved state, it stays muted until you turn **Muted** off in MaiPai Home.

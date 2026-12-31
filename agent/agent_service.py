@@ -94,6 +94,7 @@ WORDS_PER_HOUR = setting("AGENT_SOFT_WORDS_PER_HOUR", 120)  # words route: most 
 import offline_alerts
 import head_control
 import body_features
+import posture as posture_store
 import home_channel
 import home_clips
 import media_words
@@ -1158,6 +1159,7 @@ def carry_line_must_wait(comp, spk=None):
     return bool((spk.holder_prio() or 0) >= speaker.SAFETY or (getattr(comp, "home", None) is None and comp.app_running))
 
 
+MUTE_SETTLE_S, MUTE_REPLY_S, MUTE_RETRY_S = 2.0, 8.0, 15.0   # mute: least and longest wait for the reply, then retry
 MOTOR_REST_QUIET_MIN = 1.0     # a hot motor lies down, motors off, after this much quiet
 
 
@@ -1258,6 +1260,63 @@ class Companion:
     def activity(self, now):
         self.last_talk = time.monotonic()
 
+    _posture = None               # posture.Posture, read from disk on first use
+    muted_at = None               # monotonic time a mute arrived; None for one kept from before a restart
+    mute_retry_at = 0.0           # no second attempt at lying down before this
+
+    @property
+    def posture(self):
+        if self._posture is None:
+            self._posture = posture_store.Posture(os.path.join(KIT, posture_store.FILE), log=log)
+        return self._posture
+
+    def posture_settings(self, values):
+        """What Home says about how to sit (posture.py), kept across a restart."""
+        changed = self.posture.apply(values)
+        if posture_store.MUTED_KEY in changed:
+            self.muted_at, self.mute_retry_at = time.monotonic() if self.posture.muted else None, 0.0
+            log("muted: lying down, microphone and camera off" if self.posture.muted else "unmuted: listening again")
+
+    def mute_tick(self, now, asleep, daemon_ok):
+        """Muted: no wake listener, no conversation, no camera, head down. Safe to run every tick."""
+        self.booted, self.reconnect_until = False, None
+        self.reply_answered()
+        if self.listener:
+            self.stop_listener()
+            self.return_mic()
+        while not self.wake_q.empty():
+            self.wake_q.get()
+        if not daemon_ok or asleep is None or (self.busy and self.busy.is_alive()):
+            return
+        active = self.home is not None and (self.home.active or getattr(self.home, "trying", False))
+        if not (active or self.resting is not None or not asleep):
+            return
+        if active and self.muted_at is not None:      # let the reply that says "muted" finish, but not for long
+            talking = self.voice_state in ("thinking", "speaking") or speaker.DEFAULT.busy()
+            waited = now - self.muted_at
+            if waited < MUTE_SETTLE_S or (talking and waited < MUTE_REPLY_S):
+                return
+        if now < self.mute_retry_at:
+            return
+        self.mute_retry_at = now + MUTE_RETRY_S
+        self._run(self._mute_down)
+
+    def _mute_down(self):
+        if not self.posture.muted:
+            return
+        if self.home is None:
+            return self._sleep()
+        if self._app_state() in ("running", "starting"):
+            try:
+                post("/api/apps/stop-current-app", timeout=60)
+            except Exception as ex:
+                log(f"muted, but could not stop the running app: {ex}. Trying again shortly.")
+        self.app_running = False
+        if self.handled:               # picked up or lying down: end the conversation, never move the head
+            self._end_rest()
+            return self.home.sleep()
+        self._sleep_home("muted")
+
     reply_window = None           # the shared reply window (commons speech.reply_window), made on first use
 
     def reply_expected(self, rest):
@@ -1291,7 +1350,7 @@ class Companion:
     def _listen_for_answer(self, text):
         """An announce the robot said by itself ended as a question: Home is told what was said and a conversation is opened
         (or kept open) for the answer. True when it listens."""
-        if not reply_listen.expects_reply(text) or self.home is None or self.handled:
+        if not reply_listen.expects_reply(text) or self.home is None or self.handled or self.posture.muted:
             return False
         self.home.said(text)                 # before the wake, so a new conversation carries it in its hello
         if not self.home.active:
@@ -1367,6 +1426,8 @@ class Companion:
         """Start the chat app; it plays Pollen's own wake-up move from the sleep pose."""
         if self.home is not None:
             return self._wake_home(why)
+        if self.posture.muted:
+            return log(f"muted: not starting the chat app ({why})")
         log(f"waking up ({why})")
         if self.handled:
             log("held or lying down: not starting the chat app until it is standing again")
@@ -1403,6 +1464,8 @@ class Companion:
 
     def _wake_home(self, why):
         """Home brain option: no chat app. The resident client opens the microphone and streams to Home."""
+        if self.posture.muted:
+            return log(f"muted: not waking ({why}). Turn Muted off in the robot's settings in MaiPai Home.")
         self._end_rest()
         mind_tap.event("sense", "wake", why)
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
@@ -1969,6 +2032,8 @@ class Companion:
     def home_answered(self):
         """A retry reached Home: now the wake listener lets the microphone go and the session takes it."""
         self.home.trying = False
+        if self.posture.muted:
+            return self.home.sleep()
         self.home.active = True
         self.stop_listener()
         self.app_running = True
@@ -2030,6 +2095,7 @@ class Companion:
                     self.home.features({"hand_gestures": hands})
             if isinstance(values, dict) and any(key.startswith("safety.alarm.") for key in values):
                 self.alarm_controller().apply_settings(values)
+            self.posture_settings(values)
             self.stare_settings(values)
             self.overheard_settings(values)
             self.soft_settings(values)
@@ -2119,8 +2185,9 @@ class Companion:
         def wake():
             self.last_talk = time.monotonic()
             self._run_wait(self._wake_and_chat, "announce")
+        # Muted: the line is said lying down, so nothing wakes and no microphone opens.
         self.last_talk = time.monotonic()             # the idle clock restarts: no auto-sleep while it is about to speak
-        result = wake_first.speak(say, asleep=lambda: AGENT_STATE.get("asleep") is True, wake=wake, tucked=lambda: bool(self.handled or GUARD.faulted), wait_s=WAKE_CONFIRM_S, log=log)
+        result = wake_first.speak(say, asleep=lambda: AGENT_STATE.get("asleep") is True and not self.posture.muted, wake=wake, tucked=lambda: bool(self.handled or GUARD.faulted), wait_s=WAKE_CONFIRM_S, log=log)
         self.last_talk = time.monotonic()             # and again after the last word, so it returns to its normal sleep rules from here
         return result
 
@@ -2361,6 +2428,8 @@ class Companion:
         self._wake_home("antenna touch")
 
     def start_listener(self, borrow=True):
+        if self.posture.muted:
+            return
         if self.listener and self.listener.poll() is None:
             return
         if time.monotonic() < self.listener_retry_at:
@@ -2604,6 +2673,8 @@ class Companion:
             self.alarm.tick()             # replays a live alarm when Home's repeat did not come
         if self.local is not None and self.local.timer_due():
             threading.Thread(target=self.say_clips, args=(["cmd.timer_done"],), daemon=True).start()
+        if self.posture.muted:
+            return self.mute_tick(time.monotonic(), asleep, daemon_ok)
         if not daemon_ok or asleep is None:
             return
         if now >= self.next_app_poll:
