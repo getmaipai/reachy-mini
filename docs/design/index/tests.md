@@ -76,6 +76,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_network*` (1 files): Reachy's part of the shared Network page (network_facts.py): the away card comes from this computer's own tail (test_network_facts.py)
 - `host/tests/test_no*` (5 files): A test that skips on this machine must still point at real code: an entry point that was never written turns t (test_no_dead_skips.py, test_no_evading_names.py, test_no_hardcoded_build_trees.py, and 2 more)
 - `host/tests/test_nod*` (1 files): HUM-33: the host asks the run loop to nod on a thinking pause, with the shared calibrated nod. (test_nod_on_hold.py)
+- `host/tests/test_not*` (1 files): A module nothing at run time reaches is either wired in or named, with a reason, in docs/design/not-wired-allo (test_not_wired_allow.py)
 - `host/tests/test_offer*` (2 files): OFFER-01: the robot's side of a hub offer, with a scripted spotter. (test_offer.py, test_offer_run_loop.py)
 - `host/tests/test_offline*` (4 files): Slice 3: offline basics checks over fake event lists from a disconnected Home. (test_offline_checks.py, test_offline_clips.py, test_offline_clips_unit.py, and 1 more)
 - `host/tests/test_openapi*` (1 files): Every daemon route the host calls exists in the OpenAPI schema recorded from the robot at 1.16.0 (CR-1). (test_openapi_paths.py)

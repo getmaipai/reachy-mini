@@ -21,6 +21,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/design/home-pair-commons.md` (79): home_pair: one pairing definition in commons
 - `docs/design/hotspot-proof-2026-12-25.md` (49): Hotspot proof, 2026-12-25
 - `docs/design/name-wake-any-name.md` (40): Waking to a companion's own name
+- `docs/design/not-wired-allow.txt` (17): Modules that no entry point reaches yet (built ahead, or kept for a later slice). Format: module, then the rea
 - `docs/design/reachy*` (2 files, .md): Soft wake word on Reachy: hardware fit (first: `reachy-soft-word-fit.md`)
 - `docs/design/robot-net-proof-2026-12-25.md` (43): Robot network proof, 2026-12-25
 - `docs/design/shared-code-allow.txt` (7): Modules this robot keeps although the name or path matches a shared bot-host module. One line each, with the r
