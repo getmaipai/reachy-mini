@@ -74,7 +74,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/silent-start.sh` (28): Make Pollen's chat app start without its spoken greeting.
 - `agent/sleep_sound.py` (12): The sleep sound at a lower volume in MaiPai Home mode: only the daemon calls. The rule is commons speech/quiet
 - `agent/smile_reflex.py` (25): HUM-72 smile gate, Reachy's body seam. The gate and the settings rule are commons (maipai_bot_host.presence.sm
-- `agent/sound_out.py` (102): How a recorded sound reaches the speaker: aplay on the robot's sink, and the daemon only when aplay cannot.
+- `agent/sound_out.py` (94): How a recorded sound reaches the speaker: aplay on the robot's sink, and nothing else.
 - `agent/speaker.py` (28): The one owner of the speaker on this robot: only the lease file and the sink. The priority policy (safety line
 - `agent/stall_watch.py` (46): Torque release for a head that stands far from its command (commons presence/stall_release). AGENT_STALL_RELEA
 - `agent/stare*` (4 files, .py, .sh): Set up look to wake on the robot: a small Python venv with mediapipe and the face landmarker model. (first: `stare-setup.sh`)

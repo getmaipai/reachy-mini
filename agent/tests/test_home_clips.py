@@ -6,7 +6,6 @@ import os
 import types
 import urllib.error
 
-import pytest
 
 import clip_rules
 import home_clips
@@ -156,10 +155,10 @@ def test_the_kit_plays_homes_copy_of_a_line(tmp_path, monkeypatch):
     posted = []
     monkeypatch.setattr(agent_service, "KIT", str(kit))
     monkeypatch.setattr(agent_service, "post", lambda path, body=None, timeout=30: posted.append(body))
-    monkeypatch.setattr(agent_service.time, "sleep", lambda s: None)
+    monkeypatch.setattr(agent_service.sound_out, "play", lambda path, log, seconds: posted.append(path))
     monkeypatch.setattr(agent_service.speaker.DEFAULT, "play", lambda prio, name, go, ttl=0: (posted.append(prio), go(), True)[2])
     agent_service.play(str(kit / "clips" / "line_help_1.wav"))
-    assert posted == [agent_service.speaker.SAFETY, {"file": str(kit / "home-clips" / "line_help_1.wav")}]
+    assert posted == [agent_service.speaker.SAFETY, str(kit / "home-clips" / "line_help_1.wav")]
 
 
 def test_home_mode_syncs_the_set_with_the_signed_in_session(monkeypatch):

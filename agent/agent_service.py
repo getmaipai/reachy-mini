@@ -925,7 +925,7 @@ def preload_lines(paths):
 
 
 def play(name):
-    """Play one sound (sound_out.py: aplay on the robot's sink, the daemon only as the fallback), but only when the speaker is free
+    """Play one sound (sound_out.py: aplay on the robot's sink), but only when the speaker is free
     (speaker.py: help lines first, then the carry line, then Home, then the rest)."""
     path = home_clips.resolve(os.path.join(SOUNDS, name), os.path.join(KIT, "clips"), os.path.join(KIT, "home-clips"))   # Home's recording of a line, once synced
     safety = os.path.basename(path).startswith(("help", "line_help", "alarm"))     # an alarm goes through like a help line
@@ -937,7 +937,7 @@ def play(name):
         if over_cue:
             sound_out.stop(post)         # the cue it cut off ends first
         media_words.mark_speaking(seconds)
-        sound_out.play(path, post, log, seconds, sleep=time.sleep)      # returns when the sound has ended, so the speaker is held until then
+        sound_out.play(path, log, seconds)      # returns when the sound has ended, so the speaker is held until then
 
     if not speaker.DEFAULT.play(speaker.SAFETY if safety else speaker.CUT_IN if cut_in else speaker.OTHER, name, go, ttl=seconds + 6):
         log(f"dropped {os.path.basename(path)}: the speaker is in use")
@@ -2259,7 +2259,7 @@ class Companion:
     def say_aloud(self, text):
         """One line of the body game or of teaching a move, in Home's voice, off the main loop."""
         announce.start(text, False, fetch=lambda words: announce.fetch(self.channel.voice, words),
-                       sound=lambda path, seconds: sound_out.play(path, post, log, seconds, sleep=time.sleep),
+                       sound=lambda path, seconds: sound_out.play(path, log, seconds),
                        talking=self.someone_talking, log=log)
 
     def announce(self, text, urgent):
@@ -2268,7 +2268,7 @@ class Companion:
 
         def say():
             ok = announce.run(text, urgent, fetch=lambda words: announce.fetch(self.channel.voice, words),
-                              sound=lambda path, seconds: sound_out.play(path, post, log, seconds, sleep=time.sleep),
+                              sound=lambda path, seconds: sound_out.play(path, log, seconds),
                               talking=self.someone_talking, log=log)
             said["heard"] = bool(ok and self.someone_talking())
             return ok

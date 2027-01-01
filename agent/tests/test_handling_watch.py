@@ -426,7 +426,7 @@ def test_the_kit_plays_a_carry_line_as_a_cut_in_with_its_length_already_known(tm
     assert opened == [clip]
     import sound_out
     monkeypatch.setattr(sound_out, "stop", lambda post=None: calls.append("stop"))
-    monkeypatch.setattr(sound_out, "play", lambda path, post, log, seconds, sleep=None: calls.append("play"))
+    monkeypatch.setattr(sound_out, "play", lambda path, log, seconds: calls.append("play"))
     spk.claim(speaker.OTHER, 5, "cue")
     agent_service.play(clip)
     assert calls == ["stop", "play"]                                    # the cue is cut off, the line plays

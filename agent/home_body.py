@@ -792,7 +792,7 @@ def sweep_seconds(steps, start_yaw):
     return total
 
 
-def say_line(path, post, spk=None, seconds=None):
+def say_line(path, spk=None, seconds=None):
     """Play one canned line through the speaker owner at the lowest priority: Home's turn or a help line wins; False when dropped."""
     spk = spk or speaker.DEFAULT
     if seconds is None:
@@ -805,7 +805,7 @@ def say_line(path, post, spk=None, seconds=None):
 
     def go():
         import sound_out
-        sound_out.play(path, post, lambda message: print(f"say_line: {message}", file=sys.stderr, flush=True), seconds)
+        sound_out.play(path, lambda message: print(f"say_line: {message}", file=sys.stderr, flush=True), seconds)
     try:
         return spk.play(speaker.OTHER, os.path.basename(path), go, ttl=seconds + 6)
     except Exception as exc:
@@ -2310,7 +2310,7 @@ def main():
                     if search.take_finished(now) and say_cant_see_enabled():
                         print(f"{time.strftime('%H:%M:%S')} turn: swept the whole range, no face; saying so", file=sys.stderr, flush=True)
                         threading.Thread(target=say_line, daemon=True, args=(
-                            os.path.join(os.path.dirname(os.path.abspath(__file__)), "clips", CANT_SEE_CLIP), daemon_post)).start()
+                            os.path.join(os.path.dirname(os.path.abspath(__file__)), "clips", CANT_SEE_CLIP),)).start()
                     if goal is not None:
                         duration = scan_move_duration(humane_move.pose_yaw_pitch(robot.get_current_head_pose())[0], goal[0])
                         aim = head_owner.move(robot, manager, goal[0], goal[1], duration, together=True, source="voice scan")    # head and body in one move

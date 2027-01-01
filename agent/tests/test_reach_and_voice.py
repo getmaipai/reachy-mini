@@ -82,15 +82,17 @@ def test_a_face_found_means_no_line():
     assert search.take_finished(130.0) is False
 
 
-def test_the_line_goes_through_the_speaker_owner_and_loses_to_home(tmp_path):
+def test_the_line_goes_through_the_speaker_owner_and_loses_to_home(tmp_path, monkeypatch):
     spk = speaker.Speaker(path=str(tmp_path / "lease.json"))
     played = []
     wav = tmp_path / "line_cant_see_1.wav"
     wav.write_bytes(b"x")
-    assert home_body.say_line(str(wav), lambda path, body, timeout=5: played.append(body["file"]), spk, seconds=0.0) is True
+    import sound_out
+    monkeypatch.setattr(sound_out, "play", lambda path, log, seconds: played.append(path))
+    assert home_body.say_line(str(wav), spk, seconds=0.0) is True
     assert played == [str(wav)]
     lease = spk.claim(speaker.HOME, 5.0, "home")
-    assert home_body.say_line(str(wav), lambda *a, **k: played.append("again"), spk, seconds=0.0) is False
+    assert home_body.say_line(str(wav), spk, seconds=0.0) is False
     assert played == [str(wav)]                                  # Home's turn was not mixed with
     lease.release()
 
