@@ -1011,3 +1011,14 @@ The face widths behind the came close and left notes (`AGENT_APPROACH`) are gues
 ## A television can take the floor after a wake word (2027-01-01)
 
 A person two feet in front of the robot said the wake word while a television ten feet to the robot's right was talking. Home answered the television: the first line after a wake got the floor from any direction. The robot already knew where the word was said (the log line "wake word came from -3 degrees") but kept that to itself. The hello now carries `wake_rad` (`wake_hello` in `agent/home_client.py`), in the same frame as a `direction` message, and Home passes over a line more than 0.4 rad away from it. Limits: when the television talks over the person, both land in one line and its direction is the middle of the two; and a television in line with the person cannot be told apart by direction.
+
+## Soft tones after a wake (2026-12-31, not yet proven on a robot)
+
+The listening tone is the ready chime the robot already plays when Home can hear it. The thinking tone is new: one short two-note
+sound when Home's state turns to thinking in the turn a wake opened. Home thinks only about words meant for the robot, so a soft
+wake that Home drops stays silent. One tone per wake, so a long conversation does not beep. No spoken busy lines.
+
+The rule is in commons bot-host `speech/turn_tones.py` and the sound in `speech/chirps.py`; the robot supplies the speaker.
+Checked against Home `docs/design/RULES.md` (architect: approved): a tone has no words, so the fixed-clip rule does not apply, and
+no rule changes. To check on a robot: the tone does not clip the start of a fast reply, the microphone does not take it for speech,
+and how often soft wakes make it in a noisy room.

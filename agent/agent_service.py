@@ -84,6 +84,7 @@ import camera_light
 import care_mood_unit
 from maipai_bot_host.presence import wake_blink
 from maipai_bot_host.presence import wake_stats
+from maipai_bot_host.speech import turn_tones
 import thermal_shed
 import home_report
 SOFT_WORD_MODE = home_report.soft_word_mode(setting("AGENT_SOFT_WORD_MODE", ""), SOFT_WORD_HEAD, os.path.join(KIT, "models"))
@@ -673,11 +674,14 @@ def _write_wav(path, samples, rate=22050):
 
 
 def make_sounds():
-    """Write the two cue sounds once: a faint low pulse and a soft rising chime."""
+    """Write the cue sounds once: a faint low pulse, a soft rising chime, the help call and the thinking tone."""
     os.makedirs(SOUNDS, exist_ok=True)
     pulse = os.path.join(SOUNDS, "getting-ready.wav")
     chime = os.path.join(SOUNDS, "ready.wav")
     call = os.path.join(SOUNDS, "help.wav")
+    thinking = os.path.join(SOUNDS, "thinking.wav")
+    if not os.path.exists(thinking):
+        _write_wav(thinking, turn_tones.render(turn_tones.THINKING), turn_tones.RATE)
     if not os.path.exists(call):
         rest = [0.0] * int(0.15 * 22050)
         _write_wav(call, _tone(880, 0.5, 0.3) + rest + _tone(660, 0.5, 0.3) + rest + _tone(440, 0.9, 0.3))
@@ -1518,6 +1522,7 @@ class Companion:
         self._end_rest()
         mind_tap.event("sense", "wake", why)
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
+        self.tones.wake(None if offline else WOKE_BY.get(why))
         self.quiet_ready = why in ("revive", "resume", "look", "announce", "soft word", "question asked")       # a look wakes it softly: no chime
         if why == "soft word":
             log("waking up (soft word): quiet, no sound and no head move, until MaiPai Home says the words were for the robot")
@@ -1670,6 +1675,19 @@ class Companion:
             return False
         CUE.begin()
         return True
+
+    _tones = None
+
+    @property
+    def tones(self):
+        """The shared thinking tone rule (commons speech/turn_tones.py), made on first use."""
+        if self._tones is None:
+            self._tones = turn_tones.TurnTones(self.play_tone)
+        return self._tones
+
+    def play_tone(self, sound):
+        if SOFT_WAKE:
+            play_async(f"{sound}.wav")
 
     def home_hearing(self):
         """Home hears you: one soft chime for a person's wake. A reconnect or a restart is silent."""
@@ -3178,6 +3196,9 @@ def home_state(comp, eyes, state, now):
     if comp.voice_state == "speaking" and state != "speaking":
         eyes.raw("BLINK")
     comp.voice_state = state
+    tones = getattr(comp, "tones", None)
+    if tones is not None:
+        tones.state(state)
     if state == "speaking":
         comp.activity()
     return {"listening": ("listen", now + LISTEN_EYES_S), "thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
