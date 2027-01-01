@@ -72,7 +72,8 @@ def test_home_listening_and_doa_speech_raise_the_pose():
     sent = []
     body._enqueue = sent.append
     body.state("listening", now=10.0)
-    body.on_poll(10.1, {"speech_detected": True, "angle": 1.5}, {"head_pose": {"yaw": 0.0}}, False, False)
+    for i in range(3):                                      # three speech polls in a row: someone is talking
+        body.on_poll(10.1 + 0.2 * i, {"speech_detected": True, "angle": 1.5}, {"head_pose": {"yaw": 0.0}}, False, False)
     assert any('"command": "listen_on"' in line for line in sent), sent
 
 
@@ -133,9 +134,9 @@ def test_flickering_room_noise_raises_the_pose_only_once_while_home_listens():
     body.state("listening", now=10.0)
     sent.clear()
     flicker(11.0)
-    assert sum("listen_on" in line for line in sent) == 1
-    body.state("thinking", now=30.0)                      # the next listening stretch may be raised again
+    assert sum("listen_on" in line for line in sent) == 0
+    body.state("thinking", now=30.0)                      # nor in the next listening stretch
     body.state("listening", now=31.0)
     sent.clear()
     flicker(32.0)
-    assert sum("listen_on" in line for line in sent) == 1
+    assert sum("listen_on" in line for line in sent) == 0

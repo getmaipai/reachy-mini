@@ -136,14 +136,18 @@ def test_the_signs_come_back_every_time_someone_starts_speaking_while_home_liste
     for round_ in range(3):
         said.clear()
         start = 20.0 + 30 * round_
-        body.on_poll(start, {"speech_detected": True}, pose, False, False)
-        body.on_poll(start + 0.1, {"speech_detected": True}, pose, False, False)     # still talking: not raised twice
+        body.on_poll(start - 5, {"speech_detected": True}, pose, False, False)       # one blip (a click, a TV word)
+        body.on_poll(start - 4.8, {"speech_detected": False}, pose, False, False)
+        assert said == [], (round_, said)                                            # raises nothing: nothing would keep it up
+        for i in range(5):                                                           # someone talks: raised once, not twice
+            body.on_poll(start + 0.2 * i, {"speech_detected": True}, pose, False, False)
         assert said == ["POSE on Home is listening and the robot hears speech"], (round_, said)
         os.write(write_fd, b"pose_off\n")                                            # 8 quiet seconds: the body lets go
         assert body.take_stare() is False
         body.on_poll(start + 9, {"speech_detected": False}, pose, False, False)
     said.clear()
-    body.on_poll(200.0, {"speech_detected": True}, pose, False, True)                # the robot's own voice raises nothing
+    for i in range(5):
+        body.on_poll(200.0 + 0.2 * i, {"speech_detected": True}, pose, False, True)  # the robot's own voice raises nothing
     assert said == []
     os.close(read_fd)
     os.close(write_fd)

@@ -361,8 +361,11 @@ class BodyFeatures(body_features.BodyFeatures):
         daemon = bool(doa.get("speech_detected")) if isinstance(doa, dict) else False
         self.pose_when_played()
         # Every time someone starts speaking while Home listens and the signs are down, they come back (owner, 2027-01-01: they
-        # came back once per listening stretch, so later words in an open conversation got none). Each pose still ends by itself.
-        if self.home_listening and daemon and not own_voice and not self.pose_up and self._pose_due is None:
+        # came back once per listening stretch, so later words in an open conversation got none). "Speaking" is the rule that
+        # keeps a pose up, HEARING_POLLS speech polls in a row: one speech poll raised a pose that nothing then kept, so in a
+        # room with steady sound the signs went on for 8 s and off again for minutes (seen on the robot, 2027-01-01).
+        self.speech_polls = self.speech_polls + 1 if daemon and not own_voice and now >= self.turning_until else 0
+        if self.home_listening and self.speech_polls >= HEARING_POLLS and not self.pose_up and self._pose_due is None:
             self.listen_pose(True, "Home is listening and the robot hears speech")
         hearing = (daemon or mic_active) and not own_voice and now >= self.turning_until     # motors are not a voice
         self.heard_polls = self.heard_polls + 1 if hearing else 0
@@ -569,6 +572,7 @@ class BodyFeatures(body_features.BodyFeatures):
     def tick_turn_clock(self):
         self.turn_clock.tick()
 
+    speech_polls = 0            # speech polls in a row, for bringing the listening signs back
     pose_up = False             # the listening signs are showing, as far as the client knows (the body reports its own end)
     played = None               # set by the session: True once the reply's sound has left the speaker
     _pose_due = None            # why the pose is owed, while the robot is still saying its answer
