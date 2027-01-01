@@ -3,16 +3,14 @@
 Measured on the robot, 2026-12-20: the daemon makes a new face reading every 100 ms (p95 141), the detector takes 41 ms,
 and the rest of the delay was ours: a 150 ms poll, two looks needed after every correction, and a glide 0.44 s behind.
 """
-import io
-import json
 
 import home_body
 import humane_move
 
 
 def reading(x, y, ts):
-    body = json.dumps({"face_target": {"detected": True, "x": x, "y": y, "ts": ts}}).encode()
-    return home_body.face_target(opener=lambda url, timeout: io.BytesIO(body))
+    answer = {"face_target": {"detected": True, "x": x, "y": y, "ts": ts}}
+    return home_body.face_target(get=lambda url: answer)
 
 
 def test_a_reading_carries_the_daemons_time_and_still_compares_by_place():

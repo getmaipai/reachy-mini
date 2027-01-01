@@ -64,3 +64,11 @@ def get_json(url, timeout):
     if not 200 <= response.status < 300:
         raise urllib.error.HTTPError(url, response.status, response.reason, response.headers, io.BytesIO(body))
     return json.loads(body)
+
+
+FACE_ROUTE = "/api/media/tracking/face"     # the daemon's own face follower: where the one tracked face is
+
+
+def read_face(get=None):
+    """The one read of the daemon's tracked face: its face_target dict. `get(url)` is the caller's reader with its own timeout."""
+    return (get or (lambda address: get_json(address, 1.0)))(url() + FACE_ROUTE)["face_target"]

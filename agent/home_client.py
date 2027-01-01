@@ -1033,7 +1033,7 @@ RAIL_MARGIN_RAD = math.radians(3)  # an angle this close to either end of the se
 STUCK_ANGLE_S = 8.0                # the same angle for this long is a held value (design-lessons.md)
 
 TRACE_MAX_BYTES = 4_000_000
-FACE_URL = DAEMON_API + "/api/media/tracking/face"
+FACE_URL = DAEMON_API + daemon_link.FACE_ROUTE
 EVIDENCE_HALF_VIEW_DEG = 30.0      # the camera is taken to cover a voice this close to where the head points (the lens sees about 51 each way)
 EVIDENCE_TAN_HALF_FOV = math.tan(math.radians(CAMERA_HFOV_DEG / 2))  # the one measured camera width
 EVIDENCE_FACE_KEEP_S = 1.5         # a face seen this recently still counts, with its age
@@ -1046,7 +1046,7 @@ def trace_turn(path, doa, full, playing):
         if os.path.exists(path) and os.path.getsize(path) > TRACE_MAX_BYTES:
             os.replace(path, path + ".1")
         try:
-            face = _get_json(FACE_URL)["face_target"]
+            face = daemon_link.read_face(_get_json)
         except Exception:
             face = {}
         row = {"t": round(time.time(), 2), "angle": doa.get("angle"), "speech": doa.get("speech_detected"),
@@ -1864,7 +1864,7 @@ class HomeVoice:
                     if self.evidence is None:
                         self.evidence = SourceEvidence(mic_array_seam())
                     try:
-                        face = (await loop.run_in_executor(None, _get_json, FACE_URL))["face_target"]
+                        face = await loop.run_in_executor(None, daemon_link.read_face, _get_json)
                     except Exception:
                         face = None
                 mic_active = self.body.mic.speech_like(time.monotonic())

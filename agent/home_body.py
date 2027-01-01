@@ -253,11 +253,10 @@ def approach_watch(read_width, stopping):
             print(f"approach read failed: {type(exc).__name__}", file=sys.stderr, flush=True)
 
 
-def face_target(opener=urllib.request.urlopen):
+def face_target(get=None):
     """(x, y) of the face the daemon sees, each -1 to 1 across the picture, or None."""
     try:
-        with opener(DAEMON_API + "/api/media/tracking/face", timeout=1.0) as response:
-            face = json.loads(response.read())["face_target"]
+        face = daemon_link.read_face(get)
         if face["detected"] is not True:
             return None
         found = Reading((float(face["x"]), float(face["y"])))

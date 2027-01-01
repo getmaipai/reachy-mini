@@ -1050,3 +1050,13 @@ Every start and end is one line in `agent.log`: `listening signs on (<why>): pos
 ## One picture sender (2026-12-31 path audit)
 
 Every picture goes to Home through `home_body.send_picture`. There were five hand-built POSTs to `/api/devices/me/vision`. The sender owns the address, headers and certificate; each caller keeps its own timeout (30 s for a scene or ask, 10 s while somebody talks, 15 s otherwise) and its own failure handling, because a failed background picture, a refused find and a missed shared look mean different things.
+
+## Who reads where a face is (2026-12-31 path audit)
+
+| Reader | Verdict | Why |
+|---|---|---|
+| Daemon `/api/media/tracking/face` | Keep, read once | The daemon already runs it, so it costs nothing extra. Every read of the route is `daemon_link.read_face` (the body's steering and the client's source evidence and turn trace). |
+| Pollen's `FaceDetector` in `home_body.py` | Keep | It returns every face with a box from one still: the closest person after a wake, the approach width, the crop and the shared look. The daemon route gives one followed point and no size. |
+| mediapipe in `stare_worker.py` | Keep | It judges whether each face is looking at the robot with open eyes. Neither of the others reports that. It runs only with look to wake on. |
+
+The SDK's `robot.get_tracked_face` in the scene upload is the daemon's follower over the robot connection the body already holds, so it stays.
