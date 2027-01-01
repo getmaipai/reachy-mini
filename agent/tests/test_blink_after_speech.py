@@ -13,7 +13,7 @@ class Eyes:
 
 
 def test_one_blink_when_speech_ends():
-    comp = types.SimpleNamespace(voice_state=None, activity=lambda now: None)
+    comp = types.SimpleNamespace(voice_state=None, activity=lambda: None)
     eyes = Eyes()
     for state in ("listening", "thinking", "speaking"):
         agent_service.home_state(comp, eyes, state, 100.0)
