@@ -12,7 +12,7 @@ User guide: [docs/user/agent/index.md](../docs/user/agent/index.md). Developer n
 - **Sleeps when no one talks.** After 10 minutes with no one speaking, it stops chat and lowers its head.
 - **Wakes on "Hey Reachy".** While asleep it listens for the wake word, then starts chat again. An antenna touch still works too.
 - **Drives the Reachy Eyes LED board.** White when idle, cyan when listening, a color per emotion family, party colors during dances, off when asleep. The eyes dim in a dark room. The full map is in [the eye behavior map](../docs/dev/agent/eyes-behavior-map.md).
-- **Sets the speaker to 100%** (Pollen's default is 62%) at boot, and again before and after each wake.
+- **Sets the speaker to 90%** (Pollen's default is 62%; change it with `AGENT_VOLUME`) at boot, and again before and after each wake.
 - **Starts silent.** The robot does not speak its usual greeting when it wakes; it waits for you.
 
 It changes one Pollen file, `media_server.py`, for the camera's color and focus, and keeps the original as `media_server.py.maipai-orig`. Switching to Stock puts the original back. Pollen's own wake tone plays as shipped (an earlier kit silenced it; the kit puts the original back, checked against the package record). It reads the daemon's API and journal and calls the same API the dashboard uses.

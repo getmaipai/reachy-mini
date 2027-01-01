@@ -21,7 +21,7 @@ The host runs on your computer. The installer sends the Reachy body app and its 
 1. Build or obtain the release files from the project release process. The script checks both checksum files and confirms the wheelhouse has the required aarch64 runtime wheels.
 2. Set `MAIPAI_REACHY_HUB_ADDRESS`, `MAIPAI_REACHY_ROUTER_ADDRESS`, and `MAIPAI_REACHY_SUBNET` in your shell. Set `MAIPAI_TAILNET_ENABLED=1` only if you have configured tailnet access.
 3. Run `scripts/install-reachy.sh <host> <wheel-path>`, replacing the placeholders with the robot host name or address and local wheel path.
-4. Wait for the script to finish. It checks the daemon version. It installs the app and its locked requirements. It makes the app the startup app and removes other installed apps. It sets the firewall and USB access rule. Last, it restarts the daemon.
+4. Wait for the script to finish. It checks the daemon version. It installs the app and its locked requirements. It makes the app the startup app and leaves other installed apps alone. It sets the firewall and USB access rule. Last, it restarts the daemon.
 5. Start the host on your computer with `reachy-mini run` and choose an AI in the dashboard.
 
 To inspect the planned SSH commands without running the install, add `--dry-run` before the host and wheel path. It still requires the three network settings.

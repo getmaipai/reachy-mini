@@ -19,6 +19,7 @@ Choosing Stock on the brain page restores Pollen's behavior and turns off MaiPai
 - **Tells you when it is ready.** A faint pulse plays and the eyes breathe very dimly while the robot wakes up, and one soft chime plays when it can hear you, about 8 seconds after you say "Hey Reachy".
 - **Starts quietly.** It does not say its usual hello. It waits for you to speak.
 - **Moves like it is thinking.** While MaiPai Home works out an answer, the robot may glance a little to one side and back. It makes no sound.
+- **Plays answers without chops.** With MaiPai Home, the robot holds a little of each answer before it plays it, so a short stall on the network is not heard. MaiPai Home needs a version that sends answers further ahead.
 - **Blinks when it finishes talking.** With the LED eyes connected, it blinks once at the end of each answer.
 - **Smiles back.** If it answers a smile, it tilts its head, a little more or less each time. This needs a face reading model that is not included yet.
 
@@ -45,7 +46,7 @@ Reachy also watches how warm each motor is. When a motor reaches 60 C, every mot
 
 Here is what a person sees and hears as the computer warms up. At about 70 C it says one short line that it is getting warm, and it does not repeat that line while it stays warm; it can say it again after it has cooled. Its eyes stay as they are. At about 85 C, or whenever the computer's own firmware starts slowing the processor for heat, its eyes turn red and pulse, the same look it uses for a stuck motor. With MaiPai Home answering, the robot's card shows the heat level, the temperature and whether it is in that red fault state.
 
-- **Lights the Reachy Eyes.** White when idle, blue-green when listening, a color for each feeling. As it wakes it blinks until its camera can see (about 15 seconds at most, in a dark room). The eyes dim in a dark room.
+- **Lights the Reachy Eyes.** White when idle, whatever its mood. Blue-green while MaiPai Home is listening to you. A color for each feeling it acts out. As it wakes it blinks until its camera can see (about 15 seconds at most, in a dark room). The eyes dim in a dark room.
 
 ## Tells you when something is wrong
 
@@ -68,7 +69,7 @@ Here is what a person sees and hears as the computer warms up. At about 70 C it 
 
 - **Turns on asleep and silent.** Configurable.
 - **Goes to sleep when it is quiet.** After 10 minutes with no one talking, it lowers its head.
-- **Keeps the volume at 100%.** Pollen's own setting is 62%.
+- **Keeps the volume at 90%.** Pollen's own setting is 62%. To pick another level, change `AGENT_VOLUME` in [the settings](settings.md).
 
 ## When using MaiPai Home
 
