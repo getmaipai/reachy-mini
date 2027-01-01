@@ -449,7 +449,7 @@ def test_body_helper_is_installed_and_uses_daemon_python():
     assert "daemon_link.apps_python()" in client          # the AGENT_REACHY_PYTHON override (test_plan_c1)
     assert "start_head_tracking" in body and "SetWobblingCmd(enabled=True)" in body
     assert "set_target_antenna_joint_positions" in body
-    assert "/api/devices/me/vision?purpose=scene" in body
+    assert "/api/devices/me/vision" in body and "purpose=scene" in body
     assert "get_frame_jpeg" in body and "30.0" in body
     assert "write_bytes" not in body and "write_text" not in body and "logging." not in body
 
@@ -584,7 +584,7 @@ def test_heartbeat_retries_after_an_unexpected_checkin_error(monkeypatch):
             raise asyncio.CancelledError
     monkeypatch.setattr(home_client.asyncio, "sleep", stop_after_second_check)
     monkeypatch.setattr(home_client, "CHECK_IN_S", 0)
-    task = asyncio.run(_run_heartbeat_for_test(home_client, voice))
+    asyncio.run(_run_heartbeat_for_test(home_client, voice))
     assert voice.checks >= 2
 
 

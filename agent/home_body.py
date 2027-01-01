@@ -1268,6 +1268,18 @@ SPEAKING_FRAMES = 5             # pictures sent while somebody talks, so Home ca
 SPEAKING_GAP_S = 0.3
 
 
+PICTURE_ROUTE = "/api/devices/me/vision"
+
+
+def send_picture(base, cookie, query, jpeg, timeout=15.0):
+    """The one POST of a picture to Home. `query` is the part after the "?". Returns the open answer; the caller closes it and decides
+    what a failure means (an HTTPError or OSError is raised as urllib raises it)."""
+    target = home_ports.HomePorts(base).base_for("vision")
+    request = urllib.request.Request(f"{target}{PICTURE_ROUTE}?{query}", data=jpeg, method="POST",
+                                     headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
+    return urllib.request.urlopen(request, timeout=timeout, context=home_pair.ssl_context())
+
+
 def send_speaking_frames(camera, base, cookie, stopping, robot=None):
     """A few quick pictures of the one person who just started talking. Home keeps none of them; a failure is not worth a retry."""
     for _ in range(SPEAKING_FRAMES):
@@ -1276,15 +1288,12 @@ def send_speaking_frames(camera, base, cookie, stopping, robot=None):
         jpeg = camera.get_frame_jpeg()
         if not jpeg:
             return
-        target = home_ports.HomePorts(base).base_for("vision")
         pose = None
         if robot is not None:
             head_pose = humane_move.pose_yaw_pitch(robot.get_current_head_pose())
             pose = Pose(head_pose[0], head_pose[1], math.degrees(robot.get_current_joint_positions()[0][0]), True)
-        request = urllib.request.Request(target + "/api/devices/me/vision?" + _scene_picture_query(picture_query("speaking", pose)), data=jpeg, method="POST",
-                                         headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
         try:
-            _mind_reply(urllib.request.urlopen(request, timeout=10.0, context=home_pair.ssl_context()))
+            _mind_reply(send_picture(base, cookie, _scene_picture_query(picture_query("speaking", pose)), jpeg, timeout=10.0))
         except Exception:
             return
 
@@ -1407,8 +1416,6 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
     heard_at = 0.0                # when that ask was heard, on the trace's own clock
     due = None                    # monotonic time the next background picture is due, while a wait is running
     last_frame_at = None
-    scene_url = base + "/api/devices/me/vision?purpose=scene"
-    ask_url = base + "/api/devices/me/vision?purpose=ask"
     latest_find = find_generation if find_generation is not None else [0]
 
     def current_pose():
@@ -1432,11 +1439,8 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                 if isinstance(find[3], str):                  # a refusal: (seq, aim_id, clamped, "held"), no picture
                     mind_tap.event("do", "find_request", "taken", reason="head refused")
                     aim_id, clamped, blocked = find[1:]
-                    target = home_ports.HomePorts(base).base_for("vision")
-                    request = urllib.request.Request(target + "/api/devices/me/vision?" + picture_query("find", aim_id=aim_id, clamped=clamped, blocked=blocked),
-                                                     data=b"", method="POST", headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
                     try:
-                        urllib.request.urlopen(request, timeout=15.0, context=home_pair.ssl_context()).close()
+                        send_picture(base, cookie, picture_query("find", aim_id=aim_id, clamped=clamped, blocked=blocked), b"").close()
                     except Exception as exc:
                         print(f"find upload failed: {type(exc).__name__}", file=sys.stderr, flush=True)
                     continue
@@ -1449,12 +1453,9 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
                 jpeg = camera.get_frame_jpeg() if camera is not None else None
                 if jpeg and seq == latest_find[0]:
                     actual = pose() if callable(pose) else pose
-                    target = home_ports.HomePorts(base).base_for("vision")
                     query = _scene_picture_query(picture_query("find", actual, aim_id, clamped))
-                    request = urllib.request.Request(target + "/api/devices/me/vision?" + query, data=jpeg, method="POST",
-                                                     headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
                     try:
-                        _mind_reply(urllib.request.urlopen(request, timeout=15.0, context=home_pair.ssl_context()))
+                        _mind_reply(send_picture(base, cookie, query, jpeg))
                     except Exception as exc:
                         print(f"find upload failed: {type(exc).__name__}", file=sys.stderr, flush=True)
                 continue
@@ -1517,30 +1518,22 @@ def run_camera(camera, base, cookie, stopping, robot=None, commands=None, stoppe
         kind, posted_at = ("ask" if asked else "scene"), time.perf_counter()
         held_s = posted_at - heard_at if asked else None      # speech start to the picture being taken
         try:
-            ports = home_ports.HomePorts(base)
-            url = ask_url if asked else scene_url
-            parsed = urllib.parse.urlsplit(url)
-            target = ports.base_for(home_ports.role_for("POST", parsed.path))
-            url = target + parsed.path + (("?" + parsed.query) if parsed.query else "")
             people = None
             if count is not None:
                 try:
                     people = count()        # with 0, Home will not claim to see anyone
                 except Exception:
                     pass
+            query = "purpose=ask" if asked else "purpose=scene"
             pose = current_pose()
             if pose is not None:
-                parsed_url = urllib.parse.urlsplit(url)
-                query = urllib.parse.parse_qsl(parsed_url.query, keep_blank_values=True) + list(pose.query().items())
-                url = urllib.parse.urlunsplit((parsed_url.scheme, parsed_url.netloc, parsed_url.path,
-                                              urllib.parse.urlencode(query), parsed_url.fragment))
-            url = _scene_picture_query(url)
-            if commands is not None and "mind=1" not in url:
-                url += "&mind=1"        # the boxes are what says a head is above the picture
-            request = urllib.request.Request(
-                url if people is None else f"{url}&people={min(20, people)}", data=jpeg, method="POST",
-                headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})
-            with urllib.request.urlopen(request, timeout=30.0, context=home_pair.ssl_context()) as response:
+                query += "&" + urllib.parse.urlencode(pose.query())
+            query = _scene_picture_query(query)
+            if commands is not None and "mind=1" not in query:
+                query += "&mind=1"        # the boxes are what says a head is above the picture
+            if people is not None:
+                query += f"&people={min(20, people)}"
+            with send_picture(base, cookie, query, jpeg, timeout=30.0) as response:
                 body = response.read()
                 _mind_seen(body)
                 trace_frame(kind, response.status, posted_at, held_s)
@@ -1589,14 +1582,11 @@ def send_shared_look(camera, base, cookie, stopping, yaw, wait_s, robot=None):
         return
 
     def post():
-        target = home_ports.HomePorts(base).base_for("vision")
         head_pose = humane_move.pose_yaw_pitch(robot.get_current_head_pose()) if robot is not None else (0.0, 0.0)
         body_yaw = math.degrees(robot.get_current_joint_positions()[0][0]) if robot is not None else 0.0
         pose = Pose(head_pose[0], head_pose[1], body_yaw, True)
         query = _scene_picture_query(picture_query("shared_look", pose) + f"&bearing_deg={yaw:.0f}")
-        request = urllib.request.Request(f"{target}/api/devices/me/vision?{query}", data=jpeg, method="POST",
-                                         headers={"Content-Type": "image/jpeg", "Cookie": cookie, "Origin": target})   # Origin as the scene upload sends it
-        with urllib.request.urlopen(request, timeout=15, context=home_pair.ssl_context()) as response:
+        with send_picture(base, cookie, query, jpeg) as response:
             _mind_seen(response.read())
 
     shared_look_runner.deliver_shared_look(post, stopping, yaw, lambda line: print(line, file=sys.stderr, flush=True))
