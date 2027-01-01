@@ -591,6 +591,13 @@ class BodyFeatures(body_features.BodyFeatures):
             self._pose_due = None
             self.listen_pose(True, why)
 
+    def session_opened(self, woke):
+        """A Home session has opened. Home starts every session in "listening" and reports a state only when it changes,
+        so nobody says so: without this the client did not know Home was listening until the first answered line, and
+        speech raised no signs (robot, 2027-01-01). A quiet soft-word check shows nothing until Home takes the words up."""
+        self.home_listening = woke != "soft_word"
+        self.speech_polls = 0
+
     def pose_lost(self, why):
         """The body helper ended or was replaced: its pose went with it, so the kit's cyan goes too. Told once."""
         if self.pose_up:
@@ -853,6 +860,7 @@ class BodyFeatures(body_features.BodyFeatures):
                 self.proc.kill()
                 self.proc.wait()
         self.proc = None
+        self.home_listening = False
         self.pose_lost("the body helper stopped")
 
 
@@ -1478,6 +1486,7 @@ class HomeVoice:
                     await open_microphone()
                 await self.send_overheard(socket)
                 self.body.start(self.base, self.cookie)
+                self.body.session_opened(self.woke)
                 if wake_shows_listening(self.woke, retry) and getattr(self.body, "listen_pose", None) is not None:
                     # the microphone is open and Home is hearing it: the listening pose
                     why = f"woke by {self.woke}" if self.woke else "Home is back"

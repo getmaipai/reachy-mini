@@ -195,3 +195,25 @@ def test_a_body_helper_that_dies_with_the_pose_up_takes_the_cyan_down(monkeypatc
     assert said == ["POSE off the body helper stopped"] and body.pose_up is False
     body.pose_lost("the body helper stopped")         # told once
     assert said == ["POSE off the body helper stopped"]
+
+
+def test_speech_raises_the_signs_from_the_moment_a_session_opens(monkeypatch):
+    """Robot, 2027-01-01 15:56 to 16:04: a conversation resumed after a restart showed no listening signs for 8 minutes of
+    talk. Home starts a session in "listening" and only reports a state when it changes, so the client, which waited to be
+    told, never knew Home was listening until the first answered line."""
+    body, sent, said = live_body(monkeypatch)
+    body.note_direction = lambda *a, **k: None
+    body.turn_early = lambda *a: None
+    pose = {"head_pose": {"yaw": 0.0}}
+    body.session_opened("wake_word")
+    for i in range(3):
+        body.on_poll(20.0 + 0.2 * i, {"speech_detected": True}, pose, False, False)
+    assert said == ["POSE on Home is listening and the robot hears speech"]
+
+    quiet, _, said_quiet = live_body(monkeypatch)
+    quiet.note_direction = lambda *a, **k: None
+    quiet.turn_early = lambda *a: None
+    quiet.session_opened("soft_word")                 # a quiet check shows nothing until Home takes the words up
+    for i in range(3):
+        quiet.on_poll(20.0 + 0.2 * i, {"speech_detected": True}, pose, False, False)
+    assert said_quiet == []
