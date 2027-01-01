@@ -1,7 +1,7 @@
 """The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
 
 Limits are the ones home_body.py already uses: the head limits (YAW_LIMIT_DEG, pitch -30 to 25) and the fastest sweep it plans
-(SCAN_DEG_PER_S). Acceleration is derived from them: reach that speed in MOVE_SETTLE_S. A move that would exceed a limit is
+(TURN_DEG_PER_S). Acceleration is derived from them: reach that speed in MOVE_SETTLE_S. A move that would exceed a limit is
 stretched in time, never refused for being fast. A move while the robot is held or lying down (the handling flag) is refused with
 MoveRefused. Motors off is always allowed (it is the safe direction). Motors on and wake_up each keep MOTOR_GAP_S between them.
 
@@ -29,7 +29,6 @@ HEAD_TO_BODY_LIMIT_DEG = HEAD_TO_BODY_MAX_DEG - MARGIN_DEG
 # Facing is body plus head, which reaches 225 degrees, but a head angle past 180 wraps round to the other side: 180 less the margin.
 YAW_LIMIT_DEG = min(180.0, BODY_YAW_MAX_DEG + HEAD_TO_BODY_MAX_DEG) - MARGIN_DEG
 PITCH_MIN_DEG, PITCH_MAX_DEG = -30.0, 25.0
-SCAN_DEG_PER_S = 75.0
 MOVE_SETTLE_S = 0.6
 TURN_DEG_PER_S = 90.0           # the rate home_body.py's turn_to asks for; the ceiling below stretches it
 MIN_TURN_S = 0.6

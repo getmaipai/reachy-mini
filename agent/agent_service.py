@@ -686,7 +686,7 @@ def make_sounds():
         gap = [0.0] * int(0.18 * 22050)
         a = _tone(659, 0.9, 0.22)
         b = _tone(988, 1.2, 0.22)
-        mix = a + [0.0] * 0  # first note, then the second starts 0.18 s later
+        mix = list(a)  # first note, then the second starts 0.18 s later
         second = gap + b
         n = max(len(mix), len(second))
         mix += [0.0] * (n - len(mix))
@@ -1288,7 +1288,7 @@ class Companion:
             lock = self._soft_check_lock = threading.Lock()
         return lock
 
-    def activity(self, now):
+    def activity(self):
         self.last_talk = time.monotonic()
 
     _posture = None               # posture.Posture, read from disk on first use
@@ -3172,7 +3172,7 @@ def home_state(comp, eyes, state, now):
         eyes.raw("BLINK")
     comp.voice_state = state
     if state == "speaking":
-        comp.activity(now)
+        comp.activity()
     return {"listening": ("listen", now + LISTEN_EYES_S), "thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
 
 
@@ -3393,7 +3393,7 @@ def main():
         while not q.empty():
             kind, g = q.get()
             if kind in TALK_KINDS:
-                comp.activity(now)
+                comp.activity()
             if kind == "emotion":
                 name = g[0].strip("'\"")
                 # The app may name a bare intent ("sad") instead of a move ("sad1").
@@ -3449,7 +3449,7 @@ def main():
                     if rest == "off":
                         record_turn("", "", False)
                 elif word in ("USER", "ASSISTANT"):
-                    comp.activity(now)
+                    comp.activity()
                     if comp.home.keep_words:
                         record_turn(word, rest, True)
                     elif not comp.home.tracing:
@@ -3459,7 +3459,7 @@ def main():
                         eyes.raw("ACK")
                 elif word == "LOOK":
                     log("a held look in the conversation: listening pose on, MaiPai Home told (look)")
-                    comp.activity(now)
+                    comp.activity()
                     convo = ("listen", now + LISTEN_EYES_S)     # the antennas are up: the eyes say the same
                 elif word == "UP":
                     log(f"Home voice client is up ({rest})")
@@ -3489,11 +3489,11 @@ def main():
             elif kind == "user":
                 if clips is not None:
                     clips.heard("user")
-                comp.activity(now)
+                comp.activity()
                 eyes.raw("ACK")
                 convo = ("think", now + 8)
             elif kind == "barge":
-                comp.activity(now)
+                comp.activity()
                 eyes.raw("ACK")
                 convo = ("listen", now + 6)
             elif kind == "audio":

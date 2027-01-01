@@ -28,8 +28,3 @@ def run(text, urgent, **kw):
     kw.setdefault("wait_s", ACK_WAIT_S)
     return say(text, urgent, **kw)
 
-
-def start(text, urgent, **kw):
-    """say() on its own thread, so the command is acknowledged at once."""
-    import threading
-    threading.Thread(target=say, args=(text, urgent), kwargs=kw, daemon=True, name="announce").start()
