@@ -1,41 +1,4 @@
 """Honest hourly counters for the wake word: uptime, wakes, near misses, word to ready. No audio and no words are kept."""
-import wake_stats
-
-
-def test_an_hour_reports_uptime_wakes_near_misses_and_ready_times():
-    st = wake_stats.WakeStats(now=0.0)
-    for t in range(10, 3601, 10):
-        st.tick(float(t), should_hear=True, listening=t > 360)   # the first 360 s the listener was not up
-    st.wake()
-    st.near(0.55)
-    st.near(0.41)
-    st.ready(409)
-    line = st.report(3601.0)
-    assert line is not None
-    assert "up 90%" in line and "wakes 1" in line and "near misses 2 (best 0.55)" in line and "word to ready 409 ms" in line
-
-
-def test_time_the_robot_is_in_a_conversation_does_not_count_against_uptime():
-    st = wake_stats.WakeStats(now=0.0)
-    for t in range(10, 3601, 10):
-        st.tick(float(t), should_hear=t <= 1800, listening=t <= 1800)
-    assert "up 100%" in st.report(3601.0)
-
-
-def test_no_line_before_the_hour_is_over_and_the_next_hour_starts_clean():
-    st = wake_stats.WakeStats(now=0.0)
-    st.tick(10.0, True, True)
-    assert st.report(100.0) is None
-    st.wake()
-    assert "wakes 1" in st.report(3600.0)
-    st.tick(3610.0, True, True)
-    assert "wakes 0" in st.report(7200.0)
-
-
-def test_a_clock_jump_cannot_inflate_a_window():
-    st = wake_stats.WakeStats(now=0.0)
-    st.tick(5000.0, True, True)          # one tick that claims 5000 s passed: only a bounded slice counts
-    assert st.waiting_s <= 60
 
 
 def test_the_service_says_why_a_listener_died_and_comes_back_in_seconds(monkeypatch, tmp_path):
@@ -86,26 +49,3 @@ def test_a_name_in_an_open_conversation_is_counted_and_a_name_when_free_is_acted
     comp.name_q.put("NAME 0.90")
     comp.take_names(100.0, waiting=True)
     assert ran == [("NAME 0.90",)]
-
-
-def test_the_hourly_line_counts_name_wakes_apart_and_says_what_was_ignored():
-    st = wake_stats.WakeStats(now=0.0)
-    st.wake()
-    st.name_wake()
-    st.name_wake()
-    st.ignored("name", "cooldown")
-    line = st.report(3600.0)
-    assert "wakes 1;" in line and "name wakes 2" in line and "name in cooldown 1" in line
-
-
-def test_speech_bursts_are_counted_by_length_and_a_click_is_not():
-    b = wake_stats.Bursts()
-    done = [b.feed(v) for v in [True] * 10 + [False] + [True] * 2 + [False]]
-    assert done[10] == 0.8 and done[13] is None
-
-
-def test_the_hourly_line_counts_bursts():
-    st = wake_stats.WakeStats(now=0.0)
-    st.burst(1.5)
-    st.burst(0.8)
-    assert "speech bursts 2 (2 s)" in st.report(3600.0)

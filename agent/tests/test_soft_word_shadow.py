@@ -1,6 +1,5 @@
 """Shadow mode for the soft word: the name head scores and logs, and never wakes the robot."""
 import home_report
-import wake_stats
 
 
 def test_mode_is_off_without_the_model_and_shadow_by_default_with_it(tmp_path):
@@ -14,26 +13,6 @@ def test_mode_is_off_without_the_model_and_shadow_by_default_with_it(tmp_path):
     assert home_report.soft_word_mode("", 0, str(models)) == "off"                # the older setting still turns it off
     assert home_report.soft_word_mode("", 1, str(models)) == "on"
     assert home_report.soft_word_mode("typo", -1, str(models)) == "shadow"        # an unknown word never wakes anyone
-
-
-def test_a_hit_is_written_once_after_its_window_with_whether_the_wake_word_followed():
-    sh = wake_stats.Shadow(window_s=5.0)
-    sh.hit(100.0, 0.83)
-    sh.hit(200.0, 0.71)
-    sh.real_wake(102.0)                        # the wake word followed the first one
-    assert sh.due(103.0) == []                 # window still open
-    first = sh.due(106.0)
-    assert len(first) == 1 and "(0.83)" in first[0] and first[0].endswith("within 5 s: yes")
-    assert sh.due(106.0) == []                 # reported once
-    later = sh.due(210.0)
-    assert len(later) == 1 and "(0.71)" in later[0] and later[0].endswith("within 5 s: no")
-
-
-def test_a_wake_before_the_name_does_not_count_as_following(monkeypatch):
-    sh = wake_stats.Shadow(window_s=5.0)
-    sh.real_wake(90.0)
-    sh.hit(100.0, 0.9)
-    assert sh.due(106.0)[0].endswith("no")
 
 
 def _comp(monkeypatch, mode):

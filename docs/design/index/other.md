@@ -80,7 +80,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/startup_lockout.py` (29): Keep Pollen's chat app from ever starting in a MaiPai mode (Home, Mini, your own AI).
 - `agent/survey.py` (16): The room survey: a few natural glances, one picture per look, sent to MaiPai Home's place memory.
 - `agent/thermal_shed.py` (86): Small agent seam for the shared Reachy thermal governor.
-- `agent/wake*` (4 files, .py): Where the wake word came from, on this robot: only the read. The history and the pick are commons (first: `wake_bearing.py`)
+- `agent/wake*` (3 files, .py): Where the wake word came from, on this robot: only the read. The history and the pick are commons (first: `wake_bearing.py`)
 - `agent/clips/manifest.json` (334): no header
 - `agent/data/pollen.json` (25): no header
 - `agent/route-a/mini_shape.py` (144): Shape each request the interim front sends to Local Mini's model so a 1.7B model keeps answering what was aske

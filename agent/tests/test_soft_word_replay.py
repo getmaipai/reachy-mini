@@ -100,7 +100,7 @@ def test_clicks_wake_nothing_and_speech_wakes_with_a_clip_of_it(tmp_path, monkey
     monkeypatch.setattr(service, "take_overheard", take)
     woke = []
     # replay the audio through the keeper in step with the burst rule, as the listener does, and ask at each burst end
-    from wake_stats import Bursts
+    from maipai_bot_host.presence.wake_stats import Bursts
     voiced, burst = overheard_keeper.Voiced(), Bursts()
     for part, blocks in parts:
         for b in blocks:

@@ -31,9 +31,9 @@ except ImportError:
     pass
 import numpy as np
 from maipai_bot_host.speech import onnx_wake
+from maipai_bot_host.presence import wake_stats
 
 import media_words
-import wake_stats
 
 FRAME = onnx_wake.FRAME          # 80 ms at 16 kHz, the size openWakeWord expects
 

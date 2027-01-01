@@ -8,15 +8,12 @@ the voltage and is marked estimated.
 """
 import os
 from maipai_bot_host import mind_tap
-import threading
 import time
 
 from maipai_bot_host import health_record as _health
 from maipai_bot_host import identity
 from maipai_bot_host import power_panel
-from maipai_bot_host.link import state_frame
-from maipai_bot_host.link.signed_request import signed_request
-from maipai_bot_host.link.state import StateReporter
+from maipai_bot_host.link import signed_state, state_frame
 from maipai_bot_host.system_reading import System  # noqa: F401  (agent_service reads it here)
 
 EVERY_S = 10.0              # Home calls health unknown after 45 s and restarts the battery hold after 60 s
@@ -64,17 +61,8 @@ DEPLOYED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "DEPLOYED") 
 
 
 def agent_version(path=None):
-    """The commit the kit was deployed from, read from its DEPLOYED stamp ("abc1234", or "abc1234-dirty" for an unsaved tree).
-    None when there is no stamp or no commit in it: the report then sends nothing and Home says "not reported"."""
-    try:
-        with open(path or DEPLOYED) as handle:
-            fields = dict(part.split("=", 1) for part in handle.read().split() if "=" in part)
-    except OSError:
-        return None
-    commit = fields.get("commit", "")
-    if not commit or commit == "unknown":
-        return None
-    return commit + ("-dirty" if fields.get("dirty") == "1" else "")
+    """The commit the kit was deployed from, read from its DEPLOYED stamp. None when there is none: Home then says "not reported"."""
+    return signed_state.stamp_version(path or DEPLOYED)
 
 
 def name_head_on(setting_value, models_dir):
@@ -155,25 +143,9 @@ def frame(asleep, reconnecting, talking, voice, power, health, daemon_version=No
     return body
 
 
-class Reporter:
-    """Sends the state frame every EVERY_S on its own thread, with the agent's own sign-in to Home."""
+class Reporter(signed_state.SignedReporter):
+    """The shared signed state reporter with this robot's interval and certificate for Home."""
 
     def __init__(self, session, snapshot, log=print, every=EVERY_S):
-        self.session = session
-        self.stopped = threading.Event()
-        self._reporter = StateReporter(lambda: ("", ""), self.stopped, snapshot, threading.Event(), interval_s=every,
-                                       put=self._put, on_auth_failure=self._sign_in_again, log=log)
-
-    def start(self):
-        threading.Thread(target=self._reporter.run, daemon=True, name="home-report").start()
-
-    def stop(self):
-        self.stopped.set()
-
-    def _sign_in_again(self):
-        self.session.cookie = None
-
-    def _put(self, body):
         import home_pair
-        signed_request(self.session, self.session.ports.base_for("control"), "/api/devices/me/state", data=body, method="PUT",
-                       content_type="application/json", timeout=8, context=home_pair.ssl_context())
+        super().__init__(session, snapshot, every=every, log=log, context=home_pair.ssl_context)

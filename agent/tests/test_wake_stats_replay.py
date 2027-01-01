@@ -8,7 +8,7 @@ import datetime as D
 import pathlib
 import re
 
-import wake_stats
+from maipai_bot_host.presence import wake_stats
 
 FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "agent-48h-listener-events.log"
 STEP = 5.0

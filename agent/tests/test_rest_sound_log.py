@@ -8,7 +8,7 @@ import numpy as np  # noqa: E402
 
 import agent_service  # noqa: E402
 import overheard_keeper  # noqa: E402
-import wake_stats  # noqa: E402
+from maipai_bot_host.presence import wake_stats  # noqa: E402
 from test_home_notify import companion  # noqa: E402
 
 LOG = []

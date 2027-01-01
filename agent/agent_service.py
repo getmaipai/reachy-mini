@@ -82,6 +82,7 @@ import wake_first
 import camera_light
 import care_mood_unit
 from maipai_bot_host.presence import wake_blink
+from maipai_bot_host.presence import wake_stats
 import thermal_shed
 import home_report
 SOFT_WORD_MODE = home_report.soft_word_mode(setting("AGENT_SOFT_WORD_MODE", ""), SOFT_WORD_HEAD, os.path.join(KIT, "models"))
@@ -109,7 +110,6 @@ import speaker
 import reply_listen
 import survey
 import wake_bearing
-import wake_stats
 
 def _append(path, text):
     """Add one block to a kit log file, or say on stderr where it went when the folder will not take it."""
@@ -847,7 +847,7 @@ def start_discovery():
             import clip_rules
             rediscovery = discovery.Rediscovery()
             rediscovery.pair(os.environ.get("AGENT_BRAIN_INSTANCE", "").strip())
-            pack = clip_rules.load_pack(os.path.join(KIT, "clips") if os.path.isdir(os.path.join(KIT, "clips")) else None)
+            clip_rules.load_pack(os.path.join(KIT, "clips") if os.path.isdir(os.path.join(KIT, "clips")) else None)
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind(("", discovery.PORT))
