@@ -14,6 +14,7 @@ import threading
 import time
 
 import daemon_link
+import motion_gate
 
 # FirstSign and its thresholds are shared by every bot: maipai_bot_host.presence.first_sign.
 from maipai_bot_host.presence.first_sign import (  # noqa: E402, F401  (the watch and its tests read these here)
@@ -164,8 +165,8 @@ class HandlingActions(_shared.HandlingReaction):
         self.home_dir = home_dir    # where Home's recorded move lines live; they change whenever a set is synced in
         super().__init__(
             motors_off=lambda: self.post("/api/motors/set_mode/disabled"),
-            motors_on=lambda: self.post("/api/motors/set_mode/enabled"),
-            wake=lambda: self.post("/api/move/play/wake_up"),
+            motors_on=self._wake_motors,
+            wake=lambda: self.post(motion_gate.WAKE_UP),
             stop_moves=self._stop_running if get is not None else None,
             set_held=lambda on: _set_flag(on),
             choices=self._lines, play=play, log=log, live=live, busy=busy, speaking=speaking, pick=pick, clock=clock,
@@ -176,6 +177,12 @@ class HandlingActions(_shared.HandlingReaction):
                 tipped_max=TIPPED_MAX, tipped_gap_s=TIPPED_GAP_S, down_min_s=DOWN_MIN_S, line_gap_s=LINE_GAP_S,
                 down_gap_s=DOWN_GAP_S),
             off_hint="Set AGENT_HANDLING=0 in agent.env to turn it off.")
+
+    def _wake_motors(self):
+        """The kit's one wake helper, with no retry of its own: a refusal is raised, and the shared rule tries again on the next reading."""
+        refused = []
+        if not motion_gate.wake(self.post, None, say=refused.append, tries=0):
+            raise motion_gate.MoveRefused(refused[0])
 
     def apply(self, report, control_mode):
         """control_mode is the daemon's word ("enabled") from the kit, or True from the shared watch."""

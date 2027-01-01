@@ -207,7 +207,22 @@ def enable_when_allowed(send, schedule, retry_s=MOTOR_GAP_S + 0.5, tries=2, say=
         send()
         return True
     except MoveRefused as ex:
-        say(f"could not enable wake motors yet: {ex} It is sent again in {retry_s:.0f} s.")
+        say(f"could not enable wake motors yet: {ex}" + (f" It is sent again in {retry_s:.0f} s." if tries > 0 else ""))
         if tries > 0:
             schedule(retry_s, lambda: enable_when_allowed(send, schedule, retry_s, tries - 1, say))
         return False
+
+
+def wake(post, schedule, say=lambda text: None, lift=False, wanted=lambda: True, lifted=lambda: None, tries=2):
+    """The one wake of the kit: motors on through enable_when_allowed, and with lift=True the wake move in the same send, so a refused
+    wake is sent again whole. `post(path)` is one call to the daemon. `wanted()` is asked at every send, so a retry nobody wants any
+    more does nothing. `lifted()` runs after the wake move. Returns True when it was sent now."""
+    def send():
+        if not wanted():
+            return
+        post(ENABLE)
+        if lift:
+            post(WAKE_UP)
+            lifted()
+
+    return enable_when_allowed(send, schedule, tries=tries, say=say)

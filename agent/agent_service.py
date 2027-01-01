@@ -418,9 +418,10 @@ def _later(seconds, call):
     timer.start()
 
 
-def enable_wake_motors():
-    """Motors on for a wake. A refusal by the gate's gap (a wake soon after a lift) is sent again when the gap has passed, so the robot never talks limp."""
-    return motion_gate.enable_when_allowed(lambda: post("/api/motors/set_mode/enabled"), _later, say=log)
+def enable_wake_motors(**how):
+    """Motors on for a wake (motion_gate.wake: lift, wanted, lifted). A refusal by the gate's gap (a wake soon after a lift) is sent
+    again when the gap has passed, so the robot never talks limp."""
+    return motion_gate.wake(post, _later, say=log, **how)
 
 
 def _put_raw(path, body, timeout=10):
@@ -1676,14 +1677,9 @@ class Companion:
             self.app_running = False
             time.sleep(3)              # the body helper needs a moment to give the head back before anything moves it
         try:
-            post("/api/motors/set_mode/enabled")
+            enable_wake_motors(lift=asleep, wanted=lambda: self.looking and not self.handled and not GUARD.faulted)
         except Exception as ex:
-            log(f"could not enable the motors for the look-around: {ex}. The camera looks from wherever the head is.")
-        if asleep:
-            try:
-                post("/api/move/play/wake_up")
-            except Exception as ex:
-                log(f"could not lift the head: {ex}. The pictures come from wherever the head already is.")
+            log(f"could not wake for the look-around: {ex}. The camera looks from wherever the head is.")
         self._camera_back()
         result = run_home_survey(self._heard_name)
         log(survey.describe(result))
@@ -1936,14 +1932,8 @@ class Companion:
         if now - getattr(self, "soft_lifted_at", -math.inf) < LIFT_S:
             return
         try:
-            def send():
-                if not self.app_running or self.handled or GUARD.faulted:
-                    return
-                post("/api/motors/set_mode/enabled")
-                post("/api/move/play/wake_up")
-                self.soft_lifted_at = time.monotonic()
-
-            motion_gate.enable_when_allowed(send, _later, say=log)
+            enable_wake_motors(lift=True, wanted=lambda: self.app_running and not self.handled and not GUARD.faulted,
+                               lifted=lambda: setattr(self, "soft_lifted_at", time.monotonic()))
         except Exception as ex:
             log(f"could not lift the head after the soft wake: {ex}. It still hears and answers.")
 
