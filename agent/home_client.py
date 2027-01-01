@@ -1183,6 +1183,12 @@ def mic_array_seam():
     return mic_array.MicArray()
 
 
+def wake_shows_listening(woke, retry):
+    """Whether opening the microphone shows the listening signs. A person woke the robot, or Home came back to a robot that
+    was awake without it: the kit sends no wake reason for a wake while Home is away, so a retry counts (robot, 2027-01-01)."""
+    return woke in ("wake_word", "antenna", "stare") or (retry and woke != "soft_word")
+
+
 def wake_hello(woke, wake_deg):
     """The wake part of the hello: who woke the robot and, for a wake word, where it was said.
 
@@ -1453,7 +1459,8 @@ class HomeVoice:
             async def opened():
                 socket = client.socket
                 self.cookie = client.cookie or self.cookie
-                if not listening.is_set():
+                retry = not listening.is_set()
+                if retry:
                     # A retry: Home has answered, so now the kit takes the microphone from the wake listener and says "mic".
                     emit("ANSWERED")
                     try:
@@ -1464,9 +1471,10 @@ class HomeVoice:
                     await open_microphone()
                 await self.send_overheard(socket)
                 self.body.start(self.base, self.cookie)
-                if self.woke in ("wake_word", "antenna", "stare") and getattr(self.body, "listen_pose", None) is not None:
+                if wake_shows_listening(self.woke, retry) and getattr(self.body, "listen_pose", None) is not None:
                     # the microphone is open and Home is hearing it: the listening pose
-                    self.body.listen_pose(True, f"woke by {self.woke or 'Home'}, Home hears the microphone")
+                    why = f"woke by {self.woke}" if self.woke else "Home is back"
+                    self.body.listen_pose(True, f"{why}, Home hears the microphone")
                 self.body.quiet_wake = self.woke == "soft_word"
                 await self.body.face_wake_voice()
                 self.session_running = True

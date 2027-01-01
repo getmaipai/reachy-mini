@@ -151,3 +151,12 @@ def test_the_signs_come_back_every_time_someone_starts_speaking_while_home_liste
     assert said == []
     os.close(read_fd)
     os.close(write_fd)
+
+
+def test_a_wake_while_home_was_away_shows_the_signs_when_home_comes_back():
+    """Robot, 2027-01-01 14:04: "Hey Reachy" while Home was away, Home back 7 s later with the microphone open, and no pose
+    and no cyan eyes. The kit sends no wake reason for an offline wake, so the client never raised the signs."""
+    assert home_client.wake_shows_listening(None, retry=True)
+    assert home_client.wake_shows_listening("wake_word", retry=False)
+    assert not home_client.wake_shows_listening("soft_word", retry=True)      # a quiet check stays quiet
+    assert not home_client.wake_shows_listening(None, retry=False)            # Home's own start, a resume
