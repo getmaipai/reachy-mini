@@ -3174,6 +3174,8 @@ def home_state(comp, eyes, state, now, convo=None):
     if state == "speaking":
         comp.activity()
     if state == "listening":          # still saying the reply: keep the speaking look until the pose says it listens
+        if convo and convo[0] == "listen":
+            return convo              # the pose is up: Home saying "listening" again never takes its cyan away
         return ("speak", min(convo[1], now + SPEAK_TAIL_S)) if convo and convo[0] == "speak" else None
     return {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
 

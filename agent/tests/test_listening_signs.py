@@ -160,3 +160,12 @@ def test_a_wake_while_home_was_away_shows_the_signs_when_home_comes_back():
     assert home_client.wake_shows_listening("wake_word", retry=False)
     assert not home_client.wake_shows_listening("soft_word", retry=True)      # a quiet check stays quiet
     assert not home_client.wake_shows_listening(None, retry=False)            # Home's own start, a resume
+
+
+def test_homes_listening_state_never_takes_the_cyan_away_while_the_pose_is_up():
+    """Owner, 2027-01-01: the robot sat in the listening pose with white eyes. Home says "listening" again while it already
+    listens (a line it set aside, or the state arriving after the pose), and that cleared the cyan the pose had just set."""
+    comp = types.SimpleNamespace(voice_state="listening", blinks=None, activity=lambda: None)
+    eyes = types.SimpleNamespace(raw=lambda *a: None)
+    up = ("listen", 132.0)
+    assert agent_service.home_state(comp, eyes, "listening", 101.0, up) == up
