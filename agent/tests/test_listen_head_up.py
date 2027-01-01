@@ -166,14 +166,15 @@ def test_no_cooldown_gap_after_a_quiet_look_around(monkeypatch):
     assert kept == []                               # the next tick leaves it alone
 
 
-def test_spoken_still_leaves_her_listening(monkeypatch):
+def test_speech_during_the_look_around_wakes_nothing(monkeypatch):
     comp = companion(monkeypatch, [])
-    woke = []
+    woke, posted = [], []
     monkeypatch.setattr(comp, "_wake_home", lambda why: woke.append(why))
     monkeypatch.setattr(comp, "start_listener", lambda borrow=True: None)
+    monkeypatch.setattr(agent_service, "post", lambda path, *a: posted.append(path))
     monkeypatch.setattr(agent_service, "run_home_survey", lambda stop=None: {"stopped": "spoken", "sent": 2})
     comp._survey("set_down", True)
-    assert woke == ["speech during the look-around"]
+    assert woke == [] and "/api/move/play/goto_sleep" in posted
 
 
 def test_the_log_line_and_the_trigger_take_a_wake_word_stop():

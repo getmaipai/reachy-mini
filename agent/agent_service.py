@@ -1639,9 +1639,7 @@ class Companion:
         heard = None
         while not self.wake_q.empty():
             heard = self.wake_q.get()
-        if result.get("stopped") == "spoken" and not self.handled:
-            self._wake_home("speech during the look-around")     # she listens; Home decides whether it was meant for her
-        elif heard:
+        if heard:                  # only her name wakes; speech alone ends the look-around and she goes back to listening
             self.heard_at = time.monotonic()
             self._wake_home("wake word")
         elif not self.handled:

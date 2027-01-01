@@ -23,10 +23,10 @@ def test_after_the_look_around_she_lies_down_without_a_sound(monkeypatch):
     assert "/api/media/play_sound" not in posts and woke == [] and posts[-1] == "/api/move/play/goto_sleep"
 
 
-def test_speech_during_the_look_around_leaves_her_listening(monkeypatch):
+def test_speech_during_the_look_around_wakes_nothing(monkeypatch):
     comp, posts, _ = companion(monkeypatch, result={"stopped": "spoken", "sent": 2})
     woke = []
     comp._wake_home = woke.append
     monkeypatch.setattr(agent_service, "post", lambda path, body=None, timeout=30: posts.append(path))
     comp._survey("set_down", True)
-    assert woke and "/api/move/play/goto_sleep" not in posts
+    assert woke == [] and posts[-1] == "/api/move/play/goto_sleep"
