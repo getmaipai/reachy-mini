@@ -1022,3 +1022,24 @@ The rule is in commons bot-host `speech/turn_tones.py` and the sound in `speech/
 Checked against Home `docs/design/RULES.md` (architect: approved): a tone has no words, so the fixed-clip rule does not apply, and
 no rule changes. To check on a robot: the tone does not clip the start of a fast reply, the microphone does not take it for speech,
 and how often soft wakes make it in a noisy room.
+
+## One listening signal: pose, cyan eyes and tone together (2026-12-31)
+
+Owner report: the robot is supposed to show listening three ways at once (antennas in with a head tilt, cyan eyes, a sound), and it had never done all three together or any of them reliably. Root cause, read from the code and the robot's logs: each sign had its own trigger.
+
+- The pose came from the voice client (`listen_pose` in `home_client.py`): a person's wake, "Home answered and listens again", a held look, or speech heard while Home listens. The body ended it after 8 s of quiet.
+- The eyes went cyan on every `STATE listening` from Home, for a fixed 10 s, whether or not the pose was raised (a TV made Home think and listen all evening, with cyan eyes and no pose).
+- The chime played only on `HEARING`, and only for a wake word or antenna wake. A look, a follow-up after an answer and a soft-word wake never made a sound.
+
+So a wake-word wake could give all three for a moment, a follow-up gave pose and eyes with no sound, a look gave pose and a late cyan, and after 8 quiet seconds the antennas relaxed while the eyes stayed cyan.
+
+Now there is one signal. `BodyFeatures.listen_pose` is the only place listening starts or stops: it sends the body its `listen_on` or `listen_off` and prints `POSE on|off <why>` for the kit. `listening_sign` in `agent_service.py` turns that line into cyan eyes and the listening tone (`ListenTone`). `STATE listening` alone no longer colors the eyes. When the body ends a pose by itself it writes `pose_off` up the pipe that already carried `stare`, and the client passes it on as `POSE off`, so the eyes and the tone end with the antennas. The tone is also tied to the eye state in the main loop, so a lost line cannot leave it playing; it stops after 32 s at most.
+
+Two more causes of "never all three":
+
+- Home says `listening` when the reply has been sent, which can be seconds before the robot has said it. The pose went up over the robot's own voice and its 8 s ran out before the person could answer. The client now waits for the player to drain (`pose_when_played`).
+- With no body helper running the client sends nothing, so the eyes and tone never claim listening without the pose.
+
+The sound (owner's pick from samples, same day): no chime. This replaces "the listening tone is the ready chime" in the section above; the shared thinking tone is unchanged and still plays when Home starts on the answer. A quiet run of tiny pure beeps with fading echoes, "reminiscent of computers but relaxing", plays for as long as the robot listens (`listening_sound`, written once to `sounds/listening.wav`, peak level 0.11 against the old chime's 0.22). `AGENT_SOFT_WAKE=0` silences it. The hello chirp of `AGENT_CHIRPS` no longer plays at a wake. Research on other products found that nearly all play a short start sound and then stay silent while the microphone is open; a continual sound under speech is this robot's own choice, so check on the robot that Home still hears words over it.
+
+Every start and end is one line in `agent.log`: `listening signs on (<why>): pose, cyan eyes, tone` and `listening signs off (<why>)`. Not changed: local commands while Home is away still raise only the antennas. Tests: `test_listening_signs.py`.

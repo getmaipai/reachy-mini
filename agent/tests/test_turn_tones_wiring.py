@@ -27,15 +27,15 @@ def states(comp, *values):
         agent_service.home_state(comp, Eyes(), value, 100.0)
 
 
-def test_plan_rv3_a_wake_word_rings_when_heard_then_sounds_the_thinking_tone_when_speech_ends(monkeypatch):
+def test_plan_rv3_a_wake_word_sounds_the_thinking_tone_when_speech_ends(monkeypatch):
+    """Owner, 2026-12-31: no chime when Home hears. The listening sound comes with the pose (test_listening_signs.py)."""
     comp, sounds = robot(monkeypatch)
     comp._wake_and_chat("wake word")
-    assert sounds == []                                          # nothing before Home can hear
     comp.home_hearing()
     states(comp, "listening")
-    assert sounds == ["ready.wav"]
+    assert sounds == []
     states(comp, "thinking", "speaking", "listening", "thinking")
-    assert sounds == ["ready.wav", "thinking.wav"]
+    assert sounds == ["thinking.wav"]
 
 
 def test_plan_rv3_a_soft_wake_gets_only_the_thinking_tone_and_a_dropped_one_gets_nothing(monkeypatch):

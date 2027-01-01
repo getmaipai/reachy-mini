@@ -12,7 +12,6 @@ import wake_listener
 
 def kit():
     comp = agent_service.Companion.__new__(agent_service.Companion)
-    comp.quiet_ready = True      # no chime
     comp.reply_window = None
     comp._sleep_home = lambda why, settle=0.3: None
     comp.home = None

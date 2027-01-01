@@ -72,7 +72,7 @@ def test_a_burst_wakes_quietly_with_its_clip_and_home_decides(monkeypatch):
     monkeypatch.setattr(service, "_run", lambda fn, *a: fn(*a))
     service._read_listener(_listener("BURST 1.4"))
     service.take_names(agent_service.time.monotonic(), waiting=True)
-    assert service.home.woke_by == "soft_word" and service.quiet_ready
+    assert service.home.woke_by == "soft_word"
     assert service.home.overheard == clip
     assert ("post", "/api/move/play/wake_up") not in events          # no head lift until Home takes it up
 

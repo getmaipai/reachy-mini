@@ -73,7 +73,8 @@ def test_stock_wakes_still_start_the_connecting_cue(monkeypatch):
         cue.thread.join(3)                               # the getting-ready loop is done before the next test
 
 
-def test_the_home_chime_plays_ready_once_and_clears_the_pulse(monkeypatch):
+def test_home_hearing_is_silent_and_clears_the_pulse(monkeypatch):
+    """Owner, 2026-12-31: no chime. The only sound of listening is the tone that comes with the pose and the cyan eyes."""
     sounds = []
     monkeypatch.setattr(agent_service, "play", lambda name: sounds.append(name))
     monkeypatch.setattr(agent_service, "SOFT_WAKE", 1)
@@ -81,23 +82,13 @@ def test_the_home_chime_plays_ready_once_and_clears_the_pulse(monkeypatch):
     monkeypatch.setattr(agent_service, "CUE", cue)
     cue.until = 1234.5
     service = companion(monkeypatch, [], home=True)
-    assert service.home_hearing() is True
-    assert sounds == ["ready.wav"]
+    service.home_hearing()
+    assert sounds == []
     assert cue.until == 0.0
 
 
-def test_the_soft_setting_off_silences_the_home_chime(monkeypatch):
-    sounds = []
-    monkeypatch.setattr(agent_service, "play", lambda name: sounds.append(name))
-    monkeypatch.setattr(agent_service, "SOFT_WAKE", 0)
-    monkeypatch.setattr(agent_service, "CUE", agent_service.Cue())
-    service = companion(monkeypatch, [], home=True)
-    assert service.home_hearing() is False
-    assert sounds == []
-
-
-def test_a_home_wake_chimes_when_hearing_arrives_and_not_before(monkeypatch):
-    """The microphone opens about 0.3 s after the wake; the chime belongs to HEARING, not to the wake."""
+def test_a_home_wake_makes_no_sound_at_the_wake_or_when_home_hears(monkeypatch):
+    """The listening tone belongs to the pose (test_listening_signs.py), not to the wake or to HEARING."""
     events = []
     sounds = []
     monkeypatch.setattr(agent_service, "play", lambda name: sounds.append(name))
@@ -107,4 +98,4 @@ def test_a_home_wake_chimes_when_hearing_arrives_and_not_before(monkeypatch):
     service._wake_and_chat("wake word")
     assert sounds == []                                  # the wake itself is silent
     service.home_hearing()
-    assert sounds == ["ready.wav"]
+    assert sounds == []

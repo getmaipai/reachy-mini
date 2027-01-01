@@ -3,7 +3,6 @@ import pytest
 
 import agent_service
 import body_features
-import home_client
 from test_home_mode import companion
 
 
@@ -47,7 +46,7 @@ def test_a_held_look_wakes_quietly_without_the_head_lift(monkeypatch):
     service._quiet("no one talked", 0.3)
     del events[:]
     service.stare_seen()
-    assert not service.resting and service.home.active and service.quiet_ready
+    assert not service.resting and service.home.active
     assert service.home.woke_by == "stare"
     assert events.index(("unwatch", None)) >= 0 and ("post", "/api/move/play/wake_up") not in events
 

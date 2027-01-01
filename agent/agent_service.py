@@ -673,9 +673,35 @@ def _write_wav(path, samples, rate=22050):
         w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, x)) * 32767)) for x in samples))
 
 
+# The listening sound the owner chose (2026-12-31, "D: calm beeps"): tiny pure beeps at wandering pitches, unhurried, each with
+# a fading echo. (start in seconds, step of the scale, loudness). Gentle, subtle, "reminiscent of computers but relaxing".
+LISTEN_SCALE = (523.25, 587.33, 659.25, 783.99, 880.0)
+LISTEN_BEEPS = ((0.3, 1, 0.8), (0.58, 2, 0.61), (1.14, 3, 0.97), (1.42, 4, 0.65), (1.7, 4, 0.85), (2.54, 2, 0.8), (2.96, 3, 0.71),
+                (3.52, 1, 0.92), (3.8, 0, 0.8), (4.36, 0, 0.82), (5.2, 0, 0.68), (6.04, 0, 0.79), (6.46, 0, 0.84), (6.88, 2, 0.92),
+                (7.3, 0, 0.65), (8.14, 2, 0.71), (8.56, 1, 0.96), (8.84, 0, 0.66), (9.26, 0, 0.68), (9.82, 1, 0.69))
+LISTEN_SOUND_S, LISTEN_BEEP_S, LISTEN_ECHO_S, LISTEN_ECHO_GAIN, LISTEN_LEVEL = 12.0, 0.09, 0.21, 0.38, 0.11
+
+
+def listening_sound(rate=22050):
+    """The samples of the listening sound: pure tones with a rounded start and end (no click), and five fading echoes."""
+    out = [0.0] * int(LISTEN_SOUND_S * rate)
+    n = int(LISTEN_BEEP_S * rate)
+    for start, step, loud in LISTEN_BEEPS:
+        beep = [loud * math.sin(2 * math.pi * LISTEN_SCALE[step] * i / rate) * math.sin(math.pi * i / n) ** 2 for i in range(n)]
+        for echo in range(6):
+            at, gain = int((start + echo * LISTEN_ECHO_S) * rate), LISTEN_ECHO_GAIN ** echo
+            for i, x in enumerate(beep[:max(0, len(out) - at)]):
+                out[at + i] += gain * x
+    peak = max(abs(x) for x in out) or 1.0
+    return [LISTEN_LEVEL * x / peak for x in out]
+
+
 def make_sounds():
-    """Write the cue sounds once: a faint low pulse, a soft rising chime, the help call and the thinking tone."""
+    """Write the cue sounds once: a faint low pulse, a soft rising chime, the help call, the thinking tone and the listening sound."""
     os.makedirs(SOUNDS, exist_ok=True)
+    listening = os.path.join(SOUNDS, "listening.wav")
+    if not os.path.exists(listening):
+        _write_wav(listening, listening_sound())
     pulse = os.path.join(SOUNDS, "getting-ready.wav")
     chime = os.path.join(SOUNDS, "ready.wav")
     call = os.path.join(SOUNDS, "help.wav")
@@ -988,6 +1014,48 @@ class Cue:
 
 
 CUE = Cue()
+
+
+class ListenTone:
+    """The sound of listening: it starts with the listening pose and the cyan eyes, repeats for as long as they last, and stops
+    with them (owner, 2026-12-31: a continual, pleasant tone, not one chime). AGENT_SOFT_WAKE=0 keeps it silent."""
+
+    FILE = "listening.wav"
+    MAX_S = 32.0                # a little past the longest pose; the POSE off line ends it sooner
+
+    def __init__(self):
+        self.stop = threading.Event()
+        self.thread = None
+        self.sounding = False   # True only while our own file is in the speaker, so end() never cuts another sound
+
+    def start(self):
+        if not SOFT_WAKE:
+            return False
+        if self.thread and self.thread.is_alive() and not self.stop.is_set():
+            return True
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self._loop, args=(self.stop,), daemon=True)
+        self.thread.start()
+        return True
+
+    def _loop(self, stop):
+        end = time.monotonic() + self.MAX_S
+        while not stop.is_set() and time.monotonic() < end:
+            began = time.monotonic()
+            self.sounding = True
+            try:
+                play(self.FILE)             # returns when the file has ended, was cut off, or the speaker was busy
+            finally:
+                self.sounding = False
+            stop.wait(0.5 if time.monotonic() - began < 0.5 else 0.05)     # a busy speaker: try again shortly, do not spin
+
+    def end(self):
+        self.stop.set()
+        if self.sounding:
+            sound_out.stop()
+
+
+LISTEN_TONE = ListenTone()
 
 
 # Only a person's wake: an offer, a notice, a look-around or a restart woke nobody.
@@ -1523,7 +1591,6 @@ class Companion:
         mind_tap.event("sense", "wake", why)
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
         self.tones.wake(None if offline else WOKE_BY.get(why))
-        self.quiet_ready = why in ("revive", "resume", "look", "announce", "soft word", "question asked")       # a look wakes it softly: no chime
         if why == "soft word":
             log("waking up (soft word): quiet, no sound and no head move, until MaiPai Home says the words were for the robot")
         else:
@@ -1690,13 +1757,10 @@ class Companion:
             play_async(f"{sound}.wav")
 
     def home_hearing(self):
-        """Home hears you: one soft chime for a person's wake. A reconnect or a restart is silent."""
+        """Home hears the microphone. No sound here: the listening tone comes with the pose and the cyan eyes (listening_sign)."""
+        CUE.until = 0.0
         if self.wake_waiting == "woken":
             self.wake_waiting = "listening"
-        if self.quiet_ready:
-            return False
-        hello = self.chirp_wav("woke") if SOFT_WAKE else None
-        return CUE.home_chime(hello) if hello else CUE.home_chime()
 
     def talking(self):
         """True while something holds the conversation: Pollen's chat app or a Home session."""
@@ -2101,7 +2165,6 @@ class Companion:
             # home_answered() hands the microphone over. The robot keeps hearing its name through an outage.
             # With local commands and Home known away, the check-in says when Home is back.
             if not self.home.active and not getattr(self.home, "trying", False) and not (self.local is not None and self.check_away):
-                self.quiet_ready = True
                 self.home.reconnect()
                 self.last_talk = now
 
@@ -2770,7 +2833,6 @@ class Companion:
             time.sleep(2)
         self._wake_home("resume" if quiet else "revive")
 
-    quiet_ready = False               # this conversation was opened by the robot itself, so no chime
     last_asleep = False               # what the last tick saw: a sleeping robot says nothing when Home returns
     power_state = None                # plugged, battery or low, as last logged
     power_check_at = 0.0
@@ -3188,11 +3250,13 @@ def check_app_version():
             f"and move timing may be wrong. Install {SUPPORTED_APP}, or update data/pollen.json after proving the new version on a robot.")
 
 
-LISTEN_EYES_S = 10.0          # about as long as the antennas hold the listening pose when nobody speaks
+LISTEN_EYES_S = 32.0          # a little past the longest listening pose (30 s in home_body.py): the client's POSE off ends cyan sooner
+SPEAK_TAIL_S = 20.0           # Home says `listening` when the reply is sent; the robot may still be saying it this long
 
 
-def home_state(comp, eyes, state, now):
-    """Home's listening, thinking or speaking: note it, blink once when the robot stops talking, and return the eyes' talk state."""
+def home_state(comp, eyes, state, now, convo=None):
+    """Home's listening, thinking or speaking: note it, blink once when the robot stops talking, and return the eyes' talk state.
+    `listening` never turns the eyes cyan here: cyan comes with the pose and the chime, from the client's POSE line (listening_sign)."""
     if comp.voice_state == "speaking" and state != "speaking":
         eyes.raw("BLINK")
     comp.voice_state = state
@@ -3201,7 +3265,23 @@ def home_state(comp, eyes, state, now):
         tones.state(state)
     if state == "speaking":
         comp.activity()
-    return {"listening": ("listen", now + LISTEN_EYES_S), "thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
+    if state == "listening":          # still saying the reply: keep the speaking look until the pose says it listens
+        return ("speak", min(convo[1], now + SPEAK_TAIL_S)) if convo and convo[0] == "speak" else None
+    return {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
+
+
+def listening_sign(comp, rest, now, convo):
+    """The client's POSE line: the robot starts or stops showing that it listens. On: the eyes go cyan and the listening tone
+    starts, at the moment the antennas and head take the pose. Off: both end with it. Returns the eyes' talk state."""
+    on, _, why = rest.partition(" ")
+    if on != "on":
+        if convo and convo[0] == "listen":
+            log(f"listening signs off ({why})")
+            return None
+        return convo
+    toned = LISTEN_TONE.start()
+    log(f"listening signs on ({why}): pose, cyan eyes" + (", tone" if toned else ", no tone (AGENT_SOFT_WAKE=0)"))
+    return ("listen", now + LISTEN_EYES_S)
 
 
 def start_extras(comp):
@@ -3468,7 +3548,9 @@ def main():
                     comp.reconnected()
                     eyes.raw("ACK")
                 elif word == "STATE":
-                    convo = home_state(comp, eyes, rest, now)
+                    convo = home_state(comp, eyes, rest, now, convo)
+                elif word == "POSE":
+                    convo = listening_sign(comp, rest, now, convo)
                 elif word == "LISTEN":
                     comp.reply_expected(rest)
                 elif word == "TRACE":
@@ -3497,8 +3579,7 @@ def main():
                     log(f"music dance {rest}")
                 elif word == "LOOK":
                     log("a held look in the conversation: listening pose on, MaiPai Home told (look)")
-                    comp.activity()
-                    convo = ("listen", now + LISTEN_EYES_S)     # the antennas are up: the eyes say the same
+                    comp.activity()          # the eyes and the sound came with the pose (the POSE line just before this one)
                 elif word == "UP":
                     log(f"Home voice client is up ({rest})")
                 elif word == "HOME":
@@ -3567,6 +3648,8 @@ def main():
 
         if convo and now > convo[1]:
             convo = None
+        if not (convo and convo[0] == "listen") or asleep:
+            LISTEN_TONE.end()       # the tone lasts exactly as long as the eyes say listening, however that ended
         if overlay and now > overlay["until"]:
             overlay = None
         if sleepy_until and now > sleepy_until and not asleep:

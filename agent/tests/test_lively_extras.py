@@ -34,7 +34,8 @@ def test_every_extra_is_off_by_default(comp):
     agent_service.start_extras(comp)
     assert comp.chirps is None and agent_service.SURROUNDINGS is None
     comp.chirp("petted")
-    assert comp.home_hearing() is True and comp.played == ["ready.wav"]
+    comp.home_hearing()
+    assert comp.played == []
 
 
 def test_plan_p72_a_wake_and_a_pat_chirp_and_quiet_hours_and_a_dark_room_silence_them(comp, monkeypatch, tmp_path):
@@ -42,12 +43,10 @@ def test_plan_p72_a_wake_and_a_pat_chirp_and_quiet_hours_and_a_dark_room_silence
 
     monkeypatch.setenv("AGENT_CHIRPS", "1")
     agent_service.start_extras(comp)
-    comp.home_hearing()
+    comp.home_hearing()                       # no hello at a wake since 2026-12-31: the listening tone is the one wake sound
     comp.antenna_gesture(type("G", (), {"kind": "push", "side": "left"})())
-    assert comp.played == ["chirp-hello.wav", "chirp-purr.wav"]
+    assert comp.played == ["chirp-purr.wav"]
     assert (tmp_path / "sounds" / "chirp-purr.wav").stat().st_size > 1000
-    comp.home_hearing()                       # inside the gap: the usual chime still says it can hear you
-    assert comp.played[-1] == "ready.wav"
     assert comp.chirp_wav("face_found") is None          # the robot's own notice never makes a sound
 
     for dark, quiet in ((True, False), (False, True)):

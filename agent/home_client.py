@@ -304,9 +304,12 @@ class BodyFeatures(body_features.BodyFeatures):
             return False
         try:
             os.set_blocking(fd, False)
-            return bool(os.read(fd, 64))
+            words = os.read(fd, 256).split()
         except OSError:
             return False
+        if b"pose_off" in words:       # the body let the pose go by itself: the kit's eyes leave cyan with it
+            emit("POSE off the body ended it")
+        return b"stare" in words
 
     heard_sent = -1e9               # when the body was last told someone is speaking
     heard_polls = 0                 # polls in a row that heard speech: a click or a bump is one
@@ -355,7 +358,8 @@ class BodyFeatures(body_features.BodyFeatures):
     def on_poll(self, now, doa, full, mic_active, own_voice, loud=False, impulse=False, burst=None):
         """One direction poll: re-arm on silence, record a fresh reading, maybe turn early. Pure of the clock."""
         daemon = bool(doa.get("speech_detected")) if isinstance(doa, dict) else False
-        if self.home_listening and daemon and not self.listening_speech_pose:
+        self.pose_when_played()
+        if self.home_listening and daemon and not self.listening_speech_pose and self._pose_due is None:
             self.listen_pose(True, "Home is listening and the robot hears speech")
             self.listening_speech_pose = True
         elif not self.home_listening:       # once per listening stretch: a flickering flag (a TV) must not hold the tilt up
@@ -535,8 +539,10 @@ class BodyFeatures(body_features.BodyFeatures):
             self._answered = True
         if value == "listening" and getattr(self, "_answered", False):
             self._answered = False
-            self.listen_pose(True, "Home answered and listens again")
+            self._pose_due = "Home answered and listens again"
+            self.pose_when_played()
         elif value in ("thinking", "speaking"):
+            self._pose_due = None
             self.listen_pose(False, f"Home is {value}")
 
     @property
@@ -565,9 +571,31 @@ class BodyFeatures(body_features.BodyFeatures):
     def tick_turn_clock(self):
         self.turn_clock.tick()
 
+    played = None               # set by the session: True once the reply's sound has left the speaker
+    _pose_due = None            # why the pose is owed, while the robot is still saying its answer
+
+    def pose_when_played(self):
+        """Home says `listening` once it has sent the whole reply, which can be seconds before the robot has said it. The
+        listening signs wait for the last word: a pose and a chime over its own voice are not a sign of listening."""
+        why = self._pose_due
+        if why is None:
+            return
+        try:
+            done = self.played is None or bool(self.played())
+        except Exception:
+            done = True
+        if done:
+            self._pose_due = None
+            self.listen_pose(True, why)
+
     def listen_pose(self, on, why):
-        """Ask the body for the listening pose, or to drop it. The body ends a pose by itself when nobody speaks."""
+        """The one place the robot starts or stops showing that it listens. The body gets the pose, and the kit gets a POSE
+        line, which turns the eyes cyan and plays the chime. Nothing else starts any of the three (owner, 2026-12-31: they
+        ran on three separate rules and never came together). The body ends a pose by itself when nobody speaks."""
+        if not self.proc or self.proc.poll() is not None:
+            return
         self._command("listen_on" if on else "listen_off", why)
+        emit(f"POSE {'on' if on else 'off'} {why}")
 
     def _enqueue(self, line):
         """Queue one JSON line for the writer thread, dropping the oldest audio line when the queue is full."""
@@ -1392,6 +1420,7 @@ class HomeVoice:
         self.trace_id = self.reply_trace = None
         emit("TRACE idle")
         player = Player(buffered="playout_buffer" in HELLO_CAPABILITIES)   # hold a little reply audio so a late block is not heard
+        self.body.played = player.drained       # the listening signs wait until the robot has finished its answer
         stop = threading.Event()
         idle = IdleClock(self.idle_seconds)
         try:

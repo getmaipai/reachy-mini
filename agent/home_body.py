@@ -885,6 +885,16 @@ def _pose_log(text):
     print(f"{time.strftime('%H:%M:%S')} pose: {text}", file=sys.stderr, flush=True)
 
 
+def tell_client(word):
+    """One word up the pipe to the voice client: "stare" (a held look) or "pose_off" (the listening pose ended by itself)."""
+    fd = os.environ.get("AGENT_STARE_FD")
+    if fd:
+        try:
+            os.write(int(fd), word.encode() + b"\n")
+        except (OSError, ValueError):
+            pass
+
+
 def set_listening_pose(on, why=""):
     """Home is listening (on) or stopped listening (off). On always carries its own end, so no lost message leaves it up."""
     global _listening, _listen_until, _listen_cap
@@ -913,6 +923,7 @@ def listening_pose(now=None):
         _listening = False
         limit = now >= _listen_cap
         _pose_log(f"listening off ({f'up for {LISTEN_MAX_S:g} s, the limit' if limit else 'nobody spoke'})")
+        tell_client("pose_off")     # the eyes leave cyan with the antennas: one sign, one end
     return _listening
 
 
@@ -1866,12 +1877,7 @@ def main():
 
             def tell_home():
                 print("stare: looked at", file=sys.stderr, flush=True)
-                fd = os.environ.get("AGENT_STARE_FD")
-                if fd:
-                    try:
-                        os.write(int(fd), b"stare\n")
-                    except OSError:
-                        pass
+                tell_client("stare")
 
             threading.Thread(target=run_stare, daemon=True).start()
 

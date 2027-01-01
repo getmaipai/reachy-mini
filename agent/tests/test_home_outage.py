@@ -175,18 +175,20 @@ def test_home_coming_back_while_the_robot_sleeps_says_nothing(monkeypatch):
     assert service.spoken == ["brain.back"]
 
 
-def test_a_reconnect_does_not_chime_but_a_persons_wake_still_does(monkeypatch):
-    """Owner, 2026-12-20: "why does it keep chiming": every reconnect while Home flapped played the ready chime."""
+def test_no_wake_and_no_reconnect_chimes(monkeypatch):
+    """Owner, 2026-12-20: "why does it keep chiming": every reconnect while Home flapped played the ready chime.
+    Owner, 2026-12-31: no chime at all; listening is the tone that comes with the pose."""
     service, clock = rig(monkeypatch)
     rang = []
-    monkeypatch.setattr(agent_service.CUE, "home_chime", lambda: rang.append(1) or True)
+    monkeypatch.setattr(agent_service, "play", rang.append)
     wake_and_fail(service)
-    assert service.home_hearing() is True and len(rang) == 1        # the person woke it
+    service.home_hearing()
     clock[0] += 6
     service.reconnect_tick(asleep=False)
-    assert service.home_hearing() is False and len(rang) == 1       # the reconnect is silent
+    service.home_hearing()
     service._wake_and_chat("wake word")
-    assert service.home_hearing() is True and len(rang) == 2
+    service.home_hearing()
+    assert "ready.wav" not in rang
 
 
 def test_losing_home_with_nobody_talking_is_silent_both_ways(monkeypatch):

@@ -22,7 +22,7 @@ def test_a_name_heard_asleep_wakes_quietly_with_the_clip_and_no_head_lift(monkey
     on(service)
     monkeypatch.setattr(service, "take_overheard", lambda: ({"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 900}, b"\x01\x00" * 10))
     assert service.name_heard("NAME 0.90") is True
-    assert service.home.woke_by == "soft_word" and service.quiet_ready
+    assert service.home.woke_by == "soft_word"
     assert service.home.overheard == ({"ok": True, "started_ms_ago": 3000, "ended_ms_ago": 900}, b"\x01\x00" * 10)
     assert ("post", "/api/move/play/wake_up") not in events and ("post", "/api/motors/set_mode/enabled") not in events
 
