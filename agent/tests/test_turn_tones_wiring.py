@@ -17,7 +17,8 @@ def robot(monkeypatch):
     fresh_cue(monkeypatch)
     comp = companion(monkeypatch, [])
     comp.voice_state = None
-    comp.activity = lambda now: None
+    comp.activity = lambda *when: None
+    comp._camera_back = lambda: None
     return comp, sounds
 
 
