@@ -15,3 +15,4 @@ posture.py  # the muted, quiet and liveliness values Home last sent this robot, 
 system/hang-guard.py  # wraps this robot's cron-started kit process (hang timer and memory cap) under its flock lock; no shared definition yet, move to commons bot-host with the next pin bump so StackChan can switch it on
 mic_array.py  # reads this robot's microphone chip through its daemon (beam angles, beam speech energy, raw microphone levels); numbers only, no decision
 measure_mic_array.py  # a measurement command for this robot's microphone chip; prints daemon readings, changes nothing
+reply_clips.py  # which of the recorded emotions in this robot maker's library shows each mood, and reading those cached files; the mood names, the 3 s cut and the fallback are commons reply_tags and reply_shows

@@ -23,6 +23,7 @@ Events, one per line on stdout:
   ANSWERED                  a "reconnect" reached Home; the client waits for "mic" before it opens the microphone
 """
 import asyncio
+import functools
 import json
 import math
 import os
@@ -63,6 +64,7 @@ import owner_volume
 import reply_listen
 import self_voice
 import speaker
+import home_shows
 from maipai_bot_host import mind_tap
 
 RATE = 16000
@@ -778,6 +780,10 @@ class BodyFeatures(body_features.BodyFeatures):
         if self.proc and self.proc.poll() is None:
             self._enqueue(json.dumps({"command": "sign", "state": state}) + "\n")
 
+    def show(self, item):
+        """Pass something to show (a mood, a gesture, a dance, a taught move) to the body helper. True when it was sent."""
+        return self.command({"command": "show", **item})
+
     def cue(self, name, bearing_rad, now):
         """Pass a silent body cue from Home to the body helper. True when it was sent."""
         mind_tap.event("do", "cue", "cue received from Home")
@@ -857,6 +863,13 @@ WAKE_READ_TRIES = 2
 WAKE_RETRY_S = 0.1               # an empty direction answer is asked again this soon
 DOA_URL = DAEMON_API + "/api/state/doa"
 FULL_STATE_URL = DAEMON_API + "/api/state/full"
+
+
+def set_motor_mode(mode, timeout=3.0):
+    """Ask the daemon for a motor mode ("enabled" or "gravity_compensation")."""
+    request = urllib.request.Request(f"{DAEMON_API}/api/motors/set_mode/{mode}", method="POST")
+    with urllib.request.urlopen(request, timeout=timeout):
+        pass
 
 
 def _get_json(url, timeout=0.6):
@@ -1185,6 +1198,12 @@ class HomeVoice:
     evidence_on = False     # set per conversation: AGENT_HOME_EVIDENCE=1, or Home's send_evidence command
     evidence = None
 
+    @functools.cached_property
+    def shows(self):
+        return home_shows.HomeShows(
+            lambda: self.body, lambda line: emit(f"SAY {line}"), emit,
+            lambda: _get_json(FULL_STATE_URL + "?with_antenna_positions=true"), set_motor_mode)
+
     def __init__(self):
         self.base = (os.environ.get("AGENT_HOME_URL", "").strip()).rstrip("/")
         self.ports = home_ports.HomePorts(self.base) if self.base else None
@@ -1460,7 +1479,7 @@ class HomeVoice:
             hello = wake_hello(self.woke, self.wake_deg)
             if self.said and time.monotonic() - self.said_at <= reply_listen.SAID_FRESH_S:
                 hello = dict(hello or {}, said=self.said)       # only a line said just now: an old one is nothing to answer
-            hello = dict(hello or {}, **geometry_hello_for_robot(), capabilities=list(HELLO_CAPABILITIES))
+            hello = dict(hello or {}, **geometry_hello_for_robot(), capabilities=list(self.shows.capabilities(HELLO_CAPABILITIES)))
             self.said = None
             try:
                 outcome = await client.run(held, handler, player, hello=hello, on_open=opened, tasks=extra,
@@ -1485,6 +1504,7 @@ class HomeVoice:
             self.clip.reset()
             self.body.sleep()
             self.session_running = False
+            self.shows.end()
             self.check_in_soon()
             for task in tasks:
                 task.cancel()
@@ -1522,6 +1542,8 @@ class HomeVoice:
             block = self.guard_block(mic_channel(raw), time.monotonic())
             self.body.mic.update(np.frombuffer(block, "<i2"), time.monotonic())
             self.clip.block(block)
+            if self.session_running:             # only inside a conversation a wake opened
+                self.shows.audio(block, speaking=self.reply_open)
             hold(held, block, HELD_BLOCKS)   # Home is slow to answer: keep the newest 5 s
 
     def guard_block(self, block, now):
@@ -1702,7 +1724,14 @@ class HomeVoice:
                 emit(f"STATE {value}")
                 voice.body.state(value)
 
+            def mood(self, mood):
+                voice.shows.mood(mood)
+
             def transcript(self, role, text):
+                if role == "assistant":
+                    text = voice.shows.reply(text)
+                elif role == "user":
+                    voice.shows.heard(text)
                 emit(f"{'USER' if role == 'user' else 'ASSISTANT'} {text}")
                 if role in ("user", "assistant") and mind_tap._watch():
                     mind_tap.event("sense" if role == "user" else "do", "words_heard" if role == "user" else "words_said", lambda: str(text)[:300])

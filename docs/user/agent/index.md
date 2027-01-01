@@ -109,6 +109,7 @@ With MaiPai Home, the robot keeps the last 100 things it heard you say and answe
 - [Change the settings](settings.md)
 - [Use the dashboard](dashboard.md)
 - [Say a command](commands.md)
+- [Moods, gestures, dancing and games](body-shows.md)
 - [Add a phone hotspot as a second network](wifi.md)
 - [Turn off password login on the robot](ssh-keys-only.md)
 - [Fix a problem](troubleshooting.md)

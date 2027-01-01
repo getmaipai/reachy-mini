@@ -77,6 +77,7 @@ ANTENNA_APPSTART_WINDOW = 30.0                          # seconds an antenna tou
 from motor_guard import BackendGuard, MotorGuard, StockAppGuard
 import handling_watch
 import announce
+import reply_clips
 import safety_alarm
 import wake_first
 import camera_light
@@ -2199,6 +2200,12 @@ class Companion:
         log(f"Home {kind}: waking a conversation")
         self._wake_home("offer")
 
+    def say_aloud(self, text):
+        """One line of the body game or of teaching a move, in Home's voice, off the main loop."""
+        announce.start(text, False, fetch=lambda words: announce.fetch(self.channel.voice, words),
+                       sound=lambda path, seconds: sound_out.play(path, post, log, seconds, sleep=time.sleep),
+                       talking=self.someone_talking, log=log)
+
     def announce(self, text, urgent):
         """Say a line Home sent, in Home's voice for this robot, and answer with what happened. A sleeping body wakes first."""
         said = {}
@@ -3457,6 +3464,16 @@ def main():
                     if word == "USER":
                         comp.reply_answered()
                         eyes.raw("ACK")
+                elif word == "MOOD":
+                    mood_look = reply_clips.MOOD_CLIPS.get(rest)
+                    if mood_look and mood_look[0] in EMO:
+                        fam, look = EMO[mood_look[0]]
+                        log(f"reply mood {rest} -> {fam}")
+                        overlay = dict(look=look, until=now + reply_clips.CUT_S, ops=script(fam, reply_clips.CUT_S), t0=now, fam=fam)
+                elif word == "SAY":
+                    comp.say_aloud(rest)
+                elif word == "DANCE":
+                    log(f"music dance {rest}")
                 elif word == "LOOK":
                     log("a held look in the conversation: listening pose on, MaiPai Home told (look)")
                     comp.activity()

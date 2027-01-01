@@ -14,7 +14,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/decisions/how-it-works.md` (23): The body half
 - `docs/decisions/index.md` (22): Records
 - `docs/design/behavior*` (2 files, .md, .txt): count: 0 (first: `behavior-debt.txt`)
-- `docs/design/body-seams.txt` (17): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
+- `docs/design/body-seams.txt` (18): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
 - `docs/design/boundary*` (2 files, .txt): no header (first: `boundary-debt.txt`)
 - `docs/design/dashboard-review-2026-12-16.md` (20): Dashboard review, 2026-12-16
 - `docs/design/decisions.md` (40): Design decisions
@@ -115,10 +115,11 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/site/src/lib/shared.ts` (10): no header
 - `docs/site/src/lib/site.ts` (19): no header
 - `docs/site/src/lib/source.ts` (30): See https://fumadocs.dev/docs/headless/source-api for more info
+- `docs/user/agent/body-shows.md` (38): Moods, gestures, dancing and games
 - `docs/user/agent/commands.md` (37): Voice commands in Home mode
 - `docs/user/agent/dashboard.md` (42): Use the dashboard
 - `docs/user/agent/illusion-scenes.md` (43): Try ten scenes to see if the robot feels like a person
-- `docs/user/agent/index.md` (115): What MaiPai does on Reachy Mini
+- `docs/user/agent/index.md` (116): What MaiPai does on Reachy Mini
 - `docs/user/agent/install.md` (66): Install the MaiPai Agent
 - `docs/user/agent/local.md` (14): MaiPai Mini AI and your own AI: not available yet
 - `docs/user/agent/lock-on.md` (5): Stays with you

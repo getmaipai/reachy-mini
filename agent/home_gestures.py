@@ -24,13 +24,14 @@ class CueRunner(_cues.CueRunner):
         super().__init__(_cues.CueLimits(move_settle_s=home_body.MOVE_SETTLE_S, turn_min_deg=home_body.TURN_MIN_DEG))
 
 
-def head_only(robot, manager, yaw, pitch, roll, duration):
+def head_only(robot, manager, yaw, pitch, roll, duration, ears=None):
     """Move only the head and leave the body where it is. Returns the (yaw, pitch) actually asked for."""
     from reachy_mini_conversation_app.dance_emotion_moves import GotoQueueMove
     from reachy_mini.utils import create_head_pose
     pose = robot.get_current_head_pose()
     joints = robot.get_current_joint_positions()
     antennas, body_yaw = joints[1], joints[0][0]
+    end = antennas if ears is None else [float(ears[0]), float(ears[1])]     # a recorded move carries its own antennas
     body_deg = math.degrees(body_yaw)
     yaw = max(body_deg - home_body.NECK_MAX_DEG, min(body_deg + home_body.NECK_MAX_DEG, yaw))
     yaw = max(-home_body.YAW_LIMIT_DEG, min(home_body.YAW_LIMIT_DEG, yaw))
@@ -41,10 +42,10 @@ def head_only(robot, manager, yaw, pitch, roll, duration):
     # Never quicker than a move that peaks under the governor: a glance asked at 120 degrees a second was cut flat at 60 by it.
     duration = max(duration, home_body.humane_move.glide_seconds(yaw - now_yaw), home_body.humane_move.glide_seconds(pitch - now_pitch))
     manager.clear_move_queue()
-    manager.queue_move(home_body.glided(GotoQueueMove)(target_head_pose=target, start_head_pose=pose, target_antennas=antennas,
+    manager.queue_move(home_body.glided(GotoQueueMove)(target_head_pose=target, start_head_pose=pose, target_antennas=end,
         start_antennas=antennas, target_body_yaw=body_yaw, start_body_yaw=body_yaw, duration=duration))
-    manager.queue_move(GotoQueueMove(target_head_pose=target, start_head_pose=target, target_antennas=antennas,
-        start_antennas=antennas, target_body_yaw=body_yaw, start_body_yaw=body_yaw, duration=float("inf")))
+    manager.queue_move(GotoQueueMove(target_head_pose=target, start_head_pose=target, target_antennas=end,
+        start_antennas=end, target_body_yaw=body_yaw, start_body_yaw=body_yaw, duration=float("inf")))
     return yaw, pitch
 
 
@@ -52,4 +53,6 @@ def perform(step, robot, manager):
     """Run one planned step on the robot and return the (yaw, pitch) it ended at."""
     if step[0] == "turn":
         return home_body.move_head(robot, manager, step[1], step[2], step[3], source="cue")
+    if step[0] == "pose":
+        return head_only(robot, manager, step[1], step[2], step[3], step[4], ears=step[5])
     return head_only(robot, manager, step[1], step[2], step[3], step[4])

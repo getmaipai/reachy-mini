@@ -18,6 +18,7 @@ import urllib.request
 import daemon_link
 import home_pair
 import home_ports
+import body_show
 import home_gestures
 import home_hold
 import head_control
@@ -148,7 +149,7 @@ def face_poll_s():
 
 def warm_block(name, blocked):
     """`blocked`, or "too warm" for a gesture while the thermal ladder has gestures off (75 C)."""
-    if blocked is None and name in GESTURE_CUES + ("go_on",):
+    if blocked is None and name in GESTURE_CUES + ("go_on", "mood", "gesture", "frames", "dance"):
         import thermal_shed
         if thermal_shed.SHED.gestures_suspended:
             return "too warm"
@@ -1598,6 +1599,8 @@ def cue_command(item):
         return ("cue", item.get("cue"), item.get("bearing_rad"))
     if item.get("command") == "gesture":
         return ("cue", item.get("name"), None) if item.get("name") in GESTURE_CUES else None
+    if item.get("command") == "show":
+        return ("show", item)
     if item.get("command") == "startle":
         return ("cue", "startle", None)
     if item.get("command") == "sound":
@@ -1725,7 +1728,7 @@ def main():
                 elif item.get("command") == "look_now":
                     turned.set()
                     look_now.set()
-                elif item.get("command") in ("cue", "sound", "startle", "gesture"):
+                elif item.get("command") in ("cue", "sound", "startle", "gesture", "show"):
                     queued = cue_command(item)
                     if queued is not None:
                         commands.put(queued)
@@ -1906,6 +1909,7 @@ def main():
         voice_yaw = scan_since = None
         scan_explicit = False
         cues = home_gestures.CueRunner()
+        show = body_show.Show()        # a reply's mood, gestures, dance and taught moves
         think_at = None           # when the thinking glance is due
         smile_events = queue.SimpleQueue()
         smile_reflex = None
@@ -2059,6 +2063,16 @@ def main():
                             searching.set()
                             picture_after_turn(look_now, turned, duration + 0.3, searching)
                         print(f"{stamp} turn: head {current_yaw:.1f} -> {yaw:.1f} deg", file=sys.stderr, flush=True)
+                elif name == "show":
+                    blocked = None
+                    if manager is None:
+                        blocked = "no movement manager"
+                    elif scan is not None or search.steps or searching.is_set():
+                        blocked = "looking around"
+                    blocked = warm_block(command[1].get("kind"), blocked)
+                    ears = robot.get_current_joint_positions()[1] if manager is not None else (0.0, 0.0)
+                    said = show.start(cues, command[1], aim, time.monotonic(), antennas=ears, blocked=blocked)
+                    print(f"{time.strftime('%H:%M:%S')} show: {said}", file=sys.stderr, flush=True)
                 elif name == "cue":
                     if command[1] == "sound":
                         # Home asks for a search and then the glance for a bark (duplexSession "dog_barking"): the glance wins over
@@ -2132,6 +2146,7 @@ def main():
                         and not spoken.holding(time.monotonic()) and _liveliness != "still" and not thermal_shed.SHED.idle_still):
                     cues.think(aim, time.monotonic(), THINK_AWAY_DEG, warm_block("think", None))
             if manager is not None:
+                show.tick(cues, aim, time.monotonic(), "looking around" if scan is not None or search.steps else warm_block("dance", None))
                 moved = run_due_cues(cues, head_owner, robot, manager, time.monotonic())
                 if moved is not None:
                     aim = moved
