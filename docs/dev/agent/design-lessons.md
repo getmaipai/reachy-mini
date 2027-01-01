@@ -252,7 +252,7 @@ The patch also has to come off (2026-12-14). `brain-mode.sh stock` runs `camera-
 
 ## 19. Home mode tells Home what the robot sees (2026-12-14, not yet run on a robot)
 
-- **What is sent.** With each `direction` message `home_client.py` also sends `{"type": "evidence", "source": {...}}`: the `source_evidence` v1 shape from `host/maipai_body/people/source_evidence.py` plus two added fields, `head_yaw_deg` and `looked`. Off unless Home sends the command `send_evidence` or `AGENT_HOME_EVIDENCE=1`; when off the face finder is never read.
+- **What is sent.** With each `direction` message `home_client.py` also sends `{"type": "evidence", "source": {...}}`: the `source_evidence` v1 shape from `maipai_bot_host.presence.source_evidence` (commons bot-host) plus two added fields, `head_yaw_deg` and `looked`. Off unless Home sends the command `send_evidence` or `AGENT_HOME_EVIDENCE=1`; when off the face finder is never read.
 - **The daemon's face finder gives one face and no size.** So a face has no `width_px`, and Home cannot tell how near a person is from this path.
 - **An empty picture proves nothing until the finder has seen a face.** With the body helper off the finder never starts, and every picture looks empty. `looked` stays false until the finder has reported a face once in this conversation.
 - **`looked` is per reading, not per sentence.** The head drifts with the idle movement, so `looked` is true only while the head has settled and points within 30 degrees of the voice. Home needs two such readings before it treats a place as empty.

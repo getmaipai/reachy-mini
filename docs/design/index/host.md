@@ -41,9 +41,7 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_body/measure/` (package, 16 files): Bench measurement tooling for the design's section 12 rows (M-R1 to M-R5).. Modules: battery, bench, cue_motion, kws, link_loss, loop_bench, motion, netcapture, report, run_header, stamps, stand_in_hub, turn_driver, wake_doa, ...
 - `host/maipai_body/moves/` (package, 12 files): MOVES-01: the recorded moves package (design record section 11).. Modules: allowlist, library, pinning, player, react, recorded_move, recorder, service, store, teach
 - `host/maipai_body/people/__init__.py` (12): People and sources (HP1 of docs/design/reachy-experience/people-and-sources-design.md).
-- `host/maipai_body/people/replay.py` (90): Replay a recorded scene into the host's turn path against a Home dev hub (HP1, proof line `people-gate-v0`).
-- `host/maipai_body/people/source_evidence.py` (106): Turn face boxes and the array's direction angle into the `source_evidence` Home's turn route reads (gate v0).
-- `host/maipai_body/people/turn_session.py` (28): Carries `source_evidence` on the turn stream without touching the shared TurnClient (commons stays unedited; p
+- `host/maipai_body/people/replay.py` (91): Replay a recorded scene into the host's turn path against a Home dev hub (HP1, proof line `people-gate-v0`).
 - `host/maipai_body/reachy_dashboard/` (package, 8 files): EXPR-05: a body-agnostic web dashboard.. Modules: __main__, brain_switch, mind_source, pages, robot_agent, usage_settings, wiring
 - `host/maipai_body/selftest/__init__.py` (4): The robot's self-test: the runner, the report and the terminal command are shared (``maipai_bot_host.selftest`
 - `host/maipai_body/selftest/__main__.py` (6): Run the robot's self-test from a terminal: ``python -m maipai_body.selftest``.

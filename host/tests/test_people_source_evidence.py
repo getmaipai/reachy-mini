@@ -5,28 +5,28 @@ import json
 from pathlib import Path
 
 from maipai_body.people import people_memory_provided
-from maipai_body.people.replay import evidence_for_turn, load_fixture
-from maipai_body.people.source_evidence import DirectionSample, FaceBox, face_bearing_deg, voice_bearing_deg
-from maipai_body.people.turn_session import EvidenceSession
+from maipai_body.people.replay import FOCAL_PX, evidence_for_turn, load_fixture
+from maipai_bot_host.presence.evidence_session import EvidenceSession
+from maipai_bot_host.presence.source_evidence import DirectionSample, FaceBox, face_bearing_deg, voice_bearing_deg
 
 FIX = Path(__file__).parent / "fixtures" / "people"
 
 
 def test_front_voice_and_centered_face_have_equal_bearings() -> None:
     assert abs(voice_bearing_deg(DirectionSample(0, 1.5708, True))) < 0.1
-    assert abs(face_bearing_deg(FaceBox(0, 580, 120), 0.0)) < 0.1
+    assert abs(face_bearing_deg(FaceBox(0, 580, 120), 0.0, FOCAL_PX)) < 0.1
 
 
 def test_left_is_positive_for_voice_and_face() -> None:
     assert voice_bearing_deg(DirectionSample(0, 0.7854, True)) > 44
-    assert face_bearing_deg(FaceBox(0, 100, 120), 0.0) > 30
+    assert face_bearing_deg(FaceBox(0, 100, 120), 0.0, FOCAL_PX) > 30
 
 
 def test_head_yaw_moves_both_into_the_base_frame() -> None:
     assert abs(voice_bearing_deg(DirectionSample(0, 1.5708, True, head_yaw_deg=30)) - 30) < 0.1
 
 
-def test_one_person_fixture_matches_and_is_aligned() -> None:
+def test_plan_td10_one_person_fixture_matches_and_is_aligned() -> None:
     fx = load_fixture(FIX / "one_person.json")
     ev = evidence_for_turn(fx, fx["turns"][0]["t_ms"])
     assert ev["speech"] is True and ev["align_ms"] <= 100

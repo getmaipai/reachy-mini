@@ -23,7 +23,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `.github/ISSUE_TEMPLATE/config.yml` (5): no header
 - `.github/ISSUE_TEMPLATE/feature_request.yml` (38): no header
 - `agent/README.md` (62): MaiPai Agent for Reachy Mini
-- `agent/agent*` (3 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
+- `agent/agent*` (5 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
 - `agent/announce.py` (30): Home's `announce` command, Reachy's seam: speak a line in Home's voice (a notice, a weather alert, an arrival)
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `agent/body*` (2 files, .py): The body helper's switches, as Home last set them. (first: `body_features.py`)
@@ -47,6 +47,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/head*` (2 files, .py): The one owner of the head: commons `maipai_bot_host.presence.head_owner` (capability humane_motion). Re-export (first: `head_control.py`)
 - `agent/home*` (12 files, .py): Stock Reachy body behavior for a live Home session. Run with the daemon's Python. (first: `home_body.py`)
 - `agent/humane_move.py` (18): The shape of this robot's moves: only the seam. Head leads, body follows, eased curves, the dip and the antenn
+- `agent/idle_rhythm.py` (37): When to blink, glance and look away, on this robot: only the seam. The rules are commons `maipai_bot_host.pres
 - `agent/install.sh` (157): Install or update the MaiPai interim companion kit on a Reachy Mini Wireless.
 - `agent/joint_limits.py` (70): The joint table: the top speed, top acceleration and follow gap of every Reachy Mini joint. The one place thes
 - `agent/link_watchdog.py` (49): A light link watchdog for the robot: check the gateway and the brain computer, log each result, recover Wi-Fi 
@@ -125,7 +126,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
 - `agent/tests/stand_ins.py` (19): A stand-in Home must not sit on a port the robot reads as leased.
-- `agent/tests/test*` (208 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (210 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header

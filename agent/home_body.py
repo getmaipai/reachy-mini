@@ -21,6 +21,7 @@ import home_ports
 import body_show
 import home_gestures
 import home_hold
+import idle_rhythm
 import head_control
 import gaze as gaze_mod
 from maipai_bot_host.presence import idle_gaze
@@ -1923,6 +1924,8 @@ def main():
         look_runner = None        # HUM-84, made when robot.follow_gaze is first on
         look_reads = None         # ... with the thread that reads the faces for it
         gaze = gaze_mod.Gaze(now=time.monotonic() * TIME_SCALE)      # slow looks about while awake and idle
+        eye_contact = idle_rhythm.EyeContact() if os.environ.get("AGENT_EYE_RHYTHM") == "1" else None
+        glances = idle_rhythm.Glances(time.monotonic() * TIME_SCALE) if os.environ.get("AGENT_IDLE_TIMING") == "1" else None
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
         head_owner = head_control.HeadController(hold, move_head, aim, arbiter=head_control.arbiter())    # every head move is asked of it
         next_face_at = 0.0
@@ -2176,9 +2179,17 @@ def main():
                             looked_up_at = None
                 import handling_watch
                 import thermal_shed
-                if idle_gaze_step(gaze, cues, hold, aim, time.monotonic(), scan is not None or search.steps or searching.is_set()
-                                  or spoken.busy() or last_command == "speak" or handling_watch.blocked() or time.monotonic() < busy_until,
-                                  interest_on=gaze_interest.is_set(), idle_still=thermal_shed.SHED.idle_still):
+                now, talking = time.monotonic(), last_command == "speak"
+                occupied = (scan is not None or search.steps or searching.is_set() or spoken.busy() or handling_watch.blocked()
+                            or now < busy_until)
+                quiet = _liveliness == "still" or thermal_shed.SHED.idle_still or gaze_interest.is_set() or room_is_empty()
+                glance = eye_contact is not None and eye_contact.glance_now(now, talking, hold.holding(now) or live_face() is not None)
+                if glances is not None:       # these gaps replace the slow look-about schedule below
+                    glance = glances.due(now * TIME_SCALE, talking) or glance
+                if glance and not occupied and not quiet and cues.think(aim, now, THINK_AWAY_DEG or 8.0) is None:
+                    busy_until = max(busy_until, cues.busy_until)
+                if glances is None and idle_gaze_step(gaze, cues, hold, aim, now, occupied or talking,
+                                                      interest_on=gaze_interest.is_set(), idle_still=thermal_shed.SHED.idle_still):
                     busy_until = max(busy_until, cues.busy_until)
             now = time.monotonic()
             head[0] = busy_until

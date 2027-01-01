@@ -124,7 +124,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/agent/local.md` (14): MaiPai Mini AI and your own AI: not available yet
 - `docs/user/agent/lock-on.md` (5): Stays with you
 - `docs/user/agent/mind.md` (32): The Mind page
-- `docs/user/agent/settings.md` (80): Settings
+- `docs/user/agent/settings.md` (82): Settings
 - `docs/user/agent/ssh-keys-only.md` (40): Turn off password login on the robot
 - `docs/user/agent/troubleshooting.md` (83): Troubleshooting on the robot
 - `docs/user/agent/wifi.md` (62): Add a phone hotspot as a second network

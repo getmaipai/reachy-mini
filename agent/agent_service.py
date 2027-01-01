@@ -2471,6 +2471,7 @@ class Companion:
         except Exception as ex:
             log(f"could not move while reconnecting: {ex}")
 
+    blinks = None                     # idle_rhythm.Blinks when AGENT_IDLE_TIMING is on
     rest_gesture_at = None            # monotonic time of the last gesture played at rest (the shared rule spaces them)
     rest_gesture_thread = None
 
@@ -3257,7 +3258,7 @@ SPEAK_TAIL_S = 20.0           # Home says `listening` when the reply is sent; th
 def home_state(comp, eyes, state, now, convo=None):
     """Home's listening, thinking or speaking: note it, blink once when the robot stops talking, and return the eyes' talk state.
     `listening` never turns the eyes cyan here: cyan comes with the pose and the chime, from the client's POSE line (listening_sign)."""
-    if comp.voice_state == "speaking" and state != "speaking":
+    if comp.voice_state == "speaking" and state != "speaking" and getattr(comp, "blinks", None) is None:
         eyes.raw("BLINK")
     comp.voice_state = state
     tones = getattr(comp, "tones", None)
@@ -3419,6 +3420,9 @@ def main():
     waking = None           # wake_blink.Waking: blinking until the camera sees
     convo = None            # ("listen"|"think"|"speak", until)
     next_blink = time.monotonic() + random.uniform(1, 12)
+    if setting("AGENT_IDLE_TIMING", 0):
+        import idle_rhythm
+        comp.blinks = idle_rhythm.Blinks(time.monotonic())
     party_step = 0.0
     ramp = None             # (start_i, end_i, t0, dur, look)
 
@@ -3735,9 +3739,13 @@ def main():
                         eyes.raw("BLINK")
                 # natural blinking, not while listening, asleep or partying
                 quiet = (convo and convo[0] == "listen") or (overlay and overlay["fam"] in ("curious", "party", "electric", "sweep"))
-                if now >= next_blink:
-                    gap_hi = 20 if sleepy_until else 12
-                    next_blink = now + random.uniform(1 if not sleepy_until else 4, gap_hi)
+                if comp.blinks is not None:
+                    blink = comp.blinks.due(now, bool(convo) and convo[0] == "speak")
+                else:
+                    blink = now >= next_blink
+                    if blink:
+                        next_blink = now + random.uniform(1 if not sleepy_until else 4, 20 if sleepy_until else 12)
+                if blink:
                     if not quiet:
                         eyes.raw("BLINK")
                         if random.random() < 0.13:

@@ -17,10 +17,11 @@ from typing import Any
 from maipai_bot_host.speech.turn_client import TurnClient
 from maipai_bot_host.cue import Phase
 
-from maipai_body.people.source_evidence import DirectionSample, FaceBox, build_source_evidence
-from maipai_body.people.turn_session import EvidenceSession
+from maipai_bot_host.presence.evidence_session import EvidenceSession
+from maipai_bot_host.presence.source_evidence import DirectionSample, FaceBox, build_source_evidence
 
 LIVE_HUB_PORT = 8787
+FOCAL_PX = 518.0  # 640 / tan(51 degrees) at 1280 pixels wide; unverified for this lens
 
 
 @dataclass
@@ -39,7 +40,7 @@ def evidence_for_turn(fixture: dict[str, Any], t_ms: float) -> dict[str, Any]:
     samples = [DirectionSample(s["t_ms"], s["angle_rad"], bool(s["speech"]), float(s.get("head_yaw_deg", 0.0))) for s in fixture["samples"]]
     frames = fixture["frames"]
     boxes = [[FaceBox(f["t_ms"], b["x"], b["w"]) for b in f["boxes"]] for f in frames]
-    return build_source_evidence(t_ms, samples, boxes, [f["t_ms"] for f in frames], int(fixture.get("frame_w", 1280)))
+    return build_source_evidence(t_ms, samples, boxes, [f["t_ms"] for f in frames], FOCAL_PX, int(fixture.get("frame_w", 1280)))
 
 
 def replay(fixture: dict[str, Any], hub_url: str, cookie: str, pace_s: float = 0.6) -> ReplayResult:
