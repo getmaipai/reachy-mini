@@ -1,7 +1,8 @@
-"""Listening is shown three ways at once: the pose (antennas in, head tilted), cyan eyes and the listening tone.
+"""Listening is shown two ways at once, and silently: the pose (antennas in, head tilted) and cyan eyes.
 
-Owner, 2026-12-31: the three ran on three separate rules (the pose from the voice client, the eyes from Home's state, a chime
-only after a wake word), so they never came together. Now the client's one `listen_pose` call starts and ends all three.
+Owner, 2026-12-31: the signs ran on separate rules (the pose from the voice client, the eyes from Home's state, a chime only
+after a wake word), so they never came together. Now the client's one `listen_pose` call starts and ends them.
+Owner, 2027-01-01: listening makes no sound. The soft ping is the thinking sound (test_turn_tones_wiring.py).
 """
 import os
 import types
@@ -71,26 +72,16 @@ def test_the_body_tells_the_client_when_the_pose_ends_by_itself(monkeypatch):
     os.close(write_fd)
 
 
-class Tone:
-    def __init__(self):
-        self.calls = []
-
-    def start(self):
-        self.calls.append("start")
-        return True
-
-    def end(self):
-        self.calls.append("end")
-
-
-def test_pose_on_turns_the_eyes_cyan_and_starts_the_tone_and_off_ends_them(monkeypatch):
-    tone = Tone()
-    monkeypatch.setattr(agent_service, "LISTEN_TONE", tone)
+def test_pose_on_turns_the_eyes_cyan_without_a_sound_and_off_ends_it(monkeypatch):
+    sounds = []
+    monkeypatch.setattr(agent_service, "play", sounds.append)
+    monkeypatch.setattr(agent_service, "play_async", sounds.append)
     monkeypatch.setattr(agent_service, "log", lambda message: None)
     convo = agent_service.listening_sign(None, "on a held look", 100.0, ("speak", 130.0))
-    assert convo == ("listen", 100.0 + agent_service.LISTEN_EYES_S) and tone.calls == ["start"]
+    assert convo == ("listen", 100.0 + agent_service.LISTEN_EYES_S)
     assert agent_service.listening_sign(None, "off the body ended it", 108.0, convo) is None
     assert agent_service.listening_sign(None, "off Home is thinking", 109.0, ("think", 120.0)) == ("think", 120.0)
+    assert sounds == []
 
 
 def test_homes_listening_state_alone_never_turns_the_eyes_cyan():
@@ -101,9 +92,9 @@ def test_homes_listening_state_alone_never_turns_the_eyes_cyan():
     assert agent_service.home_state(comp, eyes, "listening", 102.0, ("speak", 161.0)) == ("speak", 102.0 + agent_service.SPEAK_TAIL_S)
 
 
-def test_the_tone_repeats_until_it_is_ended(monkeypatch):
+def test_the_thinking_ping_repeats_until_it_is_ended(monkeypatch):
     played = []
-    tone = agent_service.ListenTone()
+    tone = agent_service.ThinkTone()
 
     def play(name):
         played.append(name)
@@ -114,17 +105,10 @@ def test_the_tone_repeats_until_it_is_ended(monkeypatch):
     monkeypatch.setattr(agent_service, "SOFT_WAKE", 1)
     assert tone.start() is True
     tone.thread.join(3)
-    assert played == ["listening.wav"] * 3 and not tone.thread.is_alive()
+    assert played == [agent_service.THINK_FILE] * 3 and not tone.thread.is_alive()
 
 
-def test_soft_wake_off_keeps_the_tone_silent(monkeypatch):
+def test_soft_wake_off_keeps_the_thinking_ping_silent(monkeypatch):
     monkeypatch.setattr(agent_service, "SOFT_WAKE", 0)
-    tone = agent_service.ListenTone()
+    tone = agent_service.ThinkTone()
     assert tone.start() is False and tone.thread is None
-
-
-def test_the_listening_sound_is_the_quiet_one_the_owner_chose():
-    samples = agent_service.listening_sound(rate=8000)
-    assert len(samples) == 12 * 8000
-    assert abs(max(abs(x) for x in samples) - agent_service.LISTEN_LEVEL) < 1e-6      # half the old chime's level
-    assert all(x == 0.0 for x in samples[:int(0.29 * 8000)])                          # it starts with a breath of quiet

@@ -673,41 +673,24 @@ def _write_wav(path, samples, rate=22050):
         w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, x)) * 32767)) for x in samples))
 
 
-# The listening sound the owner chose (2026-12-31, "D: calm beeps"): tiny pure beeps at wandering pitches, unhurried, each with
-# a fading echo. (start in seconds, step of the scale, loudness). Gentle, subtle, "reminiscent of computers but relaxing".
-LISTEN_SCALE = (523.25, 587.33, 659.25, 783.99, 880.0)
-LISTEN_BEEPS = ((0.3, 1, 0.8), (0.58, 2, 0.61), (1.14, 3, 0.97), (1.42, 4, 0.65), (1.7, 4, 0.85), (2.54, 2, 0.8), (2.96, 3, 0.71),
-                (3.52, 1, 0.92), (3.8, 0, 0.8), (4.36, 0, 0.82), (5.2, 0, 0.68), (6.04, 0, 0.79), (6.46, 0, 0.84), (6.88, 2, 0.92),
-                (7.3, 0, 0.65), (8.14, 2, 0.71), (8.56, 1, 0.96), (8.84, 0, 0.66), (9.26, 0, 0.68), (9.82, 1, 0.69))
-LISTEN_SOUND_S, LISTEN_BEEP_S, LISTEN_ECHO_S, LISTEN_ECHO_GAIN, LISTEN_LEVEL = 12.0, 0.09, 0.21, 0.38, 0.11
-
-
-def listening_sound(rate=22050):
-    """The samples of the listening sound: pure tones with a rounded start and end (no click), and five fading echoes."""
-    out = [0.0] * int(LISTEN_SOUND_S * rate)
-    n = int(LISTEN_BEEP_S * rate)
-    for start, step, loud in LISTEN_BEEPS:
-        beep = [loud * math.sin(2 * math.pi * LISTEN_SCALE[step] * i / rate) * math.sin(math.pi * i / n) ** 2 for i in range(n)]
-        for echo in range(6):
-            at, gain = int((start + echo * LISTEN_ECHO_S) * rate), LISTEN_ECHO_GAIN ** echo
-            for i, x in enumerate(beep[:max(0, len(out) - at)]):
-                out[at + i] += gain * x
-    peak = max(abs(x) for x in out) or 1.0
-    return [LISTEN_LEVEL * x / peak for x in out]
+# The thinking ping is the shared sound (commons speech/turn_tones.py). Its file holds several loops, so one aplay covers most
+# waits. A changed sound gets a new file name, because a robot keeps the file it already made.
+THINK_FILE, THINK_LOOPS = "thinking-ping.wav", 6
+OLD_SOUNDS = ("thinking.wav", "listening.wav")     # the two-note thinking tone and the listening beeps it replaced (2027-01-01)
 
 
 def make_sounds():
-    """Write the cue sounds once: a faint low pulse, a soft rising chime, the help call, the thinking tone and the listening sound."""
+    """Write the cue sounds once: a faint low pulse, a soft rising chime, the help call and the thinking ping."""
     os.makedirs(SOUNDS, exist_ok=True)
-    listening = os.path.join(SOUNDS, "listening.wav")
-    if not os.path.exists(listening):
-        _write_wav(listening, listening_sound())
+    for name in OLD_SOUNDS:
+        if os.path.exists(os.path.join(SOUNDS, name)):
+            os.remove(os.path.join(SOUNDS, name))
     pulse = os.path.join(SOUNDS, "getting-ready.wav")
     chime = os.path.join(SOUNDS, "ready.wav")
     call = os.path.join(SOUNDS, "help.wav")
-    thinking = os.path.join(SOUNDS, "thinking.wav")
+    thinking = os.path.join(SOUNDS, THINK_FILE)
     if not os.path.exists(thinking):
-        _write_wav(thinking, turn_tones.render(turn_tones.THINKING), turn_tones.RATE)
+        _write_wav(thinking, turn_tones.render(turn_tones.THINKING) * THINK_LOOPS, turn_tones.RATE)
     if not os.path.exists(call):
         rest = [0.0] * int(0.15 * 22050)
         _write_wav(call, _tone(880, 0.5, 0.3) + rest + _tone(660, 0.5, 0.3) + rest + _tone(440, 0.9, 0.3))
@@ -1016,12 +999,12 @@ class Cue:
 CUE = Cue()
 
 
-class ListenTone:
-    """The sound of listening: it starts with the listening pose and the cyan eyes, repeats for as long as they last, and stops
-    with them (owner, 2026-12-31: a continual, pleasant tone, not one chime). AGENT_SOFT_WAKE=0 keeps it silent."""
+class ThinkTone:
+    """The sound of thinking: the shared soft ping, repeated from when Home starts on the answer until it speaks, listens again
+    or the session ends (owner, 2027-01-01: the ping is for thinking, and listening is silent). AGENT_SOFT_WAKE=0 keeps it silent."""
 
-    FILE = "listening.wav"
-    MAX_S = 32.0                # a little past the longest pose; the POSE off line ends it sooner
+    FILE = THINK_FILE
+    MAX_S = 30.0                # Home's turn clock gives up at 25 s; nothing pings longer than this
 
     def __init__(self):
         self.stop = threading.Event()
@@ -1055,7 +1038,7 @@ class ListenTone:
             sound_out.stop()
 
 
-LISTEN_TONE = ListenTone()
+THINK_TONE = ThinkTone()
 
 
 # Only a person's wake: an offer, a notice, a look-around or a restart woke nobody.
@@ -1749,15 +1732,17 @@ class Companion:
     def tones(self):
         """The shared thinking tone rule (commons speech/turn_tones.py), made on first use."""
         if self._tones is None:
-            self._tones = turn_tones.TurnTones(self.play_tone)
+            self._tones = turn_tones.TurnTones(self.play_tone, self.stop_tone)
         return self._tones
 
     def play_tone(self, sound):
-        if SOFT_WAKE:
-            play_async(f"{sound}.wav")
+        THINK_TONE.start()          # the one shared sound is the thinking ping; it repeats until stop_tone
+
+    def stop_tone(self, sound):
+        THINK_TONE.end()
 
     def home_hearing(self):
-        """Home hears the microphone. No sound here: the listening tone comes with the pose and the cyan eyes (listening_sign)."""
+        """Home hears the microphone. No sound here: listening is shown by the pose and the cyan eyes (listening_sign)."""
         CUE.until = 0.0
         if self.wake_waiting == "woken":
             self.wake_waiting = "listening"
@@ -3257,7 +3242,7 @@ SPEAK_TAIL_S = 20.0           # Home says `listening` when the reply is sent; th
 
 def home_state(comp, eyes, state, now, convo=None):
     """Home's listening, thinking or speaking: note it, blink once when the robot stops talking, and return the eyes' talk state.
-    `listening` never turns the eyes cyan here: cyan comes with the pose and the chime, from the client's POSE line (listening_sign)."""
+    `listening` never turns the eyes cyan here: cyan comes with the pose, from the client's POSE line (listening_sign)."""
     if comp.voice_state == "speaking" and state != "speaking" and getattr(comp, "blinks", None) is None:
         eyes.raw("BLINK")
     comp.voice_state = state
@@ -3272,16 +3257,15 @@ def home_state(comp, eyes, state, now, convo=None):
 
 
 def listening_sign(comp, rest, now, convo):
-    """The client's POSE line: the robot starts or stops showing that it listens. On: the eyes go cyan and the listening tone
-    starts, at the moment the antennas and head take the pose. Off: both end with it. Returns the eyes' talk state."""
+    """The client's POSE line: the robot starts or stops showing that it listens. On: the eyes go cyan at the moment the antennas
+    and head take the pose. Off: they leave cyan with it. Listening makes no sound. Returns the eyes' talk state."""
     on, _, why = rest.partition(" ")
     if on != "on":
         if convo and convo[0] == "listen":
             log(f"listening signs off ({why})")
             return None
         return convo
-    toned = LISTEN_TONE.start()
-    log(f"listening signs on ({why}): pose, cyan eyes" + (", tone" if toned else ", no tone (AGENT_SOFT_WAKE=0)"))
+    log(f"listening signs on ({why}): pose, cyan eyes")
     return ("listen", now + LISTEN_EYES_S)
 
 
@@ -3652,8 +3636,8 @@ def main():
 
         if convo and now > convo[1]:
             convo = None
-        if not (convo and convo[0] == "listen") or asleep:
-            LISTEN_TONE.end()       # the tone lasts exactly as long as the eyes say listening, however that ended
+        if not (convo and convo[0] == "think") or asleep:
+            THINK_TONE.end()        # the ping never outlasts the thinking look, whatever line was lost
         if overlay and now > overlay["until"]:
             overlay = None
         if sleepy_until and now > sleepy_until and not asleep:
