@@ -412,8 +412,6 @@ class HomeClient:
 
         self.hub = outside_lease(lambda: http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redeem))
         threading.Thread(target=self.hub.serve_forever, daemon=True).start()
-        ready = threading.Event()
-
         def run_home():
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
@@ -668,3 +666,13 @@ def test_the_body_helper_reads_stdin_before_the_slow_import():
     source = pathlib.Path(__file__).resolve().parents[1].joinpath("home_body.py").read_text()
     assert source.index("threading.Thread(target=read_audio") < source.index("from reachy_mini import ReachyMini")
     assert "open_robot" in source and 'media_backend="no_media"' in source
+
+def test_a_sleep_home_asked_for_logs_the_words_home_heard():
+    """Owner, 2027-01-01: Home sent the robot to sleep 9 s after a wake and nothing on the robot said which words Home took
+    as a sleep request. The log line now carries them, so a misheard line can be told from a real one."""
+    import agent_service
+
+    assert agent_service.sleep_why("", ("Good night.", 100.0), 103.0) == 'Home requested sleep (Home heard: "Good night.")'
+    assert agent_service.sleep_why("", None, 103.0) == "Home requested sleep (Home sent no words for it)"
+    assert agent_service.sleep_why("", ("an old line", 10.0), 103.0) == "Home requested sleep (Home sent no words for it)"
+    assert agent_service.sleep_why("quiet", ("Good night.", 100.0), 103.0).startswith("no one talked for")

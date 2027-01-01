@@ -3178,6 +3178,20 @@ def home_state(comp, eyes, state, now, convo=None):
     return {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
 
 
+SLEEP_WORDS_S = 30.0     # words heard longer ago than this did not cause the sleep Home asks for now
+
+
+def sleep_why(rest, heard, now):
+    """The log line for a sleep Home's client reports. When Home asked for it, the line carries the words Home heard, so a
+    misheard line can be told from a real "go to sleep" (owner, 2027-01-01: Home slept the robot 9 s after a wake and no log
+    on the robot held the words). `heard` is (words, when) for the last line Home sent, or None."""
+    if rest == "quiet":
+        return f"no one talked for {AUTO_SLEEP_MIN:g} min"
+    if heard and now - heard[1] <= SLEEP_WORDS_S:
+        return f'Home requested sleep (Home heard: "{heard[0][:120]}")'
+    return "Home requested sleep (Home sent no words for it)"
+
+
 def listening_sign(comp, rest, now, convo):
     """The client's POSE line: the robot starts or stops showing that it listens. On: the eyes go cyan at the moment the antennas
     and head take the pose. Off: they leave cyan with it. Listening makes no sound. Returns the eyes' talk state."""
@@ -3315,6 +3329,7 @@ def main():
     room_target = room
     next_room = 0.0
     asleep = None
+    last_heard = None      # (words, when) of the last line Home heard, for the sleep log line
     state = None
     sleepy_until = 0.0
     daemon_ok = True
@@ -3475,6 +3490,7 @@ def main():
                     elif not comp.home.tracing:
                         record_turn(word, rest, False)
                     if word == "USER":
+                        last_heard = (rest, time.monotonic())
                         comp.reply_answered()
                         eyes.raw("ACK")
                 elif word == "MOOD":
@@ -3506,8 +3522,8 @@ def main():
                 elif word == "SLEEP" and rest == "soft_drop" and comp.home.active:
                     comp._run(comp.soft_dropped)
                 elif word == "SLEEP" and comp.home.active:
-                    why = (f"no one talked for {AUTO_SLEEP_MIN:g} min" if rest == "quiet"
-                           else "Home requested sleep")
+                    why = sleep_why(rest, last_heard, time.monotonic())
+                    last_heard = None
                     comp._run(comp._quiet if rest == "quiet" else comp._sleep_home, why, 0.3)
             elif kind == "camera":
                 eyes.raw("STARTLE")

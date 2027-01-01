@@ -126,7 +126,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/user/agent/mind.md` (32): The Mind page
 - `docs/user/agent/settings.md` (82): Settings
 - `docs/user/agent/ssh-keys-only.md` (40): Turn off password login on the robot
-- `docs/user/agent/troubleshooting.md` (83): Troubleshooting on the robot
+- `docs/user/agent/troubleshooting.md` (85): Troubleshooting on the robot
 - `docs/user/agent/wifi.md` (62): Add a phone hotspot as a second network
 - `docs/user/choose-a-brain.md` (36): Choose an AI for Reachy Mini
 - `docs/user/compare.md` (45): Compare MaiPai for Reachy Mini
