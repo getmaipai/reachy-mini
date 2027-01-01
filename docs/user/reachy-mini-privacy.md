@@ -23,6 +23,10 @@ The dashboard has an **Allow usage analytics** switch. It shows the daemon setti
 - **Your own model:** The host sends the request to the model and speech addresses you enter.
 - **MaiPai Home AI:** The host sends the request to the MaiPai Home address you enter.
 
+## Web search
+
+Web search belongs to the built-in local brain and is on unless you turn it off. When you ask about a recent fact, the words of your question go to one or more of these: Wikipedia, Google News, Bing News, Yahoo, Brave, Startpage or DuckDuckGo. Each sees the question and your internet address. The installer's firewall has not been changed to let these through, so on a robot set up by the installer a search may find nothing.
+
 A service you choose may keep data under its own rules. Check those rules before sending private information. Read [host privacy details](shared/privacy.md) for more.
 
 ## What is not verified here

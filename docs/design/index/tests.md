@@ -135,5 +135,5 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_voiceprint*` (1 files): SPEAK-01: voice evidence in the body. Fake embedders only; no real model. (test_voiceprint.py)
 - `host/tests/test_wake*` (4 files): G2's own acceptance: the wake state machine, driven by a fake engine. (test_wake.py, test_wake_engine_real_model.py, test_wake_models.py, and 1 more)
 - `host/tests/test_watch*` (1 files): FACE-WATCH-01: the run loop's hook for the vision watch. (test_watch_run_loop.py)
-- `host/tests/test_web*` (1 files): no header (test_web_search.py)
+- `host/tests/test_web*` (2 files): no header (test_web_search.py, test_web_search_egress.py)
 - `host/tests/test_wizard*` (1 files): The shared dialogs of the settings page (maipai_bot_host.settings_ui.wizard): sheet, confirm and the locked ro (test_wizard_component.py)

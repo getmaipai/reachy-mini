@@ -362,6 +362,13 @@ ALLOWED: tuple[AllowedRule, ...] = (
         "Your router",
         "When the robot joins your network",
     ),
+    AllowedRule(
+        "web-search",
+        "internet",
+        "Looking up a recent fact (web search)",
+        "Wikipedia, Google News, Bing News, Yahoo, Brave, Startpage or DuckDuckGo",
+        "Only with the built-in local brain, web search on, and a question about a recent fact",
+    ),
 )
 ALLOWED_BY_ID = {rule.id: rule for rule in ALLOWED}
 
@@ -407,6 +414,12 @@ def _deny_rule_for(group: Group) -> str | None:
 
 
 _MDNS = {"224.0.0.251", "ff02::fb"}
+
+# The hosts maipai_packages.web_search asks, by exact name over HTTPS (test_web_search_egress keeps the two in step).
+WEB_SEARCH_HOSTS = frozenset({
+    "en.wikipedia.org", "news.google.com", "www.bing.com", "search.yahoo.com", "search.brave.com",
+    "www.startpage.com", "html.duckduckgo.com",
+})
 
 
 @dataclass(frozen=True)
@@ -462,6 +475,8 @@ def _rule_for(group: Group, hub: HubTarget) -> str | None:
         return "mdns"
     if group.proto == "udp" and group.port == 67 and local:
         return "dhcp"
+    if group.proto == "tcp" and group.port == 443 and group.host.lower() in WEB_SEARCH_HOSTS:
+        return "web-search"
     return None
 
 
@@ -576,7 +591,7 @@ def render_page_block(rows: list[Row] | None, *, source: str | None = None) -> s
         "|---|---|---|---|",
     ]
     for rule in rules:
-        leaves = "Only on a click" if rule.scope == "internet" else "No"
+        leaves = "Yes, when web search is on" if rule.id == "web-search" else "Only on a click" if rule.scope == "internet" else "No"
         lines.append(f"| {rule.what} | {rule.where} | {rule.when} | {leaves} |")
     lines += ["", SOFTWARE_LABELS]
     lines += [PAGE_END, ""]
