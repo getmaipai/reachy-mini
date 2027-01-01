@@ -1851,7 +1851,32 @@ class Companion:
     def listener_may_stop(self):
         """The idle tick may let the wake listener go. Not while a look, a soft wake or a clip take needs it:
         the listener answers the clip request, and killing it mid-wait lost the clip (6 times in 9 minutes, 2026-12-26)."""
-        return not self.looking and not self.soft_window() and not self.taking_overheard
+        return not self.looking and not self.soft_window() and not self.taking_overheard and not self.in_home_conversation()
+
+    def in_home_conversation(self):
+        return self.home is not None and bool(self.home.active)
+
+    def wake_in_conversation(self, heard, now):
+        """The wake word was heard while a Home conversation is open. True when this took it (acted on or dropped).
+
+        The listener stays on through a conversation, because Home reads the name only from the words and can miss it:
+        the owner said "Hey Reachy, turn on the light" twice in an open conversation and Home set both aside
+        (2027-01-01). A wake word here starts the conversation again as a wake, which Home answers. The robot's own
+        voice never counts, and the 15 s after a wake keeps one "Hey Reachy" from waking it twice."""
+        if not self.in_home_conversation():
+            return False
+        if getattr(self, "voice_state", None) == "speaking" or now < self.cooldown:
+            self.stats().ignored("wake word", "conversation")
+            return True
+        log(f"heard the wake word ({heard}) during a conversation: starting it again as a wake, so Home answers")
+        self.stats().wake()
+        self.heard_at = time.monotonic()
+        self.cooldown = now + 15
+        self.last_talk = time.monotonic()
+        bearing = BEARINGS.at_wake(self.heard_at)
+        self.home.woke_by = WOKE_BY.get("wake word")
+        self.home.wake(self.heard_at) if bearing is None else self.home.wake(self.heard_at, bearing)
+        return True
 
     def soft_window(self):
         """True while a quiet wake waits for Home's answer or drop: the listener stays on so the wake word is never missed."""
@@ -2808,6 +2833,8 @@ class Companion:
         self.stats_tick(time.monotonic(), bool(WAKE_WORD and waiting and not self.app_running and not (self.busy and self.busy.is_alive())))
         if WAKE_WORD and waiting and not self.app_running and not busy and now >= self.cooldown:
             self.start_listener()
+        elif WAKE_WORD and self.in_home_conversation() and not asleep and not busy and now >= self.cooldown:
+            self.start_listener()         # through a conversation too: the client reads the shared sound card beside it
         elif self.listener_may_stop():
             if self.listener:
                 self.stop_listener()
@@ -2825,6 +2852,8 @@ class Companion:
                     self.cooldown = now + 15
                     self.soft_until = 0.0
                     self._run(self.soft_engaged)       # the head lifts; Home already has the microphone and hears her name
+                    continue
+                if self.wake_in_conversation(heard, now):
                     continue
                 if waiting and not self.app_running and self.busy and self.busy.is_alive():
                     self.wake_q.put(heard)           # kept for when the worker is free, and counted once, then

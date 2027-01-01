@@ -228,7 +228,7 @@ def test_the_listener_listens_while_reconnecting(monkeypatch):
     assert ("run", ("wake word",)) in events and comp.heard_at is not None
 
 
-def test_an_open_home_session_has_no_wake_listener(monkeypatch):
+def test_an_open_home_session_keeps_its_wake_listener(monkeypatch):
     events = []
     comp = companion(monkeypatch, events)
     comp.reconnect_until = None
@@ -240,7 +240,7 @@ def test_an_open_home_session_has_no_wake_listener(monkeypatch):
     monkeypatch.setattr(comp, "stop_listener", lambda: stopped.append("stopped"))
     comp.listener = FakeProc()
     comp.tick(100.0, False, True, True)
-    assert stopped == ["stopped"]                   # a session that is open has its own microphone
+    assert stopped == ["started"]                   # since 2027-01-01 the wake word is heard through a conversation too
     comp.home.active, comp.app_running = False, False   # it dropped again
     comp.reconnect_until = time.monotonic() + 60
     comp.retry_at = time.monotonic() + 30       # between two reconnect attempts

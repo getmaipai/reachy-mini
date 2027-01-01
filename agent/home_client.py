@@ -1989,7 +1989,8 @@ class HomeVoice:
                 mind_tap.mode("sleeping", "asleep command" if self.sleep_reason != "quiet" else "quiet timeout")
                 emit(f"SLEEP {self.sleep_reason}".strip())
         except asyncio.CancelledError:
-            emit("CLOSED asleep")
+            if not getattr(self, "rewaking", False):     # ended for a wake word: the new session's lines follow (end_for_wake)
+                emit("CLOSED asleep")
             raise
         except Fault as fault:
             emit(f"CLOSED {fault}")
@@ -2075,6 +2076,8 @@ async def main():
     while True:
         command = await commands.get()
         if command == "wake" or command.startswith("wake "):
+            if task is not None and not task.done() and "by=wake_word" in command.split():
+                await end_for_wake(voice, task)          # the wake word in an open conversation: start again as a wake
             if task is None or task.done():
                 voice.body.wake_bearing, voice.woke = None, None            # "wake [<degrees>] [by=<who>]"
                 voice.wake_deg = None
@@ -2140,6 +2143,18 @@ async def main():
                 voice.body.sleep()
             if command == "quit":
                 return
+
+
+async def end_for_wake(voice, task):
+    """End the open session because somebody said the wake word in it, without telling the kit a conversation closed:
+    the kit takes CLOSED for a lost Home. The session that follows greets Home as woken by the wake word, which Home
+    answers; the name inside an open conversation it only reads from the words, and it missed it (owner, 2027-01-01)."""
+    voice.rewaking = True
+    try:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    finally:
+        voice.rewaking = False
 
 
 if __name__ == "__main__":
