@@ -2,7 +2,7 @@
 
 Owner, 2026-12-31: the signs ran on separate rules (the pose from the voice client, the eyes from Home's state, a chime only
 after a wake word), so they never came together. Now the client's one `listen_pose` call starts and ends them.
-Owner, 2027-01-01: listening makes no sound. The soft ping is the thinking sound (test_turn_tones_wiring.py).
+Owner, 2027-01-01: no sound for listening or for thinking ("remove the tone playing, its distracting").
 """
 import os
 import types
@@ -92,23 +92,32 @@ def test_homes_listening_state_alone_never_turns_the_eyes_cyan():
     assert agent_service.home_state(comp, eyes, "listening", 102.0, ("speak", 161.0)) == ("speak", 102.0 + agent_service.SPEAK_TAIL_S)
 
 
-def test_the_thinking_ping_repeats_until_it_is_ended(monkeypatch):
-    played = []
-    tone = agent_service.ThinkTone()
+class Eyes:
+    def raw(self, line):
+        pass
 
-    def play(name):
-        played.append(name)
-        if len(played) == 3:
-            tone.end()
 
-    monkeypatch.setattr(agent_service, "play", play)
+def test_a_whole_turn_makes_no_sound_and_the_old_sound_files_are_removed(monkeypatch, tmp_path):
+    from test_home_cue import companion, fresh_cue
+
+    sounds = []
+    monkeypatch.setattr(agent_service, "play", sounds.append)
+    monkeypatch.setattr(agent_service, "play_async", sounds.append)
     monkeypatch.setattr(agent_service, "SOFT_WAKE", 1)
-    assert tone.start() is True
-    tone.thread.join(3)
-    assert played == [agent_service.THINK_FILE] * 3 and not tone.thread.is_alive()
+    fresh_cue(monkeypatch)
+    comp = companion(monkeypatch, [])
+    comp.voice_state = None
+    comp.activity = lambda *when: None
+    comp._camera_back = lambda: None
+    comp._wake_and_chat("wake word")
+    comp.home_hearing()
+    convo = agent_service.listening_sign(comp, "on woke by wake_word, Home hears the microphone", 100.0, None)
+    for state in ("listening", "thinking", "speaking", "listening"):
+        convo = agent_service.home_state(comp, Eyes(), state, 101.0, convo)
+    assert sounds == []
 
-
-def test_soft_wake_off_keeps_the_thinking_ping_silent(monkeypatch):
-    monkeypatch.setattr(agent_service, "SOFT_WAKE", 0)
-    tone = agent_service.ThinkTone()
-    assert tone.start() is False and tone.thread is None
+    monkeypatch.setattr(agent_service, "SOUNDS", str(tmp_path))
+    for name in ("thinking.wav", "listening.wav", "thinking-ping.wav"):
+        (tmp_path / name).write_bytes(b"a sound of an earlier kit")
+    agent_service.make_sounds()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["getting-ready.wav", "help.wav", "ready.wav"]

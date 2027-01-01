@@ -84,7 +84,6 @@ import camera_light
 import care_mood_unit
 from maipai_bot_host.presence import wake_blink
 from maipai_bot_host.presence import wake_stats
-from maipai_bot_host.speech import turn_tones
 import thermal_shed
 import home_report
 SOFT_WORD_MODE = home_report.soft_word_mode(setting("AGENT_SOFT_WORD_MODE", ""), SOFT_WORD_HEAD, os.path.join(KIT, "models"))
@@ -674,14 +673,13 @@ def _write_wav(path, samples, rate=22050):
         w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, x)) * 32767)) for x in samples))
 
 
-# The thinking ping is the shared sound (commons speech/turn_tones.py). Its file holds several loops, so one aplay covers most
-# waits. A changed sound gets a new file name, because a robot keeps the file it already made.
-THINK_FILE, THINK_LOOPS = "thinking-ping.wav", 6
-OLD_SOUNDS = ("thinking.wav", "listening.wav")     # the two-note thinking tone and the listening beeps it replaced (2027-01-01)
+# No sound for listening or thinking (owner, 2027-01-01: "remove the tone playing, its distracting"). These files were made by
+# the kits of 2026-12-31 and 2027-01-01 and are removed from a robot that still holds them.
+OLD_SOUNDS = ("thinking.wav", "listening.wav", "thinking-ping.wav")
 
 
 def make_sounds():
-    """Write the cue sounds once: a faint low pulse, a soft rising chime, the help call and the thinking ping."""
+    """Write the cue sounds once: a faint low pulse, a soft rising chime, and the help call."""
     os.makedirs(SOUNDS, exist_ok=True)
     for name in OLD_SOUNDS:
         if os.path.exists(os.path.join(SOUNDS, name)):
@@ -689,9 +687,6 @@ def make_sounds():
     pulse = os.path.join(SOUNDS, "getting-ready.wav")
     chime = os.path.join(SOUNDS, "ready.wav")
     call = os.path.join(SOUNDS, "help.wav")
-    thinking = os.path.join(SOUNDS, THINK_FILE)
-    if not os.path.exists(thinking):
-        _write_wav(thinking, turn_tones.render(turn_tones.THINKING) * THINK_LOOPS, turn_tones.RATE)
     if not os.path.exists(call):
         rest = [0.0] * int(0.15 * 22050)
         _write_wav(call, _tone(880, 0.5, 0.3) + rest + _tone(660, 0.5, 0.3) + rest + _tone(440, 0.9, 0.3))
@@ -998,48 +993,6 @@ class Cue:
 
 
 CUE = Cue()
-
-
-class ThinkTone:
-    """The sound of thinking: the shared soft ping, repeated from when Home starts on the answer until it speaks, listens again
-    or the session ends (owner, 2027-01-01: the ping is for thinking, and listening is silent). AGENT_SOFT_WAKE=0 keeps it silent."""
-
-    FILE = THINK_FILE
-    MAX_S = 30.0                # Home's turn clock gives up at 25 s; nothing pings longer than this
-
-    def __init__(self):
-        self.stop = threading.Event()
-        self.thread = None
-        self.sounding = False   # True only while our own file is in the speaker, so end() never cuts another sound
-
-    def start(self):
-        if not SOFT_WAKE:
-            return False
-        if self.thread and self.thread.is_alive() and not self.stop.is_set():
-            return True
-        self.stop = threading.Event()
-        self.thread = threading.Thread(target=self._loop, args=(self.stop,), daemon=True)
-        self.thread.start()
-        return True
-
-    def _loop(self, stop):
-        end = time.monotonic() + self.MAX_S
-        while not stop.is_set() and time.monotonic() < end:
-            began = time.monotonic()
-            self.sounding = True
-            try:
-                play(self.FILE)             # returns when the file has ended, was cut off, or the speaker was busy
-            finally:
-                self.sounding = False
-            stop.wait(0.5 if time.monotonic() - began < 0.5 else 0.05)     # a busy speaker: try again shortly, do not spin
-
-    def end(self):
-        self.stop.set()
-        if self.sounding:
-            sound_out.stop()
-
-
-THINK_TONE = ThinkTone()
 
 
 # Only a person's wake: an offer, a notice, a look-around or a restart woke nobody.
@@ -1574,7 +1527,6 @@ class Companion:
         self._end_rest()
         mind_tap.event("sense", "wake", why)
         offline = self.local is not None and self.home_gone and why not in ("revive", "resume")
-        self.tones.wake(None if offline else WOKE_BY.get(why))
         if why == "soft word":
             log("waking up (soft word): quiet, no sound and no head move, until MaiPai Home says the words were for the robot")
         else:
@@ -1721,21 +1673,6 @@ class Companion:
             return False
         CUE.begin()
         return True
-
-    _tones = None
-
-    @property
-    def tones(self):
-        """The shared thinking tone rule (commons speech/turn_tones.py), made on first use."""
-        if self._tones is None:
-            self._tones = turn_tones.TurnTones(self.play_tone, self.stop_tone)
-        return self._tones
-
-    def play_tone(self, sound):
-        THINK_TONE.start()          # the one shared sound is the thinking ping; it repeats until stop_tone
-
-    def stop_tone(self, sound):
-        THINK_TONE.end()
 
     def home_hearing(self):
         """Home hears the microphone. No sound here: listening is shown by the pose and the cyan eyes (listening_sign)."""
@@ -3236,9 +3173,6 @@ def home_state(comp, eyes, state, now, convo=None):
     if comp.voice_state == "speaking" and state != "speaking" and getattr(comp, "blinks", None) is None:
         eyes.raw("BLINK")
     comp.voice_state = state
-    tones = getattr(comp, "tones", None)
-    if tones is not None:
-        tones.state(state)
     if state == "speaking":
         comp.activity()
     if state == "listening":          # still saying the reply: keep the speaking look until the pose says it listens
@@ -3626,8 +3560,6 @@ def main():
 
         if convo and now > convo[1]:
             convo = None
-        if not (convo and convo[0] == "think") or asleep:
-            THINK_TONE.end()        # the ping never outlasts the thinking look, whatever line was lost
         if overlay and now > overlay["until"]:
             overlay = None
         if sleepy_until and now > sleepy_until and not asleep:

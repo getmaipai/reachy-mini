@@ -1024,9 +1024,9 @@ Checked against Home `docs/design/RULES.md` (architect: approved): a tone has no
 no rule changes. To check on a robot: the tone does not clip the start of a fast reply, the microphone does not take it for speech,
 and how often soft wakes make it in a noisy room.
 
-Changed 2027-01-01 (owner): listening is silent, with no ready chime, and the thinking sound is a soft ping that repeats while Home thinks. See the next section.
+Changed 2027-01-01 (owner): the robot plays neither tone. Listening is silent with no ready chime, and the thinking tone is not wired here any more. See the next section.
 
-## One listening signal: pose and cyan eyes together, and a thinking ping (2026-12-31, changed 2027-01-01)
+## One listening signal: pose and cyan eyes together, and no sound (2026-12-31, changed 2027-01-01)
 
 Owner report: the robot is supposed to show listening three ways at once (antennas in with a head tilt, cyan eyes, a sound), and it had never done all three together or any of them reliably. Root cause, read from the code and the robot's logs: each sign had its own trigger.
 
@@ -1043,7 +1043,7 @@ Two more causes of "never all three":
 - Home says `listening` when the reply has been sent, which can be seconds before the robot has said it. The pose went up over the robot's own voice and its 8 s ran out before the person could answer. The client now waits for the player to drain (`pose_when_played`).
 - With no body helper running the client sends nothing, so the eyes never claim listening without the pose.
 
-The sound went through three owner decisions in two days, and the last one stands. First a continual sound while listening, a run of tiny beeps (2026-12-31). The next day that was "too loud and too busy", then: nothing while listening, and the soft ping for thinking. So listening is silent: the pose and the cyan eyes are its only signs, and the wake chime is gone. The thinking sound is the shared one, commons `speech/turn_tones.py` (bot-host 0.140.0): a soft two-beep ping with a fading echo, peak 0.08 against the old chime's 0.22. `TurnTones` now takes a `stop`, and the robot's `ThinkTone` repeats the ping from `play` until `stop` (Home speaks, listens again or the session ends), for 30 s at most, and never past the thinking eye look. The arming rule is unchanged: the first thinking stretch after a person's wake, so a long conversation does not keep pinging. `AGENT_SOFT_WAKE=0` silences it. The hello chirp of `AGENT_CHIRPS` no longer plays at a wake. A changed sound gets a new file name (`sounds/thinking-ping.wav`), because a robot keeps the file it already made; `make_sounds` removes the old `thinking.wav` and `listening.wav`. Research on other products agrees with the end state: nearly all stay silent while the microphone is open, and continual sounds belong to thinking.
+The sound went through four owner decisions in two days, and the last one stands: no sound at all. First a continual sound while listening, a run of tiny beeps (2026-12-31). The next day that was "too loud and too busy"; then nothing while listening and a soft ping while thinking; then "remove the tone playing, its distracting". So with Home answering the robot makes no wake chime, no listening sound and no thinking sound. The pose and the cyan eyes are the signs of listening, and the thinking eye look is the sign of thinking. The shared rule and ping stay in commons `speech/turn_tones.py` (bot-host 0.140.0) for a bot that wants them; this robot does not call it. `make_sounds` removes the files the earlier kits wrote (`thinking.wav`, `listening.wav`, `thinking-ping.wav`). The hello chirp of `AGENT_CHIRPS` no longer plays at a wake. Lesson: play a sound sample on the robot's own speaker, in the room, before building its wiring; three samples approved on a laptop were all rejected once heard in use. Research on other products agrees with silence while the microphone is open.
 
 Every start and end is one line in `agent.log`: `listening signs on (<why>): pose, cyan eyes` and `listening signs off (<why>)`. Not changed: local commands while Home is away still raise only the antennas. Tests: `test_listening_signs.py`.
 
