@@ -24,7 +24,7 @@ def test_after_the_look_around_she_lies_down_without_a_sound(monkeypatch):
 
 
 def test_speech_during_the_look_around_wakes_nothing(monkeypatch):
-    comp, posts, _ = companion(monkeypatch, result={"stopped": "spoken", "sent": 2})
+    comp, posts, _ = companion(monkeypatch, result={"stopped": None, "sent": 2})
     woke = []
     comp._wake_home = woke.append
     monkeypatch.setattr(agent_service, "post", lambda path, body=None, timeout=30: posts.append(path))

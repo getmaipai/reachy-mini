@@ -136,7 +136,7 @@ def test_a_wake_word_during_the_look_around_stops_it_and_wakes_her(monkeypatch):
     def survey_run(stop=None):
         comp.wake_q.put("WAKE 0.9")
         assert stop() is True                       # the queue stops the child at once
-        return {"stopped": "wake word", "sent": 0}
+        return {"stopped": "called", "sent": 0}
 
     monkeypatch.setattr(agent_service, "run_home_survey", survey_run)
     comp._survey("set_down", True)
@@ -172,19 +172,19 @@ def test_speech_during_the_look_around_wakes_nothing(monkeypatch):
     monkeypatch.setattr(comp, "_wake_home", lambda why: woke.append(why))
     monkeypatch.setattr(comp, "start_listener", lambda borrow=True: None)
     monkeypatch.setattr(agent_service, "post", lambda path, *a: posted.append(path))
-    monkeypatch.setattr(agent_service, "run_home_survey", lambda stop=None: {"stopped": "spoken", "sent": 2})
+    monkeypatch.setattr(agent_service, "run_home_survey", lambda stop=None: {"stopped": None, "sent": 2})
     comp._survey("set_down", True)
     assert woke == [] and "/api/move/play/goto_sleep" in posted
 
 
 def test_the_log_line_and_the_trigger_take_a_wake_word_stop():
-    line = survey.describe({"stopped": "wake word", "sent": 0})
-    assert "wake word" in line and "0 pictures" in line
+    line = survey.describe({"stopped": "called", "sent": 0})
+    assert "called" in line and "0 pictures" in line
     t = survey.Trigger(settle_s=0.0, quiet_s=0.0)
     t.note_held(0.0, True)
     t.note_held(1.0, False)
-    t.done(2.0, {"stopped": "wake word", "sent": 0})
-    assert t.due(10.0, quiet_for=60.0) is None      # not pending again
+    t.done(2.0, {"stopped": "called", "sent": 0})
+    assert t.due(10.0, quiet_for=60.0) == "set_down"      # called away before one picture: the room is still not learned
 
 
 def test_the_look_around_child_is_polled_so_full_pipes_never_block(tmp_path, monkeypatch):
@@ -205,7 +205,7 @@ def test_a_wake_word_terminates_the_child_and_reports_it(tmp_path, monkeypatch):
     proc = FakeProc(timeouts=1)
     monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: proc)
     result = agent_service.run_home_survey(stop=lambda: True)
-    assert result == {"stopped": "wake word", "sent": 0} and proc.returncode == -15
+    assert result == {"stopped": "called", "sent": 0} and proc.returncode == -15
 
 
 def test_the_listener_listens_while_reconnecting(monkeypatch):

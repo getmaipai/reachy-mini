@@ -40,9 +40,10 @@ def test_it_stops_looking_once_home_recognizes_the_room():
     assert result["stopped"] is None and result["sent"] == 2
 
 
-def test_someone_speaking_stops_it_and_what_it_saw_still_counts():
+def test_talk_in_the_room_does_not_stop_it():
+    """A television talks all day: the robot cannot tell it from a person, so talk alone never ends the look-around."""
     result, moves, finished = run(PLAN, speaks_after=2)
-    assert result["stopped"] == "spoken" and result["sent"] == 1 and finished == [True]
+    assert result["stopped"] is None and result["sent"] == len(PLAN) and finished == [True]
 
 
 def test_the_body_stays_for_a_small_turn_and_follows_a_big_one():

@@ -66,7 +66,9 @@ def daemon_get(path):
 
 
 def speaking(get=daemon_get):
-    """True while the microphone array hears speech. No answer counts as quiet: the look-around goes on."""
+    """True while the microphone array hears speech: the look holds still a little longer, then goes on (it may be a television).
+
+    No answer counts as quiet. Only her name ends a look-around, and the kit service does that by stopping this program."""
     try:
         return bool((get("/api/state/doa") or {}).get("speech_detected"))
     except Exception:
@@ -127,8 +129,8 @@ def main():
     try:
         result = survey.run_survey(move, grab, send, lambda: finish_survey(base, cookie, sid), handling_watch.blocked,
                                    survey.glance_plan(), recognized=lambda: bool(seen.get("recognized")), heard=speaking)
-        if not handling_watch.blocked() and result.get("stopped") != "spoken":
-            survey._turned(move, 0.0, 0.0, time.sleep)    # face the front again, unless someone holds her or is talking to her
+        if not handling_watch.blocked():
+            survey._turned(move, 0.0, 0.0, time.sleep)    # face the front again, unless someone holds her
         print(f"SURVEY {json.dumps(result)}", flush=True)
     finally:
         try:

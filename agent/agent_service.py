@@ -538,7 +538,7 @@ def run_home_survey(stop=None):
     _append(os.path.join(KIT, "home.log"), (err or "").rstrip() + "\n")
     if woke:
         log("the look-around stopped where she stood: she heard her name")
-        return {"stopped": "wake word", "sent": 0}
+        return {"stopped": "called", "sent": 0}    # the shared word for "she heard her name": the look-around stays due
     line = next((row for row in (out or "").splitlines() if row.startswith("SURVEY ")), None)
     if line is None:
         log(f"the look-around printed no result (exit {proc.returncode}); read ~/maipai-agent/home.log for why")
@@ -1639,7 +1639,7 @@ class Companion:
         heard = None
         while not self.wake_q.empty():
             heard = self.wake_q.get()
-        if heard:                  # only her name wakes; speech alone ends the look-around and she goes back to listening
+        if heard:                  # only her name wakes and ends the look-around; other talk only slows it (it may be a television)
             self.heard_at = time.monotonic()
             self._wake_home("wake word")
         elif not self.handled:

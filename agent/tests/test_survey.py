@@ -191,7 +191,7 @@ def test_moves_that_keep_failing_stop_the_sweep_and_keep_the_count():
 
     result = survey.run_survey(move, lambda: b"jpeg", lambda j, y, p: 200, lambda: {}, lambda: False,
                                [0.0, 45.0, 90.0, 135.0], sleep=lambda s: None)
-    assert result == {"stopped": "move", "sent": 1}
+    assert result["stopped"] == "move" and result["sent"] == 1 and result["missed"] == 3 and result["fault"]
 
 
 def test_a_sweep_stopped_by_moves_is_tried_again():
