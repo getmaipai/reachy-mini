@@ -77,10 +77,10 @@ def test_pose_on_turns_the_eyes_cyan_without_a_sound_and_off_ends_it(monkeypatch
     monkeypatch.setattr(agent_service, "play", sounds.append)
     monkeypatch.setattr(agent_service, "play_async", sounds.append)
     monkeypatch.setattr(agent_service, "log", lambda message: None)
-    convo = agent_service.listening_sign(None, "on a held look", 100.0, ("speak", 130.0))
-    assert convo == ("listen", 100.0 + agent_service.LISTEN_EYES_S)
-    assert agent_service.listening_sign(None, "off the body ended it", 108.0, convo) is None
-    assert agent_service.listening_sign(None, "off Home is thinking", 109.0, ("think", 120.0)) == ("think", 120.0)
+    up = agent_service.listening_sign(None, "on a held look", 100.0, None)
+    assert up == 100.0 + agent_service.LISTEN_EYES_S
+    assert agent_service.listening_sign(None, "off the body ended it", 108.0, up) is None
+    assert agent_service.listening_sign(None, "off Home is thinking", 109.0, None) is None
     assert sounds == []
 
 
@@ -111,7 +111,8 @@ def test_a_whole_turn_makes_no_sound_and_the_old_sound_files_are_removed(monkeyp
     comp._camera_back = lambda: None
     comp._wake_and_chat("wake word")
     comp.home_hearing()
-    convo = agent_service.listening_sign(comp, "on woke by wake_word, Home hears the microphone", 100.0, None)
+    agent_service.listening_sign(comp, "on woke by wake_word, Home hears the microphone", 100.0, None)
+    convo = None
     for state in ("listening", "thinking", "speaking", "listening"):
         convo = agent_service.home_state(comp, Eyes(), state, 101.0, convo)
     assert sounds == []
@@ -162,10 +163,35 @@ def test_a_wake_while_home_was_away_shows_the_signs_when_home_comes_back():
     assert not home_client.wake_shows_listening(None, retry=False)            # Home's own start, a resume
 
 
-def test_homes_listening_state_never_takes_the_cyan_away_while_the_pose_is_up():
-    """Owner, 2027-01-01: the robot sat in the listening pose with white eyes. Home says "listening" again while it already
-    listens (a line it set aside, or the state arriving after the pose), and that cleared the cyan the pose had just set."""
+def test_the_eyes_are_cyan_exactly_while_the_pose_is_up_whatever_else_happens():
+    """Owner, 2027-01-01: "all the listening indicators are one and can never separate". The robot sat in the listening pose
+    with white eyes, because Home's state, the talk look and the pose each had a say in the eye color. Now one flag, set
+    only by the pose's own on and off, decides cyan, and nothing that Home says or the eyes show can change it."""
     comp = types.SimpleNamespace(voice_state="listening", blinks=None, activity=lambda: None)
     eyes = types.SimpleNamespace(raw=lambda *a: None)
-    up = ("listen", 132.0)
-    assert agent_service.home_state(comp, eyes, "listening", 101.0, up) == up
+    kind = agent_service.look_kind
+    for state in ("listening", "thinking", "speaking"):                    # Home's state never makes or returns a listen look
+        for convo in (None, ("speak", 161.0), ("think", 120.0)):
+            got = agent_service.home_state(comp, eyes, state, 101.0, convo)
+            assert got is None or got[0] != "listen", (state, convo, got)
+    party = {"fam": "party", "look": "a party look", "until": 999.0}
+    for overlay in (None, party):
+        for connecting in (False, True):
+            for convo in (None, ("speak", 161.0), ("think", 120.0)):
+                assert kind(False, 0, 132.0, overlay, connecting, convo) == "listen"      # pose up: cyan over everything awake
+                assert kind(False, 0, None, overlay, connecting, convo) != "listen"       # pose down: never cyan
+    assert kind(True, 0, 132.0, None, False, None) == "asleep"                            # asleep shows no pose either
+    assert kind(False, 30.0, 132.0, None, False, None) == "getting sleepy"
+
+
+def test_a_body_helper_that_dies_with_the_pose_up_takes_the_cyan_down(monkeypatch):
+    """The pose lives in the body helper. If the helper ends with the pose up, the kit is told at once, so the eyes never
+    stay cyan over a head that is no longer posed."""
+    body, sent, said = live_body(monkeypatch)
+    body.listen_pose(True, "a held look")
+    said.clear()
+    body.proc = None                                  # the helper is gone
+    body.pose_lost("the body helper stopped")
+    assert said == ["POSE off the body helper stopped"] and body.pose_up is False
+    body.pose_lost("the body helper stopped")         # told once
+    assert said == ["POSE off the body helper stopped"]

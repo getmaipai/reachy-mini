@@ -288,7 +288,7 @@ class BodyFeatures(body_features.BodyFeatures):
             self.proc = None
             return
         os.close(write_fd)
-        self.pose_up = False            # a new body helper starts with the pose down
+        self.pose_lost("the body helper restarted")      # a new body helper starts with the pose down
         old = getattr(self, "stare_fd", None)
         if old is not None:
             try:
@@ -591,6 +591,12 @@ class BodyFeatures(body_features.BodyFeatures):
             self._pose_due = None
             self.listen_pose(True, why)
 
+    def pose_lost(self, why):
+        """The body helper ended or was replaced: its pose went with it, so the kit's cyan goes too. Told once."""
+        if self.pose_up:
+            self.pose_up = False
+            emit(f"POSE off {why}")
+
     def listen_pose(self, on, why):
         """The one place the robot starts or stops showing that it listens. The body gets the pose, and the kit gets a POSE
         line, which turns the eyes cyan and plays the chime. Nothing else starts any of the three (owner, 2026-12-31: they
@@ -847,6 +853,7 @@ class BodyFeatures(body_features.BodyFeatures):
                 self.proc.kill()
                 self.proc.wait()
         self.proc = None
+        self.pose_lost("the body helper stopped")
 
 
 class Fault(Exception):

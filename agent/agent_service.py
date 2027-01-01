@@ -3174,8 +3174,6 @@ def home_state(comp, eyes, state, now, convo=None):
     if state == "speaking":
         comp.activity()
     if state == "listening":          # still saying the reply: keep the speaking look until the pose says it listens
-        if convo and convo[0] == "listen":
-            return convo              # the pose is up: Home saying "listening" again never takes its cyan away
         return ("speak", min(convo[1], now + SPEAK_TAIL_S)) if convo and convo[0] == "speak" else None
     return {"thinking": ("think", now + 20), "speaking": ("speak", now + 60)}.get(state)
 
@@ -3194,17 +3192,34 @@ def sleep_why(rest, heard, now):
     return "Home requested sleep (Home sent no words for it)"
 
 
-def listening_sign(comp, rest, now, convo):
+def listening_sign(comp, rest, now, listening):
     """The client's POSE line: the robot starts or stops showing that it listens. On: the eyes go cyan at the moment the antennas
-    and head take the pose. Off: they leave cyan with it. Listening makes no sound. Returns the eyes' talk state."""
+    and head take the pose. Off: they leave cyan with it. Listening makes no sound. Returns the listening flag: the time
+    by which an end must have come, or None when the pose is down. This is the only place the flag changes."""
     on, _, why = rest.partition(" ")
     if on != "on":
-        if convo and convo[0] == "listen":
+        if listening is not None:
             log(f"listening signs off ({why})")
-            return None
-        return convo
+        return None
     log(f"listening signs on ({why}): pose, cyan eyes")
-    return ("listen", now + LISTEN_EYES_S)
+    return now + LISTEN_EYES_S
+
+
+def look_kind(asleep, sleepy, listening, overlay, connecting, convo):
+    """Which look the eyes show. `listening` is the one listening flag: it is set only by the pose's own on and off
+    (listening_sign), and while it is set an awake robot's eyes are cyan over everything else. Nothing else makes cyan, so
+    the eye color cannot part from the head and antennas (owner, 2027-01-01: pose up, eyes white)."""
+    if asleep:
+        return "asleep"
+    if sleepy:
+        return "getting sleepy"
+    if listening is not None:
+        return "listen"
+    if overlay:
+        return "overlay"
+    if connecting:
+        return "connecting"
+    return convo[0] if convo else "idle"
 
 
 def start_extras(comp):
@@ -3342,6 +3357,7 @@ def main():
     overlay = None          # dict(look, until, ops, t0, fam)
     waking = None           # wake_blink.Waking: blinking until the camera sees
     convo = None            # ("listen"|"think"|"speak", until)
+    listening = None        # the one listening flag: set only by the pose's own on and off (listening_sign)
     next_blink = time.monotonic() + random.uniform(1, 12)
     if setting("AGENT_IDLE_TIMING", 0):
         import idle_rhythm
@@ -3457,6 +3473,7 @@ def main():
                 sleepy_until = now + 30
                 overlay = None
                 convo = None
+                listening = listening_sign(comp, "off going to sleep", now, listening)
                 ramp = (IDLE["i"], SLEEPY["i"], now, 3.0, SLEEPY)
             elif kind in ("pipeline", "session", "ready"):
                 if READY.note(kind):
@@ -3477,7 +3494,7 @@ def main():
                 elif word == "STATE":
                     convo = home_state(comp, eyes, rest, now, convo)
                 elif word == "POSE":
-                    convo = listening_sign(comp, rest, now, convo)
+                    listening = listening_sign(comp, rest, now, listening)
                 elif word == "LISTEN":
                     comp.reply_expected(rest)
                 elif word == "TRACE":
@@ -3516,6 +3533,7 @@ def main():
                     comp.home_answered()
                 elif word == "CLOSED" and (comp.home.active or comp.home.trying):
                     convo = None
+                    listening = listening_sign(comp, "off the conversation closed", now, listening)
                     comp.home_closed(rest)
                 elif word == "VOLUME":
                     set_owner_volume(rest)
@@ -3576,6 +3594,8 @@ def main():
 
         if convo and now > convo[1]:
             convo = None
+        if listening is not None and now > listening:       # the body ends a pose within 30 s and says so: this is a lost line
+            listening = listening_sign(comp, f"off no end came in {LISTEN_EYES_S:g} s", now, listening)
         if overlay and now > overlay["until"]:
             overlay = None
         if sleepy_until and now > sleepy_until and not asleep:
@@ -3593,18 +3613,22 @@ def main():
             look, ctx = ALARM, "safety alarm"       # asleep or awake: an alarm is shown
         elif heat_fault():
             look, ctx = ERROR, "too hot"            # asleep or awake: a heat fault is shown (H9)
-        elif asleep:
-            look, ctx = OFF, "asleep"
-        elif sleepy_until:
-            look, ctx = SLEEPY, "getting sleepy"
-        elif overlay:
-            look, ctx = overlay["look"], f"emotion/dance {overlay['fam']}"
-        elif CUE.connecting(now):
-            look, ctx = L("WHITE", round(round(CUE.pulse_level(now) / 0.02) * 0.02, 2)), "connecting"
-        elif convo:
-            look, ctx = {"listen": LISTEN, "think": THINK, "speak": SPEAK}[convo[0]], convo[0]
         else:
-            look, ctx = idle_look(now), "idle"
+            kind_now = look_kind(asleep, sleepy_until, listening, overlay, CUE.connecting(now), convo)
+            if kind_now == "asleep":
+                look, ctx = OFF, "asleep"
+            elif kind_now == "getting sleepy":
+                look, ctx = SLEEPY, "getting sleepy"
+            elif kind_now == "listen":
+                look, ctx = LISTEN, "listen"
+            elif kind_now == "overlay":
+                look, ctx = overlay["look"], f"emotion/dance {overlay['fam']}"
+            elif kind_now == "connecting":
+                look, ctx = L("WHITE", round(round(CUE.pulse_level(now) / 0.02) * 0.02, 2)), "connecting"
+            elif convo:
+                look, ctx = {"listen": LISTEN, "think": THINK, "speak": SPEAK}[convo[0]], convo[0]
+            else:
+                look, ctx = idle_look(now), "idle"
 
         if ramp:
             i0, i1, t0, dur, rlook = ramp
@@ -3660,7 +3684,7 @@ def main():
                     elif waking.blink(now):
                         eyes.raw("BLINK")
                 # natural blinking, not while listening, asleep or partying
-                quiet = (convo and convo[0] == "listen") or (overlay and overlay["fam"] in ("curious", "party", "electric", "sweep"))
+                quiet = listening is not None or (convo and convo[0] == "listen") or (overlay and overlay["fam"] in ("curious", "party", "electric", "sweep"))
                 if comp.blinks is not None:
                     blink = comp.blinks.due(now, bool(convo) and convo[0] == "speak")
                 else:
