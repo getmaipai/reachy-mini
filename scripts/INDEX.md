@@ -29,7 +29,6 @@ One line per entry of `scripts/`: name, purpose (from its `# Intent:` header). R
 - `scripts/parity-count.sh`: count the parity scoreboard per option and check it (interim until commons C1; removed in slice 41).
 - `scripts/place-proof/`: folder; record.py: Record a sweep of head positions and save one picture per view.
 - `scripts/prepare-release.sh`: Build and stage the Reachy Mini wheel, aarch64 wheelhouse, and SHA-256 checksums.
-- `scripts/probe_eyes.py`: Arrival-day probe for the Reachy Eyes board (device check 8).
 - `scripts/publish-release.sh`: Publish a signed Reachy Mini wheel and wheelhouse release after owner confirmation.
 - `scripts/quiet-window.sh`: keep the robot silent between two clock times today, then put the volume back. Changes only the speaker volume, through the daemon's own API
 - `scripts/render-clips.sh`: render the robot's canned clip pack once, on this computer, with the Local Mini voice (KittenTTS); nothing is synthesized on the robot.
