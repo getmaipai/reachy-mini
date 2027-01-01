@@ -121,3 +121,29 @@ def test_a_whole_turn_makes_no_sound_and_the_old_sound_files_are_removed(monkeyp
         (tmp_path / name).write_bytes(b"a sound of an earlier kit")
     agent_service.make_sounds()
     assert sorted(p.name for p in tmp_path.iterdir()) == ["getting-ready.wav", "help.wav", "ready.wav"]
+
+
+def test_the_signs_come_back_every_time_someone_starts_speaking_while_home_listens(monkeypatch):
+    """Owner, 2027-01-01: in an open conversation the signs dropped after 8 quiet seconds and came back only once, so later
+    words got no pose and no cyan although the robot was listening."""
+    body, sent, said = live_body(monkeypatch)
+    body.note_direction = lambda *a, **k: None
+    body.turn_early = lambda *a: None
+    pose = {"head_pose": {"yaw": 0.0}}
+    read_fd, write_fd = os.pipe()
+    body.stare_fd = read_fd
+    body.state("listening", now=10.0)
+    for round_ in range(3):
+        said.clear()
+        start = 20.0 + 30 * round_
+        body.on_poll(start, {"speech_detected": True}, pose, False, False)
+        body.on_poll(start + 0.1, {"speech_detected": True}, pose, False, False)     # still talking: not raised twice
+        assert said == ["POSE on Home is listening and the robot hears speech"], (round_, said)
+        os.write(write_fd, b"pose_off\n")                                            # 8 quiet seconds: the body lets go
+        assert body.take_stare() is False
+        body.on_poll(start + 9, {"speech_detected": False}, pose, False, False)
+    said.clear()
+    body.on_poll(200.0, {"speech_detected": True}, pose, False, True)                # the robot's own voice raises nothing
+    assert said == []
+    os.close(read_fd)
+    os.close(write_fd)

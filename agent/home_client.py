@@ -288,6 +288,7 @@ class BodyFeatures(body_features.BodyFeatures):
             self.proc = None
             return
         os.close(write_fd)
+        self.pose_up = False            # a new body helper starts with the pose down
         old = getattr(self, "stare_fd", None)
         if old is not None:
             try:
@@ -308,6 +309,7 @@ class BodyFeatures(body_features.BodyFeatures):
         except OSError:
             return False
         if b"pose_off" in words:       # the body let the pose go by itself: the kit's eyes leave cyan with it
+            self.pose_up = False
             emit("POSE off the body ended it")
         return b"stare" in words
 
@@ -340,7 +342,6 @@ class BodyFeatures(body_features.BodyFeatures):
         self.prev_target = None         # the turn before last_target, to tell a reversal from a continuation
         self.last_scan = None           # monotonic time of the last scan asked for
         self.home_listening = False
-        self.listening_speech_pose = False
         self.head_deg = None            # where the head pointed at the last poll
         self.body_motion = OwnMotion(math.radians(HEAD_MOVING_DEG) / DOA_POLL_S, OWN_NOISE_TAIL_S)
         self.antenna_motion = OwnMotion(ANTENNA_MOVING_RAD_S, OWN_NOISE_TAIL_S)
@@ -359,11 +360,10 @@ class BodyFeatures(body_features.BodyFeatures):
         """One direction poll: re-arm on silence, record a fresh reading, maybe turn early. Pure of the clock."""
         daemon = bool(doa.get("speech_detected")) if isinstance(doa, dict) else False
         self.pose_when_played()
-        if self.home_listening and daemon and not self.listening_speech_pose and self._pose_due is None:
+        # Every time someone starts speaking while Home listens and the signs are down, they come back (owner, 2027-01-01: they
+        # came back once per listening stretch, so later words in an open conversation got none). Each pose still ends by itself.
+        if self.home_listening and daemon and not own_voice and not self.pose_up and self._pose_due is None:
             self.listen_pose(True, "Home is listening and the robot hears speech")
-            self.listening_speech_pose = True
-        elif not self.home_listening:       # once per listening stretch: a flickering flag (a TV) must not hold the tilt up
-            self.listening_speech_pose = False
         hearing = (daemon or mic_active) and not own_voice and now >= self.turning_until     # motors are not a voice
         self.heard_polls = self.heard_polls + 1 if hearing else 0
         if self.heard_polls >= HEARING_POLLS and now - self.heard_sent >= HEARING_EVERY_S:
@@ -483,8 +483,6 @@ class BodyFeatures(body_features.BodyFeatures):
             return
         mind_tap.mode(value, "Home state message")
         self.home_listening = value == "listening"
-        if not self.home_listening:
-            self.listening_speech_pose = False
         if value == "thinking":
             self.turn_clock.start(now)
         elif value == "speaking":
@@ -571,6 +569,7 @@ class BodyFeatures(body_features.BodyFeatures):
     def tick_turn_clock(self):
         self.turn_clock.tick()
 
+    pose_up = False             # the listening signs are showing, as far as the client knows (the body reports its own end)
     played = None               # set by the session: True once the reply's sound has left the speaker
     _pose_due = None            # why the pose is owed, while the robot is still saying its answer
 
@@ -594,6 +593,7 @@ class BodyFeatures(body_features.BodyFeatures):
         ran on three separate rules and never came together). The body ends a pose by itself when nobody speaks."""
         if not self.proc or self.proc.poll() is not None:
             return
+        self.pose_up = bool(on)
         self._command("listen_on" if on else "listen_off", why)
         emit(f"POSE {'on' if on else 'off'} {why}")
 
