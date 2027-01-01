@@ -1,4 +1,4 @@
-"""Parts of plan rows P4, P44, P80 and P86 in the running kit. None is complete: see docs/dev/agent/design-lessons.md."""
+"""Parts of plan rows P4, P44, P80 and P86 in the running kit. P4, P80 and P86 are proven end to end in test_plan_rows_running_kit.py."""
 import math
 import threading
 
