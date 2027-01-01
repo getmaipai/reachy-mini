@@ -3,7 +3,6 @@ import asyncio
 import json
 from types import SimpleNamespace
 
-import pytest
 
 import home_client
 import overheard_keeper as ok
@@ -141,6 +140,7 @@ def test_the_idle_tick_cannot_stop_the_listener_while_the_clip_is_taken(monkeypa
     monkeypatch.setattr("agent_service.os.kill", kill)
     service.looking = False
     service.soft_until = 0.0
+    service.home.active = False                       # no conversation is open: an open one keeps the listener by itself
     assert service.listener_may_stop() is True
     assert service.take_overheard() is not None
     assert allowed_during_wait == [False]

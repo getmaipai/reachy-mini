@@ -39,7 +39,10 @@ def test_while_the_window_is_open_the_tick_keeps_the_listener_and_after_it_stops
     assert stopped == []
     comp.soft_until = time.monotonic() - 1
     comp.tick(101.0, False, True, True)
-    assert stopped == [1]                                  # a real conversation: the microphone is Home's again
+    assert stopped == []                                   # since 2027-01-01 a real conversation keeps the listener too
+    comp.home.active, comp.app_running = False, False
+    comp.reconnect_until = None
+    assert comp.listener_may_stop() is True                # and it may go once no conversation is open
 
 
 def test_the_wake_word_said_in_the_window_is_a_real_wake_and_is_counted(monkeypatch):
@@ -52,12 +55,21 @@ def test_the_wake_word_said_in_the_window_is_a_real_wake_and_is_counted(monkeypa
     assert not comp.soft_window()
 
 
-def test_the_wake_word_in_a_real_conversation_is_still_ignored_and_counted(monkeypatch):
+def test_the_wake_word_in_a_real_conversation_wakes_home_again_and_is_counted(monkeypatch):
+    """Until 2027-01-01 it was ignored and counted as dropped: Home was left to find the name in the words, and missed it."""
     comp, _, ran = quiet_open(monkeypatch)
     comp.soft_until = 0.0
+    comp.voice_state = "listening"
+    woken = []
+    comp.home.wake = lambda since=None, bearing=None: woken.append(comp.home.woke_by)
     comp.wake_q.put("WAKE 0.91")
     comp.tick(100.0, False, True, True)
-    assert ran == [] and comp.stats().dropped == {("wake word", "conversation"): 1}
+    assert woken == ["wake_word"] and comp.stats().wakes == 1 and comp.stats().dropped == {}
+    comp.voice_state = "speaking"                          # the robot's own voice is dropped, and counted
+    comp.cooldown = 0.0
+    comp.wake_q.put("WAKE 0.91")
+    comp.tick(120.0, False, True, True)
+    assert woken == ["wake_word"] and comp.stats().dropped == {("wake word", "conversation"): 1}
 
 
 def test_engaged_and_dropped_close_the_window(monkeypatch):
