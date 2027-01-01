@@ -50,6 +50,8 @@ Three things the robot run taught us:
 - The shared capture alias `reachymini_audio_src` carries only the two processed channels. The four raw microphones are on a second alias, `reachymini_audio_raw`, written by `mic-firmware.sh`. The agent records from the first, so `mic_levels_dbfs()` has no data until the agent's own capture also reads the raw alias.
 - Do not open the capture device from a second process to "just look". An `arecord` on the raw alias from an SSH session failed with "Channels count non available" and the agent restarted within seconds. Raw levels are to be measured inside the agent's own capture path.
 
+The robot sends these readings as version 2 `source_evidence` only after the hub's `session_start` message lists `source_evidence_v2` under `accepts` (`SourceEvidence.hub_says` in `agent/home_client.py`). An older hub never sends that, so it keeps getting version 1 and drops no turns. The flag lives on the per-connection evidence object, so every reconnect starts at version 1 again. Any other message type the robot does not know is ignored.
+
 ## 1. The volume resets to 62 at unpredictable times
 
 - **Symptom:** the speaker sat at Pollen's default of 62 percent after a boot or a wake, even after the kit set it.

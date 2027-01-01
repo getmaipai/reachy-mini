@@ -31,7 +31,7 @@ _mind_records = {}
 # The shared health record carries motor temperatures only for a bot that declares the capability, so the agent says who it is.
 if not identity.declared_capabilities():
     identity.configure(identity.BotIdentity(command="reachy-mini", api_prefix="/api/reachy-mini", settings_port_env="AGENT_SETTINGS_PORT",
-                                            capabilities=frozenset({"motor_temperature"})))
+                                            capabilities=frozenset({"motor_temperature", "mic_array"})))
 
 
 def _mind_record(kind, value):

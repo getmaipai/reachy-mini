@@ -37,7 +37,7 @@ import urllib.error
 import urllib.request
 
 import numpy as np
-from maipai_bot_host import turn_clock
+from maipai_bot_host import identity, turn_clock
 from maipai_bot_host.link.signed_request import signed_request
 from maipai_bot_host.aim import AimLimits, geometry_hello
 from maipai_bot_host.speech.duplex import DuplexClient, DuplexFault, DuplexHandler, DuplexPlayer, hold, ws_url  # noqa: F401  (the agent and its tests read ws_url here)
@@ -1085,10 +1085,18 @@ def room_direction(doa, full):
 class SourceEvidence:
     """What the robot saw at one moment of speech, in the source_evidence v1 shape Home reads, plus head_yaw_deg and looked."""
 
-    def __init__(self):
+    def __init__(self, mic_array=None):
+        self.mic_array = mic_array  # this robot's microphone array readings (mic_array.MicArray), or None
+        self.hub_v2 = False         # the hub said it accepts version 2 on this connection; until then every sample is version 1
         self.finder_works = False   # the daemon's face finder has reported a face this session, so an empty picture means something
         self.last_face = None       # (monotonic time, bearing in degrees) of the last face seen
         self.live = head_control.LiveFace()
+
+    def hub_says(self, kind, payload):
+        """Home's session_start lists what it accepts. A newer robot must never make an older hub drop its turns, so version 2 waits for it."""
+        if kind == "session_start":
+            accepts = payload.get("accepts") if isinstance(payload, dict) else None
+            self.hub_v2 = isinstance(accepts, (list, tuple)) and "source_evidence_v2" in accepts
 
     def sample(self, doa, full, face, now, settled, t_ns=None, self_voice=False, loudspeaker=False):
         if not isinstance(doa, dict) or not isinstance(full, dict) or not doa.get("speech_detected"):
@@ -1118,7 +1126,17 @@ class SourceEvidence:
                   and abs(wrap(voice - head)) <= EVIDENCE_HALF_VIEW_DEG)
         return source_feed.source_sample(voice_deg=voice, head_deg=head, faces=faces, looked=looked,
                                          t_ns=time.time_ns() if t_ns is None else t_ns,
-                                         self_voice=self_voice, loudspeaker=loudspeaker)
+                                         self_voice=self_voice, loudspeaker=loudspeaker,
+                                         mic_array=self.mic_array if self.hub_v2 else None)
+
+
+def mic_array_seam():
+    """This robot's microphone array reader, built only when the capability is declared (an optional feature that is off is not imported)."""
+    if "mic_array" not in identity.declared_capabilities():
+        return None
+    import mic_array
+    return mic_array.MicArray()
+
 
 def idle_seconds():
     """Quiet seconds that end a Home session: AGENT_HOME_IDLE_S when set, else AGENT_AUTO_SLEEP_MIN minutes.
@@ -1173,7 +1191,7 @@ class HomeVoice:
         self.clip = ClipCapture(lambda request_id, pcm: threading.Thread(
             target=self._post_clip, args=(request_id, pcm), daemon=True).start(), lambda state: self._sign(state))
         self.evidence_on = os.environ.get("AGENT_HOME_EVIDENCE", "0").strip() == "1"
-        self.evidence = SourceEvidence()
+        self.evidence = SourceEvidence(mic_array_seam())
 
     def paired(self):
         try:
@@ -1336,7 +1354,7 @@ class HomeVoice:
         capture = playback = socket = None
         tasks = []
         self.evidence_on = os.environ.get("AGENT_HOME_EVIDENCE", "0").strip() == "1"
-        self.evidence = SourceEvidence()
+        self.evidence = SourceEvidence(mic_array_seam())
         self.clip.reset()
         self.trace_id = self.reply_trace = None
         emit("TRACE idle")
@@ -1680,6 +1698,8 @@ class HomeVoice:
                     idle.heard()             # words only buy the reply time to start
 
             def other(self, kind, payload):
+                if kind == "session_start" and voice.evidence is not None:
+                    voice.evidence.hub_says(kind, payload)
                 if kind == "trace":
                     voice.trace_id = str(payload.get("id") or "") or None if payload.get("on") else None
                     if voice.trace_id is None:
@@ -1770,7 +1790,7 @@ class HomeVoice:
                 face = None
                 if self.evidence_on:
                     if self.evidence is None:
-                        self.evidence = SourceEvidence()
+                        self.evidence = SourceEvidence(mic_array_seam())
                     try:
                         face = (await loop.run_in_executor(None, _get_json, FACE_URL))["face_target"]
                     except Exception:
