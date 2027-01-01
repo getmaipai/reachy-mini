@@ -7,7 +7,7 @@ HOST="${MAIPAI_ROBOT_IP:?Set MAIPAI_ROBOT_IP to the robot address}"
 KEY="${AGENT_SSH_KEY:?Set AGENT_SSH_KEY to the SSH key path}"
 BRAIN_IP="${MAIPAI_BRAIN_IP:?Set MAIPAI_BRAIN_IP to the LAN address of this computer}"
 BRAIN_IP2="${MAIPAI_BRAIN_IP2:-$BRAIN_IP}"
-SSH=(ssh -i "$KEY" -o IdentitiesOnly=yes -o HostKeyAlias=reachy-mini.local -o BatchMode=yes -o ConnectTimeout=10 "pollen@$HOST")
+. scripts/lib/ssh.sh; robot_ssh 10; SSH+=(-o HostKeyAlias=reachy-mini.local "pollen@$HOST")
 HOST_PYTHON="${MAIPAI_HOST_PYTHON:-$HOME/.local/share/maipai-reachy-host/current/venv/bin/python}"
 if ! PYTHONPATH=host "$HOST_PYTHON" -c "import maipai_body.link.discovery" >/dev/null 2>&1; then
   echo "refusing: $HOST_PYTHON cannot import maipai_body.link.discovery; install the maipai-reachy-host venv (pip install -e host) or point MAIPAI_HOST_PYTHON at a python with it" >&2

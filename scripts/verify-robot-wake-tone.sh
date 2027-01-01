@@ -5,8 +5,7 @@
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="reachy-mini.local"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes -i "$KEY" -o IdentitiesOnly=yes)
+. scripts/lib/ssh.sh; robot_ssh 10
 r() { "${SSH[@]}" "pollen@$HOST" "$1"; }
 REBOOT=0; [ "${1:-}" = "--reboot" ] && REBOOT=1
 QUIET="$HOME/.local/state/reachy-quiet-until"

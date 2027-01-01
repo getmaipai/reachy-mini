@@ -29,6 +29,7 @@ from maipai_bot_host.presence.antenna_signs import REST as SIGN_REST, AntennaSig
 import posture
 from maipai_bot_host.aim import AimLimits, Pose, parse_aim, picture_query
 import humane_move
+from maipai_bot_host.envvars import env_flag, env_value
 import motion_gate
 import speaker
 from maipai_bot_host import mind_tap
@@ -299,12 +300,12 @@ class FaceSteer:
 
 def scan_enabled():
     """The robot.scan setting (AGENT_SCAN), on unless switched off: she looks for someone who spoke to her."""
-    return os.environ.get("AGENT_SCAN", "1").strip().lower() not in ("0", "false", "no", "off")
+    return env_flag("AGENT_SCAN", True)
 
 
 def make_wake_scan(detector):
     """The look round on waking stays something a person asks for: only AGENT_SCAN set to on, never the default."""
-    asked = os.environ.get("AGENT_SCAN", "").strip().lower() in ("1", "true", "yes", "on")
+    asked = env_flag("AGENT_SCAN")
     return WakeScan() if (detector is not None and asked) else None
 
 
@@ -494,7 +495,7 @@ def scan_log(kind, yaw, pitch, faces):
 
 def say_cant_see_enabled():
     """The robot.say_cant_see setting (AGENT_SAY_CANT_SEE), off unless set: the robot never speaks about not seeing you."""
-    return os.environ.get("AGENT_SAY_CANT_SEE", "0").strip().lower() in ("1", "true", "yes", "on")
+    return env_flag("AGENT_SAY_CANT_SEE")
 
 
 def steps_toward(start, end):
@@ -1220,10 +1221,7 @@ def move_head(robot, manager, yaw, pitch, duration, together=False, limit=True, 
 
 def scene_seconds():
     """How often a frame goes up; AGENT_HOME_SCENE_S overrides the five second default."""
-    try:
-        value = float(os.environ.get("AGENT_HOME_SCENE_S", ""))
-    except ValueError:
-        return 5.0
+    value = env_value("AGENT_HOME_SCENE_S", 5.0)
     return value if value > 0 else 5.0
 
 
@@ -1638,7 +1636,7 @@ def run_due_cues(cues, head_owner, robot, manager, now):
     return aim if ran else None
 
 
-TIME_SCALE = float(os.environ.get("AGENT_TIME_SCALE", "1") or 1)    # tests only: the idle look-about schedule runs this many times faster
+TIME_SCALE = env_value("AGENT_TIME_SCALE", 1.0)    # tests only: the idle look-about schedule runs this many times faster
 
 
 def idle_gaze_step(gaze, cues, hold, aim, now, busy, interest_on=False, idle_still=False):
@@ -1917,7 +1915,6 @@ def main():
         gaze = gaze_mod.Gaze(now=time.monotonic() * TIME_SCALE)      # slow looks about while awake and idle
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
         head_owner = head_control.HeadController(hold, move_head, aim, arbiter=head_control.arbiter())    # every head move is asked of it
-        heard_yaw = None          # where the last voice came from, until we have looked for its owner
         next_face_at = 0.0
         scan_from = time.monotonic() + SCAN_AFTER_WAKE_S
         scan = make_wake_scan(detector)           # None unless robot.scan (AGENT_SCAN) is on
@@ -2018,8 +2015,6 @@ def main():
                     clear = len(command) > 2 and bool(command[2])      # Home's client heard a clear other speaker
                     lock = len(command) > 3 and bool(command[3])
                     scan = None               # a voice says where to look better than looking around does
-                    if last_command != "speak":
-                        heard_yaw = yaw
                     current_yaw = humane_move.pose_yaw_pitch(robot.get_current_head_pose())[0]
                     change = yaw - current_yaw
                     stamp = time.strftime("%H:%M:%S")
@@ -2039,7 +2034,6 @@ def main():
                     elif head_owner.refusal("voice clear" if clear else "voice", now, change):
                         reason = "holding a face"
                         mind_tap.event("think", "decision", "head refused", reason=reason)
-                        heard_yaw = None            # no look around toward that voice: the head stays on the person
                     if reason:
                         mind_tap.event("do", "move_skipped", reason, reason=reason)
                         if searching.is_set():
@@ -2133,6 +2127,7 @@ def main():
                 think_at = None               # the answer is here
             if (think_at is not None and manager is not None and time.monotonic() >= max(think_at, busy_until)):
                 think_at = None
+                import thermal_shed
                 if (scan is None and not search.steps and not searching.is_set() and not spoken.busy()
                         and not spoken.holding(time.monotonic()) and _liveliness != "still" and not thermal_shed.SHED.idle_still):
                     cues.think(aim, time.monotonic(), THINK_AWAY_DEG, warm_block("think", None))
@@ -2278,7 +2273,6 @@ def main():
                             finish_voice_search(searching, look_now, turned)
                         print(f"{time.strftime('%H:%M:%S')} {message or 'turn: not scanning (a face is in view, or one scan ran lately)'}"
                               f" faces={0 if face is None else 1} pitch={HOME_PITCH_DEG:.0f}", file=sys.stderr, flush=True)
-                heard_yaw = None                # a voice scan is asked for by Home's "thinking" only: an addressed turn, never any noise
                 if face is not None:
                     note_presence()
                     recenter.activity(now)

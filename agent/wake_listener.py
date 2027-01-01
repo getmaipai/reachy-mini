@@ -31,6 +31,7 @@ except ImportError:
     pass
 import numpy as np
 from maipai_bot_host.speech import onnx_wake
+from maipai_bot_host.envvars import env_value
 from maipai_bot_host.presence import wake_stats
 
 import media_words
@@ -157,8 +158,8 @@ def main():
     except Exception:
         pass
     parent = os.getppid()
-    wait_s = float(os.environ.get("AGENT_MIC_OPEN_WAIT_S", "20"))
-    retry_s = float(os.environ.get("AGENT_MIC_RETRY_S", "0.5"))
+    wait_s = env_value("AGENT_MIC_OPEN_WAIT_S", 20.0)
+    retry_s = env_value("AGENT_MIC_RETRY_S", 0.5)
     rec, raw = open_mic(args.device, wait_s, retry_s, parent)
     print("READY", flush=True)         # only now: the first frame has arrived, so the microphone is really open
     last = 0.0

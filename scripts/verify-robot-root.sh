@@ -6,8 +6,8 @@
 cd "$(dirname "$0")/.." || exit 2
 PHASE="${1:-}"
 HOST="${MAIPAI_ROBOT_HOST:-reachy-mini.local}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-SSH=(ssh -o ConnectTimeout=10 -o BatchMode=yes -i "$KEY" -o IdentitiesOnly=yes "pollen@$HOST")
+. scripts/lib/ssh.sh; robot_ssh 10
+SSH+=("pollen@$HOST")
 H=/usr/local/sbin/maipai-system
 G=/etc/sudoers.d/pollen-nopasswd
 FAILED=""

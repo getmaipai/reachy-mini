@@ -14,8 +14,8 @@ PID="$BASE/dashboard.pid"; LOG="$BASE/dashboard.log"
 # The robot learns where this dashboard is through a file in its kit folder (agent/dashboard_link.py reads it for the Home check-in).
 # DASHBOARD_SSH replaces ssh in tests. Same rule as Home: http or https, at most 200 characters, no sign-in in the address.
 RHOST="${MAIPAI_REACHY_DAEMON_HOST:-reachy-mini.local}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
-rssh() { local k=(); [ -f "$KEY" ] && k=(-i "$KEY" -o IdentitiesOnly=yes); ${DASHBOARD_SSH:-ssh} -o ConnectTimeout=10 -o BatchMode=yes "${k[@]}" "pollen@$RHOST" "$@"; }
+. scripts/lib/ssh.sh; robot_ssh 10
+rssh() { ${DASHBOARD_SSH:-ssh} "${SSH[@]:1}" "pollen@$RHOST" "$@"; }
 valid_url() { [ "${#1}" -le 200 ] && [[ "$1" =~ ^https?://[A-Za-z0-9._:-]+(/[A-Za-z0-9._~/%?=\&+:#-]*)?$ ]]; }
 link_set() { valid_url "$1" || { echo "dashboard: not a plain http or https address, so the robot was not told: $1"; return 1; }
   rssh "printf '%s\n' '$1' > ~/maipai-agent/dashboard-url.new && mv ~/maipai-agent/dashboard-url.new ~/maipai-agent/dashboard-url" && echo "dashboard: the robot now reports $1 to Home" \

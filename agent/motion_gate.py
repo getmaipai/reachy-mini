@@ -17,6 +17,7 @@ import time
 
 from maipai_bot_host import motion_plan as _plan
 from maipai_bot_host import motion_policy as _motion_policy
+from maipai_bot_host.expression.humane_move import pose_yaw_pitch
 from maipai_bot_host.motion_plan import MoveRefused  # noqa: F401  (the kit and its tests read it here)
 
 import daemon_link
@@ -94,11 +95,6 @@ def conversation_running(run=subprocess.run):
         return run(["pgrep", "-f", "maipai-agent/home_bod[y].py"], capture_output=True, timeout=5).returncode == 0
     except Exception:
         return False
-
-
-def pose_yaw_pitch(pose):
-    """(yaw, pitch) in degrees of a 4x4 head pose."""
-    return (math.degrees(math.atan2(pose[1][0], pose[0][0])), math.degrees(math.asin(max(-1.0, min(1.0, -pose[2][0])))))
 
 
 def travel_seconds(head_from, head_to, body_from, body_to, pitch_from=0.0, pitch_to=0.0, floor=1.0):

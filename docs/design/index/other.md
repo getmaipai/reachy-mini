@@ -24,7 +24,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `.github/ISSUE_TEMPLATE/feature_request.yml` (38): no header
 - `agent/README.md` (62): MaiPai Agent for Reachy Mini
 - `agent/agent*` (3 files, .example, .py): MaiPai interim companion kit settings. install.sh copies this to (first: `agent.env.example`)
-- `agent/announce.py` (35): Home's `announce` command, Reachy's seam: speak a line in Home's voice (a notice, a weather alert, an arrival)
+- `agent/announce.py` (30): Home's `announce` command, Reachy's seam: speak a line in Home's voice (a notice, a weather alert, an arrival)
 - `agent/app_status.py` (77): Ask Pollen's conversation app (JSON-RPC over a websocket on port 7860) whether its brain is connected, with th
 - `agent/body_features.py` (18): The body helper's switches, as Home last set them.
 - `agent/brain-mode.sh` (132): Select Stock (Pollen as shipped), Agent (MaiPai behavior with Pollen's chat app) or Home (Agent, and MaiPai Ho
@@ -56,7 +56,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/media_words.py` (142): HUM-97: while a television plays and the robot is not in a conversation, send Home short clips of what a perso
 - `agent/mic*` (2 files, .py, .sh): no header (first: `mic-firmware.sh`)
 - `agent/migrate.sh` (32): Move a robot installed as ~/maipai-kit to ~/maipai-agent. Runs on the robot; safe to run again.
-- `agent/motion_gate.py` (218): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
+- `agent/motion_gate.py` (213): The one gate every move passes: head, antenna and body moves, wake_up, goto_sleep and motors on.
 - `agent/motor_guard.py` (72): The motor fault rule: stop moving it, and if it keeps reporting, ask for help. No retry loop.
 - `agent/move-clock.sh` (52): Pollen's play_move reads the clock twice, so a goto's last step (or a clock step) can ask for a time outside t
 - `agent/notify_gesture.py` (34): Home's wordless gesture command (notify_gesture), the robot seam: ask the body for the cue the shared rule pic

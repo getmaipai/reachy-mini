@@ -24,6 +24,7 @@ import sys
 import threading
 import types
 from maipai_bot_host import mind_tap
+from maipai_bot_host.envvars import env_value
 import time
 import urllib.request
 import datetime
@@ -47,8 +48,7 @@ API = daemon_link.url()      # the daemon address
 
 def setting(name, default):
     """Read a setting from the environment (agent.env is loaded by run.sh)."""
-    v = os.environ.get(name, "").strip()
-    return type(default)(v) if v else default
+    return env_value(name, default, type(default))
 
 
 WAKE_CONFIRM_S = 12.0          # how long a body gets to confirm it is awake before it refuses to speak (wake_failed)

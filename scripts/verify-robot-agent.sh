@@ -4,7 +4,7 @@
 # Placement: bot-owned verify mode. Upstream: none.
 cd "$(dirname "$0")/.." || exit 2
 HOST="${MAIPAI_ROBOT_IP:-reachy-mini.local}"
-KEY="${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini}"
+. scripts/lib/ssh.sh; robot_ssh 10
 python3 -I - "$HOST" "$KEY" <<'PY'
 import json
 import subprocess
