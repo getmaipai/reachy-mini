@@ -1138,6 +1138,19 @@ def mic_array_seam():
     return mic_array.MicArray()
 
 
+def wake_hello(woke, wake_deg):
+    """The wake part of the hello: who woke the robot and, for a wake word, where it was said.
+
+    `wake_deg` is the room bearing the agent heard during the word (left is positive). Home compares it with the direction of each
+    line, so it is sent in that frame: the chip's angle less the head's turn, which is 90 degrees less the bearing."""
+    if not woke:
+        return None
+    hello = {"woke": woke}
+    if woke == "wake_word" and wake_deg is not None:
+        hello["wake_rad"] = math.radians((90.0 - float(wake_deg)) % 360.0)
+    return hello
+
+
 def idle_seconds():
     """Quiet seconds that end a Home session: AGENT_HOME_IDLE_S when set, else AGENT_AUTO_SLEEP_MIN minutes.
 
@@ -1338,6 +1351,7 @@ class HomeVoice:
         return client
 
     woke = None              # who woke it for this session, told to Home in the hello
+    wake_deg = None          # where the wake word was said (room bearing, degrees), told to Home in the hello
     trace_id = None          # ROBOT-TRACE-01: the turn Home is tracing, None while its switch is off
     reply_trace = None       # the traced reply now playing
     reply_started = False
@@ -1443,7 +1457,7 @@ class HomeVoice:
                         emit("LOOK")
 
                 extra.append(watch_stare)
-            hello = {"woke": self.woke} if self.woke else None
+            hello = wake_hello(self.woke, self.wake_deg)
             if self.said and time.monotonic() - self.said_at <= reply_listen.SAID_FRESH_S:
                 hello = dict(hello or {}, said=self.said)       # only a line said just now: an old one is nothing to answer
             hello = dict(hello or {}, **geometry_hello_for_robot(), capabilities=list(HELLO_CAPABILITIES))
@@ -1977,12 +1991,14 @@ async def main():
         if command == "wake" or command.startswith("wake "):
             if task is None or task.done():
                 voice.body.wake_bearing, voice.woke = None, None            # "wake [<degrees>] [by=<who>]"
+                voice.wake_deg = None
                 for word in command.split()[1:]:
                     if word.startswith("by="):
                         voice.woke = word[3:]                              # a person woke it: wake_word or antenna
                         continue
                     try:
                         voice.body.wake_bearing = float(word)              # where the wake word came from
+                        voice.wake_deg = voice.body.wake_bearing           # the body uses its copy once; this one goes to Home
                     except ValueError:
                         pass
                 voice.connect_first, voice.mic_released = False, None
@@ -1995,6 +2011,7 @@ async def main():
         elif command == "reconnect":
             if task is None or task.done():        # the kit's retry while Home is away: connect first, microphone after
                 voice.body.wake_bearing, voice.woke, voice.engagement = None, None, None
+                voice.wake_deg = None
                 voice.connect_first, voice.mic_released = True, asyncio.Event()
                 voice.sleep_requested.clear()
                 voice.sleep_reason = "quiet"

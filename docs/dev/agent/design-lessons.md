@@ -1008,3 +1008,6 @@ The face widths behind the came close and left notes (`AGENT_APPROACH`) are gues
 
 `AGENT_FIND_PHONE=1` runs `speech.ringing_phone` inside `wake_listener.py`, the microphone's owner while the robot waits, so nothing is heard during a conversation or with the wake word off. It only logs. Still to build: a spoken request and turning to the sound. Count hits and false alarms in real rooms first.
 
+## A television can take the floor after a wake word (2027-01-01)
+
+A person two feet in front of the robot said the wake word while a television ten feet to the robot's right was talking. Home answered the television: the first line after a wake got the floor from any direction. The robot already knew where the word was said (the log line "wake word came from -3 degrees") but kept that to itself. The hello now carries `wake_rad` (`wake_hello` in `agent/home_client.py`), in the same frame as a `direction` message, and Home passes over a line more than 0.4 rad away from it. Limits: when the television talks over the person, both land in one line and its direction is the middle of the two; and a television in line with the person cannot be told apart by direction.
