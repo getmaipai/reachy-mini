@@ -81,3 +81,41 @@ def test_engaged_and_dropped_close_the_window(monkeypatch):
     comp.soft_until = time.monotonic() + 5
     comp.soft_dropped()
     assert not comp.soft_window()
+
+
+def test_the_tick_does_not_stop_the_listener_while_a_quiet_check_is_being_started(monkeypatch):
+    """Robot, 2027-01-01: with a television on, 24 quiet checks in 10 minutes each logged "stopped listening for the wake
+    word" and the listener came back 10 s later, so "Hey Reachy" fell into the gaps. The check starts on the worker
+    thread; until it had opened its window the tick saw a busy worker and no window, and stopped the listener."""
+    comp, stopped, ran = quiet_open(monkeypatch)
+    comp.home.active, comp.app_running = False, False      # asleep, listening
+    comp.soft_until = 0.0
+    comp.reconnect_until = None
+    comp.name_q = agent_service.queue.Queue()
+    comp.name_q.put("NAME 1.00 words")
+    comp.cooldown, comp.soft_hold_until = 0.0, 0.0
+    monkeypatch.setattr(comp, "words_allowed", lambda now: True)
+    monkeypatch.setattr(agent_service, "SOFT_WORD_MODE", "words")
+    monkeypatch.setattr(comp, "_soft", lambda: type("S", (), {"enabled": True})())
+    comp.busy = None
+    comp.tick(100.0, True, True, True)
+    assert ran == ["_name_check"] and stopped == []
+    comp.busy = type("T", (), {"is_alive": lambda self: True})()      # the worker has the check and has not opened the window
+    comp.tick(100.1, True, True, True)
+    assert stopped == []
+    assert comp.listener_may_stop() is False
+    comp.name_checking = False                             # name_heard ends: the ordinary rules apply again
+    assert comp.listener_may_stop() is True
+
+
+def test_a_dropped_quiet_check_leaves_the_listener_running(monkeypatch):
+    """The 15 s after a quiet check are there so the robot does not start a new check on the same sound. They kept the
+    tick from starting the listener, and that sent it to the branch that stops one: the wake word was lost for the
+    rest of those 15 s after every dropped check."""
+    comp, stopped, _ = quiet_open(monkeypatch)
+    comp.home.active, comp.app_running = False, False      # Home dropped the check: asleep again
+    comp.soft_until, comp.reconnect_until, comp.busy = 0.0, None, None
+    comp.name_q = agent_service.queue.Queue()
+    comp.cooldown = 110.0                                  # the check began 5 s ago
+    comp.tick(100.0, True, True, True)
+    assert stopped == []

@@ -1851,7 +1851,8 @@ class Companion:
     def listener_may_stop(self):
         """The idle tick may let the wake listener go. Not while a look, a soft wake or a clip take needs it:
         the listener answers the clip request, and killing it mid-wait lost the clip (6 times in 9 minutes, 2026-12-26)."""
-        return not self.looking and not self.soft_window() and not self.taking_overheard and not self.in_home_conversation()
+        return (not self.looking and not self.soft_window() and not self.taking_overheard and not self.in_home_conversation()
+                and not getattr(self, "name_checking", False))
 
     def in_home_conversation(self):
         return self.home is not None and bool(self.home.active)
@@ -2629,7 +2630,18 @@ class Companion:
                 except (IndexError, ValueError):
                     pass
             else:
-                self._run(self.name_heard, line)
+                # From here until the check has opened its window the worker is busy and no window is open yet: the tick
+                # took that for "nothing needs the listener" and stopped it at every quiet check (2027-01-01, a TV on).
+                self.name_checking = True
+                self._run(self._name_check, line)
+
+    name_checking = False
+
+    def _name_check(self, line):
+        try:
+            return self.name_heard(line)
+        finally:
+            self.name_checking = False
 
     soft_hold_until = 0.0
     conversation_was_open = False
@@ -2835,6 +2847,8 @@ class Companion:
             self.start_listener()
         elif WAKE_WORD and self.in_home_conversation() and not asleep and not busy and now >= self.cooldown:
             self.start_listener()         # through a conversation too: the client reads the shared sound card beside it
+        elif WAKE_WORD and waiting and not self.app_running and not busy:
+            pass                          # only the 15 s after a wake are in the way: they hold a start back, they stop nothing
         elif self.listener_may_stop():
             if self.listener:
                 self.stop_listener()
