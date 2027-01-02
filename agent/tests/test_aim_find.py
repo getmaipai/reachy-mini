@@ -136,15 +136,15 @@ def test_run_camera_posts_the_picture_with_the_reached_pose(monkeypatch):
     assert posts[0].full_url.endswith("purpose=find&aim_id=a2&yaw=12.0&pitch=0.0&body_yaw=3.0&settled=1")
 
 
-def test_a_voice_releases_the_hold_only_after_the_head_has_arrived():
+def test_an_aim_holds_on_the_way_there_and_for_hold_s_after():
     plan = home_body.CommandPlan()
     plan.aim((0.0, -30.0), 100.0, 0.0, 60.0, 30.0, now=0.0)
-    plan.release_aim_hold(now=0.1)
-    assert plan.busy(), "noise while turning must not cancel the aim"
+    assert plan.aim_held(100.0), "the hold covers the way there, however long it takes"
     plan.steps = []
-    plan.still_until = 50.0
-    plan.release_aim_hold(now=1.0)
-    assert not plan.holding(1.0)
+    plan.arrived(now=5.0)
+    assert plan.aim_held(34.0) and not plan.aim_held(35.0)
+    plan.aim((0.0, -30.0), None, None, 60.0, 0.0, now=36.0)
+    assert not plan.aim_held(36.0)
 
 
 def test_a_face_bearing_uses_the_one_measured_camera_width():

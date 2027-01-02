@@ -391,6 +391,8 @@ class CommandPlan:
         self.back = None            # (yaw, pitch, seconds) a look returns to
         self.back_at = None
         self.still_until = 0.0
+        self.aim_pending = self.aim_hold_active = False     # a hold asked for by an aim: on its way there, then counting
+        self.aim_hold_s = 0.0
 
     def _speed(self, max_dps):
         try:
@@ -414,6 +416,7 @@ class CommandPlan:
     def _release(self):
         self.still_until = 0.0
         self.steps, self.back, self.back_at = [], None, None
+        self.aim_pending = self.aim_hold_active = False
 
     def turn_by(self, current_yaw, yaw_deg, max_dps, now):
         self._release()
@@ -441,7 +444,7 @@ class CommandPlan:
     def aim(self, current, yaw_deg, pitch_deg, max_dps, hold_s, now):
         """Replace all earlier movement with one absolute, non-returning pose."""
         self._release()
-        self.aim_hold_active = hold_s > 0
+        self.aim_pending = self.aim_hold_active = hold_s > 0
         speed = self._speed(max_dps)
         end = (current[0] if yaw_deg is None else yaw_deg,
                current[1] if pitch_deg is None else pitch_deg)
@@ -449,14 +452,18 @@ class CommandPlan:
         self.aim_hold_s = max(0.0, min(1800.0, hold_s))
         self.still_until = 0.0
 
-    def release_aim_hold(self, now):
-        """A voice ends the hold after a search. While the head is still turning there is no hold to end."""
-        if getattr(self, "aim_hold_active", False) and self.holding(now):
-            self._release()
-            self.aim_hold_active = False
+    def arrived(self, now):
+        """The head is where the last aim asked: its hold starts counting."""
+        self.aim_pending = False
+        self.still_until = now + self.aim_hold_s
+
+    def aim_held(self, now):
+        """True from an aim with a hold until that hold ends, the way there included. Only Home ends it sooner."""
+        return self.aim_pending or (self.aim_hold_active and self.holding(now))
 
     def hold_still(self, now, seconds):
         self.steps, self.back, self.back_at = [], None, None
+        self.aim_pending = self.aim_hold_active = False
         try:
             seconds = max(0.0, min(HOLD_STILL_MAX_S, float(seconds)))
         except (TypeError, ValueError):
@@ -1938,7 +1945,7 @@ def main():
         eye_contact = idle_rhythm.EyeContact() if os.environ.get("AGENT_EYE_RHYTHM") == "1" else None
         glances = idle_rhythm.Glances(time.monotonic() * TIME_SCALE) if os.environ.get("AGENT_IDLE_TIMING") == "1" else None
         hold = home_hold.FaceHold()     # the face the robot is looking at, so a voice from elsewhere does not pull it away
-        head_owner = head_control.HeadController(hold, move_head, aim, arbiter=head_control.arbiter())    # every head move is asked of it
+        head_owner = head_control.yield_to_aim(head_control.HeadController(hold, move_head, aim, arbiter=head_control.arbiter()), spoken.aim_held)    # every head move is asked of it
         next_face_at = 0.0
         scan_from = time.monotonic() + SCAN_AFTER_WAKE_S
         scan = make_wake_scan(detector)           # None unless robot.scan (AGENT_SCAN) is on
@@ -1957,6 +1964,9 @@ def main():
                 name = command[0] if isinstance(command, tuple) else command
                 recenter.activity(time.monotonic())
                 if name == "scan":
+                    if spoken.aim_held(time.monotonic()):
+                        print(f"{time.strftime('%H:%M:%S')} turn: not scanning (holding Home's aim)", file=sys.stderr, flush=True)
+                        continue
                     asked = command[1] if isinstance(command, tuple) else None
                     scan_explicit = bool(command[2]) if isinstance(command, tuple) and len(command) > 2 else False
                     voice_yaw = float(asked) if isinstance(asked, (int, float)) else None
@@ -1983,18 +1993,22 @@ def main():
                         search.steps = []
                         scan = None
                         spoken.aim(here, parsed.yaw_deg, parsed.pitch_deg, parsed.max_deg_per_s, parsed.hold_s, now)
+                        # The aim starts at once, whatever voice turn or search was under way, and nothing of it is left.
+                        busy_until, turn_until = min(busy_until, now), 0.0
+                        scan_wanted = scan_explicit = False
+                        searching.clear()
                         spoken.aim_seq += 1
                         find_generation[0] = spoken.aim_seq
                         pending_find = (parsed.aim_id, parsed.clamped)
                         import handling_watch
                         if handling_watch.blocked():
-                            spoken.steps = []
+                            spoken._release()
                             blocked = "held"
                             find_requests.put((spoken.aim_seq, parsed.aim_id, parsed.clamped, blocked))
                             look_now.set()
                             pending_find = None
                         elif manager is None:
-                            spoken.steps = []
+                            spoken._release()
                             pending_find = None
                     elif name == "turn_by":
                         spoken.turn_by(here[0], item.get("yaw_deg", 0.0), item.get("max_deg_per_s"), now)
@@ -2019,7 +2033,8 @@ def main():
                     cues.cancel()
                     search.steps = []
                     scan = None
-                    spoken.hold_still(time.monotonic(), 10.0)
+                    if not spoken.aim_held(time.monotonic()):       # a hand in view does not undo Home's aim
+                        spoken.hold_still(time.monotonic(), 10.0)
                     continue
                 if name == "stop":
                     wobbler.stop()
@@ -2049,7 +2064,7 @@ def main():
                         reason = "speaking"
                     elif last_turn_at is not None and now - last_turn_at < TURN_GAP_S:
                         reason = "too soon"
-                    elif spoken.holding(now):
+                    elif spoken.holding(now) or spoken.aim_held(now):
                         reason = "holding still"
                     elif turn_under_way(change, now, turn_until, clear):
                         reason = "still turning"
@@ -2147,7 +2162,6 @@ def main():
                         cues.greet(aim, time.monotonic(), why="ponder")
                     continue
                 if name == "hearing":
-                    spoken.release_aim_hold(time.monotonic())
                     note_presence()
                     keep_listening_pose()
                     note_speech()
@@ -2179,7 +2193,7 @@ def main():
                     if hold.holding(now) or live_face() is not None or (last_face_seen or 0.0) > looked_up_at:
                         looked_up_at = None               # somebody is there: the face steering has the head from here
                     elif (now - looked_up_at >= LOOK_UP_RETURN_S and now >= busy_until and scan is None and not search.steps
-                          and not spoken.busy() and last_command != "speak"):
+                          and not spoken.busy() and not spoken.aim_held(now) and last_command != "speak"):
                         import handling_watch
                         if not handling_watch.blocked():
                             print(f"{time.strftime('%H:%M:%S')} look_up: nobody there, back to level", file=sys.stderr, flush=True)
@@ -2204,7 +2218,8 @@ def main():
                     busy_until = max(busy_until, cues.busy_until)
             now = time.monotonic()
             head[0] = busy_until
-            if manager is not None and scan is None and not search.steps and not spoken.busy() and busy_until > 0.0:
+            if (manager is not None and scan is None and not search.steps and not spoken.busy() and not spoken.aim_held(now)
+                    and busy_until > 0.0):
                 import handling_watch
                 if not handling_watch.blocked():        # nothing to fall out of step with until the kit has moved the head once
                     try:
@@ -2371,7 +2386,7 @@ def main():
                 find_requests.put((spoken.aim_seq, aim_id, clamped, reached))
                 look_now.set()
                 pending_find = None
-                spoken.still_until = now + getattr(spoken, "aim_hold_s", 0.0)
+                spoken.arrived(now)
             if manager is not None and smile_reflex is not None and not smile_events.empty():
                 smile_events.get_nowait()
                 import handling_watch

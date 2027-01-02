@@ -1088,3 +1088,7 @@ A quiet wake was open. The owner said "Hey Reachy, what are we watching" with a 
 
 Owner design: after a wake Home keeps a floor open (12 s after each answer, 2 minutes at most) and answers every line inside it. Home sends `floor` open and closed; the client shows the pose and cyan eyes for an open floor while Home listens, and holds the pose for the floor's seconds, not the body's own 8 s. Once a session has had a floor message, speech in the room no longer raises the signs; that rule stays only for a Home that sends none and goes when Home's floor is live. Home's `quiet_wake_wait_s` replaces the robot's own 6 s drop time for a quiet wake.
 
+
+## A voice took the head away from Home's aim (2027-01-02)
+
+Home aimed the head at a screen with a hold, and a voice turn and a voice scan moved it away until it ended 112 degrees off. The hold only started once the head arrived, so nothing was held on the way there, and any speech (`hearing`) ended it afterwards. Now the hold covers the command until `hold_s` after arrival, and the one head owner (`head_control.HeadController`) refuses every local mover meanwhile. Only Home ends it early, with another move. This replaces the 2026-12-26 rule that a voice ends the hold. Open: why the head stayed still for 2 s after the first aim step (the log does not say who had it).
