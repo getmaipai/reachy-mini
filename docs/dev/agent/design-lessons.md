@@ -1067,3 +1067,7 @@ Every picture goes to Home through `home_body.send_picture`. There were five han
 | mediapipe in `stare_worker.py` | Keep | It judges whether each face is looking at the robot with open eyes. Neither of the others reports that. It runs only with look to wake on. |
 
 The SDK's `robot.get_tracked_face` in the scene upload is the daemon's follower over the robot connection the body already holds, so it stays.
+
+## A wake word that confirmed a quiet wake showed no listening signs (2027-01-02)
+
+The robot heard speech while asleep and opened a quiet wake (no sound, no move, Home decides). Two seconds later its own detector heard the wake word (0.80) and the kit logged "it is a real wake" and lifted the head. The pose and cyan eyes came 15 s later, after Home's first answer, because only the voice client shows the signs and the kit never told it. Now the kit sends the client `confirmed`: the signs come on at once, the head may turn to the voice, and Home judging the first words as not for the robot no longer ends the session. Rule: every path that decides "a person woke the robot" ends in the one place that shows the signs (`listen_pose`).

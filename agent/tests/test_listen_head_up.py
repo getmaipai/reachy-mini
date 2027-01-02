@@ -21,6 +21,9 @@ class FakeHome:
         self.active = True
         self.said.append(since)
 
+    def confirmed(self):
+        self.calls.append("confirmed")
+
 
 class FakeHandling:
     handled = False

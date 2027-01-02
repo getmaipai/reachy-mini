@@ -2105,6 +2105,9 @@ async def main():
                 voice.sleep_requested.clear()
                 voice.sleep_reason = "quiet"
                 task = asyncio.create_task(voice.run_session(time.monotonic()))
+        elif command == "confirmed":
+            if task is not None and not task.done():
+                confirm_wake(voice)
         elif command == "mic":
             if voice.mic_released is not None:
                 voice.mic_released.set()
@@ -2143,6 +2146,17 @@ async def main():
                 voice.body.sleep()
             if command == "quit":
                 return
+
+
+def confirm_wake(voice):
+    """The kit heard the wake word while a quiet wake was open: a person called the robot. The listening signs come on now
+    (until 2027-01-02 they waited for Home's first answer, about 15 s), the head may turn, and Home judging the first words
+    as not for the robot no longer ends the session."""
+    voice.woke = "wake_word"
+    voice.engagement = None
+    voice.body.quiet_wake = False
+    voice.body.home_listening = True
+    voice.body.listen_pose(True, "woke by wake_word during a quiet wake, Home hears the microphone")
 
 
 async def end_for_wake(voice, task):
