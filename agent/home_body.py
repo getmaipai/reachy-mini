@@ -762,16 +762,21 @@ def turning(move_class, create_head_pose, turn, antennas):
     rest = np.array(antennas, dtype=float)
 
     class Turning(move_class):
+        _ticked = None
+
         def evaluate(self, t):
             made = []
+            hear = listen_step(0.0 if self._ticked is None else max(0.0, min(0.05, t - self._ticked)))
+            self._ticked = t
 
             def set_pose(head, body, _ease):        # the shared humane_motion seam: where a planned pose reaches the motors
-                yaw, pitch, roll = head
-                made.append((create_head_pose(0, 0, 0, roll, pitch, yaw, degrees=True), math.radians(body)))
+                yaw, pitch, roll = head             # the listening tilt rides along: a turn never drops the pose
+                made.append((create_head_pose(0, 0, 0, roll + HEARD_TILT_DEG * hear, pitch, yaw, degrees=True), math.radians(body)))
             pose = turn.at(t)
             humane_move.ReachyHumane(set_pose).goto(pose[:3], pose[3], min(1.0, t / turn.seconds) if turn.seconds > 0 else 1.0)
             head_pose, body_rad = made[0]
-            return (head_pose, rest + math.radians(pose[4]), body_rad)
+            antennas = rest + math.radians(pose[4])
+            return (head_pose, antennas + hear * (np.array([HEARD_ANTENNA, -HEARD_ANTENNA]) - antennas), body_rad)
 
     return Turning
 
@@ -878,6 +883,18 @@ LISTEN_HEARD_S = 3.0       # speech still coming in keeps a pose that is already
 LISTEN_MAX_S = 30.0        # and whatever is heard, one pose never lasts longer than this
 _listening = False         # the robot is listening to you (owner, 2026-12-21: the pose means that and nothing else)
 _listen_until = -math.inf  # when the pose ends if nothing ends it sooner
+_listen_level = 0.0        # 0 at rest, 1 in the pose: one value for every move, so a new move never starts the pose again
+
+
+def listen_step(dt):
+    """Ease the pose toward on or off by dt seconds and return how much of it shows (0 to 1).
+
+    Every move calls this, turns included. Until 2027-01-01 each idle motion kept its own value starting at 0 and a turn had
+    none, so each head move dropped the pose; with a move every few seconds the eyes were cyan and the pose was never seen."""
+    global _listen_level
+    want = 1.0 if listening_pose() else 0.0
+    _listen_level += max(-dt / HEARD_EASE_S, min(dt / HEARD_EASE_S, want - _listen_level))
+    return humane_move.min_jerk(_listen_level)
 _listen_cap = -math.inf
 
 
@@ -1020,7 +1037,6 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             self._yaw, self._pitch = humane_move.Glider(yaw), humane_move.Glider(pitch)
             self._body = humane_move.Glider(body_target_deg(yaw), humane_move.BODY_FOLLOW_RATE)
             self._ticked = None
-            self._listen = 0.0                          # 0 at rest, 1 in the listening pose
             self._sway = None                           # the antenna sway as shown: held while someone speaks
             self._signed = 0.0                          # 0 at rest, 1 showing the antenna sign
 
@@ -1046,9 +1062,7 @@ def idle_at(move_class, create_head_pose, yaw, pitch):
             look_yaw, look_pitch = self._yaw.step(_goal[0], dt), self._pitch.step(_goal[1], dt)
             look_body = self._body.step(body_target_deg(_goal[0]), dt)
             env, u = self._envelope(t)
-            want = 1.0 if listening_pose() else 0.0
-            self._listen += max(-dt / HEARD_EASE_S, min(dt / HEARD_EASE_S, want - self._listen))
-            hear = humane_move.min_jerk(self._listen)
+            hear = listen_step(dt)                      # shared with every other move: see listen_step
             env *= 1.0 - hear                           # no looking about while somebody talks
             import thermal_shed
             hot_still = thermal_shed.SHED.idle_still

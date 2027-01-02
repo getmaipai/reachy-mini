@@ -140,3 +140,34 @@ def test_flickering_room_noise_raises_the_pose_only_once_while_home_listens():
     sent.clear()
     flicker(32.0)
     assert sum("listen_on" in line for line in sent) == 0
+
+
+def eased_in(monkeypatch):
+    """The pose is on and fully eased in on an idle motion; returns that idle's last frame."""
+    monkeypatch.setattr(home_body.time, "monotonic", lambda: 100.0)
+    monkeypatch.setattr(home_body, "_listening", False)
+    monkeypatch.setattr(home_body, "_listen_level", 0.0)
+    idle = home_body.idle_at(Move, pose, 0.0, 0.0)()
+    home_body.set_listening_pose(True)
+    return run(idle, 0.0, 2.0)[-1]
+
+
+def test_a_head_move_does_not_drop_the_listening_pose(monkeypatch):
+    """Owner, 2027-01-01: cyan eyes, but no tilt and no antennas. Each head move (a turn to the voice, a cue, a face lock)
+    started a new idle motion whose pose began at zero, so with moves every few seconds the pose was never seen."""
+    (_, _, _, roll_before), (right_before, left_before), _ = eased_in(monkeypatch)
+    assert roll_before > 5.0 and right_before > 0.2
+    after_move = home_body.idle_at(Move, pose, 30.0, 0.0)(start_antennas=[right_before, left_before])
+    (_, _, _, roll), (right, left), _ = after_move.evaluate(0.0)
+    assert roll > 5.0, "the idle motion after a move starts with the head already tilted"
+    assert right > 0.2 and left < -0.2, "and with the antennas still in"
+
+
+def test_the_head_stays_tilted_and_the_antennas_in_while_it_turns(monkeypatch):
+    (_, _, _, _), (right_before, left_before), _ = eased_in(monkeypatch)
+    turn = home_body.humane_move.Turn(0.0, 30.0, 0.0, 0.0, 0.0, 30.0, seconds=1.0, speed0=0.0)
+    move = home_body.turning(Move, pose, turn, [-0.17, 0.17])()      # antennas read at rest: the turn itself must bring them in
+    for i in range(1, 40):
+        (_, _, _, roll), (right, left), _ = move.evaluate(i * 0.02)
+        assert roll > 5.0, f"tilted {i * 0.02:.2f} s into the turn"
+        assert right > 0.2 and left < -0.2, f"antennas in {i * 0.02:.2f} s into the turn"
