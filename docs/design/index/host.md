@@ -99,8 +99,6 @@ Modules and subpackages of `host/`, one line per file (families of five or more 
 - `host/maipai_packages/wake_word_maker/engine/train_kws.py` (102): Train a small NumPy MLP keyword classifier.
 - `host/maipai_packages/web_search/__init__.py` (5): Optional, off-by-default web search for recent spoken questions.
 - `host/maipai_packages/web_search/search.py` (474): Web search handler. Sources in order: Wikipedia API (plain facts), Google or Bing News RSS (recent news), then
-- `host/personas/cooking.en.txt` (9): no header
-- `host/personas/cooking.es.txt` (9): no header
 - `host/scripts/link_ladder_unit_check.py` (109): LINK-STATE-01: run the offline ladder's body cues on the real unit.
 - `host/scripts/make_kws_fixtures.py` (106): Rung 1 fixtures: SYNTHESIZED speech for the keyword spotter's tests. Not recordings.
 - `host/scripts/measure*` (11 files, .py): The expression simulator rows: cue to first state-feed delta, amplitude, peak velocity, (first: `measure_expr01.py`)
