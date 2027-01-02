@@ -19,6 +19,7 @@ MaiPai Agent is the interim kit that runs on a stock Reachy Mini Wireless today.
 | [Wi-Fi networks and roaming](wifi.md) | Saved networks, what we measured, the roaming attempt that failed, what other sources say |
 | [Design lessons](design-lessons.md) | What testing on a real robot taught us, and what the `host/` code must do about it |
 | [Run the Tailscale robot window](robot-window-checklist.md) | The one-sitting checklist for the four proofs that need the robot on and a person in the room |
+| [Robot heat and microphone baseline](robot-baseline.md) | Measured temperature, CPU, throttle flags and microphone settings |
 | [Updating Pollen software and audio firmware](updating.md) | Reinstall, repair audio setup and check the robot after updates |
 
 ## Parts

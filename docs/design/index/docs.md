@@ -62,10 +62,10 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/dev/agent/dashboard.md` (61): Run the Reachy dashboard
 - `docs/dev/agent/design-lessons.md` (1068): the agent design lessons
 - `docs/dev/agent/eyes*` (2 files, .md): Reachy Eyes behavior map (first: `eyes-behavior-map.md`)
-- `docs/dev/agent/index.md` (68): MaiPai Agent: developer notes
+- `docs/dev/agent/index.md` (69): MaiPai Agent: developer notes
 - `docs/dev/agent/name-head.md` (57): Train and ship the Reachy name head
 - `docs/dev/agent/perception-benches.md` (29): Before you start
-- `docs/dev/agent/robot-window-checklist.md` (45): Run the Tailscale robot window
+- `docs/dev/agent/robot*` (2 files, .md): Robot heat and microphone baseline (first: `robot-baseline.md`)
 - `docs/dev/agent/setup.md` (79): Set up a computer to manage the robot
 - `docs/dev/agent/soft-word-words-route.md` (14): Soft wake word without a name model: the words route
 - `docs/dev/agent/updating.md` (23): Updating Pollen software and audio firmware with MaiPai Agent
