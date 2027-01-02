@@ -15,6 +15,9 @@ CPU is percent of one core (the CM4 has four), averaged over the 30 minutes.
 |---|---|---|---|
 | CM4 temperature, C | 51.6 to 56.4 | 52.1 to 56.0 | 52.1 to 56.0 |
 | Throttle flags | 0x0 | 0x0 | 0x0 |
+| Motor mode | disabled | enabled | enabled |
+| Fan, rpm (median, highest) | 0, 9,980 | 7,072, 12,288 | 6,970, 10,004 |
+| Fan samples reading 0 rpm | 39 of 60 | 8 of 60 | 10 of 60 |
 | Load average | 1.7 | 7.1 | 7.5 |
 | Robot daemon | 41% | 141% | 139% |
 | `home_body.py` | not running | 80% | 72% |
@@ -27,7 +30,7 @@ Limits of these runs:
 - "Conversation open" means the session was open. Nobody talked, and the robot did not speak.
 - The wake listener's figure is left out: it restarted during the runs, which makes its average wrong.
 - Motor current was not measured. The daemon's API does not report it, and reading the motor bus directly would compete with the daemon.
-- The fan reading moved between 0 and about 12,000 rpm and is not summarized.
+- The fan cycles on and off, so read its median together with the number of 0 rpm samples.
 
 ## Microphone board (XVF3800) settings
 
