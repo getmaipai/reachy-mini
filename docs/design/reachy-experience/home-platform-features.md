@@ -7,7 +7,7 @@ The Reachy plan implies 32 MaiPai Home features: voice, people, memory, language
 
 # MaiPai Home platform features that the Reachy plan implies
 
-> **Not available yet.** This page plans work for MaiPai Home and for MaiPai Local on Reachy Mini. None of it is built, and none of it has run on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
+> **Not available yet.** This page plans work for MaiPai Home and for MaiPai Local on Reachy Mini. None of it is built, and none of it has run on a robot. What works today is [MaiPai Agent](../../dev/agent/index.md).
 
 ## How to read this page
 
@@ -31,7 +31,7 @@ Three designs landed in the same folder while this page was written, and are rea
 
 By and large, every intelligence feature is a Home feature, built once in the hub so that robots (Reachy, StackChan, future bots), chat, voice chat and apps all use it. A bot is a thin client. It supplies a body half (hardware control, sensors, a wake word, a capability flag, a client contract) and talks to Home. This is the owner's principle of 2026-12-11.
 
-The org [platform plan](https://github.com/getmaipai/.github/blob/main/docs/PLATFORM.md) says a robot is complete without a hub. It also says a purchased body (Reachy Mini, 2026-09-27) is a connected body whose turns the hub runs. This plan follows the second statement for Reachy. MaiPai Spark and the Stock option stay as they are.
+The org [platform plan](https://github.com/getmaipai/.github/blob/main/docs/PLATFORM.md) says a robot is complete without a hub. It also says a purchased body (Reachy Mini, 2026-09-27) is a connected body whose turns the hub runs. This plan follows the second statement for Reachy. MaiPai Agent and the Stock option stay as they are.
 
 ### Who owns what
 
@@ -250,7 +250,7 @@ The body half stays here. Everything else in the plan moves to the Home rows abo
 | Capture and evidence | Microphone capture, camera frames, face boxes and embeddings, direction angle, voice detection for ducking, a sound sentry; all sent up, none interpreted | Slices 14, 32; client contract P1 |
 | Body tools | The executors for dance, emotion, head, tracking, sleep, volume, status; the intent-to-move table for Reachy's own move vocabulary | Slice 30 (shrinks to the executors) |
 | Guards | Resource, egress and journal guards, the health panel, the root helper | Slices 4, 6, 8, 9, 13, 28 |
-| Spark kit and deploy | The kit, deploy and rollback scripts, host updates, the installer, the robot drift check | Slices 2, 3, 42 |
+| MaiPai Agent kit and deploy | The kit, deploy and rollback scripts, host updates, the installer, the robot drift check | Slices 2, 3, 42 |
 | Dashboard hooks | The body-specific pages (health, wake word, eyes) and the brain page; the shell is commons' | Slices 26, 27, 28 |
 | Client adapter | The `hello` sender, the session client, the event receiver; shared parsers go into commons `bot-host` | Slice 29 |
 

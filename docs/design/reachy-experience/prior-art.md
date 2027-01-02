@@ -8,7 +8,7 @@ audience: developer
 
 Nobody has built a fully local Reachy Mini with the stock experience on the robot itself. The best result keeps Pollen's app unchanged and points it at a local voice server on a second computer (0.86 s measured). Nothing runs the voice loop on the Compute Module 4 (CM4), and every project skipped wake handling, conduct rules or quiet start.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../../dev/agent/index.md).
 
 Evidence labels: **measured** (the author names hardware and method), **claimed** (stated, no log), **code** (read in source), **unknown**. Nothing here was run by us. Reviewed 2026-12-09.
 
@@ -134,7 +134,7 @@ CM4 facts: four Cortex-A72 cores, no usable GPU compute, 2 to 8 GB of RAM. Speed
 | Face detection | YuNet 2026may via ONNX Runtime XNNPACK | per Pollen's repo (not read) | 244 KB, 320x180 | 19.1 ms mean; about 26% of one core at 10 fps; measured by Pollen on a Wireless | Use: same family as the stock tracker |
 | Face detection | libfacedetection INT8 | none stated | 3 MB binary | 30 fps (claimed) | Maybe: control law only |
 | Hands, pose | MediaPipe | Apache-2.0 | aarch64 build exists | HandLandmarker leaked about 30 MB a minute on aarch64 (author-measured, Pi 4); thc1006 deleted it | Avoid on the CM4 |
-| Wake word | openWakeWord ONNX path (feature models plus a head) | code Apache-2.0; pretrained weights CC BY-NC-SA 4.0 | 16 kHz, 80 ms frames | embedding about 15 ms per frame on a CM4 (Pollen, author comment); 22% of a core in Spark; Pi 5 11 to 15.7 ms (claimed); needs `onnxruntime>=1.28` | Use: train our own head; gate it with the sound card's speech flag |
+| Wake word | openWakeWord ONNX path (feature models plus a head) | code Apache-2.0; pretrained weights CC BY-NC-SA 4.0 | 16 kHz, 80 ms frames | embedding about 15 ms per frame on a CM4 (Pollen, author comment); 22% of a core in MaiPai Agent; Pi 5 11 to 15.7 ms (claimed); needs `onnxruntime>=1.28` | Use: train our own head; gate it with the sound card's speech flag |
 | Wake word | sherpa-onnx keyword spotter | Apache-2.0 | one runtime for ASR, TTS, VAD, spotting, speaker ID | 18 of 21 clean clips, 17 of 21 at 10 dB noise, 0 false alarms in 4.6 min, about 1.4% of a core; synthetic clips, measured by local-assistant; "Hey Richie" also triggers | Use: candidate without a non-commercial model |
 | Wake word | microWakeWord | not read | TFLite Micro | none | Maybe: check the license first |
 | Wake word | Vosk small English | not read | about 50 MB | Pi 3B, 2 to 4 s a command (claimed); needs homophones for "reachy" | Maybe: weak accuracy |

@@ -8,7 +8,7 @@ Command words like stop and sleep also occur in ordinary talk, songs and TV. Thi
 
 # Spoken command arbitration
 
-> **Not available yet.** This page is a design for MaiPai Local. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
+> **Not available yet.** This page is a design for MaiPai Local. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../../dev/agent/index.md).
 
 Prefixes: `BH/` is the installed `maipai_bot_host` package (the pin in `host/pyproject.toml`), read under `host/.venv`. `HOME/` is `backend/src/lib/` in the Home repository, read on 2026-12-11. Map IDs (C04, C05) point at the [experience map](experience-map.md). Every threshold and weight below is a starting value, unverified until its slice in section 9 measures it. The [quiet mode design](quiet-mode-design.md) was read on 2026-12-11 and this page follows it where the two overlap (section 6 maps its phrase classes and slices onto the registry). The commons proposal in section 6 has not been sent.
 
@@ -59,7 +59,7 @@ What exists today in this repository and the pinned package:
 | Home forget | "Forget that" and "forget what I told you" are a command before routing and before the model, anchored with a lead and a tail; bare "forget it" is "never mind" | `HOME/forgetCommand.ts` |
 | Home household commands | "When I say X, do Y": exact whole-utterance match, a minimum role, a floor for security domains | `HOME/commands.ts` |
 | Home barge-in | Pause the reply on overlap, resume after 0.4 s if unconfirmed, at most 1.5 s paused, at most 2 unconfirmed pauses per 10 s; outcomes `stopped`, `resumed_noise`, `resumed_reaction`, `resumed_echo` | `HOME/sttSession.ts:91-98`, `HOME/voiceTiming.ts:60` |
-| Spark (hosted brain, kit on) | The service cancels on `speech_started`; the app ducks to 25% on a stricter local test. The kit reads the daemon journal line `role=user content=...` after the final transcript, so the body can match text late, never earlier | C04, C05; [quiet mode design](quiet-mode-design.md) section 3 |
+| MaiPai Agent (hosted brain, kit on) | The service cancels on `speech_started`; the app ducks to 25% on a stricter local test. The kit reads the daemon journal line `role=user content=...` after the final transcript, so the body can match text late, never earlier | C04, C05; [quiet mode design](quiet-mode-design.md) section 3 |
 
 Each of these is a separate solution to one problem. The design below gives them one shape.
 
@@ -178,7 +178,7 @@ The spotter's encoder chunk is 320 ms (`BH/speech/kws.py`), and "stop" lasts abo
 
 ### Where each layer runs, by brain option
 
-| Layer | Spark (hosted brain, kit on) | Local Mini | Own | Home |
+| Layer | MaiPai Agent (hosted brain, kit on) | Local Mini | Own | Home |
 |---|---|---|---|---|
 | Gates 1 to 3 | Self and armed on the body. No source class, no speaker | Body, plus face box and chip flag | Same as Mini | Source class and speaker from Home |
 | Layer 0 guard | Only if the host can read microphone audio next to the app (unknown; slice SC8). If not, none | Spotter on the body if the CM4 cost passes (unverified), else on the nearby computer's stream | Same as Mini | Same; the hub stream is the fallback |
@@ -189,7 +189,7 @@ The spotter's encoder chunk is 320 ms (`BH/speech/kws.py`), and "stop" lasts abo
 
 **Stock without a modifiable app.** The body cannot change the app's prompt or tools. It can read the transcript from the journal after the service finishes it, and it can do three things: gate the output (volume held at 0 and `stop_sound` through the daemon), ask the app to stop talking (`interrupt` over the settings RPC on port 7860), and set the volume. So Stock gets a layer 1 grammar with no judge and no layer 0 guard, and its tier 0 and quiet actions arrive late: first audio can follow the final transcript within 8 to 945 ms after final transcript on 13 turns (S05; median 57 ms) (unmeasured, the quiet design's "leak window"). Stock's own barge-in still stops the voice when a person talks over it (C04), which covers a spoken "stop" mid-reply.
 
-The first robot slice, shared with attention and duplex, measures a second audio reader on the processed channel while the app talks, including CPU and memory. A layer 0 guard in Spark with hosted brain and kit needs this reader. Spark's wake listener holds the sound card before the app starts and the card is shared (Spark design lessons, item 4), so whether a second reader works while the app runs is the first thing slice SC8 measures. Stock has no MaiPai behavior. If the second reader fails, Spark with hosted brain and kit keeps the journal path and the dashboard warns that commands act after reply audio starts.
+The first robot slice, shared with attention and duplex, measures a second audio reader on the processed channel while the app talks, including CPU and memory. A layer 0 guard in MaiPai Agent with hosted brain and kit needs this reader. MaiPai Agent's wake listener holds the sound card before the app starts and the card is shared (MaiPai Agent design lessons, item 4), so whether a second reader works while the app runs is the first thing slice SC8 measures. Stock has no MaiPai behavior. If the second reader fails, MaiPai Agent with hosted brain and kit keeps the journal path and the dashboard warns that commands act after reply audio starts.
 
 Stock has no MaiPai command behavior. Pollen may handle its own prompts and tools; those remain outside the MaiPai command registry. The registry marks them `owner: brain` and the dashboard shows them as observed, not controlled.
 
@@ -309,7 +309,7 @@ A phrase that cuts speech does two things in order. The layer 0 guard cuts the r
 
 ### How quiet mode uses the registry
 
-The quiet design builds its own grammar and context gate in Spark (slices Q1 and Q3) and proposes lifting the core into commons. This page asks that the two meet in one format. The mapping:
+The quiet design builds its own grammar and context gate in MaiPai Agent (slices Q1 and Q3) and proposes lifting the core into commons. This page asks that the two meet in one format. The mapping:
 
 | Quiet design | Registry |
 |---|---|
@@ -431,7 +431,7 @@ Crawl before walk. Slices are at most a day each, proven offline first. Naming f
 | SC5 | The duck, confirm, resume controller with the budget, driven by a recorded realtime server event log; cancel and truncate on confirm only | Here | `commands-barge: PASS confirmed_flush=1 noise_resumes=1 tv_flush=0 budget_held=1` | A flush from playback |
 | SC6 | The judge as a tool: `run_command` offered to a fake model, then a real small model on the fixture set; the handler refuses tiers 2 and 3 below the bar | Commons, Home | `commands-judge: PASS embedded_acted=0 refused_below_bar=1 extra_calls=0` | A model call runs a tier 3 command |
 | SC7 | The dashboard page, decision log view, feedback buttons, tuning capture with auto-off and delete | Commons, here | `commands-page: PASS list=1 rows=50 capture_off_after=3600 delete_all=1` plus a judged screenshot | Text stored with capture off |
-| SC8 | Spark hosted-brain kit gate, owner-attended: qualify a second reader and journal fallback | Here | `commands-hosted-kit: PASS second_reader=1 journal_to_silence_ms<=900` or `second_reader=0` with the late-action label | An app crash or an eyes board freeze |
+| SC8 | MaiPai Agent hosted-brain kit gate, owner-attended: qualify a second reader and journal fallback | Here | `commands-hosted-kit: PASS second_reader=1 journal_to_silence_ms<=900` or `second_reader=0` with the late-action label | An app crash or an eyes board freeze |
 | SC9 | On-robot proof: 20 stops at 1 m, 10 knocks, 30 minutes of television; the CM4 CPU and memory of the guard | Here | `commands-robot: PASS stops>=18 knock_ducks=0 tv_false_stops<=1 cpu<=25%` | Over the bar; a robot run is needed before any claim |
 
 SC1 and SC2 run in commons first because the arbiter is bot-neutral. Home's TypeScript implementation is a later slice in the Home repository and must pass the SC2 fixtures unchanged.

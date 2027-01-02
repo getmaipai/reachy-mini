@@ -5,7 +5,7 @@ audience: developer
 ---
 # Experience map: every behavior of the stock Reachy Mini
 
-This map lists each thing the stock Reachy Mini Wireless does that a person notices, how Pollen built it, and what MaiPai Spark and `host/` do today. New findings from the robot come first, ranked by how much they change the feel.
+This map lists each thing the stock Reachy Mini Wireless does that a person notices, how Pollen built it, and what MaiPai Agent and `host/` do today. New findings from the robot come first, ranked by how much they change the feel.
 
 ## Read the map
 
@@ -31,17 +31,17 @@ This map lists each thing the stock Reachy Mini Wireless does that a person noti
 |---|---|
 | DOCUMENTED | Already in `docs/dev/stock-robot/` or `docs/dev/spark/` |
 | UNDOCUMENTED | A new finding. No repo page says it, or a repo page says the opposite |
-| ADDED BY US | Not in the stock robot. Spark or `host/` adds it |
+| ADDED BY US | Not in the stock robot. MaiPai Agent or `host/` adds it |
 
-**Spark and host columns.** MATCHES, DIFFERS or MISSING, with a short note. For Spark, "MATCHES (stock)" means Spark leaves Pollen's software in charge of that behavior. For `host/`, every status is from reading code. None of `host/` has run on a robot.
+**MaiPai Agent and host columns.** MATCHES, DIFFERS or MISSING, with a short note. For MaiPai Agent, "MATCHES (stock)" means MaiPai Agent leaves Pollen's software in charge of that behavior. For `host/`, every status is from reading code. None of `host/` has run on a robot.
 
-**Counts.** First pass: 16 undocumented findings (U01 to U16), 48 conduct rules (C01 to C48), 74 inventory rows and 18 additions (X01 to X18), 156 rows. Eleven inventory rows only point at a ranked finding, and sixteen conduct rows are also new findings. Second pass: Languages 10, Animations and community content 17, Vision 12, Hardware monitoring 16, Audio processing 13, Installed libraries, models and tools 61, Personality and character 60, Memory and remembering people 14: 203 rows. The [sound catalog](sound-catalog.md) lists 111 stock sound files and 2 Spark cues.
+**Counts.** First pass: 16 undocumented findings (U01 to U16), 48 conduct rules (C01 to C48), 74 inventory rows and 18 additions (X01 to X18), 156 rows. Eleven inventory rows only point at a ranked finding, and sixteen conduct rows are also new findings. Second pass: Languages 10, Animations and community content 17, Vision 12, Hardware monitoring 16, Audio processing 13, Installed libraries, models and tools 61, Personality and character 60, Memory and remembering people 14: 203 rows. The [sound catalog](sound-catalog.md) lists 111 stock sound files and 2 MaiPai Agent cues.
 
 ## Undocumented findings, ranked by feel
 
 Ranked by how much a person using the robot would notice. Each row gives the mechanism with the numbers from the code.
 
-| ID | Behavior | How it works | Evidence (seen) | Spark | host |
+| ID | Behavior | How it works | Evidence (seen) | MaiPai Agent | host |
 |---|---|---|---|---|---|
 | U01 | **A failed connection is silent.** The robot wakes, breathes and says nothing. No tone, no spoken line, no light | A server `error` event is logged and pushed to the settings page as text that starts with `[error]`. Nothing is played. A dropped socket retries 3 times, then the stream restarts every `BACKEND_RETRY_DELAY_SECONDS = 5.0` forever. The app has one sound call in all its code, in the NFC write flow | `hf:1512-1537`; `APP/console.py:124`; `grep -rn play_sound APP` returns only `APP/rfid_routes.py:744` | MATCHES (stock). Eyes show the last state, not the fault | DIFFERS. Offline ladder with spoken clips and a reconnect line (`H/run_loop.py:212`, `H/link/rung0.py:36-37`). Untested |
 | U02 | **An emotion intent always plays the same move.** "happy" is always `laughing2`. The model does not pick among several | `resolve_emotion_name` walks a fixed list per intent and returns the first move that exists. 41 intents map to one to three moves, and the first always wins. An unknown or "random" request draws from a curated pool of 47 moves (20 marked excellent, 27 marked clear) | `APP/tools/play_emotion.py:121-163` (map), `:190-218` (first match), `:221-226` (random pool), `:66-119` (pools) | MATCHES (stock). The eyes guess a different move from the intent name (see code review) | DIFFERS. The brain names a `react_move` on the turn stream (`H/run_loop.py:1205-1206`). No intent map |
@@ -49,7 +49,7 @@ Ranked by how much a person using the robot would notice. Each row gives the mec
 | U04 | **An antenna push is ignored during a conversation, and makes a sound when the robot is awake and idle** | A watcher polls the antennas every 0.1 s (0.5 s while blocked). It fires when either antenna is `press_delta_rad = 0.25` from its reference and re-arms at `0.10`. It ignores polls where the commanded target moved more than `0.02` rad. It only runs while no app holds the robot. Asleep: enable motors, wake move, start the startup app. Awake with no app: play `wake_up.wav` as an acknowledgement, then start the app | `SDK/daemon/app/startup_app.py:25-28`, `:133-168`, `:239-266`, `:295-309` | MATCHES (stock). The kit hands the microphone back when the journal shows the touch (`kit:805-807`) | DIFFERS. Own detector: 0.4 rad for 3 samples at 20 Hz, off unless `MAIPAI_BOT_TOUCH=1` (`H/presence/touch.py:14-18`, `H/app.py:721`) |
 | U05 | **The sleep tone always plays and is 3.6 s long. The wake tone is 0.41 s** | `goto_sleep`: if more than 10 units from the sleep pose, go to neutral over 1 s when more than 30 units from neutral, wait 0.2 s, play `go_sleep.wav`, move down over 2 s, wait 2 s, cut torque. If already down: still play the tone, wait 5 s, cut torque. Durations measured with Python `wave`: `go_sleep.wav` 3.6 s, `wake_up.wav` 0.41 s, both 44.1 kHz stereo | `SDK/daemon/backend/abstract.py:1221-1270`; `wave` read of `SDK/assets/*.wav` and `~/maipai-kit/wake_up.wav.original` | DIFFERS. Wake tone replaced with silence (`kit:344-366`). Sleep tone left as is | MISSING. Nothing calls the daemon sleep move (`grep "\.goto_sleep()" H/` finds only the wrapper at `H/bodies/reachy_mini/motors.py:218`) |
 | U06 | **The power switch runs the sleep move before the robot turns off** | A service watches GPIO 23. When the pin is released and stays released for 200 checks 1 ms apart, it runs `shutdown -h now`. Stopping the daemon then calls `reset_to_sleep`, which restores position control, moves to the sleep pose and leaves the motors limp. Whether the tone finishes before power is cut: unknown | `SDK/daemon/app/services/gpio_shutdown/shutdown_monitor.py:12-18`; `SDK/daemon/daemon.py:666-673` | MATCHES (stock) | MATCHES (the daemon does it). Not tested with the host app running |
-| U07 | **The goodbye cannot be interrupted** | When the model calls `go_to_sleep`, the app lets the reply in progress finish for up to `FINISH_SPEAKING_TIMEOUT_S = 30.0`, and sets a flag that makes it deaf to the room. The flag is never cleared, because the app stops next. The code comment gives the reason: hearing the room again would let a new turn start while the robot lies down | `hf:478-492`; `APP/main.py:265-291`; `APP/conversation_handler.py:25` | MATCHES (stock) for a spoken sleep request. Spark's own auto-sleep has no goodbye | MISSING. No goodbye path |
+| U07 | **The goodbye cannot be interrupted** | When the model calls `go_to_sleep`, the app lets the reply in progress finish for up to `FINISH_SPEAKING_TIMEOUT_S = 30.0`, and sets a flag that makes it deaf to the room. The flag is never cleared, because the app stops next. The code comment gives the reason: hearing the room again would let a new turn start while the robot lies down | `hf:478-492`; `APP/main.py:265-291`; `APP/conversation_handler.py:25` | MATCHES (stock) for a spoken sleep request. MaiPai Agent's own auto-sleep has no goodbye | MISSING. No goodbye path |
 | U08 | **The conversation app updates itself on the first boot after a daemon update** | On a wireless robot, when `last_booted_version` differs from the running version, the daemon checks the Hub for a newer conversation app (3 s cap) and updates it, before the API is up. A missing startup app is also installed from the catalog before the first wake. `stock/system-software.md` says nothing updates without a request. That is wrong for this case | `SDK/daemon/app/startup_app.py:33-101`; `SDK/daemon/app/main.py:219-236`; `~/.config/reachy_mini/daemon_config.json` holds `last_booted_version` | MATCHES (stock). An app update can change the journal lines the kit reads | MATCHES. The host installer leaves installed apps alone |
 | U09 | **Every scripted line goes through the model.** The robot has no fixed spoken lines | `say()` injects text as a user message and asks for a reply. The docstring says it is not verbatim speech and the model may rephrase. System events for the NFC flow use the same path, for example an instruction to tell the user lightly that something did not work | `hf:951-971`; `hf:708-712`, `:787-790`, `:827-838` | MATCHES (stock). The silent start relies on this and once leaked a stray word (`docs/dev/spark/design-lessons.md` item 9) | DIFFERS. Fixed clips for offline, thermal and freefall lines (`H/run_loop.py:53-55`) |
 | U10 | **`move_head` also resets the antennas and body, and takes 1 s** | The tool builds a goto move to yaw plus or minus 40 degrees or pitch minus or plus 30 degrees over `motion_duration_s = 1.0`, with antenna targets `(0, 0)` and body yaw 0. The antennas leave their 10 degree rest and go flat | `APP/tools/move_head.py:32-38`, `:60-70`; `APP/tools/core_tools.py:45` | MATCHES (stock) | MISSING as a tool. Glance and tilt primitives exist (`H/expression/reachy_mini_renderer.py`) |
@@ -87,7 +87,7 @@ The product layer around the model: the rules, loops and timing choices that mak
 
 ### Turn-taking
 
-| ID | Rule | How it works | Evidence | Status | Spark | host |
+| ID | Rule | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | C01 | The microphone is open for the whole session. No wake word between turns | A thread reads 16 kHz audio in blocks of about 20 ms, keeps channel 0 and sends each block to the service as it is recorded | doc: `stock/conversation.md` (`APP/console.py:1136-1154`, `hf:1556-1598`) | DOCUMENTED | MATCHES (stock) while awake | DIFFERS. Every turn starts with the wake word, then an optional follow-up window (`H/run_loop.py:917-946`, `:1258-1270`). The window is closed for a child or unknown speaker (`H/app.py:509-512`) |
 | C02 | The service decides when you have finished speaking | The session sets `turn_detection` to `server_vad` with `interrupt_response=True` and sends no threshold, silence length or padding. The service values are remote: unknown | seen: `hf:536`; `grep` of `hf` and `APP/config.py` for threshold, silence and eagerness names finds only this line | DOCUMENTED | MATCHES (stock) | DIFFERS. End of turn comes from the hub speech stream (`SttStreamClient`, in the pinned `maipai_bot_host` package, not read) |
@@ -101,7 +101,7 @@ The product layer around the model: the rules, loops and timing choices that mak
 
 ### Response length and style
 
-| ID | Rule | How it works | Evidence | Status | Spark | host |
+| ID | Rule | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | C10 | Short by default: one to two sentences, under 25 words when possible | Prompt text only, in the default personality. The robot sets no token limit and no temperature. The session carries instructions, voice, tools and `tool_choice="auto"` | seen: `DATA/default/profile.md` (text in `stock/default-personality.md`); `hf:536`, `:544` | DOCUMENTED | MATCHES (stock) | Unknown here. Prompts live in the brain, outside this repo |
 | C11 | Each personality sets its own length | `hype_bot`: under 15 words. `bored_teenager`, `noir_detective`, `time_traveler`, `victorian_butler`, `mad_scientist_assistant`: one sentence. `cosmic_kitchen`: at most one to two sentences, under 25 words | seen: line 19 of each profile; `DATA/cosmic_kitchen/profile.md:26-30` | UNDOCUMENTED (the per-profile limits) | MATCHES (stock) | MISSING. No personalities in this repo |
@@ -110,7 +110,7 @@ The product layer around the model: the rules, loops and timing choices that mak
 
 ### Conduct rules in the prompts and tools
 
-| ID | Rule | How it works | Evidence | Status | Spark | host |
+| ID | Rule | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | C14 | Kind by default: no sarcasm, no teasing, respectful in every reply | Prompt text. No rule names insults or speaking ill of a person: a search of every profile for insult, rude and mock finds no such rule. Other personalities loosen it: `cosmic_kitchen` roasts gently and "never cruel", `sorry_bro` mocks the user by design, `mars_rover` may use mild foul language | seen: `DATA/cosmic_kitchen/profile.md:34-35`; `DATA/sorry_bro/profile.md:23`; `DATA/mars_rover/profile.md:27` | DOCUMENTED (default), UNDOCUMENTED (the exceptions) | MATCHES (stock) | Unknown here |
 | C15 | No refusal policy on the robot | No profile and no tool has refusal or content rules. How the robot declines is the remote model's own behavior: unknown | doc: `stock/personality-and-tools.md`; seen: search of all 16 profiles | DOCUMENTED | MATCHES (stock) | Unknown here. MaiPai safety rules apply on the brain side |
@@ -129,7 +129,7 @@ The product layer around the model: the rules, loops and timing choices that mak
 
 ### Initiative
 
-| ID | Rule | How it works | Evidence | Status | Spark | host |
+| ID | Rule | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | C28 | It greets at every session start | When the session is ready the app injects a user message that asks for a brief, spontaneous one-sentence greeting in character, worded differently each time, then asks for a reply. A profile `greeting` key replaces the text. A language or personality switch restarts the session, so it greets again | seen: `hf:973-1001`; doc: `stock/default-personality.md` | DOCUMENTED | DIFFERS. A user personality whose greeting tells the model to call the idle tool and say nothing (`spark/silent-start.sh`) | DIFFERS. No greeting code (`grep greeting H/` finds only a language lesson topic) |
 | C29 | After the greeting it never speaks first | Idle actions are tool calls chosen on the robot. Their results are not sent to the model (`send_result_to_model = not is_idle_tool_call`). They fire after `IDLE_BEHAVIOR_THRESHOLD_S = 180.0` with no activity, and again every 180 s, only when no reply is active and the movement manager is idle | seen: `APP/conversation_handler.py:44`, `:113-126`; `hf:551-553`, `:1126` | DOCUMENTED (the 180 s), UNDOCUMENTED (the gates) | MATCHES (stock) | DIFFERS. Speaks unprompted for alarms, offers, low power and reconnects (`H/initiative/alarm.py`, `H/initiative/offer.py`, `H/presence/power.py`) |
@@ -142,7 +142,7 @@ The product layer around the model: the rules, loops and timing choices that mak
 
 ### Workflows and loops
 
-| ID | Rule | How it works | Evidence | Status | Spark | host |
+| ID | Rule | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | C36 | Tools never block speech, and get one spoken follow-up | Each call runs as a background task. The result goes back only after the current reply is done (wait up to `_RESPONSE_DONE_TIMEOUT = 30.0`). When all calls in flight are finished, one reply is requested if any tool wants one or failed. Eight movement and sleep tools want none | seen: `hf:81`, `:1125-1154`, `:1220-1232`; doc: `stock/personality-and-tools.md` | DOCUMENTED | MATCHES (stock) | Unknown here. The turn loop is in the hub |
 | C37 | The emotion move is fixed per intent | See U02 | seen: `APP/tools/play_emotion.py:190-218` | UNDOCUMENTED | MATCHES (stock) | DIFFERS |
@@ -154,7 +154,7 @@ The product layer around the model: the rules, loops and timing choices that mak
 
 ### Prompt structure and memory
 
-| ID | Rule | How it works | Evidence | Status | Spark | host |
+| ID | Rule | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | C43 | Three prompt layers | Memory block, then the personality body, then the language line. Built once per session | doc: `stock/conversation.md` (`APP/prompts.py:37-72`) | DOCUMENTED | MATCHES (stock) | Unknown here |
 | C44 | A personality switch restarts the conversation | Instructions, voice and tools are rebuilt and the session restarts. Earlier turns are gone. A profile that fails to load falls back to the default | doc: `stock/personality-and-tools.md` (`hf:622-688`); seen: `APP/app_lifecycle.py:27-75` | DOCUMENTED | MATCHES (stock) | MISSING |
@@ -171,7 +171,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Power on and boot
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | B01 | Boot takes 18.7 s to the daemon | Kernel 3.95 s, user space 14.8 s. The daemon unit starts after the network is online, restarts 3 s after a failure, and sets `MALLOC_ARENA_MAX=2` | doc: `stock/resources.md`; seen: `systemctl cat reachy-mini-daemon` | DOCUMENTED | MATCHES (stock) | MATCHES (stock daemon) |
 | B02 | Service files heal at every boot | The launcher rewrites the Bluetooth, launcher and shutdown service files | doc: `stock/system-software.md` | DOCUMENTED | MATCHES (stock) | MATCHES (stock daemon) |
@@ -183,7 +183,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Wake and sleep
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | W01 | The wake move | Wait 0.1 s. Go to neutral over distance times 0.02 s, where distance is millimeters plus degrees. Wait 0.1 s. Play the tone. Roll 20 degrees over 0.2 s and back over 0.2 s. Then fire the wake callback | seen: `SDK/daemon/backend/abstract.py:1178-1219` | DOCUMENTED | DIFFERS. Tone silenced | DIFFERS. From the sleep pose the host goes to neutral over 1.0 s with no emote, and drops targets for 2.2 s after a wake (`H/bodies/reachy_mini/motors.py:46`, `:249-252`) |
 | W02 | Wake to talking takes 10 to 17 s | Head up at 2 s, session connected at about 10 s, microphone live at 14 to 17 s. Measured by us | doc: `docs/dev/spark/design-lessons.md` item 3 | DOCUMENTED | ADDED BY US: a pulse every 2.5 s and a chime on the real ready signal (X04) | Unknown. Not measured |
@@ -197,7 +197,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Listening
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | L01 | Microphone path | Sound card to ALSA `dsnoop` at 16 kHz, 2 channels. The daemon pipeline feeds the app. Channel 0 only | doc: `stock/conversation.md`, `stock/robot-snapshot.md` | DOCUMENTED | MATCHES (stock) | DIFFERS. `AudioCapture` over the SDK media path, in `maipai_bot_host` (not read) |
 | L02 | Sound card tuning at app start | Seven XVF3800 values: `PP_AGCMAXGAIN 10`, `PP_MIN_NS 0.8`, `PP_MIN_NN 0.8`, `PP_GAMMA_E 0.5`, `PP_GAMMA_ETAIL 0.5`, `PP_NLATTENONOFF 0`, `PP_MGSCALE 4 1 1`, written with a 0.1 s settle and verified | seen: `APP/audio/startup_config.py:10-20` | DOCUMENTED | MATCHES (stock) | MATCHES. Same seven values (`H/bodies/reachy_mini/audio_config.py:71-95`) |
@@ -208,7 +208,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Speaking
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | S01 | Speaker path | 16 kHz mono 16-bit chunks into the daemon player, through a 10-band equalizer and a limiter, to ALSA `dmix` | doc: `stock/conversation.md`, `stock/hardware.md` | DOCUMENTED | MATCHES (stock) | DIFFERS. `AudioPlayback` over the SDK media path |
 | S02 | Speech sway | In the daemon, from the audio being played. Every 50 ms it takes the last 20 ms, measures dBFS, gates on at -35 and off at -45 (attack 40 ms, release 250 ms), maps -46 to -18 dBFS to 0 to 1, and drives six sine waves: pitch 2.2 Hz 4.5 degrees, yaw 0.6 Hz 7.5 degrees, roll 1.3 Hz 2.25 degrees, x 0.35 Hz 4.5 mm, y 0.45 Hz 3.75 mm, z 0.25 Hz 2.25 mm. Fixed random seed | doc: `stock/movement-and-vision.md` (`SDK/motion/speech_tapper.py`) | DOCUMENTED | MATCHES (stock) | DIFFERS. Own sway: same -35 and -45 gate with 0.2 s lag, but only head pitch and both antennas at 5 percent of the limit (`H/expression/motion_worker.py:502-540`, `H/expression/envelope.py:63`) |
@@ -218,7 +218,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Voice and personality
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | V01 | Sixteen personalities, fifteen shown | A folder with a `profile.md` each. A TOML header lists tools, voice, greeting. The body is the prompt | doc: `stock/personality-and-tools.md` | DOCUMENTED | MATCHES (stock), plus one user personality, `silent_start` | MISSING |
 | V02 | Nine voices | Aiden, Ryan, Dylan, Eric, Ono_Anna, Serena, Sohee, Uncle_Fu, Vivian | doc: `stock/conversation.md` | DOCUMENTED | MATCHES (stock) | DIFFERS. Local voices (`host/tests/test_kokoro_voices.py` exists, not read) |
@@ -227,7 +227,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Movement, emotions and dances
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | M01 | One writer, three layers | App movement loop at `CONTROL_LOOP_FREQUENCY_HZ = 60.0` sends one target per tick. The daemon loop at 50 Hz blends in tracking and sway, then solves the motor angles. A Rust controller drives nine motors. The Rust source is not on the robot | seen: `APP/moves.py:49`; doc: `stock/movement-and-vision.md` | DOCUMENTED | MATCHES (stock) | DIFFERS. One 50 Hz writer with layers for safety, service, gaze, expression and idle (`H/expression/motion_worker.py:29`) |
 | M02 | Moves hand over smoothly | A new move blends from the last sent pose over `MOVE_BLEND_SECONDS = 0.6` on a minimum-jerk curve. Moves run one after another | seen: `APP/moves.py:63` | DOCUMENTED | MATCHES (stock) | DIFFERS. A first-order filter (65 ms, or 120 ms relaxing) with rate limits: yaw 1.0, pitch 0.7, roll 0.2, antennas 2.0, body 0.5 rad/s (`H/expression/motion_worker.py:347-350`, `:602-609`) |
@@ -242,7 +242,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Camera and vision
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | K01 | It sees only when the model asks | See C42. A disabled camera returns an error result. A stream that is not up yet returns "No frame available" | seen: `APP/tools/camera.py:38-56` | DOCUMENTED | MATCHES (stock). Eyes flash on a camera call (`kit:788-789`) | MISSING for the brain. `H/vision/capture.py` is not wired |
 | K02 | Face tracking | In the daemon. Frames at most 10 a second, scaled to 320 pixels wide by the hardware scaler, older frames dropped. YuNet face detector on ONNX Runtime, one thread, `nice 19`, score 0.6, overlap 0.3. With no target: the largest face (at least 0.3 percent of the frame). Once locked: the face nearest the last one, a jump over half the frame is rejected. Lost after 20 missed frames. Aim at the nose. Filter: dead zone 0.02, smoothing 0.3, or 0.6 after a jump over 0.15. Pixel to ray through the lens calibration, plus 15 degrees of pitch. Every 20 ms the aim moves 15 percent of the way. After 2 s with no face the aim eases to neutral and the weight decays 15 percent a tick. Head only | doc: `stock/movement-and-vision.md` (`SDK/vision/face_tracking.py`, `SDK/daemon/backend/abstract.py:566-702`) | DOCUMENTED | MATCHES (stock). Eyes acknowledge when tracking turns on | MATCHES by default: the host turns on the daemon tracker when a face is present (`H/run_loop.py:1615-1625`). Its own gaze code is optional (`H/expression/gaze.py`) |
@@ -251,7 +251,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Antennas and touch
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | A01 | An antenna push wakes the robot | See U04 | seen | DOCUMENTED (the wake), UNDOCUMENTED (the rest) | MATCHES (stock) | DIFFERS |
 | A02 | Antennas carry mood | Rest at about 10 degrees out, folded at 3.05 rad asleep, opposite swings while breathing, frozen while listening, recorded per emotion | seen: `APP/moves.py:54`; `SDK/daemon/backend/abstract.py:1117` | DOCUMENTED | MATCHES (stock) | DIFFERS (L03, M03) |
@@ -259,7 +259,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Sounds and tones
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | T01 | Wake tone, 0.41 s | Played in the wake move, and as the antenna acknowledgement when awake | seen: `SDK/daemon/backend/abstract.py:1207`; `SDK/daemon/app/startup_app.py:252`; `SDK/reachy_mini.py:733` | DOCUMENTED | DIFFERS. Silenced | MATCHES (daemon) |
 | T02 | Sleep tone, 3.6 s | Played in the sleep move, both branches | seen: `SDK/daemon/backend/abstract.py:1253`, `:1263`; `SDK/reachy_mini.py:765` | DOCUMENTED | MATCHES (stock) | MISSING (no sleep move) |
@@ -270,7 +270,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Volume
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | VO1 | Volume API | `GET /api/volume/current`, `POST /api/volume/set` with 0 to 100, and the same under `/microphone`. PulseAudio when present, else `amixer` on the first control that answers | seen: `SDK/daemon/app/routers/volume.py:80-150`; `SDK/daemon/app/routers/volume_control_linux.py:413-510` | DOCUMENTED | MATCHES. Used by the kit | MATCHES. Used by the host (`H/bodies/reachy_mini/client.py:130-133`) |
 | VO2 | The speaker returns to 62 percent | See U12. The cause is not in the code read | seen | DOCUMENTED (the symptom), UNDOCUMENTED (no constant exists) | DIFFERS. Held at `KIT_VOLUME` | MISSING |
@@ -278,14 +278,14 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Eyes
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | E01 | The stock robot has no lights | No LED or eyes code in the SDK outside the NFC reader and motor setup tools | seen: `grep -rli led SDK` | DOCUMENTED | ADDED BY US (X07) | ADDED BY US (X08) |
 | E02 | The eyes board can freeze | Third-party firmware with no watchdog. Recovery needs a power-off of at least 2 minutes | doc: `docs/dev/spark/index.md` | DOCUMENTED | Detects it after 3 missed status checks 5 s apart and stops sending (`kit:202-230`) | MISSING. No status check (`H/bodies/reachy_mini/eyes_client.py`) |
 
 ### Network and errors
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | N01 | Wi-Fi and hotspot fallback | See U15 | seen | DOCUMENTED | MATCHES (stock) | MATCHES (stock) |
 | N02 | Bluetooth setup | A GATT service with a sealed Wi-Fi password, a PIN, and the commands in U14 | doc: `stock/system-software.md`; seen: `/bluetooth/bluetooth_service.py` | DOCUMENTED | MATCHES (stock) | MATCHES (stock) |
@@ -298,7 +298,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Apps and tools
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | AP1 | One app at a time | The daemon starts and stops apps and holds a robot lock. A local app evicts a phone session | doc: `stock/system-software.md` | DOCUMENTED | MATCHES (stock) | MATCHES. The host is that one app |
 | AP2 | Seventeen core tools and four remote ones | Listed in `stock/personality-and-tools.md`. The remote ones call Hugging Face Spaces | doc; seen: `ls APP/tools` | DOCUMENTED | MATCHES (stock) | MISSING in this repo. Local commands for volume and status exist (`H/link/commands.py`) |
@@ -307,7 +307,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 ### Updates
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | UP1 | Updates start when asked | The daemon upgrades its own environment, then the apps environment, then restarts | doc: `stock/system-software.md` | DOCUMENTED | MATCHES (stock) | DIFFERS. A signed host release, checked and installed by a command, with rollback (`H/host_update.py`) |
 | UP2 | Except the app after a daemon update | See U08 | seen | UNDOCUMENTED | MATCHES (stock) | DIFFERS |
@@ -319,7 +319,7 @@ Everything else, by group. Rows that only point at a ranked finding keep the gro
 
 Language is a setting plus a prompt line. Code on the robot does no language detection, and the model has no tool to change the setting. With `auto`, the owner observed the robot switching languages by itself and later switching back. The mechanism is remote and unknown. Rows LG01 to LG10.
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | LG01 | Ten languages are offered: English, French, Spanish, German, Italian, Portuguese, Russian, Chinese, Japanese, Korean | A fixed list in the app. The code comment says these are the languages the speech voice (Qwen3-TTS) speaks, and that the recognizer (Qwen3-ASR) hears these and more | seen: `APP/config.py:52-88` | DOCUMENTED (the comment is new) | MATCHES (stock) | DIFFERS. Spoken languages depend on the model and speech services the owner picks (`docs/user/shared/languages.md`) |
 | LG02 | The choice is a setting, never a tool | `language` in `settings.json` is `auto` or a two-letter code (checked by a pattern). A second map can hold a language per personality. The settings page calls `language.get` and `language.set` with scope `profile` or `all`. No tool file mentions language, so the model cannot change the session language | seen: `APP/language_routes.py:18-22`, `:42-57`; `APP/prompts.py:31-34`; `~/.config/reachy_mini/conversation_app/settings.json` reads `auto`; `grep -rn -i language APP/tools` finds one unrelated line | DOCUMENTED (the missing tool is new) | MATCHES (stock) | MISSING in this repo |
@@ -336,7 +336,7 @@ Language is a setting plus a prompt line. Code on the robot does no language det
 
 Every source of motion and sound, and every way outside content reaches the robot. Each row says stock or community. Rows AN01 to AN17.
 
-| ID | Source | Stock or community | Where it is stored, how it is loaded and chosen | Evidence | Status | Spark | host |
+| ID | Source | Stock or community | Where it is stored, how it is loaded and chosen | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|---|
 | AN01 | Wake and sleep moves | Stock | Code in the daemon. Fixed poses and timings (W01, U05) | seen: `SDK/daemon/backend/abstract.py:1178-1270` | DOCUMENTED | MATCHES (stock) | DIFFERS (W01, W09) |
 | AN02 | Breathing, listening settle, move blending | Stock | Code in the app's movement manager. Chosen by state, not by the model | seen: `APP/moves.py:49-63` | DOCUMENTED | MATCHES (stock) | DIFFERS (M03, L03) |
@@ -362,7 +362,7 @@ What people notice from the community side: more apps in the store than the one 
 
 The stock robot detects faces and follows one. It recognizes nobody and nothing. Describing a scene is done by the remote model from one picture. Rows VI01 to VI12.
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | VI01 | Camera modes | Sony IMX708 wide. Default stream 1280x720 at 30 frames a second, from a 1536x864 sensor mode. Six other modes, up to 3840x2592 at 10 | seen: `GET /api/camera/specs`; journal lines at pipeline start ("configuring streams: (0) 1280x720-YUYV", "Selected sensor format: 1536x864") | DOCUMENTED | MATCHES (stock) | MATCHES (uses the SDK frame call) |
 | VI02 | One owner, three outputs | The daemon owns the camera: a 10 frame a second shared-memory socket for apps and the tracker, hardware H.264 for remote viewers, and a JPEG encoder for single frames | doc: `stock/system-software.md`; seen: `SDK/media/camera_base.py:181-216` | DOCUMENTED | MATCHES (stock) | MATCHES |
@@ -381,7 +381,7 @@ The stock robot detects faces and follows one. It recognizes nobody and nothing.
 
 The stock robot watches very little of itself and tells the person nothing. Rows HM01 to HM16.
 
-| ID | Signal | What reads it and what happens | Evidence | Status | Spark | host |
+| ID | Signal | What reads it and what happens | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | HM01 | Battery level and charging | Nothing. `/sys/class/power_supply` is empty, and no battery code is in the SDK or the app. No low-battery warning exists | seen: `ls /sys/class/power_supply`; search of both packages | DOCUMENTED | MATCHES (stock) | DIFFERS. A warn, degrade, dock and sleep ladder exists, switched off because no reading exists (`H/presence/power.py`, `H/app.py:553-555`) |
 | HM02 | Power supply and under-voltage | The Pi firmware keeps flags (`vcgencmd get_throttled` read `0x0`). Nothing in the stock code calls it | seen: the command; search of the SDK | UNDOCUMENTED | MATCHES (stock) | DIFFERS. Read every 5 s (`H/presence/thermal.py`) |
@@ -406,7 +406,7 @@ The stock robot watches very little of itself and tells the person nothing. Rows
 
 The sound card does the hard work in firmware. The Pi adds mixing, a speaker equalizer and one small voice detector. Rows AU01 to AU13.
 
-| ID | Stage | How it works | Where it runs | Evidence | Status | Spark | host |
+| ID | Stage | How it works | Where it runs | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|---|
 | AU01 | Microphone array | Four microphones (`AEC_NUM_MICS` reads 4) on an XMOS XVF3800 board, USB ID `38fb:1001`, named "Reachy Mini Audio". Array type value 1. The vendor describes it as a line that covers the front half | Hardware | seen: `GET /api/audio/config/parameter/AEC_NUM_MICS`, `AEC_MIC_ARRAY_TYPE`; `lsusb`; doc: `docs/dev/local-ai/reachy-mini-media-stack-2026-10-05.md` | DOCUMENTED | MATCHES (stock) | MATCHES |
 | AU02 | Firmware version | The robot runs 2.1.2. The SDK ships 2.1.4, whose notes say it adds 6 dB of input gain and fixes a microphone that stays silent after a USB reset. A 6-channel build also exists: two processed channels plus the four raw microphones | Firmware | seen: `VERSION` reads `[2,1,2]`; `SDK/assets/firmware/CHANGELOG.md` | UNDOCUMENTED | MATCHES (stock) | MISSING |
@@ -495,7 +495,7 @@ Each of these would be a MaiPai addition, not parity.
 | IL40 | OpenCV, the full Debian set with development files | 4.10.0 | Installed with nothing calling it: neither Python environment has an OpenCV binding |
 | IL41 | ONNX Runtime system library | 1.21.0 | Not used by the Python environments, which carry 1.32.0 |
 | IL42 | NetworkManager, wpa_supplicant, BlueZ, Avahi | 1.52.1, 2.10, 5.82, 0.8 | Wi-Fi, Bluetooth, the `.local` name |
-| IL43 | v4l-utils | 1.30.1 | Used by Spark to read sensor exposure |
+| IL43 | v4l-utils | 1.30.1 | Used by MaiPai Agent to read sensor exposure |
 
 ### Tools the model can call
 
@@ -534,7 +534,7 @@ A stock personality is three pieces of data: a prompt, a voice name and a tool l
 
 ### What is prompt and what is code
 
-| ID | Part of the character | Prompt, data or code | How it works | Evidence | Status | Spark | host |
+| ID | Part of the character | Prompt, data or code | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|---|
 | PZ01 | Identity, tone, catchphrases, forms of address | Prompt | The Markdown body of `profile.md`. Nothing else carries them | seen: all 16 bundled profiles and 5 example ones | DOCUMENTED | MATCHES (stock) | MISSING in this repo (brain side) |
 | PZ02 | Reply length | Prompt | A sentence or word limit in the body (C10, C11). No token limit in code | seen: `hf:522-545` has no limit field | DOCUMENTED | MATCHES (stock) | Unknown here |
@@ -625,7 +625,7 @@ Evidence for the sketches: line 19 onward of each `DATA/<name>/profile.md`, and 
 
 The stock robot remembers up to 60 short facts in one file, shared by everyone who talks to it. It does not recognize any person. Conversation history is not kept. Rows MR01 to MR14.
 
-| ID | Behavior | How it works | Evidence | Status | Spark | host |
+| ID | Behavior | How it works | Evidence | Status | MaiPai Agent | host |
 |---|---|---|---|---|---|---|
 | MR01 | What is stored | Short third-person facts about "the user": a name, preferences, hobbies, projects, important people, plans. Nothing else: no transcript, no summary, no profile per person | seen: `APP/tools/remember.py:16-22` and its schema | DOCUMENTED | MATCHES (stock) | DIFFERS. Plain notes, one file per named adult (`host/maipai_packages/memory_notes/__init__.py:1-7`) |
 | MR02 | Where and in what shape | `memory.v1.json` in the app's instance folder, `~/.config/reachy_mini/conversation_app/`. A JSON object with `version` 1 and a `facts` list. Each fact has an `id` (`m_`, a millisecond time, six random characters), `text` and `createdAt` in milliseconds. Newest first. Written to a temporary file, then renamed, under a lock. A comment says the phone app reads the same shape. This robot has no memory file yet | seen: `APP/memory.py:18-21`, `:26-40`, `:69-75`, `:130-144`; `ls` of the instance folder | DOCUMENTED (the shape is new) | MATCHES (stock) | DIFFERS. Text files, one note a line |
@@ -648,7 +648,7 @@ Features we have that the stock robot lacks. Keep them. StackChan rows are a com
 
 | ID | Addition | Where | Proven on a robot |
 |---|---|---|---|
-| X01 | Wake word "Hey Reachy" while asleep: 80 ms frames, openWakeWord features plus a phrase head, threshold 0.7, one hit per 3 s | `spark/wake_listener.py:28`, `:98-105` | Yes (Spark) |
+| X01 | Wake word "Hey Reachy" while asleep: 80 ms frames, openWakeWord features plus a phrase head, threshold 0.7, one hit per 3 s | `spark/wake_listener.py:28`, `:98-105` | Yes (MaiPai Agent) |
 | X02 | Boot to chat | `kit:426`, `:562-567` | By log only |
 | X03 | Quiet start: no spoken greeting | `spark/silent-start.sh` | Yes, five starts in a row |
 | X04 | Soft wake: a faint pulse every 2.5 s while connecting, one chime on the journal line that shows the audio pipeline started | `kit:377-415`, `:610`, `:784-787` | Yes |

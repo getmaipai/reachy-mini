@@ -7,7 +7,7 @@ audience: developer
 
 For each core function this plan gives the stock behavior to match, today's code and gap, the build steps, a pass or fail proof on a real robot, the hardware risks and a size. It ends with a build order that puts robot value first.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../../dev/agent/index.md).
 
 ## Read this plan
 
@@ -42,7 +42,7 @@ The robot cannot run speech and a language model itself: about 2.4 GB of memory 
 
 | Route | What runs on the robot | What we build | What it proves |
 |---|---|---|---|
-| A. Local realtime server | Pollen's chat app, unchanged, in its `local` mode (`HF_REALTIME_CONNECTION_MODE=local`, `HF_REALTIME_WS_URL`). Spark keeps working | A server on the hub that speaks the OpenAI Realtime events listed in `docs/dev/stock-robot/rebuild-guide.md`: voice detection, speech to text, the model with tools, streamed speech | The whole stock product layer (tools, gestures, idle, sway, barge-in) on a local model, soonest. It is also the side-by-side reference for route B |
+| A. Local realtime server | Pollen's chat app, unchanged, in its `local` mode (`HF_REALTIME_CONNECTION_MODE=local`, `HF_REALTIME_WS_URL`). MaiPai Agent keeps working | A server on the hub that speaks the OpenAI Realtime events listed in `docs/dev/stock-robot/rebuild-guide.md`: voice detection, speech to text, the model with tools, streamed speech | The whole stock product layer (tools, gestures, idle, sway, barge-in) on a local model, soonest. It is also the side-by-side reference for route B |
 | B. The MaiPai host | `host/` as the one daemon app | Every entry below | The end state: our code does all of it |
 
 Recommended: build route A first as the measuring stick, then route B entry by entry, comparing each against A on the same robot. Route A is read from Pollen's code and has never been run. Its first proof is a stand-in server that only logs the events the robot sends.
@@ -53,7 +53,7 @@ Recommended: build route A first as the measuring stick, then route B entry by e
 
 - **Match.** S01, T01, T02, T05, T06. The daemon owns the sound card. Audio is 16 kHz, through an equalizer and limiter. Any program plays a file with `POST /api/media/play_sound` and an absolute path. Stock has two tones only: wake 0.41 s and sleep 3.6 s.
 - **Keep (ours).** X04: a faint getting-ready pulse every 2.5 s and one ready chime from a real ready signal. From StackChan: rising means good, falling means bad, and a chime only for something the person did or needs.
-- **Today.** Spark plays cues through the daemon (`spark/kit_service.py:369-374`). `host/` streams samples through `AudioPlayback` and never calls `play_sound`.
+- **Today.** MaiPai Agent plays cues through the daemon (`spark/kit_service.py:369-374`). `host/` streams samples through `AudioPlayback` and never calls `play_sound`.
 - **Build.** 1. Write `scripts/verify-robot-speaker.sh`. 2. Add one cue table in the host: name, file, when it may play, whether quiet hours silence it. 3. Render cues once to 16 kHz WAV files. 4. Play them through `play_sound`. 5. Fire "ready" only from the audio pipeline start, never from a timer.
 - **Prove.** `bash scripts/verify.sh robot-speaker`. It sets a known volume, records 2 s of quiet from `reachymini_audio_src`, plays a 1 s 1 kHz tone with `play_sound`, and records again. Pass: HTTP 200 with a played result, and the 1 kHz band rises at least 10 dB over the quiet recording on one channel. First run sets it: the echo canceller may remove the tone from channel 0, so check both channels on the first run. If neither shows it, a person confirms once and the script keeps the HTTP and journal checks.
 - **Hardware risks.** `aplay` fails with "Device or resource busy" while the daemon or a listener holds the card. A cue played while the microphone is released is not heard.
@@ -62,7 +62,7 @@ Recommended: build route A first as the measuring stick, then route B entry by e
 
 - **Match.** VO1, VO3, U12. API range 0 to 100 over an ALSA control of 0 to 60. The volume tool reads before a relative change (C25).
 - **Keep (ours).** X06: set before audio starts and hold.
-- **Today.** Spark holds for 2 minutes and re-sets only when it reads exactly 62 (`spark/kit_service.py:271-292`). `host/` sets microphone volume to 100 and never sets the speaker at start.
+- **Today.** MaiPai Agent holds for 2 minutes and re-sets only when it reads exactly 62 (`spark/kit_service.py:271-292`). `host/` sets microphone volume to 100 and never sets the speaker at start.
 - **Build.** 1. One setting owns the speaker level. 2. Apply it before every audio start and after every wake. 3. Hold for 120 s on a monotonic clock, re-applying when the read value differs from the setting and no user change was recorded, not only when it reads 62. 4. Log each reset with its time since the audio start, so the cause can be found. 5. Route a voice volume change through the same setting.
 - **Prove.** `bash scripts/verify.sh robot-volume`. Set 80, then five times: stop and start the app, read `/api/volume/current` every 3 s for 130 s. Pass: 80 at 130 s in 5 of 5 runs, never off target for more than 6 s, and `amixer -c 0 sget PCM` shows raw 48.
 - **Hardware risks.** The reset moment is not predictable. Where 62 comes from is unknown. Starting the app by software once coincided with an eyes freeze.
@@ -70,7 +70,7 @@ Recommended: build route A first as the measuring stick, then route B entry by e
 ### P03 Microphone capture and the shared sound card (medium)
 
 - **Match.** L01, L02, C09. 16 kHz, 2 channels through `dsnoop`, channel 0 used, blocks of about 20 ms, seven XVF3800 values written at start, the first second discarded.
-- **Today.** `host/` captures through the SDK media path and writes the same seven values (`H/bodies/reachy_mini/audio_config.py:71-95`). Spark borrows the microphone with `media/release` while asleep.
+- **Today.** `host/` captures through the SDK media path and writes the same seven values (`H/bodies/reachy_mini/audio_config.py:71-95`). MaiPai Agent borrows the microphone with `media/release` while asleep.
 - **Build.** 1. Keep one owner: the daemon pipeline, awake and asleep, so capture and playback never fight. 2. Verify the seven values after writing. 3. Keep the silent-capture watchdog. 4. At start, kill any orphan process that holds the card and say so in the log.
 - **Prove.** `bash scripts/verify.sh robot-mic`. Capture 5 s through the host capture seam while a cue plays at second 2. Pass: sample rate 16000, no block gap over 100 ms, the quiet part is not all zeros, `media_released` stays false in `/api/daemon/status`, and the seven values read back equal.
 - **Hardware risks.** An orphan listener once held the microphone for hours. The card needs about 1 s to settle. The eyes board and the sound card share one USB hub.
@@ -78,8 +78,8 @@ Recommended: build route A first as the measuring stick, then route B entry by e
 ### P04 Wake word (medium)
 
 - **Match.** Stock has none: the microphone is open for the whole session (C01). This is ours: X01.
-- **Decide.** Recommended: a wake word opens a session from sleep, the session stays open as stock does, and it closes after the quiet timer. That keeps the stock feel while awake and the Spark feel while asleep. Today `host/` needs the wake word for every turn.
-- **Today.** Spark: `spark/wake_listener.py`, 80 ms frames, threshold 0.7, about 22 percent of one core, reading the card directly. The model is CC BY-NC-SA 4.0, so MaiPai Local needs its own. `host/`: `OpenWakeWordEngine` from the pinned `maipai_bot_host`. The phrase and its cost on the daemon stream are unknown here.
+- **Decide.** Recommended: a wake word opens a session from sleep, the session stays open as stock does, and it closes after the quiet timer. That keeps the stock feel while awake and the MaiPai Agent feel while asleep. Today `host/` needs the wake word for every turn.
+- **Today.** MaiPai Agent: `spark/wake_listener.py`, 80 ms frames, threshold 0.7, about 22 percent of one core, reading the card directly. The model is CC BY-NC-SA 4.0, so MaiPai Local needs its own. `host/`: `OpenWakeWordEngine` from the pinned `maipai_bot_host`. The phrase and its cost on the daemon stream are unknown here.
 - **Build.** 1. Train or choose a wake model we may ship. 2. Score on the daemon stream so the card is never released. 3. Log near misses (0.2 up to the threshold) for tuning. 4. After a hit, acknowledge within 0.5 s (a perk move and a listening cue) and open the session.
 - **Prove.** `bash scripts/verify.sh robot-wake` (T3). A speaker 1 m and 3 m away plays 20 recorded wake phrases, then 30 minutes of television speech. Pass: at least 18 of 20 detected, at most 1 false wake in 30 minutes, median phrase end to acknowledgement at most 0.5 s, the listener at most 25 percent of one core. A T2 run of the same clips runs in the test suite beside `host/tests/test_kws_real_model.py`.
 - **Hardware risks.** The robot's own voice can trigger it: `host/` drains capture for 450 ms after playback. A wake from sleep takes 10 to 17 s on stock, so the session must be warm (P12).
@@ -146,7 +146,7 @@ Recommended: build route A first as the measuring stick, then route B entry by e
 - **Match.** W01, W03, W09, U05, U06, U11. Wake: neutral over distance times 0.02 s, tone, 20 degree roll and back. Sleep: tone, 2 s move, 2 s wait, motors off. Stock wake to talking: 10 to 17 s.
 - **Keep (ours).** X03 quiet start, X04 soft wake, X05 sleep after 10 quiet minutes.
 - **Today.** `host/` never calls the daemon sleep move. Its sleep is a lowered head with the motors on.
-- **Build.** 1. Use the daemon's `wake_up` and `goto_sleep`, so asleep means motors off. 2. Keep the host process and the models warm while asleep, so a wake needs no app start. 3. Show a connecting state. 4. Decide the tones: silent wake (Spark) or stock.
+- **Build.** 1. Use the daemon's `wake_up` and `goto_sleep`, so asleep means motors off. 2. Keep the host process and the models warm while asleep, so a wake needs no app start. 3. Show a connecting state. 4. Decide the tones: silent wake (MaiPai Agent) or stock.
 - **Prove.** `bash scripts/verify.sh robot-wake-sleep`, five cycles. Pass each: head above the sleep test (pitch under 0.3 or z over -0.03) within 3 s of the wake, the ready signal within 5 s, exactly one ready cue; after sleep, pitch over 0.3 and z under -0.03 and `motor_control_mode` "disabled" within 8 s.
 - **Hardware risks.** The stock tone plays at head lift and sounds like "ready" 12 s early. The sleep tone is 3.6 s long. The clock can jump at boot.
 
@@ -162,8 +162,8 @@ Recommended: build route A first as the measuring stick, then route B entry by e
 
 - **Match.** K01 to K03, C22, C42. One picture per tool call, sent as its own message. Face tracking in the daemon: 320 pixel frames, at most 10 a second, largest face then nearest, nose aim, 15 percent every 20 ms, 2 s to give up.
 - **Today.** `host/` turns on the daemon tracker when a face is present. `H/vision/capture.py` has no caller.
-- **Build.** 1. Wire the capture as the `camera` tool. 2. Log every request and result (Spark lesson 7). 3. Pause tracking while speaking, as stock does.
-- **Prove.** `bash scripts/verify.sh robot-camera`. Ten captures: each decodes as JPEG, is over 10 KB and takes at most 0.3 s (Spark measured about 21 KB in 0.05 s). With a printed face at 1 m: `face_target.detected` true within 2 s, and after the face moves 20 degrees the head is within 5 degrees in 1 s.
+- **Build.** 1. Wire the capture as the `camera` tool. 2. Log every request and result (MaiPai Agent lesson 7). 3. Pause tracking while speaking, as stock does.
+- **Prove.** `bash scripts/verify.sh robot-camera`. Ten captures: each decodes as JPEG, is over 10 KB and takes at most 0.3 s (MaiPai Agent measured about 21 KB in 0.05 s). With a printed face at 1 m: `face_target.detected` true within 2 s, and after the face moves 20 degrees the head is within 5 degrees in 1 s.
 - **Hardware risks.** "No frame available" means the stream is not up yet, not a camera fault. The autofocus driver logs errors at every boot.
 
 ### P15 Eyes board (medium)
@@ -180,12 +180,12 @@ Recommended: build route A first as the measuring stick, then route B entry by e
 - **Today.** `H/presence/touch.py` (0.4 rad, off by default) and a knock detector that is on whenever the offline ladder exists.
 - **Build.** 1. Use Pollen's method and numbers for the antennas. 2. Turn the knock off until it passes the motion test below.
 - **Prove.** `bash scripts/verify.sh robot-touch`. Part 1: 10 minutes of scripted motion (wake, sleep, five emotions, two dances) with nobody near. Pass: zero touch and zero knock events. Part 2: a person pushes each antenna ten times. Pass: at least 18 of 20 seen within 0.5 s.
-- **Hardware risks.** The robot's own moves jolt the motion sensor. This is why knock-to-sleep was removed from Spark the day it was built.
+- **Hardware risks.** The robot's own moves jolt the motion sensor. This is why knock-to-sleep was removed from MaiPai Agent the day it was built.
 
 ### P17 Boot to ready (small)
 
 - **Match.** B01, B03, B04. Stock boots in 18.7 s and stays asleep. Ours: X02 boot to chat, optional.
-- **Today.** Spark uses cron. `host/` is the daemon's startup app and starts at the first wake.
+- **Today.** MaiPai Agent uses cron. `host/` is the daemon's startup app and starts at the first wake.
 - **Build.** 1. One setting: stay asleep (stock) or wake at boot. 2. No cron: the daemon starts the host. 3. Volume applied before the first sound.
 - **Prove.** `bash scripts/verify.sh robot-boot` after a reboot the owner allows. Pass: the host logs "ready" at most 45 s after power-on by `/proc/uptime`, the volume equals the setting, no speech, at most one cue.
 - **Hardware risks.** The clock jump. Wi-Fi join time adds to the 18.7 s.
@@ -329,8 +329,8 @@ These entries match the second-pass sections of the experience map and the [soun
 ### P27 Installed libraries, models and tools (small)
 
 - **Match.** IL01 to IL61. Three models, two Python environments, the system media stack, 18 tools.
-- **Build.** 1. `scripts/robot-inventory.sh`, read only: list both environments' packages, every model file with size and hash, the system package versions in the map, and the tool list from the app's tool folder. 2. Keep the output in the repo as a fixture. 3. Compare at each visit, as `scripts/robot-drift.sh` does for Spark.
-- **Prove.** `bash scripts/verify.sh robot-inventory`. Pass: the output equals the fixture, or the difference is printed line by line. A changed conversation app version fails it, which warns us before Spark's journal patterns break (code review finding 29).
+- **Build.** 1. `scripts/robot-inventory.sh`, read only: list both environments' packages, every model file with size and hash, the system package versions in the map, and the tool list from the app's tool folder. 2. Keep the output in the repo as a fixture. 3. Compare at each visit, as `scripts/robot-drift.sh` does for MaiPai Agent.
+- **Prove.** `bash scripts/verify.sh robot-inventory`. Pass: the output equals the fixture, or the difference is printed line by line. A changed conversation app version fails it, which warns us before MaiPai Agent's journal patterns break (code review finding 29).
 - **Hardware risks.** None. Every SSH login starts the user audio services (AU12): keep visits few until P25 settles that.
 
 ### P28 Personality and character (medium)
@@ -379,7 +379,7 @@ Step 1 is the fastest way to a robot the owner can talk to with no cloud. Step 2
 ## Questions only the owner can answer
 
 - Wake word while awake: every turn (today's `host/`), or only from sleep with an open session after it (recommended)?
-- The wake tone: silent (Spark) or stock?
+- The wake tone: silent (MaiPai Agent) or stock?
 - Emotion sounds: keep chat silent like stock, or play the 85 shipped sounds?
-- Boot: stay asleep like stock, or wake at boot like Spark?
+- Boot: stay asleep like stock, or wake at boot like MaiPai Agent?
 - Route A: may the hub run a server for Pollen's unchanged app as an interim step?

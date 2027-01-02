@@ -14,7 +14,7 @@ The stock robot holds 111 sound files: 6 system sounds, 85 emotion sounds and 20
 - **Overlap with speech.** The speaker device is an ALSA mixer (`dmix`), so a sound and the voice can play together. Whether the daemon's player queues or mixes two sounds: not tested.
 - **Repeats and cooldowns.** None were found. `POST /api/media/stop_sound` stops a sound.
 - **Short names.** `SDK/` and `APP/` are Pollen's packages on the robot, `kit` is `spark/kit_service.py` and `H/` is `host/maipai_body/`, as in the [experience map](experience-map.md). U03 and similar IDs point at rows there.
-- **MaiPai column.** MATCHES, DIFFERS, MISSING or MUTED BY US, for Spark and for `host/`.
+- **MaiPai column.** MATCHES, DIFFERS, MISSING or MUTED BY US, for MaiPai Agent and for `host/`.
 
 ## System sounds
 
@@ -22,9 +22,9 @@ Path: `SDK/assets/`. All are WAV, 44.1 kHz, stereo.
 
 | File | Format | Length | Mean | Peak | What it is | When it plays | Who plays it | MaiPai |
 |---|---|---|---|---|---|---|---|---|
-| `wake_up.wav` | 16-bit | 0.41 s | -21.1 | -12.0 | The wake tone, called a loud "toudoum" in `docs/dev/spark/design-lessons.md`. Not listened to for this catalog | 1. The wake move, after the head reaches neutral. 2. An antenna push while the robot is awake with no app, as an acknowledgement. Not at power on | The daemon backend (`SDK/daemon/backend/abstract.py:1207`, `SDK/daemon/app/startup_app.py:252`) and the SDK wake call an app makes (`SDK/reachy_mini.py:733`) | Spark: MUTED BY US. The file on the robot is now silence, measured at -91 dB (`kit:344-366`). The original is kept in `~/maipai-kit/`. host: MATCHES when the daemon wakes the robot. The host's own wake path plays nothing |
-| `go_sleep.wav` | 24-bit | 3.6 s | -17.0 | -0.4 | The sleep tone. Not listened to. Its peak is about 12 dB above the wake tone | The sleep move, in both branches, even when the head is already down (U05). Likely also at shutdown, when the daemon resets to sleep (U06): not confirmed | The daemon backend (`SDK/daemon/backend/abstract.py:1253`, `:1263`) and the SDK sleep call (`SDK/reachy_mini.py:765`) | Spark: MATCHES. host: MISSING. Nothing calls the sleep move |
-| `impatient1.wav` | 16-bit | 0.9 s | -23.9 | -15.5 | A short cue with the name of an emotion. Not listened to | Only the test button: `POST /api/volume/test-sound` | The daemon (`SDK/daemon/app/routers/volume.py:102-107`). Dashboard only | Spark: MATCHES. host: MATCHES (daemon) |
+| `wake_up.wav` | 16-bit | 0.41 s | -21.1 | -12.0 | The wake tone, called a loud "toudoum" in `docs/dev/spark/design-lessons.md`. Not listened to for this catalog | 1. The wake move, after the head reaches neutral. 2. An antenna push while the robot is awake with no app, as an acknowledgement. Not at power on | The daemon backend (`SDK/daemon/backend/abstract.py:1207`, `SDK/daemon/app/startup_app.py:252`) and the SDK wake call an app makes (`SDK/reachy_mini.py:733`) | MaiPai Agent: MUTED BY US. The file on the robot is now silence, measured at -91 dB (`kit:344-366`). The original is kept in `~/maipai-kit/`. host: MATCHES when the daemon wakes the robot. The host's own wake path plays nothing |
+| `go_sleep.wav` | 24-bit | 3.6 s | -17.0 | -0.4 | The sleep tone. Not listened to. Its peak is about 12 dB above the wake tone | The sleep move, in both branches, even when the head is already down (U05). Likely also at shutdown, when the daemon resets to sleep (U06): not confirmed | The daemon backend (`SDK/daemon/backend/abstract.py:1253`, `:1263`) and the SDK sleep call (`SDK/reachy_mini.py:765`) | MaiPai Agent: MATCHES. host: MISSING. Nothing calls the sleep move |
+| `impatient1.wav` | 16-bit | 0.9 s | -23.9 | -15.5 | A short cue with the name of an emotion. Not listened to | Only the test button: `POST /api/volume/test-sound` | The daemon (`SDK/daemon/app/routers/volume.py:102-107`). Dashboard only | MaiPai Agent: MATCHES. host: MATCHES (daemon) |
 | `count.wav` | 16-bit | 0.66 s | -22.9 | -12.8 | Unknown. Not listened to | Never. No code names this file | Nobody | Not applicable |
 | `dance1.wav` | 16-bit | 0.99 s | -13.6 | -4.5 | Unknown. Not listened to. The loudest system file by mean level | Never. No code names this file | Nobody | Not applicable |
 | `confused1.wav` | 24-bit | 5.71 s | -28.9 | -15.6 | Unknown. Not listened to. The same length as the `confused1` emotion sound | Never. No code names this file | Nobody | Not applicable |
@@ -35,18 +35,18 @@ The stock robot has no sound for any of these. Each is a row with no file and no
 
 | Moment | Stock | MaiPai |
 |---|---|---|
-| Power on, boot finished | None | Spark: none. host: none |
-| Listening started, or "I heard you" | None | Spark: none (an eye blink). host: none (a move) |
+| Power on, boot finished | None | MaiPai Agent: none. host: none |
+| Listening started, or "I heard you" | None | MaiPai Agent: none (an eye blink). host: none (a move) |
 | Thinking | None | None |
-| Ready to talk after a wake | None | Spark: ADDED, `ready.wav` |
-| Connecting | None | Spark: ADDED, `getting-ready.wav` |
-| Error, lost connection, reconnected | None | Spark: none. host: ADDED, spoken clips, not proven on a robot |
+| Ready to talk after a wake | None | MaiPai Agent: ADDED, `ready.wav` |
+| Connecting | None | MaiPai Agent: ADDED, `getting-ready.wav` |
+| Error, lost connection, reconnected | None | MaiPai Agent: none. host: ADDED, spoken clips, not proven on a robot |
 | Wi-Fi joined, hotspot started | None | None |
 | Low battery, overheating | None | host: ADDED, spoken lines, not proven |
 | Camera picture taken | None | None |
 | Shutdown, apart from the sleep tone | None | None |
 
-## Spark cues (ours)
+## MaiPai Agent cues (ours)
 
 Path: `~/maipai-kit/sounds/`. Written once by `kit:325-341`. WAV, 22.05 kHz, mono, 16-bit.
 
@@ -63,9 +63,9 @@ Path: `~/.cache/huggingface/hub/datasets--pollen-robotics--reachy-mini-emotions-
 
 **Silent in chat (U03).** The conversation app plays the same moves frame by frame and never plays the file. So every row below is audible from the dashboard and silent in a conversation. The one exception is `write-tag`, which the app plays itself when it writes an NFC tag (`APP/rfid_routes.py:741-747`).
 
-**Columns.** "Chat trigger" is the intent that picks this move first in `APP/tools/play_emotion.py:121-163`. "Pool" means the move can also come from the random pool of 47 (idle actions and unknown requests). "Backup" means it is picked only if the first move of an intent is missing. "None" means the conversation cannot reach it through the intent table or the pool. The gesture model may still pick it: its label list was not read. The Spark column is the eye color family the kit shows (`kit:77-103`). The host column says whether `H/moves/pins.json` pins the move. The host plays no sound for any of them.
+**Columns.** "Chat trigger" is the intent that picks this move first in `APP/tools/play_emotion.py:121-163`. "Pool" means the move can also come from the random pool of 47 (idle actions and unknown requests). "Backup" means it is picked only if the first move of an intent is missing. "None" means the conversation cannot reach it through the intent table or the pool. The gesture model may still pick it: its label list was not read. The MaiPai Agent column is the eye color family the kit shows (`kit:77-103`). The host column says whether `H/moves/pins.json` pins the move. The host plays no sound for any of them.
 
-| File | Length | Mean | Peak | Chat trigger (silent) | Spark eyes | host move |
+| File | Length | Mean | Peak | Chat trigger (silent) | MaiPai Agent eyes | host move |
 |---|---|---|---|---|---|---|
 | `amazed1.ogg` | 3.48 s | -27.0 | -17.3 | First pick for: amazed. Pool | surprised | Pinned |
 | `anxiety1.ogg` | 7.25 s | -26.9 | -16.3 | First pick for: anxious. Pool | scared | Pinned |
@@ -167,26 +167,26 @@ Path: `~/.cache/huggingface/hub/datasets--Anne-Charlotte--new-emotions/snapshots
 
 | File | Length | Mean | Peak | When it plays | MaiPai |
 |---|---|---|---|---|---|
-| `chill.ogg` | 22.08 s | -31.0 | -5.3 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `dazed.ogg` | 9.02 s | -19.0 | -11.0 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `deep-sleep.ogg` | 16.04 s | -17.5 | -0.3 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `discovering.ogg` | 4.56 s | -22.4 | -8.6 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `hanging-out.ogg` | 14.78 s | -23.6 | -9.6 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `looking-above.ogg` | 2.36 s | -23.2 | -10.7 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `looking-around.ogg` | 6.86 s | -20.5 | -11.5 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `looking-down.ogg` | 2.2 s | -22.4 | -11.1 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `looking-left.ogg` | 2.24 s | -26.5 | -10.4 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `looking-right.ogg` | 1.74 s | -21.3 | -7.7 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `mini-deep-sleep.ogg` | 16.04 s | -17.5 | -0.3 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `no-way.ogg` | 3.56 s | -29.3 | -14.0 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `nodding.ogg` | 2.18 s | -20.3 | -10.4 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `pick-a-boo.ogg` | 3.38 s | -28.1 | -10.7 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `surprise.ogg` | 1.44 s | -21.8 | -9.1 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `toc-toc-toc.ogg` | 13.44 s | -46.5 | -12.9 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `toc-toc.ogg` | 13.44 s | -46.5 | -12.9 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `wake-me-up.ogg` | 16.78 s | -23.4 | -7.2 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `wake-mini-up.ogg` | 15.72 s | -24.3 | -8.8 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
-| `whistling.ogg` | 2.32 s | -25.4 | -13.6 | Only when a client asks the daemon to play this dataset's move | Spark: MATCHES. host: MISSING |
+| `chill.ogg` | 22.08 s | -31.0 | -5.3 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `dazed.ogg` | 9.02 s | -19.0 | -11.0 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `deep-sleep.ogg` | 16.04 s | -17.5 | -0.3 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `discovering.ogg` | 4.56 s | -22.4 | -8.6 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `hanging-out.ogg` | 14.78 s | -23.6 | -9.6 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `looking-above.ogg` | 2.36 s | -23.2 | -10.7 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `looking-around.ogg` | 6.86 s | -20.5 | -11.5 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `looking-down.ogg` | 2.2 s | -22.4 | -11.1 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `looking-left.ogg` | 2.24 s | -26.5 | -10.4 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `looking-right.ogg` | 1.74 s | -21.3 | -7.7 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `mini-deep-sleep.ogg` | 16.04 s | -17.5 | -0.3 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `no-way.ogg` | 3.56 s | -29.3 | -14.0 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `nodding.ogg` | 2.18 s | -20.3 | -10.4 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `pick-a-boo.ogg` | 3.38 s | -28.1 | -10.7 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `surprise.ogg` | 1.44 s | -21.8 | -9.1 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `toc-toc-toc.ogg` | 13.44 s | -46.5 | -12.9 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `toc-toc.ogg` | 13.44 s | -46.5 | -12.9 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `wake-me-up.ogg` | 16.78 s | -23.4 | -7.2 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `wake-mini-up.ogg` | 15.72 s | -24.3 | -8.8 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
+| `whistling.ogg` | 2.32 s | -25.4 | -13.6 | Only when a client asks the daemon to play this dataset's move | MaiPai Agent: MATCHES. host: MISSING |
 
 ## Sounds inside the voice
 
@@ -198,7 +198,7 @@ The reply audio from the speech service is 16 kHz mono speech. Sighs, laughs, wh
 
 ## Triggers without a file, and files without a trigger
 
-**A trigger whose file is missing:** none found. The wake tone is the nearest case: the trigger fires and the file is silent on this robot, because Spark replaced it.
+**A trigger whose file is missing:** none found. The wake tone is the nearest case: the trigger fires and the file is silent on this robot, because MaiPai Agent replaced it.
 
 **Moves that play with no sound file:** `switch-personality` and `waiting`.
 

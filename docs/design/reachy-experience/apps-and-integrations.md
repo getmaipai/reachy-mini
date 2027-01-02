@@ -7,7 +7,7 @@ summary: "Preserve Pollen's app system, give robot apps exclusive control, and p
 
 Keep store apps installable and integrations in Home; suspend MaiPai while an app owns the robot.
 
-> **Not available yet.** This MaiPai Local design is unbuilt and untested on a robot. Spark remains the working product.
+> **Not available yet.** This MaiPai Local design is unbuilt and untested on a robot. MaiPai Agent remains the working product.
 
 
 ## One classification rule

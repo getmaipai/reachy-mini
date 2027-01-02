@@ -5,7 +5,7 @@ audience: developer
 ---
 Resource limits and behavior timings below are proposals requiring robot measurements.
 
-> **Not available yet.** This MaiPai Local design is unbuilt and untested on a robot. Spark remains the working product.
+> **Not available yet.** This MaiPai Local design is unbuilt and untested on a robot. MaiPai Agent remains the working product.
 
 See [evidence, model placement, and tradeoffs](attention-placement.md) for documented platform facts and the proposed inference split.
 

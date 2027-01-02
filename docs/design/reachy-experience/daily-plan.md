@@ -7,7 +7,7 @@ audience: developer
 
 Forty-one Reachy slices (the number 40 is unused) and eleven Home-track slices, each one day, one deploy command and a proof of five minutes or less. The robot runs the body only. Stock stays the baseline, Local Mini and Own come quickly, and Home carries full parity, built mostly in the Home repo.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../../dev/agent/index.md).
 
 This plan replaces the build order in the [build and prove plan](build-and-prove-plan.md) and folds in the [lessons learned](lessons-learned.md), [Pollen's local post](pollen-local-blog-guidance.md), the [Microduck comparison](microduck-comparison.md) and the [prior art](prior-art.md). Status per behavior lives in the [parity scoreboard](parity-scoreboard.md). Short names: `H/` is `host/maipai_body/`; `BH/` is commons `bot-host/src/maipai_bot_host/`; `HOME/` is the `home` repo; ids such as C04 are [experience map](experience-map.md) rows, `CR-n` [code review](code-review.md) findings, `AU6` or `L-MD-46` lesson keys, `MDnn` Microduck items, `Rn` rows of Pollen's guidance table; `Hn` are Home-track slices and `Cn` proposals to the bot-host team.
 
@@ -26,7 +26,7 @@ Four products for one body, chosen on the dashboard. What separates them is the 
 
 | # | Question | Decision | Why | Undo |
 |---|---|---|---|---|
-| 1 | Wake word while awake | Only from sleep; the session stays open after a wake, as stock does | C01; Spark already works this way | Host setting `session.wake_every_turn` (slice 32) |
+| 1 | Wake word while awake | Only from sleep; the session stays open after a wake, as stock does | C01; MaiPai Agent already works this way | Host setting `session.wake_every_turn` (slice 32) |
 | 2 | Wake tone | Pollen's tone plays again; our ready chime stays | Parity (T01, W01); the mute edits Pollen's file through hard links (CR-5, CR-26) | `bash scripts/spark-deploy.sh --rollback` |
 | 3 | Emotion sounds in chat | Silent, as stock (U03); sound with the move is an option, off | Parity first | Host setting (slice 30) |
 | 4 | Boot | Asleep and silent (B03); boot to chat stays a setting | Parity; removes the crash re-wake (CR-35) | `KIT_BOOT_TO_CHAT=1` |
@@ -36,8 +36,8 @@ Four products for one body, chosen on the dashboard. What separates them is the 
 | 8 | Own | bot-host's existing Own mode (`apply_own` in `BH/brain_setup/modes.py`) driving our host on the nearby computer | It exists; the body half is the work | Brain switch |
 | 9 | Home | The brain half of the stock product layer is built in the Home repo (H1 to H10); Reachy builds the body half and consumes it | Owner: full parity is Home's job | none needed |
 | 10 | Safe fallback | If the chosen brain is down or lost, the robot plays a canned clip, shows it on the eyes and keeps looking; it never moves to Stock on its own. Automatic fallback is an opt-in box, off | Privacy (org PRIVACY.md) | Tick the box |
-| 11 | Auto-sleep and greeting | Keep 10 quiet minutes (X05) and the quiet start (X03) | Owner choices in Spark; DL-9 | `KIT_AUTO_SLEEP_MIN`; profile greeting |
-| 12 | Wake word model | Measure bot-host's sherpa-onnx spotter against the Stack's `hey-maipai-v2` head; ship the better | The Spark model is non-commercial (WK4) | The Spark model stays until slice 24 passes |
+| 11 | Auto-sleep and greeting | Keep 10 quiet minutes (X05) and the quiet start (X03) | Owner choices in MaiPai Agent; DL-9 | `KIT_AUTO_SLEEP_MIN`; profile greeting |
+| 12 | Wake word model | Measure bot-host's sherpa-onnx spotter against the Stack's `hey-maipai-v2` head; ship the better | The MaiPai Agent model is non-commercial (WK4) | The MaiPai Agent model stays until slice 24 passes |
 | 13 | Root on the robot | One root-owned helper with fixed subcommands replaces the broad `NOPASSWD` grant | Our temporary grant (SP3) | The owner approves a new helper version |
 | 14 | Commons work | Shared pieces are built once in commons with a capability name from the commons registry; the stream that owns bot-host goes first, and ours go to it as proposals. We edit no commons file | Org rule: one definition, one place | none needed |
 | 15 | Pins | Pin bot-host by commit hash with the tag in a comment on the same line, as `host/pyproject.toml:10` already does | The bot-host team's rule; C13 is resolved: the template's `AGENTS.md` changes to this form (commons-first session) | none needed |
@@ -95,7 +95,7 @@ Lines of Python on StackChan's `origin/main` and in this worktree, against bot-h
 | Signed host updates and release scripts | `host_update.py`, `host_release.py` | same, plus `scripts/*release*.sh` | `BH/host_update.py`, `bot-template/files/scripts/` | Hoist from Reachy | C10 | 42 |
 | Health document, heat and battery readers | `health.py` | `H/health.py` | `BH/health.py` | Phase 3 or C11 | C11 | 28 |
 
-**Reachy-only, and why.** The Spark kit and its evolution, the body agent (`spark/`): it drives Pollen's daemon and app. The Reachy Eyes board driver: a USB board only Reachy carries. Antenna touch numbers. The `nft` apply step on Pollen's image (the rules come from the shared allow-list). Pointing Pollen's app at a local front (slice 12) and the interim front itself.
+**Reachy-only, and why.** The MaiPai Agent kit and its evolution, the body agent (`spark/`): it drives Pollen's daemon and app. The Reachy Eyes board driver: a USB board only Reachy carries. Antenna touch numbers. The `nft` apply step on Pollen's image (the rules come from the shared allow-list). Pointing Pollen's app at a local front (slice 12) and the interim front itself.
 
 ## Shared features and who can use them
 
@@ -195,8 +195,8 @@ Defaults follow `recommended_choice()` in the catalog, one tier lower without a 
 |---|---|---|---|
 | Pollen's daemon, Bluetooth and power-switch services | Stock body | 202 MB and 16 percent of one core asleep; 34 MB; 25 MB (2026-12-09) | Stock, watched |
 | Pollen's conversation app | Stock, only under Stock and the interim Local Mini | not measured awake | Stock, watched |
-| Body agent (today the Spark kit): eyes, clips, cues, volume hold, watchdogs, the robot API | Body | 27 MB | 48 MB, 5 percent of one core |
-| Wake listener with an energy gate | Always-on wake | 64 MB, 21.6 percent of one core (Spark); about 15 ms per 80 ms frame (Pollen's wake PR, L-01-42) | 80 MB, 25 percent |
+| Body agent (today the MaiPai Agent kit): eyes, clips, cues, volume hold, watchdogs, the robot API | Body | 27 MB | 48 MB, 5 percent of one core |
+| Wake listener with an energy gate | Always-on wake | 64 MB, 21.6 percent of one core (MaiPai Agent); about 15 ms per 80 ms frame (Pollen's wake PR, L-01-42) | 80 MB, 25 percent |
 | Voice detection | Only if slice 9 measures it necessary | Silero about 2 ms per 32 ms chunk (stock doc) | 20 MB, 7 percent, else none |
 | Clip pack | Canned lines | about 20 clips of 16 kHz mono | 5 MB on disk |
 | Total of ours | | about 91 MB | 128 MB, 30 percent of one core over 60 s, 5 MB; the guard fails above it |
@@ -225,7 +225,7 @@ PASS mini-talk slice=17 brain=mini target=spark sha=4ab0451 at=2026-12-14T15:02Z
 
 Fields: verdict, mode, slice, brain (`stock`, `mini`, `own`, `home`, `none`), target (`spark`, `host`, `server`, `offline`), sha, UTC time, measured values, thresholds. Timing is monotonic. A FAIL names the first failed value.
 
-**Spark and the options.** Spark runs beside Pollen's app, so its behaviors (wake, volume hold, chime, eyes, auto-sleep, clips) serve Stock and the interim Local Mini. Own and Home run our host on the computer; the body agent keeps the robot-resident parts and the host does the rest.
+**MaiPai Agent and the options.** MaiPai Agent runs beside Pollen's app, so its behaviors (wake, volume hold, chime, eyes, auto-sleep, clips) serve Stock and the interim Local Mini. Own and Home run our host on the computer; the body agent keeps the robot-resident parts and the host does the rest.
 
 ## Slice 1: proofs anyone can run
 
@@ -238,7 +238,7 @@ Fields: verdict, mode, slice, brain (`stock`, `mini`, `own`, `home`, `none`), ta
 - **Proof.** `bash scripts/verify.sh robot`: `PASS robot ... daemon=1.16.0 loop_hz>=48`; `bash scripts/parity-count.sh --check`: `PASS parity-count stock=116 mini=48 own=48 home=48 total=138`.
 - **Risks.** AU12: one SSH session per run.
 
-## Slice 2: Spark deploys with a stamp, tests and rollback
+## Slice 2: MaiPai Agent deploys with a stamp, tests and rollback
 
 - **Day 1, lane 2. Half:** body (Reachy-only). **Who:** API worker. **Parallel:** 1, 3, 4.
 - **Owner sees.** Every deploy says which commit runs; a bad one is undone in one command.
@@ -288,7 +288,7 @@ Fields: verdict, mode, slice, brain (`stock`, `mini`, `own`, `home`, `none`), ta
 - **Owner sees.** Remote management works with one narrow root helper and no password; the broad password-free grant is gone, removed as the last step of this slice and not earlier.
 - **Closes.** SP3; P27; the `robot-inventory` proof for every body MATCH row.
 - **Files.** `spark/system/maipai-system`, `spark/system/90-root-helper.sh`, `scripts/robot/inventory.sh`, `host/tests/fixtures/robot-inventory.txt`, `scripts/verify-robot-root.sh`, `scripts/verify-robot-inventory.sh`.
-- **Build.** Helper subcommands `firewall-reload`, `egress open <minutes>|close`, `journal`, `units-reload`, `reboot`; `sudoers.d/maipai` allows only that path, `visudo -c`. The broad grant `/etc/sudoers.d/pollen-nopasswd` stays in place (owner decision, 2026-12-10) while the helper is installed through it, and until remote management is proven with the helper alone: every Spark hook's `apply` and `undo`, a deploy and a rollback, run with `sudo` for the helper only, no password and no owner action. Only then, as the last step, remove the grant (`visudo -c` first, the file kept as `/root/pollen-nopasswd.removed`); inventory of both Python environments, model hashes and versions.
+- **Build.** Helper subcommands `firewall-reload`, `egress open <minutes>|close`, `journal`, `units-reload`, `reboot`; `sudoers.d/maipai` allows only that path, `visudo -c`. The broad grant `/etc/sudoers.d/pollen-nopasswd` stays in place (owner decision, 2026-12-10) while the helper is installed through it, and until remote management is proven with the helper alone: every MaiPai Agent hook's `apply` and `undo`, a deploy and a rollback, run with `sudo` for the helper only, no password and no owner action. Only then, as the last step, remove the grant (`visudo -c` first, the file kept as `/root/pollen-nopasswd.removed`); inventory of both Python environments, model hashes and versions.
 - **Deploy.** `bash scripts/spark-deploy.sh`. **Rollback.** Before the last step: `bash scripts/spark-deploy.sh --undo 90-root-helper`. After it, the same day only: the helper's `restore-grant` subcommand puts the file back from `/root/pollen-nopasswd.removed`; the next helper version drops that subcommand. A new root need is a helper version the owner approves.
 - **Proof.** `robot-root`: first `remote_manage=ok` (deploy, rollback and every hook run with the helper alone, the grant still present but unused: `sudo -n -l` lists the helper and the proof runs with the broad grant moved aside for the run), then after removal `PASS ... sudo_any=denied helper=ok remote_manage=ok`; `robot-inventory`: `PASS ... diff_lines=0`.
 - **Risks.** Every earlier hook's `apply` runs through the helper first.
@@ -637,11 +637,11 @@ Slice 40 was merged into slice 22 (its Home-voice run); the number stays unused 
 
 ## Calendar view
 
-Four Reachy lanes plus the Home track; gated slices start the day their tag or Home slice lands, and a lane with nothing ungated re-runs proofs or takes Spark's low findings. The headline is the Home parity count (of 118); the Mini basics count is of 81. Stock holds 120 of 120 from day 3; Own reaches 58 on day 6 and then follows the user's stack.
+Four Reachy lanes plus the Home track; gated slices start the day their tag or Home slice lands, and a lane with nothing ungated re-runs proofs or takes MaiPai Agent's low findings. The headline is the Home parity count (of 118); the Mini basics count is of 81. Stock holds 120 of 120 from day 3; Own reaches 58 on day 6 and then follows the user's stack.
 
 | Day | L1 | L2 | L3 | L4 | Home track | Deployed tonight | Home parity | Mini basics |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 1 | 2 | 3 | 4 | Overlap check; H1 to H10 and C1 to C12 sent | Stamped Spark, telemetry off, ports closed | 48 | 48 |
+| 1 | 1 | 2 | 3 | 4 | Overlap check; H1 to H10 and C1 to C12 sent | Stamped MaiPai Agent, telemetry off, ports closed | 48 | 48 |
 | 2 | 6 | 5 | 7 | 8 | none | Root helper, volume held, Mini installed, persistent logs | 48 | 48 |
 | 3 | 9 | 11 | 10 | 12 | H1 | Stock tone and silent boot, app endpoint switch | 52 | 52 |
 | 4 | 13 | 14 | 15 | 16 | H2 | Egress by endpoint, body agent | 51 | 51 |

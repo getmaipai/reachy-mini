@@ -26,7 +26,7 @@ Stock means the robot behaves as Pollen ships it. Select `stock` with `~/maipai-
 | Inbound firewall rules and reboot reload (`spark/system/20-ports.sh:1-70`) | nftables state and crontab | Hook undo removes table, cron entry and confirmation. |
 | Closed outbound firewall mode (`spark/system/50-egress.sh:1-88`) | nftables state and crontab | Hook undo removes table and cron entry. Stock default itself creates no drop rule. |
 | Link watchdog reconnect/fallback (`spark/link_watchdog.py`; `spark/kit_service.py:848-`) | Runtime and optional `kit.env` settings | Stop kit; unset `KIT_LINK_WATCHDOG` and fallback settings if desired. |
-| Local Mini front/tunnel (`spark/route-a/serve.sh:1-`) | Runtime processes and app endpoint | Select Stock, then stop `serve.sh`; brain-mode selection only governs Spark body extras. |
+| Local Mini front/tunnel (`spark/route-a/serve.sh:1-`) | Runtime processes and app endpoint | Select Stock, then stop `serve.sh`; brain-mode selection only governs MaiPai Agent body extras. |
 
 The mode switch can restore files only when the pre-kit originals were saved. Existing robots whose original profile, crontab, or NetworkManager profile values were not captured may need a Pollen reinstall or manual restoration. The robot-side effect of this change has not been verified; deployment and SSH writes are intentionally excluded from this task.
 
@@ -35,9 +35,9 @@ The mode switch can restore files only when the pre-kit originals were saved. Ex
 | Mode | Kit runs? |
 |---|---|
 | Stock | No |
-| Spark with hosted brain | Yes, while this selectable mode exists |
+| MaiPai Agent with hosted brain | Yes, while this selectable mode exists |
 | Local Mini | Yes |
 | Own | Yes |
 | Home | Yes |
 
-Owner decision needed: should hosted brain with the kit on remain selectable? If yes, expose it as a fifth named mode; if no, remove Spark-specific hosted-brain slices such as Q1 and SC8.
+Owner decision needed: should hosted brain with the kit on remain selectable? If yes, expose it as a fifth named mode; if no, remove MaiPai Agent-specific hosted-brain slices such as Q1 and SC8.

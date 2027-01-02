@@ -113,7 +113,7 @@ Evidence labels: read-in-code, read-in-docs, claimed, measured (with who), unkno
 
 - Hey Reachy (model card in the table): 200 KB head on openWakeWord 0.5.1 feature models, 80 ms frames, threshold 0.7. License CC BY-NC-SA 4.0, because some training data is non-commercial. Measured by the author on 72 TTS clips from voices unseen in training: caught 82 percent clean, 60 percent at 10 dB noise, 33 percent at 3 dB, 74 percent with room echo, 49 percent far with echo and noise. Near-miss phrases 4 of 96 false; 10 minutes of conversation 0; the 11-hour validation set 0.18 false wakes per hour; real Reachy microphone recordings of the author 8 of 10 caught, 0 of 4 near misses. An energy gate cut CPU on a Pi 5 from 15.7 ms to 0.03 ms per frame in a quiet room (claimed, same author). "hey reechy" spelling matters because the speech synthesizer mispronounces "reachy".
 - andyjmorgan (Apache-2.0): "reechy", 98.15 percent accuracy, 97.5 percent recall, 0.53 false wakes per hour on openWakeWord's validation features; a single word beat multi-word phrases (88.95 percent for four words); noise augmentation lowered the score. Both are measured on synthetic or clean sets, not a living room with a television.
-- Spark already uses 80 ms frames at 0.7 and about 22 percent of one core on the CM4 (plan P04). The energy gate is the cheap win.
+- MaiPai Agent already uses 80 ms frames at 0.7 and about 22 percent of one core on the CM4 (plan P04). The energy gate is the cheap win.
 
 ## qdrant-labs/reachy-edge-memory
 
@@ -135,7 +135,7 @@ Apache-2.0, 4 stars, updated 2026-10-14. Memory and people lookups run inside th
 | Object detection | YOLO26n | about 0.6 s a frame on two of four cores | claimed, qdrant demo |
 | Object detection, other CPU | YOLOv8n, 30 fps on an RDK X5 BPU (not a CM4) | 63 ms AI delay | claimed, vishal7439 |
 | Wake word | openWakeWord 200 KB head | 15.7 ms per 80 ms frame on a Pi 5; 0.03 ms with energy gate | claimed, Hey Reachy author |
-| Wake word, Spark today | openWakeWord | about 22 percent of one core, CM4 | read-in-docs, our plan P04 |
+| Wake word, MaiPai Agent today | openWakeWord | about 22 percent of one core, CM4 | read-in-docs, our plan P04 |
 | Cry and sound events | YAMNet ONNX, 1 s window | unknown on any small CPU | unknown |
 | Speech to text, Pi 3B | Vosk small English, 50 MB | 2 to 4 s per short command | claimed, reachy-echo |
 | Speech to text on robot | moonshine-tiny | no number; less accurate | claimed, qdrant demo |

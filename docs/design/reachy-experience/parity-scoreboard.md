@@ -7,7 +7,7 @@ audience: developer
 
 One row per first-pass stock behavior in the experience map (138 rows), with its status on Stock, Local Mini, Own and Home, the closing slices and where the brain half is built. Home carries full parity: 48 of 118 rows today, 118 planned by day 13. Local Mini covers the basics: 48 of 81 today.
 
-> **Not available yet.** MaiPai Local, the full local AI for Reachy Mini, is not ready and has not been tested on a robot. What runs on the robot today is [MaiPai Spark](../../dev/agent/index.md).
+> **Not available yet.** MaiPai Local, the full local AI for Reachy Mini, is not ready and has not been tested on a robot. What runs on the robot today is [MaiPai Agent](../../dev/agent/index.md).
 
 ## Counts
 
@@ -45,7 +45,7 @@ Counted on 2026-12-10 from the rows below; slice 1 adds a counter that rewrites 
 | User's stack | Depends on the endpoints the user brings; the dashboard says which of their features work |
 | N/A | We chose not to copy it (a privacy rule or an owner decision in the daily plan). Counts as done, never as MATCH |
 
-**Today** means MaiPai Spark on the robot (`spark/`), Pollen's conversation app 1.3.1 on its hosted service, daemon 1.16.0. Body rows marked MATCH were read on the robot on 2026-12-09 and 2026-12-10; slice 6 adds the script that proves the stock code is unchanged (`robot-inventory`). Body rows hold the same status on every option, because the body is the same.
+**Today** means MaiPai Agent on the robot (`spark/`), Pollen's conversation app 1.3.1 on its hosted service, daemon 1.16.0. Body rows marked MATCH were read on the robot on 2026-12-09 and 2026-12-10; slice 6 adds the script that proves the stock code is unchanged (`robot-inventory`). Body rows hold the same status on every option, because the body is the same.
 
 **Columns.** Slices gives the Local Mini slice, then the Home slice (Reachy's consumer side); body rows give one slice. Brain half lives in names the Home-track slice (H1 to H10 in the daily plan) that builds the brain side in the Home repo.
 
@@ -155,7 +155,7 @@ Counted on 2026-12-10 from the rows below; slice 1 adds a counter that rewrites 
 | L01 | Microphone path, channel 0 | ALSA dsnoop at 16 kHz | MATCH | MATCH | MATCH | MATCH | 6 | body |
 | L02 | Seven sound card values at start | app writes and verifies | MATCH | MATCH | MATCH | MATCH | 6 | body |
 | L03 | Listening pose | antennas freeze, head settles | MATCH | Not a goal | User's stack | MISSING | -; 35 | Home (H4) |
-| L04 | No "I heard you" sound | none (Spark adds an eye look) | MATCH | MATCH | MATCH | MATCH | 6 | body |
+| L04 | No "I heard you" sound | none (MaiPai Agent adds an eye look) | MATCH | MATCH | MATCH | MATCH | 6 | body |
 | L05 | Settings page mutes the microphone | page setting | MATCH | MATCH | MATCH | MATCH | 6 | body |
 | L06 | Sound direction is not used | chip angle ignored | MATCH | MATCH | MATCH | MATCH | 6 | body |
 | S01 | Speaker path with equalizer and limiter | daemon player to dmix | MATCH | MATCH | MATCH | MATCH | 6 | body |
@@ -244,13 +244,13 @@ Additions the stock robot lacks. They never count toward parity, and each can be
 |---|---|---|---|
 | Dashboard | Shared dashboard with robot state and the four-option brain switch | none | 26, 27a (both proven 2026-12-11; Stock consent: 27b, waits for the consent tag) |
 | Clips | Canned lines when the nearby computer is down or lost, played on the robot | none | 22, 25 |
-| X01 | Wake word while asleep | Spark, with a non-commercial model | 24 |
-| X02 | Boot to chat | Spark, on by default; becomes off by default | 11 |
-| X03 | Quiet start, no spoken greeting | Spark, proven five times | 21, 31 |
-| X04 | Getting-ready pulse and a ready chime from a real signal | Spark | 11, 32 |
-| X05 | Sleep after 10 quiet minutes | Spark | 18 |
-| X06 | Volume set before audio starts, held | Spark, holds only against 62 | 5 |
-| X07, X08 | Eyes: a look per state; privacy looks | Spark until the board freezes; host unproven | 14, 18 |
+| X01 | Wake word while asleep | MaiPai Agent, with a non-commercial model | 24 |
+| X02 | Boot to chat | MaiPai Agent, on by default; becomes off by default | 11 |
+| X03 | Quiet start, no spoken greeting | MaiPai Agent, proven five times | 21, 31 |
+| X04 | Getting-ready pulse and a ready chime from a real signal | MaiPai Agent | 11, 32 |
+| X05 | Sleep after 10 quiet minutes | MaiPai Agent | 18 |
+| X06 | Volume set before audio starts, held | MaiPai Agent, holds only against 62 | 5 |
+| X07, X08 | Eyes: a look per state; privacy looks | MaiPai Agent until the board freezes; host unproven | 14, 18 |
 | X09, X18 | Notice when the brain is lost; rising and falling tones | host unproven; StackChan only | 22 |
 | X10, X11, X13 | Follow-up window, thinking pose (off by default), mute phrase | host, unproven | 32 |
 | X12 | Touch acknowledgement in a session | host, off by default | 20 |

@@ -16,5 +16,5 @@ Every page and row of the Reachy dashboard was walked against the real robot in 
 | L01 | System | Host version and address describe the dashboard computer | Left: true, plain |
 | L02 | /health | "No parts are watched yet" | Left: true for the dashboard host |
 | L03 | /control | Usage analytics status takes about 5 s (the robot daemon answers slowly) | Left: the wording now says what it reads; a faster read needs a daemon change |
-| L04 | `spark/default-volume.sh` | Defaults to 85 when `KIT_VOLUME` is unset, the kit to 100 | Left: Spark change, needs the robot; reported to the owner |
+| L04 | `spark/default-volume.sh` | Defaults to 85 when `KIT_VOLUME` is unset, the kit to 100 | Left: MaiPai Agent change, needs the robot; reported to the owner |
 | L05 | Console | Shared settings page logs an invalid icon path for "phone" | Left: in commons `bot-host`, no visible effect |

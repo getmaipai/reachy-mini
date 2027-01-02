@@ -414,7 +414,7 @@ Repositories whose name or description mentions Reachy and whose README mentions
 | [tomrikert/clawbody](https://github.com/tomrikert/clawbody) | other | 2026-02-02 / 2026-03-21 | 38 | 90 KB | Give your OpenClaw AI agent a physical robot body with Reachy Mini | 1 of 5 |
 | [V4C38/spectacles-reachy-mini](https://github.com/V4C38/spectacles-reachy-mini) | mit | 2026-01-11 / 2026-10-17 | 31 | 23 MB | Snap Spectacles AR controller for the Reachy Mini robot. | 1 of 5 |
 | [PixelML/reachy-mini-mcp](https://github.com/PixelML/reachy-mini-mcp) |  | 2026-01-17 / 2026-01-17 | 21 | 270 KB | Reachy mini MCP server for The On-Device Architect | 1 of 5 |
-| [NVIDIA/spark-reachy-photo-booth](https://github.com/NVIDIA/spark-reachy-photo-booth) | apache-2.0 | 2026-01-05 / 2026-04-02 | 18 | 44 MB | Spark Reachy Photo Booth playbook | 1 of 5 |
+| [NVIDIA/spark-reachy-photo-booth](https://github.com/NVIDIA/spark-reachy-photo-booth) | apache-2.0 | 2026-01-05 / 2026-04-02 | 18 | 44 MB | DGX Spark Reachy Photo Booth playbook | 1 of 5 |
 | [gaoyang07/mossy](https://github.com/gaoyang07/mossy) |  | 2026-06-30 / 2026-12-03 | 13 | 1 MB | Official MOSS app for Reachy Mini Robot | 1 of 5 |
 | [alexey1312/reachy-mini-swift](https://github.com/alexey1312/reachy-mini-swift) | apache-2.0 | 2026-08-03 / 2026-12-09 | 6 | 169 MB | Native Swift client for the Reachy Mini robot (macOS/iPadOS/iOS). Unofficial, not affiliated with Po | 1 of 5 |
 | [chelleboyer/reachy-recognizer](https://github.com/chelleboyer/reachy-recognizer) |  | 2025-10-22 / 2025-11-17 | 4 | 80 MB |  | 1 of 5 |

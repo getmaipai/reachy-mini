@@ -86,7 +86,7 @@ S5 behaves like S0. The difference is memory: a new quiet command inside the dec
 | Other state | Rule |
 |---|---|
 | Sleep | Quiet survives sleep. The robot does not wake itself to ask. Waking by touch or wake word keeps quiet on. Sleep tones are silent because the speaker is held at zero |
-| Awake, auto-sleep timer | Unchanged: 10 quiet minutes on Spark (X05). Quiet speech does not count as activity |
+| Awake, auto-sleep timer | Unchanged: 10 quiet minutes on MaiPai Agent (X05). Quiet speech does not count as activity |
 | `call` mode | A room person can set quiet. It then also covers remote people: nobody on the call gets a spoken reply. No ask is played, because the call would carry it |
 | `call_suspected` | The ask waits. The one question the call design allows ("Is that a call I should join?") is shown by look, not by voice |
 | `playback` (TV, film, stream) | Words from a screen never start, extend or end quiet. The echo guard drops screen speech that repeats the robot's last reply |
@@ -102,7 +102,7 @@ The body is the sole authoritative state holder and enforces quiet. Home mirrors
 | Brain | Where the transcript comes from | Who matches | How the body mutes | What the brain knows |
 |---|---|---|---|---|
 | Stock | No MaiPai transcript matcher or quiet behavior | None | None | None |
-| Spark (hosted brain, kit on) | Daemon journal line | Kit body | Interrupt, stop sound, hold volume at 0 | Nothing; hosted service cannot be changed |
+| MaiPai Agent (hosted brain, kit on) | Daemon journal line | Kit body | Interrupt, stop sound, hold volume at 0 | Nothing; hosted service cannot be changed |
 | Local Mini | The hub speech stream into the body | The body, plus a brain tool `quiet.request` | Speech gate at the playback seam, volume as the fallback | A `quiet.state` message, so it stops rendering speech |
 | Own | Same as Local Mini, through the Own protocol | The body | Speech gate at the playback seam. Any brain output is dropped | The same message, which a simple brain may ignore |
 | Home | The hub speech stream | The body for hard commands, Home's model for soft requests through the tool; the body is the sole authoritative state holder | Speech gate, and Home skips text-to-speech | `quiet.state`, plus Home's own scheduled quiet hours (CR-14) feed the same check |
@@ -118,7 +118,7 @@ The kit sees the user's words in the journal after the service finishes the tran
 3. `POST /api/volume/set` with 0, then hold it at 0 with a 1 s check.
 4. Show the quiet look.
 
-What this costs on Spark with the hosted brain and kit enabled:
+What this costs on MaiPai Agent with the hosted brain and kit enabled:
 
 - **The model keeps working.** It hears every turn, replies, and its audio plays at volume 0. Cloud cost and the reply text on the page continue. The page shows the reply the person never hears.
 - **A leak window.** The hosted app already stops its voice when the owner talks over it (C04). The risk is the reply to "be quiet" itself: "Okay, I'll be quiet." The journal line comes after the final transcript, and first audio can follow in 8 to 945 ms after final transcript on 13 turns (S05; median 57 ms). First syllables can leak on the hosted brain. Set Q1's pass bar to reply cut within 500 ms of first audio in 9 of 10 runs; this path exists only if hosted brain with kit remains selectable.
@@ -128,7 +128,7 @@ What this costs on Spark with the hosted brain and kit enabled:
 - **Zero may not be silence.** The speaker mixer runs raw 0 to 60 in 1 dB steps from -60 to 0 dB (U12, AU13). 0 percent is probably -60 dB, quiet but not proven silent. Slice Q1 records it.
 - **Hearing continues.** The app streams the microphone to the hosted service the whole session (C01). Section 7.
 
-For Spark with hosted brain and kit, long quiet can use the kit sleep path, which stops the app, ends the stream and leaves the local wake listener on. The measured wake is 10 to 17 s. Make this an owner choice for stage 3, not the default.
+For MaiPai Agent with hosted brain and kit, long quiet can use the kit sleep path, which stops the app, ends the stream and leaves the local wake listener on. The measured wake is 10 to 17 s. Make this an owner choice for stage 3, not the default.
 
 ### Phrase classes
 
@@ -224,7 +224,7 @@ Options kept for later and off now: the room empties for 60 minutes and someone 
 
 | Option | How | Fit |
 |---|---|---|
-| W1 Pre-rendered soft clips | Render a small pack offline with the pack's TTS (the Spark clip pack uses KittenTTS mini, voice Bruno, 24 kHz). Post-process at build time to a breathy, low-level voice. Play through the daemon `play_sound` like every other clip | Works on all four brains, offline, with the brain down. Quality of a synthetic "whisper" is unverified |
+| W1 Pre-rendered soft clips | Render a small pack offline with the pack's TTS (the MaiPai Agent clip pack uses KittenTTS mini, voice Bruno, 24 kHz). Post-process at build time to a breathy, low-level voice. Play through the daemon `play_sound` like every other clip | Works on all four brains, offline, with the brain down. Quality of a synthetic "whisper" is unverified |
 | W2 Attenuated normal voice | The same clips at a lower level, no processing | Cheapest. A soft voice, not a whisper |
 | W3 Recorded human whisper | One person records about 8 short lines | Best sound. Needs a voice and a license. Owner choice |
 | W4 Brain text-to-speech whisper | Ask the brain's TTS for a whisper style | Not relied on. Few engines support it and Stock has none |
@@ -354,7 +354,7 @@ Rules:
 
 ### Dashboard card
 
-Host brains: a Quiet card on the host settings page (port 8051). Spark with hosted brain and kit: the Pollen page on port 7860 cannot change, so the card lives on the kit status page.
+Host brains: a Quiet card on the host settings page (port 8051). MaiPai Agent with hosted brain and kit: the Pollen page on port 7860 cannot change, so the card lives on the kit status page.
 
 | Control | Behavior |
 |---|---|
@@ -411,7 +411,7 @@ Crawl before walk. Each slice is at most one day. "Silent" means the proof runs 
 
 | # | Slice | Half | Files (expected) | Proof (silent, offline) |
 |---|---|---|---|---|
-| Q1 | **Spark body hush.** One command grammar (classes A, B, E, F only). On a match: interrupt (port 7860), stop sound, volume 0, hold at 0 with a 1 s check for a fixed 10 minutes, then restore the target. Quiet state read by `set_volume_now`, `hold_volume` and `default-volume.sh`. State file | Body (Spark kit) | `spark/quiet_core.py` (pure, injected clock), `spark/quiet_phrases.py` or a data file, a small hook in `spark/kit_service.py`, `spark/tests/test_quiet_core.py`, `spark/tests/test_quiet_kit.py`, `spark/tests/fixtures/quiet_phrases.json` | Phrase fixture (positive and negative, at least 60 lines). Fake clock: quiet ends at 600 s and the target volume returns. Fake app resets volume to 62 at 3 s and the hold fixes it by 4 s. Restart with a state file keeps quiet. Interrupt, stop-sound and volume calls arrive in order at the fake daemon |
+| Q1 | **MaiPai Agent body hush.** One command grammar (classes A, B, E, F only). On a match: interrupt (port 7860), stop sound, volume 0, hold at 0 with a 1 s check for a fixed 10 minutes, then restore the target. Quiet state read by `set_volume_now`, `hold_volume` and `default-volume.sh`. State file | Body (MaiPai Agent kit) | `spark/quiet_core.py` (pure, injected clock), `spark/quiet_phrases.py` or a data file, a small hook in `spark/kit_service.py`, `spark/tests/test_quiet_core.py`, `spark/tests/test_quiet_kit.py`, `spark/tests/fixtures/quiet_phrases.json` | Phrase fixture (positive and negative, at least 60 lines). Fake clock: quiet ends at 600 s and the target volume returns. Fake app resets volume to 62 at 3 s and the hold fixes it by 4 s. Restart with a state file keeps quiet. Interrupt, stop-sound and volume calls arrive in order at the fake daemon |
 | Q2 | **The ladder.** Stages 1 to 3, decay window, explicit durations, natural point, undo, resume, unsynced clock | Body, written to lift into commons | `spark/quiet_core.py` extended, `spark/tests/test_quiet_ladder.py`, `spark/tests/fixtures/quiet_ladder.json` | A table-driven test of event sequences against expected states. Fake wall clock jumps over the natural point. Unsynced boot holds on the saved remaining time. Corrupt file starts in S0 |
 | Q3 | **Context gate and negatives.** Speaking-or-addressed gate, echo guard, interrupt-only class, questions rejected | Body | `spark/quiet_gate.py`, `spark/tests/test_quiet_gate.py` | The Q1 negative fixture grows to 120 lines, including lyrics, third person, questions, quoted titles. Precision on negatives must be 100 percent; recall on positives at least 95 percent in the fixture |
 | Q4 | **Whisper clip pack and loudness.** Offline build script, manifest, loudness limits | Body | `scripts/build-quiet-clips.py`, `spark/clips/quiet/manifest.json`, `spark/tests/test_quiet_clips.py` | Each clip at most 2.5 s, mean level in the manifest band, hash matches. No playback needed. The 1 m level target is measured later (Q10) |
@@ -422,9 +422,9 @@ Crawl before walk. Each slice is at most one day. "Silent" means the proof runs 
 | Q9 | **Dashboard card and keys.** Status line, buttons, settings keys | Body, after the commons proposal lands | Settings page work in the host, kit status page | Settings page tests with the existing JS harness; the status line text matches fixtures |
 | Q10 | **Robot proofs, owner present.** Volume 0 silence, hush latency, leak window, whisper level, wake from sleep, antenna pose | Body | `scripts/verify-robot-quiet.sh` | The one non-silent slice. Pass: recorded level at volume 0 under -50 dB, hush latency from journal line to volume 0 measured and reported, no spoken reply to "be quiet" in 10 of 10 runs, ask level about 10 dB below speech at 1 m, wake from sleep keeps quiet |
 
-Order: Q1 first, alone, on Spark with hosted brain and kit enabled, if the owner keeps that mode. It is the smallest piece that gives the owner a real "be quiet" and it exercises the hardest integration (volume ownership). Q2 and Q3 follow so Q1's single 10-minute timer does not harden into the design. Q4 and Q5 add the ask. Q6 adds the safety paths before the ask is switched on by default. Q8 and Q9 bring the other brains and the dashboard. Q10 runs after Q1 for a first measurement and again at the end.
+Order: Q1 first, alone, on MaiPai Agent with hosted brain and kit enabled, if the owner keeps that mode. It is the smallest piece that gives the owner a real "be quiet" and it exercises the hardest integration (volume ownership). Q2 and Q3 follow so Q1's single 10-minute timer does not harden into the design. Q4 and Q5 add the ask. Q6 adds the safety paths before the ask is switched on by default. Q8 and Q9 bring the other brains and the dashboard. Q10 runs after Q1 for a first measurement and again at the end.
 
-Nothing ships as available until Q10's proof passes on a real robot. Spark changes keep `spark/` and the robot identical (`scripts/robot-drift.sh`).
+Nothing ships as available until Q10's proof passes on a real robot. MaiPai Agent changes keep `spark/` and the robot identical (`scripts/robot-drift.sh`).
 
 ### Proposals for commons `bot-host` (owned by another session; no edits here)
 

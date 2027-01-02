@@ -7,7 +7,7 @@ summary: "Budget installation peaks, shared dependencies and runtime headroom se
 
 Separate installation peaks, shared dependencies, and runtime headroom. Require measured costs, explicit cleanup, and protected Stock behavior before apps can use robot resources.
 
-> **Not available yet.** This MaiPai Local design is unbuilt and untested on a robot. Spark remains the working product.
+> **Not available yet.** This MaiPai Local design is unbuilt and untested on a robot. MaiPai Agent remains the working product.
 
 ## Evidence and scope
 

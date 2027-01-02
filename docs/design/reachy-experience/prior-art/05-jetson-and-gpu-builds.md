@@ -137,7 +137,7 @@ Thermal: no project in this cluster reports a temperature or throttle event. NVI
 
 ## FyrbyAdditive/Sparky
 
-**What it is.** Apache-2.0, one author, 117 animations, pushed 2026-07-10. A fully offline fork of NVIDIA's brevdev reference on two DGX Sparks ("magi" for speech and search, "shodan" for all LLM work) linked by 200 GbE. The robot is a Lite on USB to a bot host (a Spark, or a Mac or Linux machine on the same LAN running Sparky.app).
+**What it is.** Apache-2.0, one author, 117 animations, pushed 2026-07-10. A fully offline fork of NVIDIA's brevdev reference on two DGX Sparks ("magi" for speech and search, "shodan" for all LLM work) linked by 200 GbE. The robot is a Lite on USB to a bot host (a DGX Spark, or a Mac or Linux machine on the same LAN running Sparky.app).
 
 **Cloud-to-local swap table (README, read-in-docs).**
 
@@ -323,7 +323,7 @@ Fields: hardware and label are in the numbers column. "CM4" means the lesson app
 | L-05-47 | RISK | Daemon telemetry on by default | since 1.13 (read-in-docs) | none visible | PostHog EU heartbeat | `PUT /api/telemetry` to disable | Yes / yes, conflicts with privacy rule | P19, P20 |
 | L-05-48 | RISK | Face recognition too heavy on the CM4 | YuNet plus SFace (claimed) | CPU contention | CM4 compute | disabled; offload to hub | Yes / yes | P23 |
 | L-05-49 | BUG | Memory exhaustion on 8 GB Jetson | 223 MB free, 2 GB swap (claimed) | OOM kills | three models plus UI | 8 GB NVMe swap, 1024 context, headless saves 0.7 GB | No / hub budget idea | P24 |
-| L-05-50 | BUG | Engine overhead beyond GPU share | about 30 GB host overhead; OOM at fraction 0.65 (measured, Spark) | userspace killed at boot | simultaneous bring-up | smaller fraction, fewer seqs; budget for boot storm | No / hub budget | P20 |
+| L-05-50 | BUG | Engine overhead beyond GPU share | about 30 GB host overhead; OOM at fraction 0.65 (measured, DGX Spark) | userspace killed at boot | simultaneous bring-up | smaller fraction, fewer seqs; budget for boot storm | No / hub budget | P20 |
 | L-05-51 | BUG | Weights offloaded to CPU in unified memory | 5 GB model (read-in-docs, Thor) | very slow VLM | `device_map="auto"` | pin cuda:0, fp16 (AWS part 4) | No / hub | P14 |
 | L-05-52 | WORKAROUND | CPU-only pip wheels on Jetson; CUDA mismatch | ctranslate2 pip is CPU-only (claimed) | slow STT | wheel build | build from source, pinned wheels with SBOM | No / hub only | none |
 | L-05-53 | WORKAROUND | GPU stack version traps | CUDA 13 vs 12.9, nvJitLink, sm_120 (read-in-docs) | import errors | container versus pip libs | `unset LD_LIBRARY_PATH`, cu129 wheels | No / hub only | none |
@@ -489,7 +489,7 @@ Thermal: no project in this cluster reports a temperature or throttle event. NVI
 
 ## FyrbyAdditive/Sparky
 
-**What it is.** Apache-2.0, one author, 117 animations, pushed 2026-07-10. A fully offline fork of NVIDIA's brevdev reference on two DGX Sparks ("magi" for speech and search, "shodan" for all LLM work) linked by 200 GbE. The robot is a Lite on USB to a bot host (a Spark, or a Mac or Linux machine on the same LAN running Sparky.app).
+**What it is.** Apache-2.0, one author, 117 animations, pushed 2026-07-10. A fully offline fork of NVIDIA's brevdev reference on two DGX Sparks ("magi" for speech and search, "shodan" for all LLM work) linked by 200 GbE. The robot is a Lite on USB to a bot host (a DGX Spark, or a Mac or Linux machine on the same LAN running Sparky.app).
 
 **Cloud-to-local swap table (README, read-in-docs).**
 
@@ -675,7 +675,7 @@ Fields: hardware and label are in the numbers column. "CM4" means the lesson app
 | L-05-47 | RISK | Daemon telemetry on by default | since 1.13 (read-in-docs) | none visible | PostHog EU heartbeat | `PUT /api/telemetry` to disable | Yes / yes, conflicts with privacy rule | P19, P20 |
 | L-05-48 | RISK | Face recognition too heavy on the CM4 | YuNet plus SFace (claimed) | CPU contention | CM4 compute | disabled; offload to hub | Yes / yes | P23 |
 | L-05-49 | BUG | Memory exhaustion on 8 GB Jetson | 223 MB free, 2 GB swap (claimed) | OOM kills | three models plus UI | 8 GB NVMe swap, 1024 context, headless saves 0.7 GB | No / hub budget idea | P24 |
-| L-05-50 | BUG | Engine overhead beyond GPU share | about 30 GB host overhead; OOM at fraction 0.65 (measured, Spark) | userspace killed at boot | simultaneous bring-up | smaller fraction, fewer seqs; budget for boot storm | No / hub budget | P20 |
+| L-05-50 | BUG | Engine overhead beyond GPU share | about 30 GB host overhead; OOM at fraction 0.65 (measured, DGX Spark) | userspace killed at boot | simultaneous bring-up | smaller fraction, fewer seqs; budget for boot storm | No / hub budget | P20 |
 | L-05-51 | BUG | Weights offloaded to CPU in unified memory | 5 GB model (read-in-docs, Thor) | very slow VLM | `device_map="auto"` | pin cuda:0, fp16 (AWS part 4) | No / hub | P14 |
 | L-05-52 | WORKAROUND | CPU-only pip wheels on Jetson; CUDA mismatch | ctranslate2 pip is CPU-only (claimed) | slow STT | wheel build | build from source, pinned wheels with SBOM | No / hub only | none |
 | L-05-53 | WORKAROUND | GPU stack version traps | CUDA 13 vs 12.9, nvJitLink, sm_120 (read-in-docs) | import errors | container versus pip libs | `unset LD_LIBRARY_PATH`, cu129 wheels | No / hub only | none |

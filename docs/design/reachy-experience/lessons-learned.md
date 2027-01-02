@@ -10,7 +10,7 @@ Every lesson from seven prior-art reviews, the Microduck comparison and our own 
 ## How to read this page
 
 - **Microduck comparison: merged.** `L-MD-NN` rows come from the [Microduck comparison][md], a different robot (Rockchip RK3566 board, same Dynamixel XL330 servo family). Its numbers are never counted as CM4 numbers.
-- **Ids.** `L-01-NN` to `L-07-NN` are rows of the seven files in [prior-art](prior-art/). `DL-n` is an item of [Spark design lessons][dl]. `CR-n` is a finding of the [code review][cr]. `WF` is the [Wi-Fi note][wf]. Each id links to its file.
+- **Ids.** `L-01-NN` to `L-07-NN` are rows of the seven files in [prior-art](prior-art/). `DL-n` is an item of [MaiPai Agent design lessons][dl]. `CR-n` is a finding of the [code review][cr]. `WF` is the [Wi-Fi note][wf]. Each id links to its file.
 - **Seen in N.** The number of independent efforts that hit the same issue: the seven prior-art files and the Microduck comparison count one each, and our own robot notes count one. A higher N means a recurring problem.
 - **Kinds.** PERF, BUG, WORKAROUND, FIX, LESSON, RISK, as in the sources. A dead end is a LESSON.
 - **Numbers.** Each figure names its hardware. "Claimed" means the author gave no method. Our own figures say so. The CM4 is the Compute Module 4 in the Wireless robot.
@@ -32,7 +32,7 @@ Ranked by the weeks lost if ignored. Row keys such as AU2 point at the catalog i
 10. **Keep one writer for the head.** Tracker, wobble, breathing and scripted moves fight, and the symptoms are jitter, snap-back and head motion after speech (MO3: [L-02-21][s2], [L-05-45][s5], [L-06-25][s6], [L-01-40][s1]).
 11. **Budget memory on the 4 GB board.** One daemon grew to 2 GB in 15 minutes, and `MemoryMax` does nothing while the memory cgroup is disabled (MC1, MC2: [L-06-19][s6], [L-06-20][s6]).
 12. **Use an onnxruntime build that runs on the CM4.** The Debian build crashes with SIGILL, and the XNNPACK build halves face-detection time (MC3: [L-01-31][s1], [L-06-03][s6], [L-06-01][s6]).
-13. **Time every interval with a monotonic clock.** The robot has no clock battery, a 49-minute jump put it back to sleep, and Spark still has `time.time()` calls (SL1: [DL-2][dl], [CR-6][cr], [L-01-07][s1]).
+13. **Time every interval with a monotonic clock.** The robot has no clock battery, a 49-minute jump put it back to sleep, and MaiPai Agent still has `time.time()` calls (SL1: [DL-2][dl], [CR-6][cr], [L-01-07][s1]).
 14. **Turn thinking mode off.** It adds 1.45 s to four minutes of silence before each reply, and reasoning text must not reach the speaker (LT3: [L-04-07][s4], [L-06-42][s6], [L-05-65][s5]).
 15. **Do not shrink the end-of-turn grace to win latency.** The grace is the endpoint, and shrinking it makes the robot cut in (LT1: [L-03-44][s3], [L-04-02][s4], [L-05-04][s5]).
 16. **Choose the model by replaying tool calls.** One 35B model called the dance tool 0 of 8 times and another 8 of 8, and small models also sleep on a casual goodbye (ML2, ML3: [L-04-06][s4], [L-05-34][s5], [L-05-32][s5]).
@@ -148,7 +148,7 @@ Ranked by the weeks lost if ignored. Row keys such as AU2 point at the catalog i
 | MC2 | BUG | `MemoryMax` ignored: memory cgroup disabled in the device tree | `cgroup_disable=memory` | Patch boot args; check `/proc/cgroups` | 1 | [L-06-20][s6] | P24 |
 | MC3 | BUG | ONNX Runtime crashes with SIGILL on the CM4 | Debian build | Pollen's `onnxruntime-cm4-xnnpack` or the shim | 2 | [L-01-31][s1] [L-06-03][s6] | P27 P23 |
 | MC4 | PERF | Python start delay, model loads and thread caps block or slow | Start 6.5 s vs 0.5 s Rust (CM4); loading Silero set torch to 1 thread, CPU STT 2 to 3 times slower | No heavy imports at boot; `--torch_num_threads` | 3 | [L-01-30][s1] [L-02-14][s2] [L-03-19][s3] | P17 |
-| MC5 | RISK | Hub-side memory budgets | 16 GB VRAM or 24 GB unified; 8 to 9 GB of 24 GB (Mac); Qwen3-TTS stack 4.8 GB (peak 5.3) froze a 16 GB Mac; 223 MB free on 8 GB Jetson; about 30 GB host overhead, OOM at fraction 0.65 (Spark) | Keep 3 percent free; measure after a ten-minute talk; load the LLM first; swap; budget the boot storm | 3 | [L-03-05][s3] [L-04-15][s4] [L-04-16][s4] [L-05-49][s5] [L-05-50][s5] | Route A P24 |
+| MC5 | RISK | Hub-side memory budgets | 16 GB VRAM or 24 GB unified; 8 to 9 GB of 24 GB (Mac); Qwen3-TTS stack 4.8 GB (peak 5.3) froze a 16 GB Mac; 223 MB free on 8 GB Jetson; about 30 GB host overhead, OOM at fraction 0.65 (MaiPai Agent) | Keep 3 percent free; measure after a ten-minute talk; load the LLM first; swap; budget the boot storm | 3 | [L-03-05][s3] [L-04-15][s4] [L-04-16][s4] [L-05-49][s5] [L-05-50][s5] | Route A P24 |
 | MC6 | WORKAROUND | GPU wheel and CUDA traps (hub only) | CPU-only pip wheel; CUDA 13 vs 12.9; build needs 8 GB swap | Build from source, pinned wheels, swap during build | 1 | [L-05-52][s5] [L-05-53][s5] [L-05-60][s5] | none |
 | MC7 | RISK | Rust daemon is not shippable yet | Not a systemd unit | Watch only | 1 | [L-01-43][s1] | none |
 
@@ -167,7 +167,7 @@ Ranked by the weeks lost if ignored. Row keys such as AU2 point at the catalog i
 
 | Key | Kind | What | Numbers | Workaround or fix | N | Sources | Plan |
 |---|---|---|---|---|---|---|---|
-| SL1 | BUG | Clock jumps at boot | No RTC; a 49 min jump read as 10 quiet minutes and auto-sleep fired; first HF sign-in failed | Monotonic clock for every interval; wall time only for display; Spark still has `time.time()` timers | 3 | [DL-2][dl] [CR-6][cr] [L-01-07][s1] [L-01-36][s1] | P17 |
+| SL1 | BUG | Clock jumps at boot | No RTC; a 49 min jump read as 10 quiet minutes and auto-sleep fired; first HF sign-in failed | Monotonic clock for every interval; wall time only for display; MaiPai Agent still has `time.time()` timers | 3 | [DL-2][dl] [CR-6][cr] [L-01-07][s1] [L-01-36][s1] | P17 |
 | SL2 | LESSON | Wake takes 10 to 17 s and the stock tone lies | Head up at 2 s, session about 10 s, mic live at 14 to 17 s (Wireless, our test); "toudoum" plays at head lift | Show a connecting state; ready cue from a real signal; silencing `wake_up.wav` has hard links in the uv cache | 2 | [DL-3][dl] [CR-5][cr] | P12 P17 |
 | SL3 | BUG | Crash loops and failed starts | First OTA can corrupt the daemon venv (open); power loss during install crash-loops; app fails after reboot on daemon 1.9.0; silent crash at import | Atomic installs; never run the stock updater on our install; run the import by hand; log config at start | 3 | [L-01-34][s1] [L-01-35][s1] [L-02-25][s2] [L-05-40][s5] | P19 P20 P17 |
 | SL4 | RISK | Updates change or undo behavior | SDK update 1.11 to 1.15.1 wiped tweaks; updater reverts a swap; v1.1 dropped installed tools; Realtime events renamed; `--mode` deprecated, 40 open PRs; some stand-in servers lack `response.cancel` | Own the loop in our host; back up, verify, roll back; pin a commit; recorded-event conformance test | 4 | [L-01-12][s1] [L-02-26][s2] [L-02-30][s2] [L-03-38][s3] [L-04-18][s4] [L-04-19][s4] [L-04-39][s4] [L-05-46][s5] | P19 RA1 |

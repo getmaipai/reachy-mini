@@ -7,7 +7,7 @@ audience: developer
 
 Pollen's fully local path is the same open server that runs their hosted service, so most of the stock feel is reproducible off the cloud. Our body should speak its protocol, keep wake word and conduct rules on the body, and change four plan entries.
 
-> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Spark](../../dev/agent/index.md).
+> **Not available yet.** This page is about MaiPai Local, the full local AI for Reachy Mini. It is not ready and has not been tested on a robot. What works today is [MaiPai Agent](../../dev/agent/index.md).
 
 ## Sources and labels
 
@@ -116,7 +116,7 @@ The `hugging-voice` Space is an article, not an app: an Astro research template 
 | R27 | Content-free logs by default | Logs leak (code) | Captures refused in repo (`H/seams.py:58`) | ADOPT | Matches privacy rules | Keep `--log_transcripts` off |
 | R28 | Client echo cancellation (WebRTC AEC3) | Laptops (code) | XVF3800 hardware AEC | REJECT | The chip does it | None |
 | R29 | Visemes | Avatars (code) | None | REJECT | No mouth; extra model | Revisit for the eyes board only |
-| R30 | Spoken greeting at connect | Warms the prompt prefix (demo) | Quiet start X03; `keep_warm_seconds` (`host/robot.example.toml:19`) | REJECT | Stray words (Spark lesson 9) | Warm with a silent request, never speech |
+| R30 | Spoken greeting at connect | Warms the prompt prefix (demo) | Quiet start X03; `keep_warm_seconds` (`host/robot.example.toml:19`) | REJECT | Stray words (MaiPai Agent lesson 9) | Warm with a silent request, never speech |
 | R31 | `HF_HUB_OFFLINE=1` after a first run | Offline use (code) | Pinned moves by hash (B06) | ADOPT | Matches download, do not vendor | Pre-fetch pinned models at install |
 | R32 | Streaming diarization (Nemotron 3) | Speaker labels (code) | Speaker evidence (`H/run_loop.py:1192`); C06 | ADAPT | Could serve the second-speaker rule; quality unknown | Hub experiment after PC1 |
 | R33 | Docker compose: llama.cpp plus server on NVIDIA | One command (code) | None | ADAPT | Good for a nearby GPU box | Nearby-computer guide |
@@ -166,7 +166,7 @@ The body sends the session config, as Pollen's app does, so conduct rules travel
 
 - **Wake word (X01).** It opens a Realtime session; the session stays open as stock does (C01) and closes after the quiet timer, which also stops the audio stream. This keeps the privacy page true in a new form: audio goes to your brain machine only while a session is open.
 - **Conduct rules.** Pollen's rules live in prompts and tool descriptions (C47). We add refusal and child rules (C15, C17) in the same session config, scored by T1 suites.
-- **Quiet start (X03).** The body never sends a greeting `response.create`, which removes Spark lesson 9 by design.
+- **Quiet start (X03).** The body never sends a greeting `response.create`, which removes MaiPai Agent lesson 9 by design.
 - **Sound catalog (X04, X09).** Cues and offline lines play on the body through the daemon; a lost brain is announced, unlike stock (U01).
 
 ## 7. Changes to the build and prove plan
