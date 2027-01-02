@@ -9,7 +9,7 @@ from test_soft_word_keeps_hearing import quiet_open
 def test_the_kit_tells_the_voice_client_the_quiet_wake_was_confirmed(monkeypatch):
     comp, _, _ = quiet_open(monkeypatch)
     told = []
-    comp.home.confirmed = lambda: told.append("confirmed")
+    comp.home.confirmed = lambda bearing=None: told.append("confirmed")
     comp.soft_until = time.monotonic() + 5
     comp.wake_q.put("WAKE 0.80")
     comp.tick(100.0, False, True, True)

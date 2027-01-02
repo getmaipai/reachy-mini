@@ -912,13 +912,21 @@ def tell_client(word):
             pass
 
 
-def set_listening_pose(on, why=""):
-    """Home is listening (on) or stopped listening (off). On always carries its own end, so no lost message leaves it up."""
+FLOOR_GRACE_S = 1.0         # a pose held for Home's floor outlives it by this much, in case the close message is lost
+
+
+def set_listening_pose(on, why="", hold_s=None):
+    """Home is listening (on) or stopped listening (off). On always carries its own end, so no lost message leaves it up.
+
+    hold_s: Home's floor is open for this long, so the pose holds that long and not the 8 s "nobody spoke" (2027-01-02:
+    the signs show the floor); Home's close or renewal normally arrives first."""
     global _listening, _listen_until, _listen_cap
     now = time.monotonic()
     was = listening_pose(now)
     _listening = bool(on)
-    if on:
+    if on and hold_s:
+        _listen_until = _listen_cap = now + min(float(hold_s), LISTEN_MAX_S) + FLOOR_GRACE_S
+    elif on:
         _listen_until, _listen_cap = now + LISTEN_QUIET_S, now + LISTEN_MAX_S
     if bool(on) != was:
         _pose_log(f"listening {'on' if on else 'off'}{' (' + why + ')' if why else ''}")
@@ -1755,7 +1763,7 @@ def main():
                     commands.put(("scan", item.get("yaw"), item.get("explicit") is True))
                 elif item.get("command") in ("listen_on", "listen_off"):
                     # Applied here, not in the movement loop: the pose starts the moment Home listens, whatever the head is doing.
-                    set_listening_pose(item["command"] == "listen_on", str(item.get("why") or ""))
+                    set_listening_pose(item["command"] == "listen_on", str(item.get("why") or ""), item.get("hold_s"))
                 elif item.get("command") in COMMANDS:
                     commands.put(item["command"])
                 elif item.get("command") == "audio":

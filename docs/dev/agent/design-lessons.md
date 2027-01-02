@@ -1080,3 +1080,11 @@ The owner said a command, and 12 s later a second session deployed an unfinished
 
 Home recorded "started getting sound" and then no speech start for 356 s on an open session, while the robot's own speech flag fired about 20 times. The robot kept no count of what it sent, so nobody could say whether it sent sound, or silence from the guard that mutes its own voice. The voice client now writes one line a minute to `home.log`: blocks sent and how many went as silence.
 
+## The robot heard the wake word and Home refused the request (2027-01-02)
+
+A quiet wake was open. The owner said "Hey Reachy, what are we watching" with a TV on. The robot's detector scored 0.95 and the signs came on, but Home was told nothing: its speech-to-text had merged the name into a long TV line, and the request that followed was refused as a screen's. Now the client sends Home `woke` (`wake_word`, with the bearing) in the same session the moment the detector fires. The in-conversation session restart stays until Home acts on that message.
+
+## The signs follow Home's floor (2027-01-02, bot-host 0.144.0)
+
+Owner design: after a wake Home keeps a floor open (12 s after each answer, 2 minutes at most) and answers every line inside it. Home sends `floor` open and closed; the client shows the pose and cyan eyes for an open floor while Home listens, and holds the pose for the floor's seconds, not the body's own 8 s. Once a session has had a floor message, speech in the room no longer raises the signs; that rule stays only for a Home that sends none and goes when Home's floor is live. Home's `quiet_wake_wait_s` replaces the robot's own 6 s drop time for a quiet wake.
+

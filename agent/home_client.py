@@ -365,7 +365,8 @@ class BodyFeatures(body_features.BodyFeatures):
         # keeps a pose up, HEARING_POLLS speech polls in a row: one speech poll raised a pose that nothing then kept, so in a
         # room with steady sound the signs went on for 8 s and off again for minutes (seen on the robot, 2027-01-01).
         self.speech_polls = self.speech_polls + 1 if daemon and not own_voice and now >= self.turning_until else 0
-        if self.home_listening and self.speech_polls >= HEARING_POLLS and not self.pose_up and self._pose_due is None:
+        if (self.floor_allows_speech_signs() and self.home_listening and self.speech_polls >= HEARING_POLLS
+                and not self.pose_up and self._pose_due is None):
             self.listen_pose(True, "Home is listening and the robot hears speech")
         hearing = (daemon or mic_active) and not own_voice and now >= self.turning_until     # motors are not a voice
         self.heard_polls = self.heard_polls + 1 if hearing else 0
@@ -538,7 +539,12 @@ class BodyFeatures(body_features.BodyFeatures):
         # it: in a noisy room that kept the pose up for the whole conversation (owner, 2026-12-21).
         if value == "speaking":
             self._answered = True
-        if value == "listening" and getattr(self, "_answered", False):
+        if value == "listening" and self.floor_known:
+            self._answered = False
+            if self.floor_open:                  # the floor says when; the answer's last word says from when
+                self._pose_due = f"Home's floor is open for {self.floor_s:g} s" if self.floor_s else "Home's floor is open"
+                self.pose_when_played()
+        elif value == "listening" and getattr(self, "_answered", False):
             self._answered = False
             self._pose_due = "Home answered and listens again"
             self.pose_when_played()
@@ -597,6 +603,7 @@ class BodyFeatures(body_features.BodyFeatures):
         speech raised no signs (robot, 2027-01-01). A quiet soft-word check shows nothing until Home takes the words up."""
         self.home_listening = woke != "soft_word"
         self.speech_polls = 0
+        self.floor_known, self.floor_open, self.floor_s = False, False, None
 
     def pose_lost(self, why):
         """The body helper ended or was replaced: its pose went with it, so the kit's cyan goes too. Told once."""
@@ -611,8 +618,33 @@ class BodyFeatures(body_features.BodyFeatures):
         if not self.proc or self.proc.poll() is not None:
             return
         self.pose_up = bool(on)
-        self._command("listen_on" if on else "listen_off", why)
+        hold = self.floor_s if on and self.floor_known and self.floor_open else None
+        if hold:
+            self._command("listen_on", why, hold)
+        else:
+            self._command("listen_on" if on else "listen_off", why)
         emit(f"POSE {'on' if on else 'off'} {why}")
+
+    floor_known = False         # Home sent a floor message in this session: the signs follow it and nothing else
+    floor_open = False
+    floor_s = None
+
+    def floor(self, is_open, seconds, reason):
+        """Home's floor changed (owner design, 2027-01-02). Open: Home answers every line for `seconds` more, so the signs
+        show, once the robot's own answer has played. Closed: the signs go, and the person says the name again."""
+        self.floor_known, self.floor_open, self.floor_s = True, bool(is_open), seconds
+        if is_open:
+            self._pose_due = f"Home's floor is open for {seconds:g} s" if seconds else "Home's floor is open"
+            if self.home_listening:
+                self.pose_when_played()
+        else:
+            self._pose_due = None
+            if self.pose_up:
+                self.listen_pose(False, f"Home's floor closed ({reason or 'closed'})")
+
+    def floor_allows_speech_signs(self):
+        """Speech in the room raises the signs only for a Home that sends no floor message (older than the floor)."""
+        return not self.floor_known
 
     def _enqueue(self, line):
         """Queue one JSON line for the writer thread, dropping the oldest audio line when the queue is full."""
@@ -636,10 +668,13 @@ class BodyFeatures(body_features.BodyFeatures):
         except queue.Full:
             pass
 
-    def _command(self, value, why=None):
+    def _command(self, value, why=None, hold_s=None):
         if not self.proc or self.proc.poll() is not None:
             return
-        self._enqueue(json.dumps({"command": value} if why is None else {"command": value, "why": why}) + "\n")
+        item = {"command": value} if why is None else {"command": value, "why": why}
+        if hold_s:
+            item["hold_s"] = hold_s
+        self._enqueue(json.dumps(item) + "\n")
 
     def audio(self, chunk, play_at_ns):
         """Offer PCM to the body helper without waiting for motion or its queue."""
@@ -1216,6 +1251,11 @@ class AudioCount:
         return line
 
 
+def quiet_wait_holder():
+    """A HomeVoice with nothing opened, for tests of the quiet wake's wait."""
+    return object.__new__(HomeVoice)
+
+
 def wake_shows_listening(woke, retry):
     """Whether opening the microphone shows the listening signs. A person woke the robot, or Home came back to a robot that
     was awake without it: the kit sends no wake reason for a wake while Home is away, so a retry counts (robot, 2027-01-01)."""
@@ -1231,8 +1271,13 @@ def wake_hello(woke, wake_deg):
         return None
     hello = {"woke": woke}
     if woke == "wake_word" and wake_deg is not None:
-        hello["wake_rad"] = math.radians((90.0 - float(wake_deg)) % 360.0)
+        hello["wake_rad"] = wake_rad(wake_deg)
     return hello
+
+
+def wake_rad(wake_deg):
+    """The bearing of the wake word in the frame of a `direction` message: 90 degrees less the bearing, in radians."""
+    return math.radians((90.0 - float(wake_deg)) % 360.0)
 
 
 def idle_seconds():
@@ -1535,6 +1580,18 @@ class HomeVoice:
                     await asyncio.sleep(REPORT_S)
 
             extra = [microphone_ended, idle_watch, direction, trace_play]
+
+            async def watch_woke(socket):
+                self.pending_woke = None        # a wake from before this session is in its hello
+                while True:
+                    await asyncio.sleep(STARE_POLL_S)
+                    message, self.pending_woke = self.pending_woke, None
+                    if message:
+                        await socket.send(json.dumps(message))
+                        print(f"{time.strftime('%H:%M:%S')} wake: told Home the wake word was heard in this session"
+                              f"{' (with its direction)' if 'wake_rad' in message else ''}", file=sys.stderr, flush=True)
+
+            extra.append(watch_woke)
             if getattr(self.body, "take_stare", None) is not None:
                 async def watch_stare(socket):
                     self.body.take_stare()      # a look from before this conversation counts for nothing
@@ -1640,7 +1697,15 @@ class HomeVoice:
         """A soft wake (the name heard in a sentence): watch whether Home takes it up or drops it."""
         from maipai_bot_host.presence.soft_word import Engagement
 
-        self.engagement = Engagement(started=time.monotonic())
+        self.engagement = Engagement(started=time.monotonic(), drop_after_s=self.quiet_wait_s)
+
+    pending_woke = None         # a wake message owed to Home in this session (confirm_wake)
+    quiet_wait_s = None         # Home's longest time to answer a quiet wake, once it has said so: the one definition of the wait
+
+    def quiet_wake_wait(self, seconds):
+        self.quiet_wait_s = float(seconds)
+        if self.engagement is not None:
+            self.engagement.drop_after_s = max(self.engagement.drop_after_s, min(30.0, self.quiet_wait_s))
 
     def engage(self, payload, now=None):
         """Feed Home's message to the soft wake's engagement: tell the service when it is taken up, or end the session quietly."""
@@ -1819,6 +1884,16 @@ class HomeVoice:
                     idle.touch()             # an actual reply extends the session
                 elif role == "user":
                     idle.heard()             # words only buy the reply time to start
+
+            def floor(self, is_open, seconds, reason):
+                print(f"{time.strftime('%H:%M:%S')} floor: {'open ' + format(seconds or 0, 'g') + ' s' if is_open else 'closed (' + str(reason) + ')'}",
+                      file=sys.stderr, flush=True)
+                if is_open:
+                    voice.engage({"type": "state", "value": "thinking"})    # Home took a quiet wake up: it is no longer dropped
+                voice.body.floor(is_open, seconds, reason)
+
+            def quiet_wake_wait(self, seconds):
+                voice.quiet_wake_wait(seconds)
 
             def other(self, kind, payload):
                 if kind == "session_start" and voice.evidence is not None:
@@ -2128,9 +2203,13 @@ async def main():
                 voice.sleep_requested.clear()
                 voice.sleep_reason = "quiet"
                 task = asyncio.create_task(voice.run_session(time.monotonic()))
-        elif command == "confirmed":
+        elif command == "confirmed" or command.startswith("confirmed "):
             if task is not None and not task.done():
-                confirm_wake(voice)
+                try:
+                    bearing = float(command.split()[1])
+                except (IndexError, ValueError):
+                    bearing = None
+                confirm_wake(voice, bearing)
         elif command == "mic":
             if voice.mic_released is not None:
                 voice.mic_released.set()
@@ -2171,10 +2250,14 @@ async def main():
                 return
 
 
-def confirm_wake(voice):
+def confirm_wake(voice, bearing=None):
     """The kit heard the wake word while a quiet wake was open: a person called the robot. The listening signs come on now
     (until 2027-01-02 they waited for Home's first answer, about 15 s), the head may turn, and Home judging the first words
-    as not for the robot no longer ends the session."""
+    as not for the robot no longer ends the session. Home is told in the same session (`woke`), with where the word was
+    said: on 2027-01-02 the robot knew and Home refused the request as a screen's."""
+    from maipai_bot_host.speech import duplex_wire
+
+    voice.pending_woke = duplex_wire.woke("wake_word", None if bearing is None else wake_rad(bearing))
     voice.woke = "wake_word"
     voice.engagement = None
     voice.body.quiet_wake = False

@@ -1122,9 +1122,10 @@ class HomeVoice:
         """The wake listener has let the microphone go: the client may open it."""
         self._say("mic")
 
-    def confirmed(self):
-        """The wake word was heard during a quiet wake: it is a real wake, so the client shows the listening signs."""
-        self._say("confirmed")
+    def confirmed(self, bearing=None):
+        """The wake word was heard during a quiet wake: it is a real wake. The client shows the listening signs and tells Home,
+        with the bearing the word was heard at when there is one."""
+        self._say("confirmed" if bearing is None else f"confirmed {bearing:.1f}")
 
     def sleep(self):
         self.active = self.trying = False
@@ -2904,7 +2905,7 @@ class Companion:
                     self.heard_at = time.monotonic()
                     self.cooldown = now + 15
                     self.soft_until = 0.0
-                    self.home.confirmed()              # the client shows the listening signs now, not after Home's answer
+                    self.home.confirmed(BEARINGS.at_wake(self.heard_at))   # the signs now, and Home is told where the word was said
                     self._run(self.soft_engaged)       # the head lifts; Home already has the microphone and hears her name
                     continue
                 if self.wake_in_conversation(heard, now):
