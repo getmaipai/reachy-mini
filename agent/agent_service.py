@@ -2610,13 +2610,13 @@ class Companion:
     def room_talk(self, wanted):
         """The Home voice client says the hub wants room numbers, or no longer does."""
         self.room_wanted = wanted
+        room_file.allow(wanted)
         if not wanted:
             self.heard_room = None
-            room_file.remove()
         self.tell_listener(changed=True)
 
     def show_room(self, block):
-        """The newest numbers for the robot dashboard's "The room" card: memory only (room_file.py)."""
+        """A new reading, for the robot dashboard's "The room" card (room_file.py, memory only)."""
         room_file.block(block)
 
     def hearing_help(self, said):
@@ -3688,6 +3688,7 @@ def main():
                     comp.activity()          # the eyes and the sound came with the pose (the POSE line just before this one)
                 elif word == "UP":
                     log(f"Home voice client is up ({rest})")
+                    comp.room_talk(False)     # a new client has heard no hub ask: off until one does
                 elif word == "HOME":
                     comp.home_status(rest)
                 elif word == "ROOMTALK":

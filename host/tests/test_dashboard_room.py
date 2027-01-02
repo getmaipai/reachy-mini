@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import subprocess
+import threading
 import urllib.request
 from pathlib import Path
 
@@ -28,9 +29,10 @@ def robot(tmp_path, monkeypatch):
     agent = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(agent)
     agent.ROOM_DIR = str(tmp_path / "shm")
+    agent.allow(True)
     asked = []
 
-    def run(command, stdin=None):
+    def run(command, stdin=None, timeout=30):
         asked.append(command)
         done = subprocess.run(["bash", "-c", command.replace("/dev/shm/maipai-mind", agent.ROOM_DIR)], capture_output=True, text=True, timeout=30)
         return done.returncode, done.stdout, done.stderr
@@ -86,3 +88,75 @@ def test_an_old_block_left_behind_is_not_shown(robot, monkeypatch):
     monkeypatch.setattr(agent.time, "time", lambda: 1000.0)
     agent.block(BLOCK)
     assert card()["room"] == "Not known yet"
+
+
+def test_a_block_that_has_gone_stale_leaves_nothing_on_the_card(robot, monkeypatch):
+    agent, card, _ = robot
+    real = agent.time.time()
+    monkeypatch.setattr(agent.time, "time", lambda: real - 110.0)
+    agent.block(BLOCK)
+    agent.hearing(True, "screen")
+    assert card()["room"] == "Busy"
+    held = Path(agent.ROOM_DIR, agent.NAME)
+    old = json.loads(held.read_text())
+    held.write_text(json.dumps(dict(old, t=old["t"] - 15)))            # the same reading, now older than the window
+    got = card()
+    assert got["room"] == "Not known yet" and got["help"] == room_talk_view.NOT_TALKED
+
+
+def test_a_slow_robot_holds_up_neither_the_next_poll_nor_ssh_for_long(monkeypatch):
+    waiting, release, asked = threading.Event(), threading.Event(), []
+
+    def run(command, stdin=None, timeout=30):
+        asked.append(timeout)
+        waiting.set()
+        release.wait(10)
+        return 0, "0\n", ""
+
+    monkeypatch.setattr(room_source, "TTL", 0.0)
+    room_source.reset()
+    kit = robot_agent.AgentRobot("192.0.2.10", runner=run)
+    first = threading.Thread(target=room_source.refresh, args=(kit,), daemon=True)
+    first.start()
+    assert waiting.wait(10)
+    second = threading.Thread(target=room_source.refresh, args=(kit,), daemon=True)
+    second.start()
+    second.join(3)
+    stuck = second.is_alive()
+    release.set()
+    first.join(10)
+    second.join(10)
+    assert not stuck and asked == [5]
+
+
+def test_the_time_to_live_starts_when_the_answer_arrives(monkeypatch):
+    now, asked = [100.0], []
+
+    class Kit:
+        def room(self):
+            asked.append(1)
+            now[0] += 30.0          # the robot was slow
+
+    monkeypatch.setattr(room_source.time, "monotonic", lambda: now[0])
+    room_source.reset()
+    room_source.refresh(Kit())
+    room_source.refresh(Kit())
+    assert len(asked) == 1
+    room_source.reset()
+
+
+def test_with_the_numbers_off_the_card_shows_only_hearing_help(robot, monkeypatch):
+    agent, card, _ = robot
+    agent.SHOW_ROOM_NUMBERS = False
+    taken = []
+    monkeypatch.setattr(room_talk_view, "update", taken.append)
+    agent.hearing(True, "screen")
+    agent.block(BLOCK)
+    got = card()
+    assert got["help"] == "On: sound from a screen" and got["room"] == "Not known yet"
+    assert set(values(got).values()) == {room_talk_view.NOT_MEASURED} and taken == []
+    assert "talk_share" not in Path(agent.ROOM_DIR, agent.NAME).read_text()
+    held = Path(agent.ROOM_DIR, agent.NAME)
+    old = json.loads(held.read_text())
+    held.write_text(json.dumps(dict(old, t=old["t"] - 130)))
+    assert card()["help"] == room_talk_view.NOT_TALKED

@@ -76,12 +76,12 @@ def _ssh_argv(host: str, key: str | None, command: str):
 def _default_runner(host: str, key: str | None):
     """Run one command on the robot over ssh and hand back ``(returncode, stdout, stderr)``."""
 
-    def run(command: str, stdin: str | None = None):
+    def run(command: str, stdin: str | None = None, timeout: float = 30):
         argv = _ssh_argv(host, key, command)
         try:
-            done = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=30)
+            done = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
-            return 124, "", f"the robot took longer than 30 seconds for {shlex.quote(command)}"
+            return 124, "", f"the robot took longer than {timeout:g} seconds for {shlex.quote(command)}"
         except OSError as error:
             return 127, "", f"could not start ssh for the robot: {error}"
         return done.returncode, done.stdout, done.stderr
@@ -218,6 +218,7 @@ def _rewrite(env_text: str, updates: dict[str, str]) -> str:
     return "\n".join(kept) + "\n"
 
 
+ROOM_TIMEOUT = 5  # seconds: the card asks again soon, so a slow robot is not waited for
 STATUS_TTL = 4.0  # seconds one ssh answer is reused
 
 
@@ -299,7 +300,7 @@ class AgentRobot:
 
     def room(self) -> tuple[float, dict] | None:
         """``(robot time, held value)`` for the room card, or None when the robot holds nothing or did not answer."""
-        code, out, _err = self._run(READ_ROOM)
+        code, out, _err = self._run(READ_ROOM, timeout=ROOM_TIMEOUT)
         clock, _, text = out.partition("\n")
         try:
             held = json.loads(text)

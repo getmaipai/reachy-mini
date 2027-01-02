@@ -85,6 +85,7 @@ def test_the_file_is_removed_when_the_service_stops(shm, monkeypatch):
     monkeypatch.setattr(room_file.os, "kill", lambda pid, number: sent.append(number))
     room_file.start()
     for stop in (lambda: handlers[room_file.signal.SIGTERM](room_file.signal.SIGTERM, None), lambda: exits[0]()):
+        room_file.allow(True)
         room_file.block(BLOCK)
         assert (shm / "room.json").exists()
         stop()
@@ -99,3 +100,22 @@ def test_the_client_hands_hearing_help_to_the_service(monkeypatch, capsys):
     room_talk_view.hub_said(True, "screen")
     room_talk_view.hub_said(False, "odd\nSLEEP")
     assert capsys.readouterr().out.splitlines() == ["HEARINGHELP on screen", "HEARINGHELP off"]
+
+
+def test_the_numbers_are_shown_on_the_robots_own_dashboard_as_shipped():
+    assert room_file.SHOW_ROOM_NUMBERS is True       # the owner's amendment to Home rule A1: shown live, from memory, never stored
+
+
+def test_without_the_flag_only_hearing_help_and_its_time_are_kept(shm, monkeypatch):
+    monkeypatch.setattr(room_file, "SHOW_ROOM_NUMBERS", False)
+    clock = [1000.0]
+    monkeypatch.setattr(room_file.time, "time", lambda: clock[0])
+    service = kit()
+    service.room_talk(True)
+    service.show_room(BLOCK)
+    assert not (shm / "room.json").exists()              # nothing to show yet
+    service.hearing_help("on screen")
+    assert held(shm) == {"t": 1000.0, "hearing": [True, "screen"]}
+    clock[0] = 1010.0
+    service.show_room(BLOCK)                             # the tracker still runs and the hub still asks: the value is still current
+    assert held(shm) == {"t": 1010.0, "hearing": [True, "screen"]}

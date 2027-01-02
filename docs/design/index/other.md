@@ -66,7 +66,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/owner_volume.py` (4): The owner's speaker volume, set by a spoken command. The rule is shared by every bot: maipai_bot_host.speech.v
 - `agent/posture.py` (77): What MaiPai Home last said about how this robot should sit: the settings it keeps across a restart.
 - `agent/reply*` (2 files, .py): Which of Pollen's recorded emotions shows each reply mood, cut to a short move (plan P25). (first: `reply_clips.py`)
-- `agent/room_file.py` (78): The robot dashboard's copy of the room numbers: one file in the robot's memory (/dev/shm), never on its disk.
+- `agent/room_file.py` (104): The robot dashboard's copy of the room card: one file in the robot's memory (/dev/shm), never on its disk.
 - `agent/run.sh` (19): Start the kit service on the robot. cron calls this at boot and every
 - `agent/safety_alarm.py` (176): Home's `alarm` command, Reachy's seam: a chime and Home's recorded alarm line, loud, until Home says the alarm
 - `agent/scan-default-migrate.sh` (10): One-time removal of the old example's disabled search setting.
@@ -127,7 +127,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
 - `agent/tests/stand_ins.py` (19): A stand-in Home must not sit on a port the robot reads as leased.
-- `agent/tests/test*` (217 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (218 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header

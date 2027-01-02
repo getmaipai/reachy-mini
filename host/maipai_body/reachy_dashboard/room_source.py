@@ -19,28 +19,45 @@ _taken: float | None = None
 
 def reset() -> None:
     """Nothing is known."""
-    global _asked_at, _taken
+    global _asked_at
     with _lock:
-        _asked_at, _taken = float("-inf"), None
-        room_talk_view.reset()
+        _asked_at = float("-inf")
+        _forget()
+
+
+def _forget() -> None:
+    global _taken
+    _taken = None
+    room_talk_view.reset()
 
 
 def refresh(kit) -> None:
-    """Take what the robot holds now. A block is taken once, so a robot that stopped goes stale in the view."""
-    global _asked_at, _taken
-    with _lock:
+    """Take what the robot holds now. While another request is reading, this one returns and shows the last values."""
+    global _asked_at
+    if not _lock.acquire(blocking=False):
+        return
+    try:
         if time.monotonic() - _asked_at < TTL:
             return
-        _asked_at = time.monotonic()
-        got = kit.room()
-        if got is None:
-            _taken = None
-            room_talk_view.reset()
-            return
-        now, held = got
-        block, at, hearing = held.get("block"), held.get("t"), held.get("hearing")
-        if isinstance(block, dict) and isinstance(at, int | float) and at != _taken and now - at <= room_talk_view.STALE_AFTER_S:
-            _taken = at
-            room_talk_view.update(block)
-        if isinstance(hearing, list) and len(hearing) == 2:
-            room_talk_view.hub_said(hearing[0] is True, str(hearing[1]))
+        try:
+            _take(kit.room())
+        finally:
+            _asked_at = time.monotonic()
+    finally:
+        _lock.release()
+
+
+def _take(got) -> None:
+    """The held value counts only while its own time on the robot's clock is inside the window; otherwise nothing is known.
+    A block is there only when the robot's agent/room_file.py has ``SHOW_ROOM_NUMBERS`` on."""
+    global _taken
+    now, held = got if got is not None else (0.0, {})
+    block, at, hearing = held.get("block"), held.get("t"), held.get("hearing")
+    if not isinstance(at, int | float) or now - at > room_talk_view.STALE_AFTER_S:
+        _forget()
+        return
+    if isinstance(block, dict) and at != _taken:
+        _taken = at
+        room_talk_view.update(block)
+    if isinstance(hearing, list) and len(hearing) == 2:
+        room_talk_view.hub_said(hearing[0] is True, str(hearing[1]))
