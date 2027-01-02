@@ -10,7 +10,7 @@ Use a trusted network and keep dashboard access tokens private.
 
 > **Not available yet.** This page is about MaiPai Mini AI and your own AI, which work without MaiPai Home. It is not ready and has not been tested on a robot. For local AI today, use MaiPai Home. What works today is [the MaiPai Agent](../agent/index.md).
 
-The host dashboard is intended for use on the host computer. If your host release lets you open it to your local network, follow its setup steps and use the required access token. Anyone with that token may be able to change settings, so do not share it.
+The host dashboard is intended for use on the host computer. If your host release lets you open it to your local network, follow its setup steps and use the required access token. From another device, open the dashboard once with `?token=` and that token at the end of its address. Without it the page shows the robot's state, but muting and movement are refused. Anyone with that token can change settings and move the robot, so do not share it.
 
 Pairing and device access rules depend on the robot software connected to the host. See your robot repo's security page for those details.
 
