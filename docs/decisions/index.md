@@ -15,6 +15,7 @@ The choices that shape this repo, one per page. Each record says what was decide
 - [0005 Name the parts and hold the full release](0005-name-the-parts-and-hold-the-full-release.md)
 - [0006 Leave Wi-Fi roaming to the access points](0006-leave-roaming-to-the-access-points.md)
 - [0007 The robot runs the body only](0007-the-robot-runs-the-body-only.md)
+- [0008 Leave git history as it is](0008-leave-git-history-as-it-is.md)
 
 ## Related
 

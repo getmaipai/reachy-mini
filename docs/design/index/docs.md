@@ -11,8 +11,9 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/decisions/0005-name-the-parts-and-hold-the-full-release.md` (28): Context
 - `docs/decisions/0006-leave-roaming-to-the-access-points.md` (28): Context
 - `docs/decisions/0007-the-robot-runs-the-body-only.md` (28): Context
+- `docs/decisions/0008-leave-git-history-as-it-is.md` (26): Context
 - `docs/decisions/how-it-works.md` (23): The body half
-- `docs/decisions/index.md` (22): Records
+- `docs/decisions/index.md` (23): Records
 - `docs/design/behavior*` (2 files, .md, .txt): count: 0 (first: `behavior-debt.txt`)
 - `docs/design/body-seams.txt` (18): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
 - `docs/design/boundary*` (2 files, .txt): no header (first: `boundary-debt.txt`)
