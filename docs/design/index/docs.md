@@ -15,7 +15,7 @@ Every page under `docs/`; dated notes that were retired live in the history sect
 - `docs/decisions/how-it-works.md` (23): The body half
 - `docs/decisions/index.md` (23): Records
 - `docs/design/behavior*` (2 files, .md, .txt): count: 0 (first: `behavior-debt.txt`)
-- `docs/design/body-seams.txt` (18): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
+- `docs/design/body-seams.txt` (19): Agent modules that are pure body seams (hardware glue with no shared definition). One per line: <path>  # <why
 - `docs/design/boundary*` (2 files, .txt): no header (first: `boundary-debt.txt`)
 - `docs/design/dashboard-review-2026-12-16.md` (20): Dashboard review, 2026-12-16
 - `docs/design/decisions.md` (40): Design decisions

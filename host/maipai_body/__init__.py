@@ -23,7 +23,7 @@ _identity.configure(
         product_name="Reachy",
         repo="getmaipai/reachy-mini",
         service_task="MaiPai Reachy Mini",
-        capabilities=frozenset({"motion", "camera", "health_panel", "network_page", "time_page", "mind_view"}),
+        capabilities=frozenset({"motion", "camera", "health_panel", "network_page", "time_page", "mind_view", "room_talk"}),
         brand_icon="/assets/brand/maipai-brand-icon.png",
         brand_title="MaiPai for Reachy Mini",
         persona_text=_brain_adapters.persona_text,

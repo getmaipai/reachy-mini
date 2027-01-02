@@ -196,9 +196,9 @@ def test_the_listener_hands_the_service_a_reading_about_every_ten_seconds_withou
 
 
 def test_a_room_line_updates_the_panel_and_a_periodic_one_never_reaches_the_hub(monkeypatch):
-    from maipai_bot_host.presence import room_talk_view
+    import room_file
     shown, logged = [], []
-    monkeypatch.setattr(room_talk_view, "update", shown.append)
+    monkeypatch.setattr(room_file, "block", shown.append)
     monkeypatch.setattr(agent_service, "log", logged.append)
     monkeypatch.setattr(agent_service, "AGENT_OBJ", None)
     service = kit()

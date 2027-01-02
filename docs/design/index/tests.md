@@ -24,7 +24,7 @@ Host tests by family (the first two words after `test_`). Regenerate: `python3 s
 - `host/tests/test_connection*` (1 files): Losing the connection raises BodyLost once; nothing is retried silently. (test_connection_loss.py)
 - `host/tests/test_cross*` (3 files): Open bugs found by reading shared host packages as a tester (review report 4, 2026-11-18). (test_cross_review_open_bugs.py, test_cross_review_open_bugs_2.py, test_cross_review_open_bugs_3.py)
 - `host/tests/test_daemon*` (1 files): Reaching the robot's daemon by name, without the SDK or its lock. (test_daemon_reach.py)
-- `host/tests/test_dashboard*` (11 files): EXPR-05: the dashboard's HTTP and event-stream behavior against the fake, no browser. (test_dashboard.py, test_dashboard_address.py, test_dashboard_contrast.py, and 8 more)
+- `host/tests/test_dashboard*` (12 files): EXPR-05: the dashboard's HTTP and event-stream behavior against the fake, no browser. (test_dashboard.py, test_dashboard_address.py, test_dashboard_contrast.py, and 9 more)
 - `host/tests/test_delivery*` (1 files): Adaptive speech delivery: buffered when the computer is slow or busy, back to streaming only after calm replie (test_delivery_mode.py)
 - `host/tests/test_dependency*` (1 files): The remaining dependency locks (lane locks): a control that needs something else shows the gray lock row with  (test_dependency_locks.py)
 - `host/tests/test_dice*` (1 files): Patch UX18, Dice Poker: the pure core's host test runs here against the patch text (all 7776 hands ranked, rol (test_dice_poker.py)

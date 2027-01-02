@@ -21,6 +21,7 @@ Events, one per line on stdout:
   CLOSED <reason>           the session ended; the reason says what to do when it is a fault
   HOME away|back            the check-in found Home unreachable, or reachable again
   ROOMTALK on|off           Home's session_start asks for the four room numbers, or no longer does
+  HEARINGHELP on|off <why>  what Home last said about hearing help, for the robot dashboard's room card
   ANSWERED                  a "reconnect" reached Home; the client waits for "mic" before it opens the microphone
 """
 import asyncio
@@ -29,6 +30,7 @@ import json
 import math
 import os
 import queue
+import re
 import shlex
 import socket
 import subprocess
@@ -46,7 +48,7 @@ from maipai_bot_host.speech.duplex import DuplexClient, DuplexFault, DuplexHandl
 
 from maipai_bot_host.presence.overheard_wire import OverheardClip, send as send_overheard
 
-from maipai_bot_host.presence import source_feed
+from maipai_bot_host.presence import room_talk_view, source_feed
 from maipai_bot_host.presence.habituation import SoundHabituation
 from maipai_bot_host.presence.handling_reaction import OwnMotion
 from maipai_bot_host.speech import duplex_wire
@@ -1239,6 +1241,18 @@ def wake_room(word):
     return got if isinstance(got, dict) else None
 
 
+def forward_hearing_help():
+    """The shared socket hands Home's hearing_help to commons presence/room_talk_view in this process. Pass it on to the
+    service, which holds what the dashboard reads."""
+    said = room_talk_view.hub_said
+
+    def hub_said(on, reason):
+        said(on, reason)
+        emit(f"HEARINGHELP {'on' if on else 'off'} {reason if re.fullmatch('[a-z_]{1,32}', reason) else ''}".strip())
+
+    room_talk_view.hub_said = hub_said
+
+
 def mic_array_seam():
     """This robot's microphone array reader, built only when the capability is declared (an optional feature that is off is not imported)."""
     if "mic_array" not in identity.declared_capabilities():
@@ -2172,6 +2186,7 @@ async def main():
         loop.call_soon_threadsafe(commands.put_nowait, "quit")
 
     threading.Thread(target=read_commands, daemon=True).start()
+    forward_hearing_help()
     voice = HomeVoice()
     async def mind_ticks():       # so a viewer who opens the Mind page sees the current mode at once
         while True:

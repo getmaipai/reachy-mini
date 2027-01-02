@@ -6,6 +6,7 @@ Standard library only.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
@@ -24,6 +25,8 @@ RESTART_KIT = (
     "setsid nohup ~/maipai-agent/run.sh >/dev/null 2>&1 < /dev/null &"
 )
 SILENT_START = "bash ~/maipai-agent/silent-start.sh"
+# The robot's clock and its one current room value, from memory (agent/room_file.py). A missing file prints only the clock.
+READ_ROOM = "date +%s; cat /dev/shm/maipai-mind/room.json 2>/dev/null; true"
 
 HEALTH_TTL = 10.0
 HEALTH_SCRIPT = linux_health.script(
@@ -294,6 +297,16 @@ class AgentRobot:
         self._health = (now, result)
         return result
 
+    def room(self) -> tuple[float, dict] | None:
+        """``(robot time, held value)`` for the room card, or None when the robot holds nothing or did not answer."""
+        code, out, _err = self._run(READ_ROOM)
+        clock, _, text = out.partition("\n")
+        try:
+            held = json.loads(text)
+            return (float(clock), held) if code == 0 and isinstance(held, dict) else None
+        except ValueError:
+            return None
+
     def status(self) -> dict:
         """Everything the page shows: whether the robot answers, its mode, and its settings.
 
@@ -407,6 +420,9 @@ class FakeAgentRobot:
         self.running = True
         self.modes = list(MODE_ORDER)
         self.settings = {name: spec.default for name, spec in SETTINGS.items()}
+
+    def room(self) -> None:
+        return None
 
     def status(self) -> dict:
         return {

@@ -80,6 +80,7 @@ import handling_watch
 import announce
 import reply_clips
 import safety_alarm
+import room_file
 import wake_first
 import camera_light
 import care_mood_unit
@@ -2611,12 +2612,18 @@ class Companion:
         self.room_wanted = wanted
         if not wanted:
             self.heard_room = None
+            room_file.remove()
         self.tell_listener(changed=True)
 
     def show_room(self, block):
-        """The newest numbers for the shared "The room" card (commons presence/room_talk_view): memory only."""
-        from maipai_bot_host.presence import room_talk_view
-        room_talk_view.update(block)
+        """The newest numbers for the robot dashboard's "The room" card: memory only (room_file.py)."""
+        room_file.block(block)
+
+    def hearing_help(self, said):
+        """The voice client's "on|off <reason>": what Home last said, for the same card, only while the hub asks."""
+        if self.room_wanted:
+            on, _, reason = said.partition(" ")
+            room_file.hearing(on == "on", reason)
 
     def tell_listener(self, changed=False):
         """A new listener counts nothing, so it is told only when the hub wants numbers, or when that changed."""
@@ -3404,6 +3411,7 @@ def surroundings_tick(comp, now, room_ev):
 
 
 def main():
+    room_file.start()                 # a room value left by a crash must not show
     if setting("AGENT_BRAIN_MODE", "agent") == "stock":
         log("Stock is selected; agent behavior is disabled")
         return
@@ -3684,6 +3692,8 @@ def main():
                     comp.home_status(rest)
                 elif word == "ROOMTALK":
                     comp.room_talk(rest == "on")
+                elif word == "HEARINGHELP":
+                    comp.hearing_help(rest)
                 elif word == "ANSWERED":
                     comp.home_answered()
                 elif word == "CLOSED" and (comp.home.active or comp.home.trying):

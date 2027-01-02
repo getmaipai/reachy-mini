@@ -14,6 +14,7 @@ import socket
 import subprocess
 from pathlib import Path
 
+from maipai_bot_host import room_talk_panel
 from maipai_bot_host import seams as _seams
 from maipai_bot_host.dashboard.hooks import DashboardBody, DashboardHooks
 from maipai_body.reachy_dashboard.wiring import wire_settings_backend
@@ -210,6 +211,14 @@ def _get_route(handler, path: str) -> bool:
     """``/``, ``/control``, ``/brain`` and ``/robot`` are pages in the shared layout; ``/api/home``, ``/api/brain``, ``/api/robot`` are data."""
     from maipai_body.reachy_dashboard import brain_switch, pages, usage_settings
 
+    if path == room_talk_panel.ROUTE:
+        # Feed the shared view from the robot, then let the shared route answer. Only a local viewer costs an ssh trip.
+        kit = handler.server.extras.get("robot_agent")
+        if kit is not None and handler._local_admin():
+            from maipai_body.reachy_dashboard import room_source
+
+            room_source.refresh(kit)
+        return False
     if path == "/api/telemetry" and not handler._local_admin():
         handler._error(
             403, "telemetry settings are local only; open the dashboard on the robot host"

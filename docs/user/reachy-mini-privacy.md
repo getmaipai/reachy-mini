@@ -25,7 +25,7 @@ The dashboard has an **Allow usage analytics** switch. It shows the daemon setti
 
 ## Room readings for MaiPai Home
 
-When your MaiPai Home asks for them, the MaiPai Agent works out four numbers about talk in the room: how much of the time someone was talking, whether talk ran into the wake word, where talk came from, and how loud the room is between words. This robot leaves the direction empty. The numbers carry no audio and no words. The robot keeps them in memory only, never on disk, and drops them when the conversation ends. It works out none of them until your MaiPai Home asks.
+When your MaiPai Home asks for them, the MaiPai Agent works out four numbers about talk in the room: how much of the time someone was talking, whether talk ran into the wake word, where talk came from, and how loud the room is between words. This robot leaves the direction empty. The numbers carry no audio and no words. The copy sent with a conversation is dropped when it ends. The robot's dashboard also shows the latest numbers and whether hearing help is on, kept in the robot's memory, never on its disk. They are removed when your MaiPai Home stops asking or the MaiPai Agent stops. The robot works out none of them until your MaiPai Home asks.
 
 ## Web search
 

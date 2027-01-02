@@ -16,3 +16,4 @@ system/hang-guard.py  # wraps this robot's cron-started kit process (hang timer 
 mic_array.py  # reads this robot's microphone chip through its daemon (beam angles, beam speech energy, raw microphone levels); numbers only, no decision
 measure_mic_array.py  # a measurement command for this robot's microphone chip; prints daemon readings, changes nothing
 reply_clips.py  # which of the recorded emotions in this robot maker's library shows each mood, and reading those cached files; the mood names, the 3 s cut and the fallback are commons reply_tags and reply_shows
+room_file.py  # writes the one current room value to this robot's memory (/dev/shm) for its off-robot dashboard to read over ssh: plumbing for this robot's dashboard; the numbers and words are commons room_talk and room_talk_view
