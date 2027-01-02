@@ -2621,8 +2621,13 @@ class Companion:
 
     def hearing_help(self, said):
         """The voice client's "on|off <reason>": what Home last said, for the same card, only while the hub asks."""
-        if self.room_wanted:
-            on, _, reason = said.partition(" ")
+        if not self.room_wanted:
+            return
+        on, _, reason = said.partition(" ")
+        if on == "off" and reason in room_file.OFF_REASONS:
+            self.room_talk(False)                  # the tracker stops and the numbers go at once
+            room_file.last_word(False, reason)
+        else:
             room_file.hearing(on == "on", reason)
 
     def tell_listener(self, changed=False):

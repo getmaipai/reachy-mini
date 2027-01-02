@@ -65,6 +65,7 @@ import home_ports
 import motion_gate
 import owner_volume
 import reply_listen
+import room_file
 import self_voice
 import speaker
 import home_shows
@@ -1241,14 +1242,17 @@ def wake_room(word):
     return got if isinstance(got, dict) else None
 
 
-def forward_hearing_help():
+def forward_hearing_help(voice=None):
     """The shared socket hands Home's hearing_help to commons presence/room_talk_view in this process. Pass it on to the
-    service, which holds what the dashboard reads."""
+    service, which holds what the dashboard reads. When Home says listening all the time is off, ``voice`` stops sending the
+    room numbers until a later session_start asks again."""
     said = room_talk_view.hub_said
 
     def hub_said(on, reason):
         said(on, reason)
         emit(f"HEARINGHELP {'on' if on else 'off'} {reason if re.fullmatch('[a-z_]{1,32}', reason) else ''}".strip())
+        if voice is not None and not on and reason in room_file.OFF_REASONS:
+            voice.stop_room()
 
     room_talk_view.hub_said = hub_said
 
@@ -1527,6 +1531,12 @@ class HomeVoice:
     room_told = None           # what the kit was last told the hub wants
     connect_first = False    # a retry while Home is away: the microphone stays with the wake listener until Home has answered
     mic_released = None      # set by the kit's "mic" line, once the wake listener has let the microphone go
+
+    def stop_room(self):
+        """Home no longer asks for room numbers: nothing of them is held or sent."""
+        self.room, self.room_told = None, False
+        if self.evidence is not None:
+            self.evidence.hub_room = False
 
     def hub_says(self, kind, payload):
         """What Home lists in session_start, and the kit told when Home starts or stops asking for room numbers."""
@@ -2186,8 +2196,8 @@ async def main():
         loop.call_soon_threadsafe(commands.put_nowait, "quit")
 
     threading.Thread(target=read_commands, daemon=True).start()
-    forward_hearing_help()
     voice = HomeVoice()
+    forward_hearing_help(voice)
     async def mind_ticks():       # so a viewer who opens the Mind page sees the current mode at once
         while True:
             mind_tap.tick()

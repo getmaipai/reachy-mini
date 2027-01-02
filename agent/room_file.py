@@ -19,6 +19,7 @@ NAME = "room.json"
 # shows no numbers. The hub that asked gets the numbers either way.
 SHOW_ROOM_NUMBERS = True
 KEYS = ("talk_share", "talk_through_wake", "directions_deg", "background_dbfs")
+OFF_REASONS = ("ambient", "not_robot")     # listening all the time is off at the hub: it asks for no numbers any more
 
 _lock = threading.RLock()             # the stop handler may interrupt a write on the same thread
 _block = _at = _hearing = None
@@ -29,9 +30,19 @@ def allow(asked):
     """Whether values may be written at all. When not, what was held goes."""
     global _allowed
     with _lock:
+        if not asked or not _allowed:
+            remove()                  # a new ask starts with nothing from before
         _allowed = bool(asked)
-        if not _allowed:
-            remove()
+
+
+def last_word(on, reason):
+    """What Home said as it stopped asking: kept alone, so the card can say why. Nothing else is taken until a hub asks."""
+    global _allowed, _at, _hearing
+    with _lock:
+        remove()
+        _allowed = False
+        _at, _hearing = time.time(), [bool(on), str(reason)]
+        _write()
 
 
 def block(numbers):

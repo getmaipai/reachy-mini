@@ -10,6 +10,7 @@ import time
 
 from maipai_bot_host.presence import room_talk_view
 
+OFF_REASONS = ("ambient", "not_robot")  # agent/room_file.py: Home stopped asking; said once, so it does not age out
 TTL = 4.0  # seconds one answer is reused; the card asks every 5 s
 
 _lock = threading.Lock()
@@ -53,6 +54,10 @@ def _take(got) -> None:
     global _taken
     now, held = got if got is not None else (0.0, {})
     block, at, hearing = held.get("block"), held.get("t"), held.get("hearing")
+    if block is None and isinstance(hearing, list) and len(hearing) == 2 and hearing[0] is False and hearing[1] in OFF_REASONS:
+        _forget()
+        room_talk_view.hub_said(False, hearing[1])
+        return
     if not isinstance(at, int | float) or now - at > room_talk_view.STALE_AFTER_S:
         _forget()
         return

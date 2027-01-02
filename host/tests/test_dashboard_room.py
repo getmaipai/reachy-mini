@@ -160,3 +160,15 @@ def test_with_the_numbers_off_the_card_shows_only_hearing_help(robot, monkeypatc
     old = json.loads(held.read_text())
     held.write_text(json.dumps(dict(old, t=old["t"] - 130)))
     assert card()["help"] == room_talk_view.NOT_TALKED
+
+
+def test_the_card_keeps_saying_why_hearing_help_is_off(robot, monkeypatch):
+    agent, card, _ = robot
+    agent.block(BLOCK)
+    assert card()["room"] == "Busy"
+    real = agent.time.time()
+    monkeypatch.setattr(agent.time, "time", lambda: real - 3600.0)
+    agent.last_word(False, "ambient")
+    got = card()
+    assert got["room"] == "Not known yet" and got["help"] == "Off: this robot is not set to listen all the time"
+    assert set(values(got).values()) == {room_talk_view.NOT_MEASURED}

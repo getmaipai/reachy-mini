@@ -144,3 +144,56 @@ def test_the_client_command_loop_reads_the_room_and_forwards_hearing_help(monkey
     asyncio.run(asyncio.wait_for(home_client.main(), 30))
     assert seen == [BLOCK]
     assert "HEARINGHELP on screen" in capsys.readouterr().out.splitlines()
+
+
+# Listening all the time was turned off at the hub: nothing is asked for any more.
+
+@pytest.mark.parametrize("reason", ["ambient", "not_robot"])
+def test_when_the_hub_turns_listening_off_the_tracker_stops_and_the_block_goes_at_once(monkeypatch, tmp_path, reason):
+    monkeypatch.setattr(room_file, "ROOM_DIR", str(tmp_path / "shm"))
+    service = agent_service.Companion.__new__(agent_service.Companion)
+    service.listener = mock.MagicMock()
+    service.listener.poll.return_value = None
+    service.room_talk(True)
+    service.show_room(BLOCK)
+    service.heard_room = dict(BLOCK)
+    service.hearing_help(f"off {reason}")
+    held = json.loads((tmp_path / "shm" / "room.json").read_text())
+    assert held.get("block") is None and held["hearing"] == [False, reason]
+    assert service.listener.stdin.write.call_args_list[-1] == mock.call("room off\n")
+    assert service.heard_room is None and not service.room_wanted
+    service.show_room(BLOCK)                                # a late line from the listener brings nothing back
+    assert json.loads((tmp_path / "shm" / "room.json").read_text()).get("block") is None
+    service.room_talk(True)                                 # a later session_start asks again: the old "off" is not carried over
+    service.show_room(BLOCK)
+    held = json.loads((tmp_path / "shm" / "room.json").read_text())
+    assert held["block"] == BLOCK and held["hearing"] is None
+    service.room_talk(False)
+
+
+def test_another_reason_for_off_changes_nothing(monkeypatch, tmp_path):
+    monkeypatch.setattr(room_file, "ROOM_DIR", str(tmp_path / "shm"))
+    service = agent_service.Companion.__new__(agent_service.Companion)
+    service.listener = None
+    service.room_talk(True)
+    service.show_room(BLOCK)
+    service.hearing_help("off quiet")
+    assert service.room_wanted and json.loads((tmp_path / "shm" / "room.json").read_text())["block"] == BLOCK
+    service.room_talk(False)
+
+
+@pytest.mark.parametrize("reason", ["ambient", "not_robot"])
+def test_after_the_off_message_the_next_sample_has_no_room_until_a_hub_asks_again(monkeypatch, capsys, reason):
+    monkeypatch.setattr(room_talk_view, "hub_said", room_talk_view.hub_said)
+    voice = client_with_room(monkeypatch)
+    voice.room_told = True
+    home_client.forward_hearing_help(voice)
+    room_talk_view.hub_said(False, reason)
+    assert voice.room is None and not voice.evidence.hub_room
+    voice.room = dict(BLOCK)
+    sent = poll_evidence(voice)
+    samples = [message["source"] for message in sent if message.get("type") == "evidence"]
+    assert samples and not any("room" in sample for sample in samples)
+    capsys.readouterr()
+    voice.hub_says("session_start", {"accepts": ["source_evidence_room"]})
+    assert voice.evidence.hub_room and "ROOMTALK on" in capsys.readouterr().out.splitlines()

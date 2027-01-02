@@ -66,7 +66,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/owner_volume.py` (4): The owner's speaker volume, set by a spoken command. The rule is shared by every bot: maipai_bot_host.speech.v
 - `agent/posture.py` (77): What MaiPai Home last said about how this robot should sit: the settings it keeps across a restart.
 - `agent/reply*` (2 files, .py): Which of Pollen's recorded emotions shows each reply mood, cut to a short move (plan P25). (first: `reply_clips.py`)
-- `agent/room_file.py` (104): The robot dashboard's copy of the room card: one file in the robot's memory (/dev/shm), never on its disk.
+- `agent/room_file.py` (115): The robot dashboard's copy of the room card: one file in the robot's memory (/dev/shm), never on its disk.
 - `agent/run.sh` (19): Start the kit service on the robot. cron calls this at boot and every
 - `agent/safety_alarm.py` (176): Home's `alarm` command, Reachy's seam: a chime and Home's recorded alarm line, loud, until Home says the alarm
 - `agent/scan-default-migrate.sh` (10): One-time removal of the old example's disabled search setting.
