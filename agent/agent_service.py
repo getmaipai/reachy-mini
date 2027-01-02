@@ -1133,6 +1133,7 @@ class HomeVoice:
 # Wakes no person asked for: a lost Home is not announced to them.
 NOBODY_ASKED = ("revive", "resume", "announce", "question asked", "soft word", "look")
 SEARCH_PAUSE = threading.Event().wait      # the pause between the steps of the antenna wave
+SEARCH_WAVE_EVERY_S = 3.0     # while Home is away the antennas wave this often, so it is plain that it is trying (owner, 2027-01-01)
 UNSPOKEN = ("brain.back",)   # never said aloud (owner, 2027-01-01): "I cannot connect" is only an answer to someone talking
 RECONNECT_S = 120.0          # how long a dropped Home connection is retried before the robot lies down
 RECONNECT_FIRST_S, RECONNECT_EVERY_S = 5.0, 8.0
@@ -2100,8 +2101,13 @@ class Companion:
         if not self.reconnecting():
             self._run(self._sleep_home, "the Home conversation ended", 4.0)
 
+    wave_at = 0.0                 # when the antennas wave next while Home is away
+
     def reconnect_tick(self, asleep):
         now = time.monotonic()
+        if not asleep and now < self.reconnect_until and now >= self.wave_at:
+            self.wave_at = now + SEARCH_WAVE_EVERY_S
+            self._search_wave()
         if asleep and now - self.reconnect_since >= LIFT_S:     # sooner than this the head is still on its way up
             self.reconnect_until = None
         elif asleep:
@@ -2110,7 +2116,6 @@ class Companion:
             self._run(self._sleep_home, "Home did not come back")
         elif now >= self.retry_at:
             self.retry_at = now + RECONNECT_EVERY_S
-            self._search_wave()
             # A retry never takes the microphone: the client connects first and says ANSWERED, and only then
             # home_answered() hands the microphone over. The robot keeps hearing its name through an outage.
             # With local commands and Home known away, the check-in says when Home is back.

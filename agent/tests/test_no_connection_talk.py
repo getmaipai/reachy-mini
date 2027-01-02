@@ -43,3 +43,16 @@ def test_eyes_show_that_home_cannot_be_reached():
 def test_every_sleep_move_plays_the_sleep_sound_quietly():
     source = open(agent_service.__file__).read()
     assert 'post("/api/move/play/goto_sleep")' not in source
+
+
+def test_antennas_wave_again_every_few_seconds_while_home_is_away(monkeypatch):
+    robot = _robot(monkeypatch)
+    clock = [100.0]
+    monkeypatch.setattr(agent_service.time, "monotonic", lambda: clock[0])
+    waves = []
+    robot._search_wave = lambda: waves.append(clock[0])
+    robot.reconnect_until, robot.retry_at = 1000.0, 1000.0
+    for step in range(100, 110):
+        clock[0] = float(step)
+        robot.reconnect_tick(False)
+    assert waves == [100.0, 103.0, 106.0, 109.0]
