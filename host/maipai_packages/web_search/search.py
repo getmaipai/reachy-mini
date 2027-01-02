@@ -31,9 +31,12 @@ _BACKOFF_S = 120.0
 
 _EXPLICIT = re.compile(
     r"\b(?:search|look\s+(?:it\s+|that\s+|this\s+)?up|google|find\s+out|check\s+(?:the\s+)?(?:web|internet|online)|"
-    r"on\s+the\s+(?:web|internet)|what(?:'s| is) the news|who won|latest|current price of)\b", re.I)
+    r"on\s+the\s+(?:web|internet)|what(?:'s| is) the news|who won|current price of)\b", re.I)
+# "latest" counts only with a topic after it ("latest news", "the latest on Mars"), never alone (owner decision 2027-01-02).
+_LATEST = (r"\blatest\b[\s,]+(?:(?:on|about|with|in|from|for|of)\s+)?"
+           r"(?!(?:on|about|with|in|from|for|of|it|that|this|these|those|them|one|ones|please|thanks|now|then|though|is|was|are)\b)\w")
 # A recent-fact word only counts inside a question ("what is the price today"), never in plain chat ("I am busy right now").
-_RECENT = re.compile(r"\b(?:what|who|when|where|which|how\s+much|how\s+many)\b[^?!.]{0,80}\b(?:today|now|current|currently|score|price)\b|\blatest\b", re.I)
+_RECENT = re.compile(r"\b(?:what|who|when|where|which|how\s+much|how\s+many)\b[^?!.]{0,80}\b(?:today|now|current|currently|score|price)\b|" + _LATEST, re.I)
 _ROLE = re.compile(
     r"\bwho\s+is\s+(?:the\s+)?(?:current\s+)?(?:president|prime\s+minister|king|queen|pope|"
     r"monarch|mayor|governor|chancellor|secretary\s+of\s+state|ceo(?:\s+of\s+[^?!.]+)?)\b", re.I

@@ -1048,3 +1048,19 @@ def test_plan_hp6_total_time_stays_under_nine_seconds(monkeypatch):
     web._wiki_fetch = lambda url, timeout: (_ for _ in ()).throw(OSError("offline"))
     web.handle("what is the latest news about space")
     assert clock[0] - 110.0 <= 9.0  # the whole failed question stayed inside nine
+
+
+@pytest.mark.parametrize("said", [
+    "latest", "What's the latest?", "give me the latest", "the latest, please", "what is the latest on that?", "anything about the latest one?",
+    "what's the latest with them",
+])
+def test_plan_hp4_a_bare_latest_does_not_search(said):
+    assert not should_search(said), said
+
+
+@pytest.mark.parametrize("said", [
+    "latest iPhone", "what's the latest on the Mars rover?", "any latest news?", "what is the latest with the election",
+    "tell me about the latest Dune movie", "latest, science headlines",
+])
+def test_plan_hp4_latest_with_a_topic_searches(said):
+    assert should_search(said), said
