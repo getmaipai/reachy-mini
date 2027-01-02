@@ -23,6 +23,10 @@ The dashboard has an **Allow usage analytics** switch. It shows the daemon setti
 - **Your own model:** The host sends the request to the model and speech addresses you enter.
 - **MaiPai Home AI:** The host sends the request to the MaiPai Home address you enter.
 
+## Room readings for MaiPai Home
+
+When your MaiPai Home asks for them, the MaiPai Agent works out four numbers about talk in the room: how much of the time someone was talking, whether talk ran into the wake word, where talk came from, and how loud the room is between words. This robot leaves the direction empty. The numbers carry no audio and no words. The robot keeps them in memory only, never on disk, and drops them when the conversation ends. It works out none of them until your MaiPai Home asks.
+
 ## Web search
 
 Web search belongs to the built-in local brain and is on unless you turn it off. When you ask about a recent fact, the words of your question go to one or more of these: Wikipedia, Google News, Bing News, Yahoo, Brave, Startpage or DuckDuckGo. Each sees the question and your internet address. The installer's firewall has not been changed to let these through, so on a robot set up by the installer a search may find nothing.

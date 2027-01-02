@@ -1100,6 +1100,7 @@ class HomeVoice:
         except (OSError, ValueError) as ex:
             log(f"could not reach the Home voice client: {ex}. It is started again at the next wake.")
 
+    room = None                 # the listener's room numbers for this wake word, set just before wake(); memory only, never logged
     woke_by = None              # who woke it, set just before wake(); Home answers the first line after a person's wake without the name
 
     def wake(self, since=None, bearing=None):
@@ -1107,7 +1108,11 @@ class HomeVoice:
         self.active = True
         self.woke_at = since or time.monotonic()
         by, self.woke_by = self.woke_by, None
-        self._say(" ".join(["wake"] + ([] if bearing is None else [f"{bearing:.1f}"]) + ([f"by={by}"] if by else [])))
+        room, self.room = self.room, None
+        words = ["wake"] + ([] if bearing is None else [f"{bearing:.1f}"]) + ([f"by={by}"] if by else [])
+        if by == "wake_word" and room:
+            words.append("room=" + json.dumps(room, separators=(",", ":")))
+        self._say(" ".join(words))
 
     trying = False              # a retry is out: Home has not answered yet, and the wake listener still has the microphone
 
@@ -1576,6 +1581,8 @@ class Companion:
             if why == "soft word":
                 bearing = BEARINGS.at_wake(time.monotonic())      # where the words came from, for when Home answers
             self.home.woke_by = WOKE_BY.get(why)
+            if why == "wake word":
+                self.home.room, self.heard_room = self.heard_room, None
             self.home.overheard, self.pending_overheard = (self.pending_overheard if why in ("look", "soft word") else None), None
             self.home.wake(since) if bearing is None else self.home.wake(since, bearing)   # hearing starts now; it does not wait for the head
             self.app_running = True
@@ -1894,6 +1901,7 @@ class Companion:
         self.last_talk = time.monotonic()
         bearing = BEARINGS.at_wake(self.heard_at)
         self.home.woke_by = WOKE_BY.get("wake word")
+        self.home.room, self.heard_room = self.heard_room, None
         self.home.wake(self.heard_at) if bearing is None else self.home.wake(self.heard_at, bearing)
         return True
 
@@ -2091,6 +2099,7 @@ class Companion:
         (not paired, microphone lost) sleeps, so the wake word works again."""
         self.home.active = self.home.trying = False
         self.app_running = False
+        self.heard_room = None
         log(f"Home voice stopped: {why}")
         now = time.monotonic()
         unreachable, asked, self.asked = home_pair.unreachable(why), self.asked, False
@@ -2586,15 +2595,58 @@ class Companion:
                 [sys.executable, os.path.join(here, "wake_listener.py"), "--models", os.path.join(KIT, "models"),
                  "--threshold", str(WAKE_THRESHOLD)] + (["--name-head"] if SOFT_WORD_RUNS else [])
                 + (["--wake-history", history] if (history := ",".join(f"{k}:{at:.1f}" for k, at in getattr(self, "wake_history", ()))) else []),
-                stdout=subprocess.PIPE, stderr=err, text=True, cwd=KIT,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True, cwd=KIT,
                 start_new_session=True)   # its own process group, so arecord stops with it
         self.listener_began = time.monotonic()
+        if getattr(self, "room_wanted", False):
+            self.tell_listener()          # a new listener counts nothing until told
         threading.Thread(target=self._read_listener, args=(self.listener,), daemon=True).start()
         log("listening for the wake word")
 
+    room_wanted = False         # the hub asked for room numbers; memory only, so after a restart nothing is computed until it asks again
+    heard_room = None           # the numbers that came with the last wake word; memory only, never logged, dropped with the conversation
+
+    def room_talk(self, wanted):
+        """The Home voice client says the hub wants room numbers, or no longer does."""
+        self.room_wanted = wanted
+        if not wanted:
+            self.heard_room = None
+        self.tell_listener(changed=True)
+
+    def show_room(self, block):
+        """The newest numbers for the shared "The room" card (commons presence/room_talk_view): memory only."""
+        from maipai_bot_host.presence import room_talk_view
+        room_talk_view.update(block)
+
+    def tell_listener(self, changed=False):
+        """A new listener counts nothing, so it is told only when the hub wants numbers, or when that changed."""
+        if not (self.room_wanted or changed):
+            return
+        proc = getattr(self, "listener", None)
+        if proc is None or proc.poll() is not None:
+            return
+        try:
+            proc.stdin.write("room on\n" if self.room_wanted else "room off\n")
+            proc.stdin.flush()
+        except (AttributeError, OSError, ValueError):
+            log("could not tell the wake word listener about room numbers; the next listener is told when it starts")
+
     def _read_listener(self, proc):
+        reading = None          # the ROOM line just before a WAKE
         for line in proc.stdout:
-            if line.startswith("WAKE"):
+            if line.startswith("ROOM "):
+                periodic = line.startswith("ROOM now ")
+                try:
+                    got = json.loads(line[9 if periodic else 5:])
+                    block = {key: got.get(key) for key in ("talk_share", "talk_through_wake", "directions_deg", "background_dbfs")}
+                except (ValueError, AttributeError):
+                    block = None
+                if block is not None and self.room_wanted:
+                    self.show_room(block)
+                if not periodic:        # only the line of a wake is kept for the hub
+                    reading = block
+            elif line.startswith("WAKE"):
+                self.heard_room, reading = reading if self.room_wanted else None, None
                 self.wake_q.put(line.strip())
                 if AGENT_OBJ is not None:
                     AGENT_OBJ.record_wake()
@@ -3582,6 +3634,8 @@ def main():
             elif kind == "home":
                 word, rest = g
                 since = (time.monotonic() - comp.home.woke_at) * 1000
+                if word in ("CLOSED", "SLEEP"):
+                    comp.heard_room = None       # the conversation is over, however it ended
                 if word == "MIC":
                     log(f"microphone open {since:.0f} ms after the wake")
                 elif word == "HEARING":
@@ -3628,6 +3682,8 @@ def main():
                     log(f"Home voice client is up ({rest})")
                 elif word == "HOME":
                     comp.home_status(rest)
+                elif word == "ROOMTALK":
+                    comp.room_talk(rest == "on")
                 elif word == "ANSWERED":
                     comp.home_answered()
                 elif word == "CLOSED" and (comp.home.active or comp.home.trying):

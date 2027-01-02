@@ -28,3 +28,4 @@ motion_policy
 motor_temperature
 reply_window
 mic_array
+room_talk

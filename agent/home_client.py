@@ -7,7 +7,7 @@ costs no program start: the libraries are loaded and the sign-in is already done
 owns speech recognition, the model, the voice and the talk-over rules; this file only
 moves audio and reports how much of a reply reached the speaker.
 
-Commands, one per line on stdin:   wake [degrees to face] | reconnect | mic | sleep | quit   (end of input also quits)
+Commands, one per line on stdin:   wake [degrees to face] [by=who] [room={numbers}] | reconnect | mic | sleep | quit   (end of input also quits)
   reconnect is the kit's retry while Home is away: connect first; the microphone opens only after Home answered and "mic" came
 Events, one per line on stdout:
   UP paired|unpaired        started; whether a pairing token is saved
@@ -20,6 +20,7 @@ Events, one per line on stdout:
   SLEEP quiet               the idle clock ended the session because no one talked
   CLOSED <reason>           the session ended; the reason says what to do when it is a fault
   HOME away|back            the check-in found Home unreachable, or reachable again
+  ROOMTALK on|off           Home's session_start asks for the four room numbers, or no longer does
   ANSWERED                  a "reconnect" reached Home; the client waits for "mic" before it opens the microphone
 """
 import asyncio
@@ -1183,6 +1184,7 @@ class SourceEvidence:
     def __init__(self, mic_array=None):
         self.mic_array = mic_array  # this robot's microphone array readings (mic_array.MicArray), or None
         self.hub_v2 = False         # the hub said it accepts version 2 on this connection; until then every sample is version 1
+        self.hub_room = False       # the hub asked for the room numbers and this robot can give them
         self.finder_works = False   # the daemon's face finder has reported a face this session, so an empty picture means something
         self.last_face = None       # (monotonic time, bearing in degrees) of the last face seen
         self.live = head_control.LiveFace()
@@ -1192,8 +1194,10 @@ class SourceEvidence:
         if kind == "session_start":
             accepts = payload.get("accepts") if isinstance(payload, dict) else None
             self.hub_v2 = isinstance(accepts, (list, tuple)) and "source_evidence_v2" in accepts
+            self.hub_room = (isinstance(accepts, (list, tuple)) and "source_evidence_room" in accepts
+                             and "room_talk" in identity.declared_capabilities())
 
-    def sample(self, doa, full, face, now, settled, t_ns=None, self_voice=False, loudspeaker=False):
+    def sample(self, doa, full, face, now, settled, t_ns=None, self_voice=False, loudspeaker=False, room=None):
         if not isinstance(doa, dict) or not isinstance(full, dict) or not doa.get("speech_detected"):
             return None
         try:
@@ -1222,7 +1226,17 @@ class SourceEvidence:
         return source_feed.source_sample(voice_deg=voice, head_deg=head, faces=faces, looked=looked,
                                          t_ns=time.time_ns() if t_ns is None else t_ns,
                                          self_voice=self_voice, loudspeaker=loudspeaker,
-                                         mic_array=self.mic_array if self.hub_v2 else None)
+                                         mic_array=self.mic_array if self.hub_v2 else None,
+                                         room=room if self.hub_room else None)
+
+
+def wake_room(word):
+    """The room numbers from the kit's "room={...}" wake word, or None. Never printed or written down."""
+    try:
+        got = json.loads(word[len("room="):])
+    except ValueError:
+        return None
+    return got if isinstance(got, dict) else None
 
 
 def mic_array_seam():
@@ -1495,8 +1509,19 @@ class HomeVoice:
     said = None                # a line the robot said by itself just before this session, told to Home in the hello
     said_at = 0.0              # when it was said (time.monotonic)
     live_client = None         # the duplex client of the open session, for a line said during it
+    room = None                # this conversation's room numbers, from the wake word; memory only, dropped when it ends
+    room_told = None           # what the kit was last told the hub wants
     connect_first = False    # a retry while Home is away: the microphone stays with the wake listener until Home has answered
     mic_released = None      # set by the kit's "mic" line, once the wake listener has let the microphone go
+
+    def hub_says(self, kind, payload):
+        """What Home lists in session_start, and the kit told when Home starts or stops asking for room numbers."""
+        if kind != "session_start" or self.evidence is None:
+            return
+        self.evidence.hub_says(kind, payload)
+        if self.evidence.hub_room != bool(self.room_told):
+            self.room_told = self.evidence.hub_room
+            emit("ROOMTALK on" if self.room_told else "ROOMTALK off")
 
     async def session(self, woke_at):
         """One conversation: from the wake until sleep, a fault, or Home closing the socket."""
@@ -1896,8 +1921,7 @@ class HomeVoice:
                 voice.quiet_wake_wait(seconds)
 
             def other(self, kind, payload):
-                if kind == "session_start" and voice.evidence is not None:
-                    voice.evidence.hub_says(kind, payload)
+                voice.hub_says(kind, payload)
                 if kind == "trace":
                     voice.trace_id = str(payload.get("id") or "") or None if payload.get("on") else None
                     if voice.trace_id is None:
@@ -2007,14 +2031,14 @@ class HomeVoice:
                 if direction is not None and player.ahead_s() <= 0 and not own:
                     await socket.send(json.dumps(source_feed.direction_message(direction)))
                 if own and self.evidence_on and player.ahead_s() <= 0:
-                    sample = self.evidence.sample(doa, full, face, time.monotonic(), False, self_voice=True)
+                    sample = self.evidence.sample(doa, full, face, time.monotonic(), False, self_voice=True, room=self.room)
                     if sample is not None:
                         await socket.send(json.dumps(source_feed.evidence_message(sample)))
                 elif direction is not None and player.ahead_s() <= 0:
                     if self.evidence_on:
                         sample = self.evidence.sample(doa, full, face, time.monotonic(),
                                                       time.monotonic() >= self.body.turning_until,
-                                                      loudspeaker=self.body.loudspeaker)
+                                                      loudspeaker=self.body.loudspeaker, room=self.room)
                         if sample is not None:
                             await socket.send(json.dumps(source_feed.evidence_message(sample)))
                 if not (direction is not None and player.ahead_s() <= 0) and self.evidence_on:
@@ -2094,6 +2118,8 @@ class HomeVoice:
             emit(f"CLOSED {fault}")
         except Exception as exc:   # anything else ends this session only; the client stays up for the next wake
             emit(f"CLOSED the voice session stopped ({type(exc).__name__}: {exc}); say Hey Reachy to start again")
+        finally:
+            self.room = None
 
 
 def apply_features(body, data):
@@ -2178,8 +2204,11 @@ async def main():
                 await end_for_wake(voice, task)          # the wake word in an open conversation: start again as a wake
             if task is None or task.done():
                 voice.body.wake_bearing, voice.woke = None, None            # "wake [<degrees>] [by=<who>]"
-                voice.wake_deg = None
+                voice.wake_deg, voice.room = None, None
                 for word in command.split()[1:]:
+                    if word.startswith("room="):
+                        voice.room = wake_room(word)
+                        continue
                     if word.startswith("by="):
                         voice.woke = word[3:]                              # a person woke it: wake_word or antenna
                         continue
@@ -2198,7 +2227,7 @@ async def main():
         elif command == "reconnect":
             if task is None or task.done():        # the kit's retry while Home is away: connect first, microphone after
                 voice.body.wake_bearing, voice.woke, voice.engagement = None, None, None
-                voice.wake_deg = None
+                voice.wake_deg, voice.room = None, None
                 voice.connect_first, voice.mic_released = True, asyncio.Event()
                 voice.sleep_requested.clear()
                 voice.sleep_reason = "quiet"

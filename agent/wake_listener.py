@@ -13,13 +13,20 @@ install.sh).
 
 Output, one line per event on stdout:
   READY                 the microphone is open
-  WAKE <score>          the wake word was heard
+  ROOM <json>           only once the service said "room on" (the hub asked): four numbers about talk in the room,
+                        no audio or words, just before WAKE
+  ROOM now <json>       the same numbers about every 10 s, for the robot's own panel; never sent to the hub
+
+Input, one line per order on stdin: room on | room off
 """
 import argparse
+import json
+import math
 import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"   # onnxruntime phones home to Microsoft unless this is set before it is imported; the kit sends nothing out
@@ -111,6 +118,62 @@ def wake_bar(base, history):
 
 
 
+ROOM_NOW_BLOCKS = 125      # 10 s of 80 ms blocks
+
+
+class Room:
+    """The shared room tracker (commons presence/room_talk), built and fed only after the service said the hub asked.
+    It runs in memory only. This process cannot tell where a voice came from, so the directions stay empty."""
+
+    def __init__(self):
+        self.wanted = False
+        self.talk = None
+        self.since = 0             # blocks since the last periodic reading
+
+    def command(self, line):
+        if line.strip() in ("room on", "room off"):
+            self.wanted = line.strip() == "room on"
+
+    def feed(self, voiced, rms):
+        if not self.wanted:
+            self.talk, self.since = None, 0
+            return
+        if self.talk is None:
+            from maipai_bot_host.presence import room_talk
+            self.talk = room_talk.RoomTalk()
+        level = 20 * math.log10(rms / 32768) if rms > 0 else -120.0
+        self.talk.feed(voiced, min(0.0, max(-120.0, level)))
+        self.since += 1
+
+    def now(self):
+        """The periodic line when one is due, else None. It says nothing about a wake."""
+        if not self.wanted or self.talk is None or self.since < ROOM_NOW_BLOCKS:
+            return None
+        self.since = 0
+        return "ROOM now " + json.dumps(self.talk.block(), separators=(",", ":"))
+
+    def line(self):
+        """The ROOM line for a wake, or None when nothing is kept."""
+        if not self.wanted or self.talk is None:
+            return None
+        self.talk.wake()
+        return "ROOM " + json.dumps(self.talk.block(), separators=(",", ":"))
+
+
+def follow_service(room, stream=None):
+    """Read the service's orders beside the microphone loop."""
+    def read():
+        try:
+            for line in stream if stream is not None else sys.stdin:
+                room.command(line)
+        except (OSError, ValueError):
+            pass                   # no service on the other end: nothing is asked for
+
+    thread = threading.Thread(target=read, daemon=True)
+    thread.start()
+    return thread
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", required=True)
@@ -157,6 +220,8 @@ def main():
         voiced = _ok.Voiced()
     except Exception:
         pass
+    room = Room()
+    follow_service(room)
     parent = os.getppid()
     wait_s = env_value("AGENT_MIC_OPEN_WAIT_S", 20.0)
     retry_s = env_value("AGENT_MIC_RETRY_S", 0.5)
@@ -182,7 +247,8 @@ def main():
             words.block(block)
             if voiced is not None:
                 try:           # log-only counters: an error here switches them off, it never costs the wake word
-                    length = bursts.feed(voiced(block))
+                    flag = voiced(block)
+                    length = bursts.feed(flag)
                     peak = max(peak, voiced.rms)                  # one comparison per block; the level of the run in progress
                     if length is not None:
                         print(f"BURST {length:.1f}", flush=True)
@@ -196,6 +262,14 @@ def main():
                 except Exception as exc:
                     voiced = None
                     print(f"speech counters are off: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+            if voiced is not None:
+                try:
+                    room.feed(flag, voiced.rms)
+                    if due := room.now():
+                        print(due, flush=True)
+                except Exception as exc:       # an extra: it never costs the wake word
+                    room.wanted = False
+                    print(f"room readings are off: {type(exc).__name__}", file=sys.stderr, flush=True)
             if phone is not None:
                 try:
                     if phone.accept(block):
@@ -228,6 +302,13 @@ def main():
                 print(f"NEAR {score:.2f}", flush=True)         # the service counts it for the hourly wake stats
             if score >= threshold() and wake_due(time.monotonic(), last):
                 last = time.monotonic()
+                try:
+                    reading = room.line()
+                except Exception as exc:
+                    reading = None
+                    print(f"room readings are off: {type(exc).__name__}", file=sys.stderr, flush=True)
+                if reading:
+                    print(reading, flush=True)
                 print(f"WAKE {score:.2f}", flush=True)
                 det.reset()
     finally:
