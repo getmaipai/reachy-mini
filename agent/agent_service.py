@@ -170,6 +170,13 @@ THINK = L(i=0.8, a=0.3, sh=0.5)
 SPEAK = L(i=0.9, en=0.25)
 SLEEPY = L("AMBER", 0.2, 0.0)
 ERROR = L("RED", 0.7, 0.8)
+OFFLINE_SWAP_S = 0.8          # cannot reach Home: the eyes swap between amber and blue this often
+
+
+def offline_look(now):
+    return L("AMBER" if int(now / OFFLINE_SWAP_S) % 2 == 0 else "BLUE", 0.7)
+
+
 ALARM = L("AMBER", 0.95, 0.8)        # the safety alarm: a strong amber pulse (red stays the fault look)
 OFF = L("OFF", 0.0)
 
@@ -1126,6 +1133,7 @@ class HomeVoice:
 # Wakes no person asked for: a lost Home is not announced to them.
 NOBODY_ASKED = ("revive", "resume", "announce", "question asked", "soft word", "look")
 SEARCH_PAUSE = threading.Event().wait      # the pause between the steps of the antenna wave
+UNSPOKEN = ("brain.back",)   # never said aloud (owner, 2027-01-01): "I cannot connect" is only an answer to someone talking
 RECONNECT_S = 120.0          # how long a dropped Home connection is retried before the robot lies down
 RECONNECT_FIRST_S, RECONNECT_EVERY_S = 5.0, 8.0
 REST_SOUND_LOG = os.environ.get("AGENT_REST_SOUND_LOG") == "1"     # log-only: a short loud sound at rest is named in the log, nothing moves
@@ -1575,7 +1583,10 @@ class Companion:
         self.last_talk = time.monotonic()
         set_volume_now()
         if offline:
+            self.person_asked = why not in NOBODY_ASKED
             self._local_command()
+
+    person_asked = True           # the last wake with Home away came from a person, not overheard talk or our own retry
 
     def _local_command(self):
         """A wake with Home away: one command from the fixed list, answered on the robot. Retries go on meanwhile."""
@@ -1583,12 +1594,12 @@ class Companion:
         self.reconnect_until, self.retry_at, self.sway = now + RECONNECT_S, now + RECONNECT_FIRST_S, None
         self.reconnect_since = now
         first = not self.told_away
-        if first:
+        if first and self.person_asked:
             self.told_away = True
             self.say_clips(["brain.lost"])      # said before listening, so it does not hear itself
         answer = self.local.handle(self.local.listen())
         if answer is None:
-            if not first:                       # one line a try
+            if not first and self.person_asked:  # one line a try, never for overheard talk
                 self.say_clips(["brain.retry"])
             return
         name, clips = answer
@@ -1644,7 +1655,7 @@ class Companion:
             self._wake_home("wake word")
         elif not self.handled:
             try:
-                post("/api/move/play/goto_sleep")
+                sleep_sound.go_to_sleep(post, VOLUME, SLEEP_SOUND_VOLUME)
             except Exception as ex:
                 log(f"could not lower the head after the look-around: {ex}. It lies down at the next auto-sleep.")
         self.cooldown = time.monotonic()          # no gap: the listener keeps listening right after a look-around
@@ -2018,6 +2029,9 @@ class Companion:
     def clip_path(self, clip_id):
         """One recording of a line (agent/clips, or Home's own recording of it), or None when the robot has none."""
         import clip_rules
+        if clip_id.startswith(UNSPOKEN):
+            log(f"not saying {clip_id}: the robot never announces its connection")
+            return None
         try:
             pack = clip_rules.load_pack(os.path.join(KIT, "clips"))
             picked = clip_rules.pick_line(clip_id, pack, os.path.join(KIT, "home-clips"), self.last_line.get(clip_id))
@@ -2454,7 +2468,7 @@ class Companion:
         try:
             post("/api/apps/stop-current-app", timeout=60)
             time.sleep(2)
-            post("/api/move/play/goto_sleep")
+            sleep_sound.go_to_sleep(post, VOLUME, SLEEP_SOUND_VOLUME)
         except Exception as ex:
             log(f"auto-sleep failed: {ex}")
 
@@ -3248,7 +3262,7 @@ def listening_sign(comp, rest, now, listening):
     return now + LISTEN_EYES_S
 
 
-def look_kind(asleep, sleepy, listening, overlay, connecting, convo):
+def look_kind(asleep, sleepy, listening, overlay, connecting, convo, offline=False):
     """Which look the eyes show. `listening` is the one listening flag: it is set only by the pose's own on and off
     (listening_sign), and while it is set an awake robot's eyes are cyan over everything else. Nothing else makes cyan, so
     the eye color cannot part from the head and antennas (owner, 2027-01-01: pose up, eyes white)."""
@@ -3258,6 +3272,8 @@ def look_kind(asleep, sleepy, listening, overlay, connecting, convo):
         return "getting sleepy"
     if listening is not None:
         return "listen"
+    if offline:
+        return "offline"           # Home cannot be reached: the eyes show it, with no words (owner, 2027-01-01)
     if overlay:
         return "overlay"
     if connecting:
@@ -3657,13 +3673,16 @@ def main():
         elif heat_fault():
             look, ctx = ERROR, "too hot"            # asleep or awake: a heat fault is shown (H9)
         else:
-            kind_now = look_kind(asleep, sleepy_until, listening, overlay, CUE.connecting(now), convo)
+            kind_now = look_kind(asleep, sleepy_until, listening, overlay, CUE.connecting(now), convo,
+                                 offline=comp.home is not None and (comp.reconnecting() or comp.home_gone))
             if kind_now == "asleep":
                 look, ctx = OFF, "asleep"
             elif kind_now == "getting sleepy":
                 look, ctx = SLEEPY, "getting sleepy"
             elif kind_now == "listen":
                 look, ctx = LISTEN, "listen"
+            elif kind_now == "offline":
+                look, ctx = offline_look(now), "cannot reach Home"
             elif kind_now == "overlay":
                 look, ctx = overlay["look"], f"emotion/dance {overlay['fam']}"
             elif kind_now == "connecting":
