@@ -15,7 +15,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `THIRD-PARTY.md` (58): Third-party notices
 - `VERIFY.md` (23): Check this project yourself
 - `pyproject.toml` (12): The environment the MaiPai Agent's offline tests run in, so `uv run` from the repo root finds the shared host 
-- `.claude/skills/reachy-robot/SKILL.md` (30): Work on the robot (MaiPai Agent)
+- `.claude/skills/reachy-robot/SKILL.md` (31): Work on the robot (MaiPai Agent)
 - `.githooks/commit-msg` (2): no header
 - `.githooks/pre-commit` (10): Hygiene over the whole tree, then the lint gate over the staged Python files (an unused import fails the commi
 - `.githooks/pre-push` (8): a push to main never carries stale generated indexes (they fail check.sh on main). Runs after the final rebase
@@ -126,7 +126,7 @@ Files outside `host/`, `scripts/` and `docs/`. Regenerate: `python3 scripts/repo
 - `agent/tests/playback_fake.py` (26): A stand-in for the sound card player in the end-to-end client tests, and the wait that goes with it.
 - `agent/tests/run_guard.py` (43): Stop a test run that runs away. A kit loop left running under fake clocks once grew to 180 GB (2026-12-21).
 - `agent/tests/stand_ins.py` (19): A stand-in Home must not sit on a port the robot reads as leased.
-- `agent/tests/test*` (216 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
+- `agent/tests/test*` (218 files, .py): Auto-sleep is honest: every live-talk journal line (user, assistant, audio, barge-in, tool calls) restarts the (first: `test_activity.py`)
 - `agent/tests/fixtures/agent-48h-listener-events.log` (307): no header
 - `agent/tests/fixtures/journal-app-1.3.1.txt` (27): Daemon journal lines for conversation app 1.3.1, one per line: `kind<TAB>line`, `-` when no pattern may match.
 - `agent/tests/fixtures/person_phase_traces.json` (1): no header

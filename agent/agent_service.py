@@ -43,6 +43,7 @@ serial.Serial = functools.partial(serial.Serial, write_timeout=1.0)
 
 KIT = os.path.expanduser("~/maipai-agent")
 LOG = os.path.join(KIT, "agent.log")
+CONVERSATION_STATE = os.path.join(KIT, "conversation.state")      # open=0|1 at=<seconds>: scripts/agent-deploy.sh waits on it
 API = daemon_link.url()      # the daemon address
 
 
@@ -2622,6 +2623,20 @@ class Companion:
                 heard = BEARINGS.samples[-1] if BEARINGS.samples else None      # (when, degrees to face, speech flag)
                 log("a phone seems to be ringing" + (f", sound at {heard[1]:.0f} degrees" if heard else ""))
 
+    def note_conversation(self):
+        """Write whether a conversation is open, when that changes, so a deploy can wait for it to end (2027-01-02: a deploy
+        restarted the agent 12 s after a command). A quiet check is not a conversation until Home takes the words up."""
+        open_now = bool(self.home is not None and self.home.active and not self.soft_window())
+        if open_now == getattr(self, "_conversation_open", None):
+            return
+        self._conversation_open = open_now
+        try:
+            with open(CONVERSATION_STATE + ".new", "w") as f:
+                f.write(f"open={int(open_now)} at={int(time.time())}\n")
+            os.replace(CONVERSATION_STATE + ".new", CONVERSATION_STATE)
+        except OSError as ex:
+            log(f"could not write the conversation state: {ex}. A deploy will not wait for this conversation.")
+
     def take_names(self, now, waiting):
         """Soft wake word lines from the listener (NAME <score>): act on one when the robot waits, and count and log each one it drops.
 
@@ -2812,6 +2827,7 @@ class Companion:
 
     def tick(self, now, asleep, daemon_ok, media_on):
         self.last_asleep = bool(asleep)
+        self.note_conversation()
         if now >= self.power_check_at:
             self.power_check_at = now + POWER_CHECK_S
             self.power_state, line = power_change(self.power_state)

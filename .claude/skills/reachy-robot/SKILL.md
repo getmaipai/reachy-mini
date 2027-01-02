@@ -14,6 +14,7 @@ Set once: `R="ssh -i ${AGENT_SSH_KEY:-$HOME/.ssh/id_reachy_mini} pollen@reachy-m
 - Eyes frozen: the log says "Reachy Mini Eyes not found" while `lsusb` lists 2e8a:10fc. Only a power-off of 2 minutes or more recovers it.
 
 ## Deploy a change to the kit
+`scripts/agent-deploy.sh` holds a lock on the robot and waits while a conversation is open or closed less than 2 minutes ago (`~/maipai-agent/conversation.state`). Always send files through it, and restart the agent only after it has returned; never restart by hand while the owner is talking to the robot.
 1. `scp agent/agent_service.py pollen@reachy-mini.local:maipai-agent/` (other files the same way; settings live in `~/maipai-agent/agent.env`).
 2. Stop it: `for p in $(pgrep -f "^/home/pollen/maipai-agent/.venv/bin/python"); do kill $p; done`. Never `pkill -f` a pattern that also matches your own ssh command; it kills your session.
 3. Start it: `ssh -f ... 'cd ~/maipai-agent; nohup setsid bash run.sh >/tmp/run.out 2>&1 </dev/null &'`. A plain background job dies with the session.

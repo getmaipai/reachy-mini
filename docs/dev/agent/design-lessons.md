@@ -1071,3 +1071,12 @@ The SDK's `robot.get_tracked_face` in the scene upload is the daemon's follower 
 ## A wake word that confirmed a quiet wake showed no listening signs (2027-01-02)
 
 The robot heard speech while asleep and opened a quiet wake (no sound, no move, Home decides). Two seconds later its own detector heard the wake word (0.80) and the kit logged "it is a real wake" and lifted the head. The pose and cyan eyes came 15 s later, after Home's first answer, because only the voice client shows the signs and the kit never told it. Now the kit sends the client `confirmed`: the signs come on at once, the head may turn to the voice, and Home judging the first words as not for the robot no longer ends the session. Rule: every path that decides "a person woke the robot" ends in the one place that shows the signs (`listen_pose`).
+
+## A deploy from another session cut a conversation (2027-01-02)
+
+The owner said a command, and 12 s later a second session deployed an unfinished change and restarted the agent. His next line went to a robot that was restarting. Nothing stopped two deploys at once either: both used the same stage folder. Now `scripts/agent-deploy.sh` takes a lock on the robot (`~/maipai-agent/.deploy.lock`, taken over after 20 minutes) and waits until no conversation is open and the last one closed 2 minutes ago. The agent writes that state to `~/maipai-agent/conversation.state`; a quiet check is not a conversation. `AGENT_DEPLOY_FORCE=1` deploys anyway. Rule: restart the agent only through the deploy script, so the wait applies.
+
+## Six minutes with no speech at Home and no way to tell why (2027-01-02)
+
+Home recorded "started getting sound" and then no speech start for 356 s on an open session, while the robot's own speech flag fired about 20 times. The robot kept no count of what it sent, so nobody could say whether it sent sound, or silence from the guard that mutes its own voice. The voice client now writes one line a minute to `home.log`: blocks sent and how many went as silence.
+

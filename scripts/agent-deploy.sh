@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Intent: put the MaiPai Agent on the robot with a stamp, a kept copy of what it replaces, hooks and a one-command rollback.
+# A deploy holds a lock on the robot and waits while a conversation is open (AGENT_DEPLOY_WAIT_S, default 600; AGENT_DEPLOY_FORCE=1 skips the wait).
 # Usage: bash scripts/agent-deploy.sh [--rollback | --undo HOOK | --verify | --files-only | --local DIR] [robot-host]
 #   (no flag)   run the offline tests, send agent/ with SHA-256 hashes, swap it in, restart the kit, say which commit runs
 #   --rollback  put back the files the last deploy replaced
@@ -42,6 +43,35 @@ run_remote() {  # run deploy-remote.sh from the stage; the stage is removed afte
 MIGRATE="$SRC/migrate.sh"; [ -f "$MIGRATE" ] || MIGRATE=agent/migrate.sh
 rcmd 'bash -s' < "$MIGRATE" || { echo "$UNREACHABLE"; exit 1; }
 
+# One deploy at a time: both sides use the shared stage folder, and two sessions deploying at once replaced each other's files (2027-01-02).
+# The lock is a folder on the robot; one left by a deploy that died is taken over after 20 minutes.
+LOCK_ME="$(hostname -s 2>/dev/null || echo computer) $$"
+rcmd "K=\"\$HOME/maipai-agent\"; mkdir -p \"\$K\"; L=\"\$K/.deploy.lock\"
+  [ -d \"\$L\" ] && [ -n \"\$(find \"\$L\" -maxdepth 0 -mmin +20 2>/dev/null)\" ] && rm -rf \"\$L\"
+  if mkdir \"\$L\" 2>/dev/null; then echo '$LOCK_ME' > \"\$L/owner\"; else echo \"agent-deploy: another deploy is running (\$(cat \"\$L/owner\" 2>/dev/null)). Nothing was sent. Wait for it to finish, then run this again.\"; exit 3; fi" || exit 1
+unlock() { rcmd 'L="$HOME/maipai-agent/.deploy.lock"; [ "$(cat "$L/owner" 2>/dev/null)" = "'"$LOCK_ME"'" ] && rm -rf "$L"' >/dev/null 2>&1; }
+trap unlock EXIT
+# A deploy restarts the agent, so it waits until no conversation is open and the last one closed 2 minutes ago. The agent writes that
+# state to conversation.state (open=0|1 at=<seconds>). --verify changes nothing and does not wait.
+idle() {
+  rcmd 'F="$HOME/maipai-agent/conversation.state"; [ -f "$F" ] || exit 0
+    [ -n "${AGENT_LOCAL:-}" ] || pgrep -f "maipai-agent/agent_service.py" >/dev/null || exit 0   # no agent running: the file is old
+    open="$(sed -n "s/^open=\([01]\) .*/\1/p" "$F")"; at="$(sed -n "s/.* at=\([0-9]*\).*/\1/p" "$F")"
+    [ "$open" = 1 ] && exit 1
+    [ $(( $(date +%s) - ${at:-0} )) -ge '"${AGENT_DEPLOY_QUIET_S:-120}"' ]'
+}
+if [ "$ACTION" != verify ] && [ "${AGENT_DEPLOY_FORCE:-}" != 1 ]; then
+  waited=0; limit="${AGENT_DEPLOY_WAIT_S:-600}"
+  until idle; do
+    if [ "$waited" -ge "$limit" ]; then
+      echo "agent-deploy: a conversation is open on the robot, or one closed less than 2 minutes ago. Nothing was sent. Run this again when the robot has been quiet for 2 minutes, or set AGENT_DEPLOY_FORCE=1 to deploy anyway."
+      exit 4
+    fi
+    [ "$waited" = 0 ] && echo "agent-deploy: waiting for the robot's conversation to end (up to ${limit} s)"
+    sleep 5; waited=$((waited + 5))
+  done
+fi
+
 case "$ACTION" in
   rollback|verify|undo)
     [ -f "$SRC/deploy-remote.sh" ] || { echo "agent-deploy: $SRC/deploy-remote.sh is missing. Restore it from git."; exit 1; }
@@ -60,7 +90,7 @@ if [ -z "$LOCAL$FILES_ONLY" ] && [ "${AGENT_SKIP_TESTS:-}" != 1 ]; then
     exit 1
   fi
 fi
-WORK="$(mktemp -d)"; trap 'rm -rf "${WORK:?}"' EXIT
+WORK="$(mktemp -d)"; trap 'rm -rf "${WORK:?}"; unlock' EXIT
 mkdir -p "$WORK/files"
 # managed files: everything under agent/ except tests, docs, the installer and caches
 ( cd "$SRC" && find . -type f ! -path './tests/*' ! -path '*/__pycache__/*' ! -name '*.pyc' ! -name README.md ! -name install.sh ! -name deploy-remote.sh ! -name '.DS_Store' | sed 's|^\./||' | sort ) > "$WORK/list"

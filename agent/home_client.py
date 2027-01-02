@@ -1198,6 +1198,24 @@ def mic_array_seam():
     return mic_array.MicArray()
 
 
+class AudioCount:
+    """How much microphone sound went to Home, told once a minute. On 2027-01-02 Home heard no speech for six minutes on an
+    open session and nothing on the robot could say whether it had sent sound or silence."""
+
+    def __init__(self, now):
+        self.since, self.blocks, self.silenced = now, 0, 0
+
+    def block(self, silenced, now):
+        self.blocks += 1
+        self.silenced += bool(silenced)
+        if now - self.since < 60.0:
+            return None
+        line = (f"audio to Home: {self.blocks} blocks in {now - self.since:.0f} s, "
+                f"{self.silenced} sent as silence (the robot's own voice guard)")
+        self.since, self.blocks, self.silenced = now, 0, 0
+        return line
+
+
 def wake_shows_listening(woke, retry):
     """Whether opening the microphone shows the listening signs. A person woke the robot, or Home came back to a robot that
     was awake without it: the kit sends no wake reason for a wake while Home is away, so a retry counts (robot, 2027-01-01)."""
@@ -1587,6 +1605,7 @@ class HomeVoice:
         """Read 20 ms microphone blocks for the whole session, also while Home connects and while it speaks."""
         first = True
         want = FRAMES * CAPTURE_CHANNELS * 2
+        count = AudioCount(time.monotonic())
         while True:
             try:
                 raw = await capture.stdout.readexactly(want)
@@ -1596,7 +1615,11 @@ class HomeVoice:
             if first:
                 first = False
                 emit(f"MIC {round((time.monotonic() - woke_at) * 1000)}")
-            block = self.guard_block(mic_channel(raw), time.monotonic())
+            heard = mic_channel(raw)
+            block = self.guard_block(heard, time.monotonic())
+            told = count.block(block is not heard and block != heard, time.monotonic())
+            if told:
+                print(f"{time.strftime('%H:%M:%S')} {told}", file=sys.stderr, flush=True)
             self.body.mic.update(np.frombuffer(block, "<i2"), time.monotonic())
             self.clip.block(block)
             if self.session_running:             # only inside a conversation a wake opened
