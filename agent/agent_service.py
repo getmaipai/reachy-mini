@@ -3267,6 +3267,13 @@ def listening_sign(comp, rest, now, listening):
     return now + LISTEN_EYES_S
 
 
+def sleeping(pitch, z, control_mode, was):
+    """The sleep pose (head tipped forward about 24 degrees and lowered 4 cm), or motors still off since it: a limp head
+    relaxes out of the pose within seconds, which read as a wake (robot log, 2027-01-02 06:27:41). `was` is None at a
+    start, where motors off means asleep. A robot that was awake stays awake when its motors go off."""
+    return (pitch > 0.3 and z < -0.03) or (control_mode == "disabled" and was is not False)
+
+
 def eyes_resting(asleep, control_mode, listening, convo, handled):
     """True when the eyes belong off. The sleep pose says so, and so do motors that are off with nothing going on: a limp
     head often settles outside the sleep pose, and after a restart the eyes then lit on a sleeping robot (owner,
@@ -3460,8 +3467,7 @@ def main():
                 state = st
                 hp = st.get("head_pose") or {}
                 pitch, z = hp.get("pitch", 0.0), hp.get("z", 0.0)
-                # Sleep pose: head tipped forward about 24 degrees and lowered 4 cm.
-                now_asleep = pitch > 0.3 and z < -0.03
+                now_asleep = sleeping(pitch, z, st.get("control_mode"), asleep)
                 if not daemon_ok:
                     log("daemon reachable again")
                 daemon_ok = True

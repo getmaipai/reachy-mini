@@ -24,3 +24,13 @@ def test_the_main_loop_uses_it():
     source = inspect.getsource(agent_service.main)
     assert "eyes_resting(asleep" in source
     assert 'if asleep or ctx == "asleep":' in source
+
+
+def test_a_limp_head_does_not_count_as_a_wake():
+    sleeping = agent_service.sleeping
+    assert sleeping(0.47, -0.044, "disabled", False)
+    assert sleeping(0.23, -0.040, "disabled", True)
+    assert sleeping(-0.27, -0.036, "disabled", None)
+    assert not sleeping(0.23, -0.040, "enabled", True)
+    assert not sleeping(0.0, 0.0, "disabled", False)
+    assert "now_asleep = sleeping(pitch, z" in inspect.getsource(agent_service.main)
