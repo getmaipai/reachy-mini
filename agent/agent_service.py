@@ -3267,6 +3267,13 @@ def listening_sign(comp, rest, now, listening):
     return now + LISTEN_EYES_S
 
 
+def eyes_resting(asleep, control_mode, listening, convo, handled):
+    """True when the eyes belong off. The sleep pose says so, and so do motors that are off with nothing going on: a limp
+    head often settles outside the sleep pose, and after a restart the eyes then lit on a sleeping robot (owner,
+    2027-01-02). A conversation keeps them lit, and so does a hand holding the robot (the motors go off then too)."""
+    return bool(asleep) or (control_mode == "disabled" and listening is None and not convo and not handled)
+
+
 def look_kind(asleep, sleepy, listening, overlay, connecting, convo, offline=False):
     """Which look the eyes show. `listening` is the one listening flag: it is set only by the pose's own on and off
     (listening_sign), and while it is set an awake robot's eyes are cyan over everything else. Nothing else makes cyan, so
@@ -3678,7 +3685,7 @@ def main():
         elif heat_fault():
             look, ctx = ERROR, "too hot"            # asleep or awake: a heat fault is shown (H9)
         else:
-            kind_now = look_kind(asleep, sleepy_until, listening, overlay, CUE.connecting(now), convo,
+            kind_now = look_kind(eyes_resting(asleep, (state or {}).get("control_mode"), listening, convo, comp.handled), sleepy_until, listening, overlay, CUE.connecting(now), convo,
                                  offline=comp.home is not None and (comp.reconnecting() or comp.home_gone))
             if kind_now == "asleep":
                 look, ctx = OFF, "asleep"
@@ -3707,7 +3714,7 @@ def main():
 
         eyes.check(ctx)
         if eyes.ok:
-            if asleep:
+            if asleep or ctx == "asleep":
                 eyes.apply(OFF, room, fade=1.5)
             else:
                 party = overlay and any(op == "PARTY" for _, op in overlay["ops"])
